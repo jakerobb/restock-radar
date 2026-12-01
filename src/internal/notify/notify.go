@@ -229,6 +229,12 @@ func surchargeAmount(base, total *int64) *int64 {
 	return &d
 }
 
+// onSale reports whether a price is a sale price: we know a regular price and
+// it is higher. No regular price, or one at or below the price, is not a sale.
+func onSale(price, regular *int64) bool {
+	return price != nil && regular != nil && *regular > *price
+}
+
 // direction says whether a value went up or down, as "increased" or
 // "decreased". It is "changed" when either side is unknown or they are equal
 // (for example, a base price and surcharges that moved in opposite directions).
@@ -254,6 +260,9 @@ func priceEvent(e store.Event) (title, body string) {
 	amountChanged := oldSur != nil && newSur != nil && *oldSur != *newSur
 	surchargeChanged := len(added)+len(removed) > 0 || amountChanged
 
+	wasOnSale := onSale(e.OldPriceCents, e.OldRegularPriceCents)
+	isOnSale := onSale(e.NewPriceCents, e.NewRegularPriceCents)
+
 	title = name(e)
 	switch {
 	case baseChanged && surchargeChanged:
@@ -268,6 +277,10 @@ func priceEvent(e store.Event) (title, body string) {
 		} else {
 			title += " surcharge " + direction(e.TotalOld(), e.TotalNew())
 		}
+	case !wasOnSale && isOnSale:
+		title += " is now on sale"
+	case wasOnSale && !isOnSale:
+		title = "Sale has ended for " + title
 	default:
 		title += " price " + direction(e.TotalOld(), e.TotalNew())
 	}

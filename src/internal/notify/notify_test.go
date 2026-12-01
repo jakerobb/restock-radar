@@ -108,6 +108,26 @@ func TestFromEventPriceChange(t *testing.T) {
 			e.OldSurchargeTypes, e.NewSurchargeTypes = nil, nil
 			e.NewPriceCents = p(119900)
 		}, "Pro Max 48 PoE price decreased", "$1299.00 → $1199.00\nBase price: $1299.00 → $1199.00"},
+		{"sale starts", func(e *store.Event) {
+			e.NewPriceCents, e.NewTotalCents = p(119900), p(133100)
+			e.NewRegularPriceCents = p(129900)
+		}, "Pro Max 48 PoE is now on sale", "$1431.00 → $1331.00\nBase price: $1299.00 → $1199.00"},
+		{"sale ends", func(e *store.Event) {
+			e.OldPriceCents, e.OldTotalCents = p(119900), p(133100)
+			e.OldRegularPriceCents = p(129900)
+			e.NewPriceCents, e.NewTotalCents = p(129900), p(143100)
+			e.NewRegularPriceCents = nil
+		}, "Sale has ended for Pro Max 48 PoE", "$1331.00 → $1431.00\nBase price: $1199.00 → $1299.00"},
+		{"sale price drops further", func(e *store.Event) {
+			e.OldPriceCents, e.OldTotalCents = p(119900), p(133100)
+			e.OldRegularPriceCents, e.NewRegularPriceCents = p(129900), p(129900)
+			e.NewPriceCents, e.NewTotalCents = p(109900), p(123100)
+		}, "Pro Max 48 PoE price decreased", "$1331.00 → $1231.00\nBase price: $1199.00 → $1099.00"},
+		{"regular price at or below price is not a sale", func(e *store.Event) {
+			e.OldRegularPriceCents = p(99900)
+			e.NewPriceCents, e.NewTotalCents = p(119900), p(133100)
+			e.NewRegularPriceCents = p(119900)
+		}, "Pro Max 48 PoE price decreased", "$1431.00 → $1331.00\nBase price: $1299.00 → $1199.00"},
 		{"surcharge amount decreased", func(e *store.Event) {
 			e.NewTotalCents = p(140000)
 		}, "Pro Max 48 PoE surcharge decreased", "$1431.00 → $1400.00\nSurcharges: $132.00 → $101.00"},
