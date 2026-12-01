@@ -3,23 +3,92 @@ package store
 import (
 	"slices"
 	"strings"
+	"time"
 )
 
-// DescribeChange says in a few words what a variant's latest change was, from the events recorded when it
-// happened (a poll can produce a status event and a price event at once; the status is the more notable).
-// It is empty when there is nothing to go on.
+// ChangeWindow is how far back from a variant's latest change its other changes still count as part of
+// it: a store often rolls out one change (a sale ending, a surcharge) in a few steps across several polls.
+const ChangeWindow = 60 * time.Minute
+
+// DescribeChange says in a few words what a variant's latest change was, from the events recorded in the
+// ChangeWindow ending at it, oldest first. The status is the newest status event, so a variant that went
+// out of stock and came back reads "Back in stock". Price events are judged on their net effect, from the
+// oldest event's old values to the newest event's new values, so a sale that ends and a surcharge that is
+// added read together ("Sale ended, memory surcharge added") and changes that cancel out say nothing. A
+// status comes first, then the price. It is empty when there is nothing to go on.
 func DescribeChange(events []Event) string {
-	for _, e := range events {
-		if e.Kind == KindStatus {
-			return describeStatusChange(e)
+	var status *Event
+	var prices []Event
+	for i, e := range events {
+		switch e.Kind {
+		case KindStatus:
+			status = &events[i]
+		case KindPrice:
+			prices = append(prices, e)
 		}
 	}
-	for _, e := range events {
-		if e.Kind == KindPrice {
-			return describePriceChange(e)
+	var parts []string
+	if status != nil {
+		parts = append(parts, describeStatusChange(*status))
+	}
+	if len(prices) > 0 {
+		if p := describePriceEvents(prices); p != "" {
+			parts = append(parts, p)
 		}
 	}
-	return ""
+	if len(parts) == 0 {
+		// Everything cancelled out; fall back to the latest event on its own.
+		if len(events) == 0 {
+			return ""
+		}
+		if last := events[len(events)-1]; last.Kind == KindStatus {
+			return describeStatusChange(last)
+		} else if last.Kind == KindPrice {
+			return describePriceChange(last)
+		}
+		return ""
+	}
+	return joinPhrases(parts)
+}
+
+// joinPhrases reads phrases as one sentence: "Sale ended, memory surcharge added".
+func joinPhrases(parts []string) string {
+	out := slices.Clone(parts)
+	for i := 1; i < len(out); i++ {
+		out[i] = strings.ToLower(out[i][:1]) + out[i][1:]
+	}
+	return strings.Join(out, ", ")
+}
+
+// describePriceEvents describes the net effect of a variant's price events, oldest first. It is empty when
+// several events cancel out.
+func describePriceEvents(events []Event) string {
+	if len(events) == 1 {
+		return describePriceChange(events[0])
+	}
+	first, last := events[0], events[len(events)-1]
+	net := Event{
+		Kind:                 KindPrice,
+		OldPriceCents:        first.OldPriceCents,
+		NewPriceCents:        last.NewPriceCents,
+		OldRegularPriceCents: first.OldRegularPriceCents,
+		NewRegularPriceCents: last.NewRegularPriceCents,
+		OldTotalCents:        first.OldTotalCents,
+		NewTotalCents:        last.NewTotalCents,
+		OldSurchargeTypes:    first.OldSurchargeTypes,
+		NewSurchargeTypes:    last.NewSurchargeTypes,
+	}
+	if parts := pricePhrases(net); len(parts) > 0 {
+		return joinPhrases(parts)
+	}
+	switch priceDirection(net) {
+	case "":
+		return ""
+	case "up":
+		return "Price increased"
+	default:
+		return "Price decreased"
+	}
 }
 
 func describeStatusChange(e Event) string {
@@ -38,6 +107,21 @@ func describeStatusChange(e Event) string {
 }
 
 func describePriceChange(e Event) string {
+	if parts := pricePhrases(e); len(parts) > 0 {
+		return joinPhrases(parts)
+	}
+	switch priceDirection(e) {
+	case "up":
+		return "Price increased"
+	case "down":
+		return "Price decreased"
+	}
+	return "Price changed"
+}
+
+// pricePhrases lists what a price event did besides moving the price: a sale starting or ending, and
+// surcharges coming or going.
+func pricePhrases(e Event) []string {
 	var parts []string
 	wasOnSale := onSale(e.OldPriceCents, e.OldRegularPriceCents)
 	isOnSale := onSale(e.NewPriceCents, e.NewRegularPriceCents)
@@ -56,25 +140,23 @@ func describePriceChange(e Event) string {
 	case len(added)+len(removed) > 0:
 		parts = append(parts, "Surcharges changed")
 	}
-	if len(parts) > 0 {
-		// Coincident changes read as one sentence: "Sale ended, memory surcharge added".
-		for i := 1; i < len(parts); i++ {
-			parts[i] = strings.ToLower(parts[i][:1]) + parts[i][1:]
-		}
-		return strings.Join(parts, ", ")
-	}
+	return parts
+}
+
+// priceDirection is "up" or "down" for the change in what the variant costs (the total with surcharges when
+// both sides know it), and "" when the two are equal or either is unknown.
+func priceDirection(e Event) string {
 	oldCents, newCents := e.OldPriceCents, e.NewPriceCents
 	if e.OldTotalCents != nil && e.NewTotalCents != nil {
 		oldCents, newCents = e.OldTotalCents, e.NewTotalCents
 	}
 	switch {
 	case oldCents == nil || newCents == nil || *oldCents == *newCents:
-		return "Price changed"
+		return ""
 	case *newCents > *oldCents:
-		return "Price increased"
-	default:
-		return "Price decreased"
+		return "up"
 	}
+	return "down"
 }
 
 // onSale reports whether a price is a sale price: a regular price is known and is higher.
