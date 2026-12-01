@@ -1,4 +1,5 @@
 import type { Product } from '../api/types'
+import { onSale } from './format'
 
 /** Shown for products whose type the store hasn't told us (yet). */
 export const OTHER_TYPE = 'Other'
@@ -57,7 +58,7 @@ export function isInStock(p: Product): boolean {
 
 /**
  * Products of the chosen type (when non-empty), cut down to the variants that match the search text,
- * carry every chosen tag and (optionally) are in stock; products left with no variant are dropped.
+ * carry every chosen tag and (optionally) are in stock and/or on sale; products left with no variant are dropped.
  * Every search and filter applies to variants, so a product never shows variants that don't match.
  */
 export function filterProducts(
@@ -66,6 +67,7 @@ export function filterProducts(
   type: string,
   tags: string[] = [],
   inStockOnly = false,
+  onSaleOnly = false,
 ): Product[] {
   const out: Product[] = []
   for (const p of products) {
@@ -74,6 +76,7 @@ export function filterProducts(
       (v) =>
         matchesVariantQuery(p, v, query) &&
         (!inStockOnly || v.status === 'Available') &&
+        (!onSaleOnly || onSale(v)) &&
         tags.every((t) => (v.tags ?? p.tags).includes(t)),
     )
     if (variants.length === 0) continue

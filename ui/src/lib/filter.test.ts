@@ -103,6 +103,16 @@ describe('in stock filter', () => {
     expect(filterProducts([inStock, soldOut], '', '', [], true)).toEqual([{ ...inStock, variants: [inStock.variants[1]] }])
     expect(filterProducts([inStock, soldOut], '', '')).toEqual([inStock, soldOut])
   })
+  it('keeps only the on-sale variants, and combines with in stock', () => {
+    const sale = variant({ id: 'sale', status: 'SoldOut', price_cents: 8000, regular_price_cents: 10000 })
+    const live = variant({ id: 'live', status: 'Available', price_cents: 8000, regular_price_cents: 10000 })
+    const full = variant({ id: 'full', status: 'Available', price_cents: 10000, regular_price_cents: null })
+    const same = variant({ id: 'same', status: 'Available', price_cents: 10000, regular_price_cents: 10000 })
+    const p = product({ id: 'z', variants: [sale, live, full, same] })
+    expect(filterProducts([p, soldOut], '', '', [], false, true)).toEqual([{ ...p, variants: [sale, live] }])
+    expect(filterProducts([p], '', '', [], true, true)).toEqual([{ ...p, variants: [live] }])
+    expect(filterProducts([p], '', '')).toEqual([p])
+  })
   it('keeps only the variants whose member product has the chosen tags', () => {
     const a = variant({ id: 'a', tags: ['x'] })
     const b = variant({ id: 'b', tags: ['y'] })
