@@ -38,14 +38,30 @@ func describeStatusChange(e Event) string {
 }
 
 func describePriceChange(e Event) string {
+	var parts []string
+	wasOnSale := onSale(e.OldPriceCents, e.OldRegularPriceCents)
+	isOnSale := onSale(e.NewPriceCents, e.NewRegularPriceCents)
+	switch {
+	case !wasOnSale && isOnSale:
+		parts = append(parts, "Now on sale")
+	case wasOnSale && !isOnSale:
+		parts = append(parts, "Sale ended")
+	}
 	added, removed := typesNotIn(e.OldSurchargeTypes, e.NewSurchargeTypes), typesNotIn(e.NewSurchargeTypes, e.OldSurchargeTypes)
 	switch {
 	case len(added) > 0 && len(removed) == 0:
-		return surchargeList(added) + " added"
+		parts = append(parts, surchargeList(added)+" added")
 	case len(removed) > 0 && len(added) == 0:
-		return surchargeList(removed) + " removed"
+		parts = append(parts, surchargeList(removed)+" removed")
 	case len(added)+len(removed) > 0:
-		return "Surcharges changed"
+		parts = append(parts, "Surcharges changed")
+	}
+	if len(parts) > 0 {
+		// Coincident changes read as one sentence: "Sale ended, memory surcharge added".
+		for i := 1; i < len(parts); i++ {
+			parts[i] = strings.ToLower(parts[i][:1]) + parts[i][1:]
+		}
+		return strings.Join(parts, ", ")
 	}
 	oldCents, newCents := e.OldPriceCents, e.NewPriceCents
 	if e.OldTotalCents != nil && e.NewTotalCents != nil {
@@ -59,6 +75,11 @@ func describePriceChange(e Event) string {
 	default:
 		return "Price decreased"
 	}
+}
+
+// onSale reports whether a price is a sale price: a regular price is known and is higher.
+func onSale(price, regular *int64) bool {
+	return price != nil && regular != nil && *regular > *price
 }
 
 // typesNotIn returns the surcharge types in b but not in a.

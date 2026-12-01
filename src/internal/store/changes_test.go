@@ -17,20 +17,23 @@ func TestDescribeChange(t *testing.T) {
 		events []Event
 		want   string
 	}{
-		"nothing":            {nil, ""},
-		"sold out":           {[]Event{status("Available", "SoldOut")}, "Out of stock"},
-		"restocked":          {[]Event{status("SoldOut", "Available")}, "Back in stock"},
-		"launched":           {[]Event{status("ComingSoon", "Available")}, "In stock"},
-		"announced":          {[]Event{status("Available", "ComingSoon")}, "Coming soon"},
-		"price up":           {[]Event{price(Event{OldPriceCents: cp(100), NewPriceCents: cp(200)})}, "Price increased"},
-		"price down":         {[]Event{price(Event{OldPriceCents: cp(200), NewPriceCents: cp(100)})}, "Price decreased"},
-		"total decides":      {[]Event{price(Event{OldPriceCents: cp(100), NewPriceCents: cp(100), OldTotalCents: cp(150), NewTotalCents: cp(130)})}, "Price decreased"},
-		"unknown direction":  {[]Event{price(Event{})}, "Price changed"},
-		"surcharge added":    {[]Event{price(Event{OldSurchargeTypes: []string{}, NewSurchargeTypes: []string{"Memory"}})}, "Memory surcharge added"},
-		"surcharge removed":  {[]Event{price(Event{OldSurchargeTypes: []string{"Tariff"}, NewSurchargeTypes: []string{}})}, "Tariff surcharge removed"},
-		"two added":          {[]Event{price(Event{OldSurchargeTypes: []string{}, NewSurchargeTypes: []string{"Memory", "Tariff"}})}, "Memory and Tariff surcharges added"},
-		"swapped":            {[]Event{price(Event{OldSurchargeTypes: []string{"Memory"}, NewSurchargeTypes: []string{"Tariff"}})}, "Surcharges changed"},
-		"status beats price": {[]Event{price(Event{OldPriceCents: cp(1), NewPriceCents: cp(2)}), status("SoldOut", "Available")}, "Back in stock"},
+		"nothing":                        {nil, ""},
+		"sold out":                       {[]Event{status("Available", "SoldOut")}, "Out of stock"},
+		"restocked":                      {[]Event{status("SoldOut", "Available")}, "Back in stock"},
+		"launched":                       {[]Event{status("ComingSoon", "Available")}, "In stock"},
+		"announced":                      {[]Event{status("Available", "ComingSoon")}, "Coming soon"},
+		"price up":                       {[]Event{price(Event{OldPriceCents: cp(100), NewPriceCents: cp(200)})}, "Price increased"},
+		"price down":                     {[]Event{price(Event{OldPriceCents: cp(200), NewPriceCents: cp(100)})}, "Price decreased"},
+		"total decides":                  {[]Event{price(Event{OldPriceCents: cp(100), NewPriceCents: cp(100), OldTotalCents: cp(150), NewTotalCents: cp(130)})}, "Price decreased"},
+		"unknown direction":              {[]Event{price(Event{})}, "Price changed"},
+		"surcharge added":                {[]Event{price(Event{OldSurchargeTypes: []string{}, NewSurchargeTypes: []string{"Memory"}})}, "Memory surcharge added"},
+		"surcharge removed":              {[]Event{price(Event{OldSurchargeTypes: []string{"Tariff"}, NewSurchargeTypes: []string{}})}, "Tariff surcharge removed"},
+		"two added":                      {[]Event{price(Event{OldSurchargeTypes: []string{}, NewSurchargeTypes: []string{"Memory", "Tariff"}})}, "Memory and Tariff surcharges added"},
+		"swapped":                        {[]Event{price(Event{OldSurchargeTypes: []string{"Memory"}, NewSurchargeTypes: []string{"Tariff"}})}, "Surcharges changed"},
+		"sale started":                   {[]Event{price(Event{OldPriceCents: cp(200), NewPriceCents: cp(100), OldRegularPriceCents: cp(200), NewRegularPriceCents: cp(200)})}, "Now on sale"},
+		"sale ended":                     {[]Event{price(Event{OldPriceCents: cp(100), NewPriceCents: cp(200), OldRegularPriceCents: cp(200), NewRegularPriceCents: cp(200)})}, "Sale ended"},
+		"sale ended and surcharge added": {[]Event{price(Event{OldPriceCents: cp(40000), NewPriceCents: cp(57900), OldRegularPriceCents: cp(57900), NewRegularPriceCents: cp(57900), OldSurchargeTypes: []string{}, NewSurchargeTypes: []string{"Memory"}})}, "Sale ended, memory surcharge added"},
+		"status beats price":             {[]Event{price(Event{OldPriceCents: cp(1), NewPriceCents: cp(2)}), status("SoldOut", "Available")}, "Back in stock"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := DescribeChange(tc.events); got != tc.want {
