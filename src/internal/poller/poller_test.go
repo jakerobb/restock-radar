@@ -281,7 +281,7 @@ func TestPermanentRejectionDoesNotBlockTheQueue(t *testing.T) {
 	n.reject = "in stock"
 	p.cycle(ctx)
 
-	if len(n.sent) != 1 || !strings.Contains(n.sent[0].Title, "price changed") {
+	if len(n.sent) != 1 || !strings.Contains(n.sent[0].Title, "price decreased") {
 		t.Fatalf("the price alert behind the rejected one must still go out: %+v", n.sent)
 	}
 	pending, _ := p.store.PendingEvents(ctx)
