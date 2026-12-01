@@ -33,6 +33,7 @@ export default function App() {
   const [chosenTags, setChosenTags] = useState<string[]>([])
   const [sidebarOpen, toggleSidebar] = useSidebarOpen()
   const [inStockOnly, setInStockOnly] = useState(false)
+  const [onSaleOnly, setOnSaleOnly] = useState(false)
 
   // The site shows one store at a time.
   const data = useMemo(
@@ -50,13 +51,13 @@ export default function App() {
   const activeTags = useMemo(() => chosenTags.filter((t) => tags.some((c) => c.tag === t)), [chosenTags, tags])
   const toggleTag = (tag: string) => setChosenTags(activeTags.includes(tag) ? activeTags.filter((t) => t !== tag) : [...activeTags, tag])
   const shown = useMemo(
-    () => filterProducts(products, query, activeType, activeTags, inStockOnly),
-    [products, query, activeType, activeTags, inStockOnly],
+    () => filterProducts(products, query, activeType, activeTags, inStockOnly, onSaleOnly),
+    [products, query, activeType, activeTags, inStockOnly, onSaleOnly],
   )
   // Type counts reflect everything but the type itself, so the other types show what choosing them would give.
   const withoutType = useMemo(
-    () => filterProducts(products, query, '', activeTags, inStockOnly),
-    [products, query, activeTags, inStockOnly],
+    () => filterProducts(products, query, '', activeTags, inStockOnly, onSaleOnly),
+    [products, query, activeTags, inStockOnly, onSaleOnly],
   )
   const types = useMemo(() => typeCounts(products, withoutType), [products, withoutType])
   // Tag chip counts reflect the search and every other filter, not the whole catalog.
@@ -110,10 +111,16 @@ export default function App() {
           <div className="flex">
             <SearchBox value={query} onChange={setQuery} />
           </div>
-          <label className="mt-3 mb-4 flex cursor-pointer items-center gap-1.5 text-sm">
-            <input type="checkbox" checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)} />
-            In stock only
-          </label>
+          <div className="mt-3 mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input type="checkbox" checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)} />
+              In stock only
+            </label>
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input type="checkbox" checked={onSaleOnly} onChange={(e) => setOnSaleOnly(e.target.checked)} />
+              On sale only
+            </label>
+          </div>
           {data && <TagFilter tags={shownTags} groupTotals={groupTotals} selected={activeTags} onToggle={toggleTag} onClear={() => setChosenTags([])} />}
         </aside>
 
@@ -136,7 +143,7 @@ export default function App() {
             </Notice>
           )}
           {data && (
-            <ProductList data={data} products={shown} filtered={query.trim() !== '' || activeType !== '' || activeTags.length > 0 || inStockOnly} historyDays={historyDays} sort={sort} />
+            <ProductList data={data} products={shown} filtered={query.trim() !== '' || activeType !== '' || activeTags.length > 0 || inStockOnly || onSaleOnly} historyDays={historyDays} sort={sort} />
           )}
         </div>
       </div>
