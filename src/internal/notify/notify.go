@@ -229,9 +229,24 @@ func surchargeAmount(base, total *int64) *int64 {
 	return &d
 }
 
+// direction says whether a value went up or down, as "increased" or
+// "decreased". It is "changed" when either side is unknown or they are equal
+// (for example, a base price and surcharges that moved in opposite directions).
+func direction(oldV, newV *int64) string {
+	switch {
+	case oldV == nil || newV == nil:
+		return "changed"
+	case *newV > *oldV:
+		return "increased"
+	case *newV < *oldV:
+		return "decreased"
+	}
+	return "changed"
+}
+
 // priceEvent renders a price event: a title saying whether the price, the
-// surcharges, or both changed, and a body with the total before and after
-// and what moved.
+// surcharges, or both increased or decreased, and a body with the total
+// before and after and what moved.
 func priceEvent(e store.Event) (title, body string) {
 	baseChanged := !equalPtr(e.OldPriceCents, e.NewPriceCents) || !equalPtr(e.OldRegularPriceCents, e.NewRegularPriceCents)
 	added, removed := diffTypes(e.OldSurchargeTypes, e.NewSurchargeTypes), diffTypes(e.NewSurchargeTypes, e.OldSurchargeTypes)
@@ -242,15 +257,19 @@ func priceEvent(e store.Event) (title, body string) {
 	title = name(e)
 	switch {
 	case baseChanged && surchargeChanged:
-		title += " price and surcharges changed"
+		title += " price and surcharges " + direction(e.TotalOld(), e.TotalNew())
 	case surchargeChanged && len(added) > 0 && len(removed) == 0:
 		title += " surcharge added"
 	case surchargeChanged && len(removed) > 0 && len(added) == 0:
 		title += " surcharge removed"
 	case surchargeChanged:
-		title += " surcharge changed"
+		if amountChanged {
+			title += " surcharge " + direction(oldSur, newSur)
+		} else {
+			title += " surcharge " + direction(e.TotalOld(), e.TotalNew())
+		}
 	default:
-		title += " price changed"
+		title += " price " + direction(e.TotalOld(), e.TotalNew())
 	}
 
 	lines := []string{fmt.Sprintf("%s → %s", money(e.TotalOld(), e.Currency), money(e.TotalNew(), e.Currency))}
