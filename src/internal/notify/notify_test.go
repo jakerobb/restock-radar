@@ -87,10 +87,10 @@ func TestFromEventPriceChange(t *testing.T) {
 	}{
 		{"base price only", func(e *store.Event) {
 			e.NewPriceCents, e.NewTotalCents = p(119900), p(133100)
-		}, "Pro Max 48 PoE price changed", "$1431.00 → $1331.00\nBase price: $1299.00 → $1199.00"},
+		}, "Pro Max 48 PoE price decreased", "$1431.00 → $1331.00\nBase price: $1299.00 → $1199.00"},
 		{"surcharge amount only", func(e *store.Event) {
 			e.NewTotalCents = p(150000)
-		}, "Pro Max 48 PoE surcharge changed", "$1431.00 → $1500.00\nSurcharges: $132.00 → $201.00"},
+		}, "Pro Max 48 PoE surcharge increased", "$1431.00 → $1500.00\nSurcharges: $132.00 → $201.00"},
 		{"surcharge added", func(e *store.Event) {
 			e.NewSurchargeTypes = []string{"Memory", "Tariff"}
 			e.NewTotalCents = p(148100)
@@ -102,12 +102,18 @@ func TestFromEventPriceChange(t *testing.T) {
 		{"price and surcharge", func(e *store.Event) {
 			e.NewPriceCents, e.NewTotalCents = p(139900), p(158100)
 			e.NewSurchargeTypes = []string{"Memory", "Tariff"}
-		}, "Pro Max 48 PoE price and surcharges changed", "$1431.00 → $1581.00\nBase price: $1299.00 → $1399.00\nAdded: tariff surcharge\nSurcharges: $132.00 → $182.00"},
+		}, "Pro Max 48 PoE price and surcharges increased", "$1431.00 → $1581.00\nBase price: $1299.00 → $1399.00\nAdded: tariff surcharge\nSurcharges: $132.00 → $182.00"},
 		{"recorded before surcharges were tracked", func(e *store.Event) {
 			e.OldTotalCents, e.NewTotalCents = nil, nil
 			e.OldSurchargeTypes, e.NewSurchargeTypes = nil, nil
 			e.NewPriceCents = p(119900)
-		}, "Pro Max 48 PoE price changed", "$1299.00 → $1199.00\nBase price: $1299.00 → $1199.00"},
+		}, "Pro Max 48 PoE price decreased", "$1299.00 → $1199.00\nBase price: $1299.00 → $1199.00"},
+		{"surcharge amount decreased", func(e *store.Event) {
+			e.NewTotalCents = p(140000)
+		}, "Pro Max 48 PoE surcharge decreased", "$1431.00 → $1400.00\nSurcharges: $132.00 → $101.00"},
+		{"price up, surcharge down, total flat", func(e *store.Event) {
+			e.NewPriceCents, e.NewTotalCents = p(139900), p(143100)
+		}, "Pro Max 48 PoE price and surcharges changed", "$1431.00 → $1431.00\nBase price: $1299.00 → $1399.00\nSurcharges: $132.00 → $32.00"},
 	}
 	for _, tt := range tests {
 		e := base
