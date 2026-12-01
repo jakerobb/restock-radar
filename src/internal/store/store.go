@@ -973,11 +973,13 @@ func (s *Store) Variants(ctx context.Context, region string) ([]VariantState, er
 	return out, nil
 }
 
-// describeLastChanges fills in LastChange from the events recorded when each variant last changed. A variant with
+// describeLastChanges fills in LastChange from the events recorded when each variant last changed, and in
+// the ChangeWindow before. A variant with
 // none, whose last change is its first sighting, was just first tracked.
 func (s *Store) describeLastChanges(ctx context.Context, region string, vs []VariantState) error {
 	rows, err := s.db.QueryContext(ctx, eventSelect+`
-		WHERE e.ts = v.last_changed AND (? = '' OR e.region = ?) ORDER BY e.id`, region, region)
+		WHERE e.ts <= v.last_changed AND julianday(e.ts) >= julianday(v.last_changed) - ? AND (? = '' OR e.region = ?) ORDER BY e.id`,
+		ChangeWindow.Hours()/24, region, region)
 	if err != nil {
 		return err
 	}
