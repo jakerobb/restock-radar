@@ -185,20 +185,30 @@ describe('changing the region on a product page', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/p/eu/widget'))
   })
 
-  it('lists the regions that do sell the product when the new one does not, each as good as choosing it from the dropdown', async () => {
+  it('keeps showing a store that sells it below the banner when the new region does not', async () => {
     serve()
     const { router } = renderRoute('/p/us/only-us')
     await screen.findByRole('heading', { level: 1, name: 'Only Us' })
     await userEvent.click(screen.getByRole('combobox', { name: 'Store region' }))
     await userEvent.click(screen.getByRole('option', { name: /Japan/ }))
     const banner = await screen.findByRole('status')
-    expect(banner).toHaveTextContent('Only Us is not available in Japan. It is available in the following regions:')
-    const links = within(banner).getAllByRole('link')
-    expect(links.map((l) => l.textContent)).toEqual(['United States'])
-    await userEvent.click(links[0]!)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Only Us' })).toBeInTheDocument()
-    expect(screen.queryByText(/is not available in/)).not.toBeInTheDocument()
+    expect(banner).toHaveTextContent('It is not available in Japan. It is available in the following regions:')
+    expect(within(banner).getByRole('listitem')).toHaveTextContent(/^United States\(shown below\)In stock$/)
+    expect(screen.getByRole('region', { name: 'Specification' })).toBeInTheDocument()
+    await userEvent.click(within(banner).getByRole('link', { name: 'United States' }))
+    await waitFor(() => expect(screen.queryByText(/is not available in/)).not.toBeInTheDocument())
     expect(router.state.location.pathname).toBe('/p/us/only-us')
+  })
+
+  it.each(['/p/us/widget', '/p/eu/widget'])('shows the same store for a region without the product, starting from %s', async (path) => {
+    serve()
+    window.localStorage.setItem('restock-radar.region', 'jp')
+    const { router } = renderRoute(path)
+    const banner = await screen.findByRole('status')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/p/us/widget'))
+    const items = within(banner).getAllByRole('listitem')
+    await waitFor(() => expect(items[0]).toHaveTextContent('United States(shown below)'))
+    expect(items[1]).not.toHaveTextContent('(shown below)')
   })
 
   it('does not jump just because the page was opened in a region other than the chosen one', async () => {
