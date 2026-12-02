@@ -40,17 +40,18 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   )
 }
 
-const Unknown = () => <span className="text-muted">not stated</span>
-
 function DerivedSummary({ d }: { d: Derived }) {
   const flagged = (changed: boolean) => (changed ? <Badge tone="warn" className="ml-2">overridden</Badge> : null)
+  const hasDims = d.known.dims && d.dims.max_mm > 0
+  // A fact the specs don't state gets no row, and with no rows there is no card.
+  if (!d.known.ports && !d.known.rack && !hasDims && [d.poe_budget, d.radios, d.power, d.metrics].every((l) => l.length === 0)) return null
   return (
     <Card aria-label="At a glance">
       <h2 className="mb-1 text-lg font-semibold">At a glance</h2>
       <dl className="divide-y divide-line">
-        <Fact label="Ports">
-          {d.known.ports ? (
-            d.ports.length > 0 ? (
+        {d.known.ports && (
+          <Fact label="Ports">
+            {d.ports.length > 0 ? (
               <ul>
                 {d.ports.map((p, i) => (
                   <li key={i}>{portText(p)}</li>
@@ -58,12 +59,10 @@ function DerivedSummary({ d }: { d: Derived }) {
               </ul>
             ) : (
               'none'
-            )
-          ) : (
-            <Unknown />
-          )}
-          {flagged(d.overridden.ports)}
-        </Fact>
+            )}
+            {flagged(d.overridden.ports)}
+          </Fact>
+        )}
         {d.poe_budget.length > 0 && (
           <Fact label="PoE budget">
             <ul>
@@ -102,14 +101,18 @@ function DerivedSummary({ d }: { d: Derived }) {
             </ul>
           </Fact>
         )}
-        <Fact label="Rack">
-          {d.known.rack ? d.rack.mountable ? `Rack-mount${d.rack.units ? `, ${d.rack.units}U` : ''}` : 'Not rack-mount' : <Unknown />}
-          {flagged(d.overridden.rack)}
-        </Fact>
-        <Fact label="Dimensions">
-          {d.known.dims && d.dims.max_mm > 0 ? `${d.dims.min_mm} × ${d.dims.mid_mm} × ${d.dims.max_mm} mm${d.dims.label ? ` (${d.dims.label})` : ''}` : <Unknown />}
-          {flagged(d.overridden.dims)}
-        </Fact>
+        {d.known.rack && (
+          <Fact label="Rack">
+            {d.rack.mountable ? `Rack-mount${d.rack.units ? `, ${d.rack.units}U` : ''}` : 'Not rack-mount'}
+            {flagged(d.overridden.rack)}
+          </Fact>
+        )}
+        {hasDims && (
+          <Fact label="Dimensions">
+            {`${d.dims.min_mm} × ${d.dims.mid_mm} × ${d.dims.max_mm} mm${d.dims.label ? ` (${d.dims.label})` : ''}`}
+            {flagged(d.overridden.dims)}
+          </Fact>
+        )}
         {d.metrics.length > 0 && (
           <Fact label="Numbers">
             <ul>
