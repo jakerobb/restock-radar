@@ -39,7 +39,7 @@ func TestStatusCountsEverything(t *testing.T) {
 	if _, err := s.Apply(ctx, "us", mk("a", "switching", true, wifiSpecs), now); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.MarkCategoriesSeen(ctx, "us", []string{"switching", "cameras", "empty-cat"}, now); err != nil {
+	if err := s.RecordCategories(ctx, "us", []string{"switching", "cameras", "empty-cat"}, false, now); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetTechSpecsURL(ctx, "us", "a", "https://techspecs.ui.com/a", now); err != nil {
@@ -105,7 +105,7 @@ func TestRegionStats(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := s.MarkCategoriesSeen(ctx, "us", []string{"x", "y"}, now); err != nil {
+	if err := s.RecordCategories(ctx, "us", []string{"x", "y"}, false, now); err != nil {
 		t.Fatal(err)
 	}
 

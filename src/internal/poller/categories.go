@@ -1,0 +1,173 @@
+package poller
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jakerobb/restock-radar/internal/config"
+	"github.com/jakerobb/restock-radar/internal/metrics"
+	"github.com/jakerobb/restock-radar/internal/notify"
+	"github.com/jakerobb/restock-radar/internal/store"
+	"github.com/jakerobb/restock-radar/internal/unistore"
+)
+
+// How often a region is asked what categories it has, and how soon again when
+// that didn't fully work.
+const (
+	categoryDiscoveryEvery = 24 * time.Hour
+	categoryDiscoveryRetry = time.Hour
+)
+
+// CategoryLister is the part of unistore.Client that lists categories.
+type CategoryLister interface {
+	FetchCategoryIDs(ctx context.Context, region config.Region) (unistore.CategoryIDs, error)
+}
+
+// SetCategoryLister turns on looking for categories we don't watch.
+func (p *Poller) SetCategoryLister(l CategoryLister) { p.categories = l }
+
+// discoverCategories reads, for each region due, the pages of the categories the
+// store mentions that we have never read or hold no product of. What is on them
+// is tracked from then on like any category page's. It reports whether the store
+// blocked us.
+func (p *Poller) discoverCategories(ctx context.Context, items []store.Item, covered, coveredCats map[string]bool,
+	pace func() bool, blockedBy func(string, error) bool) (blocked bool) {
+	if p.categories == nil {
+		return false
+	}
+	held := map[string]bool{}
+	for _, it := range items {
+		held[it.Region+"/"+it.Category] = true
+	}
+	for _, region := range p.cfg.Regions {
+		if time.Now().Before(p.discoverAt[region.ID]) {
+			continue
+		}
+		if !pace() {
+			return false
+		}
+		ids, err := p.categories.FetchCategoryIDs(ctx, region)
+		if ctx.Err() != nil {
+			return false
+		}
+		p.discoverAt[region.ID] = time.Now().Add(categoryDiscoveryRetry)
+		if blockedBy(region.ID+"/categories", err) {
+			return true
+		}
+		if err != nil {
+			slog.Error("failed to list categories", "region", region.ID, "err", err)
+			continue
+		}
+		p.checkCategorySources(ctx, region.ID, ids)
+
+		seen, err := p.store.SeenCategories(ctx, region.ID)
+		if err != nil {
+			slog.Error("failed to load seen categories", "err", err)
+			continue
+		}
+		all := slices.Concat(ids.Listed, ids.Linked)
+		// Parents ("all-...") go last: reading a leaf covers its whole family.
+		slices.SortFunc(all, func(a, b string) int {
+			if x, y := strings.HasPrefix(a, "all-"), strings.HasPrefix(b, "all-"); x != y {
+				if x {
+					return 1
+				}
+				return -1
+			}
+			return strings.Compare(a, b)
+		})
+		complete := len(ids.Listed) > 0 && len(ids.Linked) > 0
+		for _, id := range slices.Compact(all) {
+			k := region.ID + "/" + id
+			if coveredCats[k] || (seen[id] && held[k]) {
+				continue
+			}
+			if at, ok := p.missing[k]; ok && time.Since(at) < missingRecheck {
+				continue
+			}
+			if !pace() {
+				return false
+			}
+			err := p.pollCategory(ctx, region, id, covered, coveredCats)
+			if blockedBy(k, err) {
+				return true
+			}
+			if err != nil && !errors.Is(err, unistore.ErrNotFound) {
+				complete = false
+			}
+		}
+		if !complete || ctx.Err() != nil {
+			continue
+		}
+		if err := p.store.SetCategoryBaseline(ctx, region.ID, time.Now()); err != nil {
+			slog.Error("failed to record category baseline", "region", region.ID, "err", err)
+			continue
+		}
+		p.discoverAt[region.ID] = time.Now().Add(categoryDiscoveryEvery)
+	}
+	return false
+}
+
+// checkCategorySources alerts once when a source of category ids comes up empty,
+// which would otherwise quietly stop new categories from being found.
+func (p *Poller) checkCategorySources(ctx context.Context, region string, ids unistore.CategoryIDs) {
+	for _, source := range []struct {
+		name string
+		n    int
+	}{{"home page links", len(ids.Linked)}, {"JavaScript bundle", len(ids.Listed)}} {
+		key := region + "/" + source.name
+		if source.n > 0 {
+			delete(p.sourceAlerted, key)
+			continue
+		}
+		slog.Warn("no category ids found", "region", region, "source", source.name)
+		if p.sourceAlerted[key] {
+			continue
+		}
+		p.sourceAlerted[key] = true
+		p.sendAlert(ctx, notify.Message{
+			Title:    "Restock Radar: can't list categories",
+			Body:     fmt.Sprintf("The %s store's %s gave no category ids.", strings.ToUpper(region), source.name),
+			Priority: 3,
+			Tags:     []string{"warning"},
+		})
+	}
+}
+
+// flushCategories delivers pending category announcements, and reports whether
+// it is fine to go on to the product events behind them.
+func (p *Poller) flushCategories(ctx context.Context) bool {
+	notices, err := p.store.PendingCategoryNotices(ctx)
+	if err != nil {
+		slog.Error("failed to load pending category notices", "err", err)
+		return false
+	}
+	for _, n := range notices {
+		if region, ok := p.cfg.RegionByID(n.Region); ok {
+			link := fmt.Sprintf("%s/%s/category/%s", region.BaseURL, region.Path, n.IDs[0])
+			err := p.notifier.Send(ctx, notify.FromCategory(n, link))
+			var rejected *notify.PermanentError
+			switch {
+			case errors.As(err, &rejected):
+				p.metrics.Notification(metrics.NotifyDropped)
+				slog.Error("category notification permanently rejected; giving up on it", "categories", n.IDs, "err", err)
+			case err != nil:
+				p.metrics.Notification(metrics.NotifyFailed)
+				slog.Error("failed to send category notification; will retry", "categories", n.IDs, "err", err)
+				return false
+			default:
+				p.metrics.Notification(metrics.NotifySent)
+			}
+		}
+		if err := p.store.ClearCategoryNotice(ctx, n); err != nil {
+			slog.Error("failed to mark category notice sent", "categories", n.IDs, "err", err)
+			return false
+		}
+	}
+	return true
+}

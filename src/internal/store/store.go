@@ -343,6 +343,13 @@ var migrations = []string{
 		to_ts      TEXT NOT NULL,
 		PRIMARY KEY (region, variant_id, from_ts)
 	);`,
+	// notice is set while a category that appeared is waiting to be announced. A
+	// region has a baseline once all its categories have been recorded.
+	`ALTER TABLE categories ADD COLUMN notice TEXT NOT NULL DEFAULT '';
+	CREATE TABLE category_baselines (
+		region TEXT PRIMARY KEY,
+		at     TEXT NOT NULL
+	);`,
 }
 
 type Store struct {
@@ -1322,18 +1329,6 @@ func (s *Store) KnownProducts(ctx context.Context, region string) (map[string]bo
 // been ingested in a region.
 func (s *Store) SeenCategories(ctx context.Context, region string) (map[string]bool, error) {
 	return s.idSet(ctx, `SELECT id FROM categories WHERE region = ?`, region)
-}
-
-// MarkCategoriesSeen records that these categories' product lists were ingested.
-func (s *Store) MarkCategoriesSeen(ctx context.Context, region string, ids []string, now time.Time) error {
-	for _, id := range ids {
-		if _, err := s.db.ExecContext(ctx,
-			`INSERT INTO categories (region, id, first_seen) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`,
-			region, id, ts(now)); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (s *Store) idSet(ctx context.Context, query string, args ...any) (map[string]bool, error) {

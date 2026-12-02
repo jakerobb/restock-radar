@@ -75,6 +75,12 @@ type Poller struct {
 	// detailFailed's counterpart.
 	techSpecs       TechSpecs
 	techSpecsFailed map[string]bool
+	// categories lists the store's categories; nil disables looking for new
+	// ones. discoverAt is when each region is next due, and sourceAlerted the
+	// empty sources already reported.
+	categories    CategoryLister
+	discoverAt    map[string]time.Time
+	sourceAlerted map[string]bool
 
 	// lastPolled is when a request last covered a category page ("cat:region/id")
 	// or a product ("item:region/slug"); rolling regions read what has waited
@@ -104,6 +110,9 @@ func New(cfg *config.Config, f Fetcher, s *store.Store, n notify.Notifier) *Poll
 		missing:    make(map[string]time.Time),
 
 		detailFailed: make(map[string]bool),
+
+		discoverAt:    make(map[string]time.Time),
+		sourceAlerted: make(map[string]bool),
 
 		techSpecsFailed: make(map[string]bool),
 	}
@@ -332,6 +341,9 @@ func (p *Poller) cycle(ctx context.Context) (blocked bool) {
 	covered := map[string]bool{}     // region/productID refreshed by a category page this cycle
 	coveredCats := map[string]bool{} // region/categoryID whose page was read this cycle, as part of a family
 	isCovered := func(it store.Item) bool { return it.ProductID != "" && covered[it.Region+"/"+it.ProductID] }
+	if p.discoverCategories(ctx, items, covered, coveredCats, pace, blockedBy) {
+		return true
+	}
 	for _, g := range groups {
 		// An earlier page may already have listed this group's products, since
 		// a page covers the whole family of sibling categories.
@@ -472,8 +484,9 @@ func (p *Poller) backfillDetails(ctx context.Context, pace func() bool, blockedB
 
 // pollCategory refreshes every product on a category page, marking each in
 // covered. Products we've never seen start being tracked right away, and are
-// announced if the page's category was already known to us (otherwise we'd
-// announce the whole catalog the first time we looked at it).
+// announced if the page's category was already known to us, or the region's
+// categories have a baseline (otherwise we'd announce the whole catalog the
+// first time we looked at it).
 func (p *Poller) pollCategory(ctx context.Context, region config.Region, categoryID string, covered, coveredCats map[string]bool) error {
 	cat, err := p.fetcher.FetchCategory(ctx, region, categoryID)
 	if ctx.Err() == nil {
@@ -507,6 +520,12 @@ func (p *Poller) pollCategory(ctx context.Context, region config.Region, categor
 		return err
 	}
 
+	baselined, err := p.store.CategoryBaselined(ctx, region.ID)
+	if err != nil {
+		slog.Error("failed to load category baseline", "err", err)
+		return err
+	}
+
 	now := time.Now()
 	for i := range cat.Products {
 		prod := &cat.Products[i]
@@ -519,7 +538,7 @@ func (p *Poller) pollCategory(ctx context.Context, region config.Region, categor
 			}
 			p.logEvents(key, events)
 		} else {
-			announce := seen[prod.Category]
+			announce := baselined || seen[prod.Category]
 			ev, err := p.store.Discover(ctx, region.ID, prod, announce, now)
 			if err != nil {
 				slog.Error("failed to record new product", "item", key, "err", err)
@@ -536,7 +555,7 @@ func (p *Poller) pollCategory(ctx context.Context, region config.Region, categor
 		coveredCats[region.ID+"/"+sub] = true
 		p.lastPolled["cat:"+region.ID+"/"+sub] = now
 	}
-	if err := p.store.MarkCategoriesSeen(ctx, region.ID, cat.Subcategories, now); err != nil {
+	if err := p.store.RecordCategories(ctx, region.ID, cat.Subcategories, baselined, now); err != nil {
 		slog.Warn("failed to record ingested categories", "err", err)
 	}
 	p.flush(ctx)
@@ -651,6 +670,9 @@ func (p *Poller) sendAlert(ctx context.Context, m notify.Message) {
 // flush delivers pending events in order. An event is marked notified only
 // after a successful send, so failures are retried on the next flush.
 func (p *Poller) flush(ctx context.Context) {
+	if !p.flushCategories(ctx) {
+		return
+	}
 	events, err := p.store.PendingEvents(ctx)
 	if err != nil {
 		slog.Error("failed to load pending events", "err", err)

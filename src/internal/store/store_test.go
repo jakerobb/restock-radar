@@ -328,7 +328,7 @@ func TestSeenCategories(t *testing.T) {
 		t.Fatalf("nothing should be seen yet: %v", seen)
 	}
 	for range 2 { // idempotent
-		if err := s.MarkCategoriesSeen(ctx, "us", []string{"a", "b"}, time.Now()); err != nil {
+		if err := s.RecordCategories(ctx, "us", []string{"a", "b"}, false, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
