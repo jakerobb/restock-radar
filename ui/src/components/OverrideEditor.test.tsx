@@ -42,6 +42,8 @@ const routes = (me: Me, extra: Record<string, { status?: number; body: unknown }
 
 const editor = signedInMe('kim', ['overrides:write', 'products:refresh'])
 
+const startCorrecting = async (user: ReturnType<typeof userEvent.setup>) => user.click(await screen.findByRole('button', { name: 'Make corrections' }))
+
 describe('a visitor who may not change anything', () => {
   it('sees the specification and the corrections, but no way to change them', async () => {
     stubFetch(routes(anonymousMe()))
@@ -51,6 +53,7 @@ describe('a visitor who may not change anything', () => {
     expect(hardware).toHaveTextContent('8+ Gbps')
     expect(screen.getByRole('region', { name: 'Overrides' })).toHaveTextContent('Measured in a teardown')
     expect(screen.queryByRole('button', { name: /^Correct/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Make corrections' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Add a fact' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Correction history' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Remove the correction/ })).not.toBeInTheDocument()
@@ -87,11 +90,27 @@ describe('an editor', () => {
     expect(screen.getByRole('button', { name: 'Refresh from store' })).toBeInTheDocument()
   })
 
+  it('sees Correct buttons only while making corrections', async () => {
+    stubFetch(routes(editor))
+    const user = userEvent.setup()
+    renderRoute('/p/us/widget')
+    await screen.findByRole('region', { name: 'Performance' })
+    expect(screen.queryByRole('button', { name: /^Correct / })).not.toBeInTheDocument()
+
+    await startCorrecting(user)
+    expect(screen.getByRole('button', { name: 'Correct Switching Capacity' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Done making corrections' }))
+    expect(screen.queryByRole('button', { name: /^Correct / })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Make corrections' })).toBeInTheDocument()
+  })
+
   it('corrects an entry, and the form says what the store publishes', async () => {
     const calls = stubFetch(routes(editor, { 'PUT /v1/overrides': { body: override() } }))
     const user = userEvent.setup()
     renderRoute('/p/us/widget')
 
+    await startCorrecting(user)
     await user.click(await screen.findByRole('button', { name: 'Correct Switching Capacity' }))
     const form = screen.getByRole('form', { name: 'Correct Switching Capacity' })
     expect(form).toHaveTextContent('The store publishes: 112 Gbps')
@@ -116,6 +135,7 @@ describe('an editor', () => {
     const user = userEvent.setup()
     renderRoute('/p/us/widget')
 
+    await startCorrecting(user)
     await user.click(await screen.findByRole('button', { name: 'Correct 6 GHz' }))
     const form = screen.getByRole('form', { name: 'Correct 6 GHz' })
     await user.clear(within(form).getByLabelText('Value'))
@@ -130,6 +150,7 @@ describe('an editor', () => {
     const user = userEvent.setup()
     renderRoute('/p/us/widget')
 
+    await startCorrecting(user)
     await user.click(await screen.findByRole('button', { name: 'Correct Hardware Offload' }))
     const form = screen.getByRole('form', { name: 'Correct Hardware Offload' })
     await user.selectOptions(within(form).getByLabelText('Value'), 'false')
@@ -143,6 +164,7 @@ describe('an editor', () => {
     const user = userEvent.setup()
     renderRoute('/p/us/widget')
 
+    await startCorrecting(user)
     await user.click(await screen.findByRole('button', { name: 'Correct Switching Capacity' }))
     await user.click(screen.getByRole('button', { name: 'Hide this entry' }))
     await waitFor(() => expect(calls.some((c) => c.key === 'PUT /v1/overrides')).toBe(true))
@@ -156,6 +178,7 @@ describe('an editor', () => {
     const user = userEvent.setup()
     renderRoute('/p/us/widget')
 
+    await startCorrecting(user)
     await user.click(await screen.findByRole('button', { name: 'Correct IDS/IPS Throughput' }))
     const form = screen.getByRole('form', { name: 'Correct IDS/IPS Throughput' })
     expect(within(form).getByLabelText('Value')).toHaveValue('8+ Gbps')
@@ -171,6 +194,7 @@ describe('an editor', () => {
     const user = userEvent.setup()
     renderRoute('/p/us/widget')
 
+    await startCorrecting(user)
     await user.click(await screen.findByRole('button', { name: 'Correct Teardown finding' }))
     expect(screen.queryByRole('button', { name: 'Hide this entry' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remove this entry' }))
@@ -182,6 +206,7 @@ describe('an editor', () => {
     const user = userEvent.setup()
     renderRoute('/p/us/widget')
 
+    await startCorrecting(user)
     await user.click(await screen.findByRole('button', { name: 'Correct Switching Capacity' }))
     const form = screen.getByRole('form', { name: 'Correct Switching Capacity' })
     await user.click(within(form).getByRole('button', { name: 'Save correction' }))
@@ -193,6 +218,7 @@ describe('an editor', () => {
     const calls = stubFetch(routes(editor))
     const user = userEvent.setup()
     renderRoute('/p/us/widget')
+    await startCorrecting(user)
     await user.click(await screen.findByRole('button', { name: 'Correct Switching Capacity' }))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('form', { name: 'Correct Switching Capacity' })).not.toBeInTheDocument()
