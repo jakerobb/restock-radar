@@ -25,6 +25,10 @@ automatically: they're tracked from then on, and you're notified ("New
 product!") when one first appears. Products already listed the first time a
 category is read are tracked silently. Discovered products don't count toward `max_items`.
 
+Once a day each region is also asked what categories it has, so ones you watch nothing in are tracked too.
+The first such pass is silent. After it, you're notified of a new category or subcategory, and of the
+products in it. You're alerted if the store stops giving the list.
+
 Products the store sells with another (a gateway's SSDs) are tracked too, from the category page, and the plan offers them on the product's row.
 
 Each cycle also fetches up to five products that have never been read from their own product page, to learn the store's grouping for them (category pages don't carry it). A large catalogue fills in over a day or two.

@@ -50,6 +50,15 @@ the design assumes failure is normal and loud (see Failure handling).
   a `new` event is queued, so it is announced like any other change; otherwise
   it is adopted silently, so the first look at a category doesn't announce the
   catalogue. Discovered products don't count toward `max_items`.
+- **Category discovery.** Once a day (hourly after a failure) each region's
+  home page is read for category links, and the `_app-*.js` bundle it loads for
+  the category enum. Neither is an official list: an empty one raises an alert.
+  Pages are read for ids we have never read or hold no product of; a page covers
+  its whole family. The first pass that reads everything sets the region's
+  baseline (`category_baselines`). After it, categories new to the region are
+  announced (a family with none seen before as a new category, else each as a
+  new subcategory), as are their products. Announcements wait in
+  `categories.notice` until sent.
 - **Regions.** Category ids are the same in every region, but each sells a
   different range (Japan has a handful of products in a category the US has 37 in).
   Each cycle, every region gets a group for every category any region's products

@@ -85,11 +85,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	client := unistore.New(cfg.UserAgent)
 	p := poller.New(cfg,
-		unistore.New(cfg.UserAgent),
+		client,
 		st,
 		notify.NewNtfy(cfg.Ntfy.URL, cfg.Ntfy.Topic, cfg.Ntfy.Token),
 	)
+	p.SetCategoryLister(client)
 	p.SetTechSpecs(techspecs.New(cfg.UserAgent))
 	go p.Run(ctx)
 
