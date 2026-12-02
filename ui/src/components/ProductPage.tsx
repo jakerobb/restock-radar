@@ -186,8 +186,41 @@ function SpecTable({ specs, region, slug, overrides, canEdit }: { specs: SpecEnt
   )
 }
 
+/** Links to the stores that do sell a product the picked one doesn't, each as good as picking it from the dropdown. */
+function AvailableRegions({ product, chosen, products, regions, onChoose }: { product: Product; chosen: string; products: Product[]; regions: string[]; onChoose: (region: string) => void }) {
+  const available = regions.flatMap((r) => {
+    const p = r === product.region ? product : counterpart(product, r, products)
+    return p && r !== chosen ? [{ region: r, slug: p.slug }] : []
+  })
+  return (
+    <>
+      {' '}
+      It is available in the following regions:
+      <ul className="mt-2 space-y-1">
+        {available.map((a) => (
+          <li key={a.region}>
+            <Link
+              to="/p/$region/$slug"
+              params={a}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+                e.preventDefault()
+                onChoose(a.region)
+              }}
+              className="inline-flex items-center gap-2 underline"
+            >
+              <Flag region={a.region} />
+              {regionName(a.region)}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
 /** Says the product shown is from another store than the one picked, and links to the picked store's version when there is one. */
-function ProductRegionBanner({ product, chosen, products }: { product: Product; chosen: string; products: Product[] }) {
+function ProductRegionBanner({ product, chosen, products, regions, onChoose }: { product: Product; chosen: string; products: Product[]; regions: string[]; onChoose: (region: string) => void }) {
   const there = counterpart(product, chosen, products)
   return (
     <RegionBanner
@@ -200,7 +233,12 @@ function ProductRegionBanner({ product, chosen, products }: { product: Product; 
       }
     >
       This is the {regionName(product.region)} store's listing, but your region is set to {regionName(chosen)}.
-      {!there && ` It is not available in ${regionName(chosen)}.`}
+      {!there && (
+        <>
+          {` It is not available in ${regionName(chosen)}.`}
+          <AvailableRegions product={product} chosen={chosen} products={products} regions={regions} onChoose={onChoose} />
+        </>
+      )}
     </RegionBanner>
   )
 }
@@ -246,37 +284,13 @@ export default function ProductPage() {
     )
   }
   if (product && missing?.page === `${region}/${slug}` && missing.region === chosen) {
-    const available = productData!.regions.flatMap((r) => {
-      const p = r === region ? product : counterpart(product, r, productData!.products)
-      return p && r !== chosen ? [{ region: r, slug: p.slug }] : []
-    })
     return (
       <main className="mx-auto max-w-4xl px-4 pt-6 pb-12">
         <PageNav title={product.title} />
-        <Notice tone="bad" className="mt-4">
-          <p>
-            {product.title} is not available in {regionName(chosen)}. It is available in the following regions:
-          </p>
-          <ul className="mt-2 space-y-1">
-            {available.map((a) => (
-              <li key={a.region}>
-                <Link
-                  to="/p/$region/$slug"
-                  params={a}
-                  onClick={(e) => {
-                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
-                    e.preventDefault()
-                    setRegion(a.region)
-                  }}
-                  className="inline-flex items-center gap-2 underline"
-                >
-                  <Flag region={a.region} />
-                  {regionName(a.region)}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Notice>
+        <RegionBanner>
+          {product.title} is not available in {regionName(chosen)}.
+          <AvailableRegions product={product} chosen={chosen} products={productData!.products} regions={productData!.regions} onChoose={setRegion} />
+        </RegionBanner>
       </main>
     )
   }
@@ -295,7 +309,7 @@ export default function ProductPage() {
   return (
     <main className="mx-auto max-w-4xl px-4 pt-6 pb-12">
       <PageNav title={title} />
-      {product && productData && chosen !== region && <ProductRegionBanner product={product} chosen={chosen} products={productData.products} />}
+      {product && productData && chosen !== region && <ProductRegionBanner product={product} chosen={chosen} products={productData.products} regions={productData.regions} onChoose={setRegion} />}
       <div className="mt-4 space-y-5">
         {product && (
           <div>
