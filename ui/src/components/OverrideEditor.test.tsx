@@ -71,7 +71,7 @@ describe('a visitor who may not change anything', () => {
   it('is not offered a refresh if it lacks that permission, even when it may edit', async () => {
     stubFetch(routes(signedInMe('kim', ['overrides:write'])))
     renderRoute('/p/us/widget')
-    await screen.findByRole('region', { name: 'Add a fact' })
+    await screen.findByRole('button', { name: 'Make corrections' })
     expect(screen.queryByRole('button', { name: 'Refresh from store' })).not.toBeInTheDocument()
   })
 })
@@ -96,12 +96,15 @@ describe('an editor', () => {
     renderRoute('/p/us/widget')
     await screen.findByRole('region', { name: 'Performance' })
     expect(screen.queryByRole('button', { name: /^Correct / })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Add a fact' })).not.toBeInTheDocument()
 
     await startCorrecting(user)
+    expect(screen.getByRole('region', { name: 'Add a fact' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Correct Switching Capacity' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Done making corrections' }))
     expect(screen.queryByRole('button', { name: /^Correct / })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Add a fact' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Make corrections' })).toBeInTheDocument()
   })
 
@@ -238,7 +241,10 @@ describe('an editor', () => {
     const user = userEvent.setup()
     renderRoute('/p/us/widget')
 
-    const card = await screen.findByRole('region', { name: 'Add a fact' })
+    await startCorrecting(user)
+    const card = screen.getByRole('region', { name: 'Add a fact' })
+    // Below the specification.
+    expect(screen.getByRole('region', { name: 'Specification' }).compareDocumentPosition(card)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(card.querySelector('datalist')).toHaveTextContent('') // options are values, not text
     expect([...card.querySelectorAll('datalist option')].map((o) => o.getAttribute('value'))).toEqual(['Performance'])
 
