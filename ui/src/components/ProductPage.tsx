@@ -1,13 +1,14 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useCan, useHistory, useProductSpecs, useProducts } from '../api/queries'
 import type { Derived, Port, Product, SpecEntry, SpecOverride } from '../api/types'
 import { counterpart } from '../lib/convertPlan'
 import { formatRelative } from '../lib/format'
 import { indexHistory } from '../lib/history'
 import { powerLabel } from '../lib/power'
-import { regionName } from '../lib/region'
+import { REGIONS, regionName } from '../lib/region'
 import { FLAG_METRICS, formatSpeed, metricInfo } from '../lib/requirements'
+import { summarizeVariants } from '../lib/status'
 import { useHistoryDays } from '../hooks/useHistoryDays'
 import { useRegion } from '../hooks/useRegion'
 import { ProductCard } from './ProductCard'
@@ -186,34 +187,53 @@ function SpecTable({ specs, region, slug, overrides, canEdit }: { specs: SpecEnt
   )
 }
 
+/** The stores that sell a product, each with its listing there. */
+function listings(product: Product, products: Product[], regions: string[]): Product[] {
+  return regions.flatMap((r) => (r === product.region ? product : (counterpart(product, r, products) ?? [])))
+}
+
+/**
+ * The listing to show for a product the picked store doesn't sell: that of the first store that does,
+ * in the order REGIONS names them, so it doesn't matter which store's page the visitor came from.
+ */
+function standIn(product: Product, products: Product[], regions: string[]): Product {
+  const order = Object.keys(REGIONS)
+  const rank = (p: Product) => (order.includes(p.region) ? order.indexOf(p.region) : order.length)
+  return listings(product, products, regions).sort((a, b) => rank(a) - rank(b))[0] ?? product
+}
+
 /** Links to the stores that do sell a product the picked one doesn't, each as good as picking it from the dropdown. */
-function AvailableRegions({ product, chosen, products, regions, onChoose }: { product: Product; chosen: string; products: Product[]; regions: string[]; onChoose: (region: string) => void }) {
-  const available = regions.flatMap((r) => {
-    const p = r === product.region ? product : counterpart(product, r, products)
-    return p && r !== chosen ? [{ region: r, slug: p.slug }] : []
-  })
+function AvailableRegions({ product, products, regions, onChoose }: { product: Product; products: Product[]; regions: string[]; onChoose: (region: string) => void }) {
   return (
     <>
       {' '}
       It is available in the following regions:
       <ul className="mt-2 space-y-1">
-        {available.map((a) => (
-          <li key={a.region}>
-            <Link
-              to="/p/$region/$slug"
-              params={a}
-              onClick={(e) => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
-                e.preventDefault()
-                onChoose(a.region)
-              }}
-              className="inline-flex items-center gap-2 underline"
-            >
-              <Flag region={a.region} />
-              {regionName(a.region)}
-            </Link>
-          </li>
-        ))}
+        {listings(product, products, regions).map((p) => {
+          const { label, tone } = summarizeVariants(p.variants)
+          return (
+            <li key={p.region} className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/p/$region/$slug"
+                params={{ region: p.region, slug: p.slug }}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+                  e.preventDefault()
+                  onChoose(p.region)
+                }}
+                className="inline-flex items-center gap-2 underline"
+              >
+                <Flag region={p.region} />
+                {regionName(p.region)}
+              </Link>
+              {p.region === product.region && <span>(shown below)</span>}
+              {/* Ringed, as a warning badge is the same yellow as the banner. */}
+              <Badge tone={tone} className="ring-1 ring-current/30">
+                {label}
+              </Badge>
+            </li>
+          )
+        })}
       </ul>
     </>
   )
@@ -236,7 +256,7 @@ function ProductRegionBanner({ product, chosen, products, regions, onChoose }: {
       {!there && (
         <>
           {` It is not available in ${regionName(chosen)}.`}
-          <AvailableRegions product={product} chosen={chosen} products={products} regions={regions} onChoose={onChoose} />
+          <AvailableRegions product={product} products={products} regions={regions} onChoose={onChoose} />
         </>
       )}
     </RegionBanner>
@@ -257,40 +277,30 @@ export default function ProductPage() {
   const { region: chosen, setRegion } = useRegion()
   const navigate = useNavigate()
   const lastChosen = useRef<string | undefined>(undefined)
-  const [missing, setMissing] = useState<{ page: string; region: string }>()
 
-  // Changing the store region jumps to the same product there, or says it isn't sold there.
+  // Changing the store region jumps to the same product there, if it's sold there.
   useEffect(() => {
     if (!productData) return
     const before = lastChosen.current
     lastChosen.current = chosen
-    if (before === undefined || before === chosen) return
+    if (before === undefined || before === chosen || chosen === region) return
     const here = productData.products.find((p) => p.region === region && p.slug === slug)
     const there = here ? counterpart(here, chosen, productData.products) : productData.products.find((p) => p.region === chosen && p.slug === slug)
-    // Reacting to the region store changing (an external system), so setting state here is the point.
-    /* eslint-disable react-hooks/set-state-in-effect */
-    if (chosen === region) setMissing(undefined)
-    else if (there) void navigate({ to: '/p/$region/$slug', params: { region: chosen, slug: there.slug } })
-    else setMissing({ page: `${region}/${slug}`, region: chosen })
-    /* eslint-enable react-hooks/set-state-in-effect */
+    if (there) void navigate({ to: '/p/$region/$slug', params: { region: chosen, slug: there.slug } })
   }, [chosen, productData, region, slug, navigate])
+
+  // When the picked store doesn't sell it, moves to the one listing that stands in for it.
+  useEffect(() => {
+    if (!productData || !product || chosen === product.region || counterpart(product, chosen, productData.products)) return
+    const shown = standIn(product, productData.products, productData.regions)
+    if (shown.region !== product.region) void navigate({ to: '/p/$region/$slug', params: { region: shown.region, slug: shown.slug }, replace: true })
+  }, [chosen, product, productData, navigate])
 
   if (isPending || (specs.isPending && !product)) {
     return (
       <main className="mx-auto max-w-4xl px-4 pt-6 pb-12">
         <PageNav title="Product" />
         <p className="py-8 text-center text-muted">Loading…</p>
-      </main>
-    )
-  }
-  if (product && missing?.page === `${region}/${slug}` && missing.region === chosen) {
-    return (
-      <main className="mx-auto max-w-4xl px-4 pt-6 pb-12">
-        <PageNav title={product.title} />
-        <RegionBanner>
-          {product.title} is not available in {regionName(chosen)}.
-          <AvailableRegions product={product} chosen={chosen} products={productData!.products} regions={productData!.regions} onChoose={setRegion} />
-        </RegionBanner>
       </main>
     )
   }
