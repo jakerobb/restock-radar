@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCan, useHistory, useProductSpecs, useProducts } from '../api/queries'
 import type { Derived, Port, Product, SpecEntry, SpecOverride } from '../api/types'
 import { counterpart } from '../lib/convertPlan'
@@ -280,6 +280,9 @@ export default function ProductPage() {
   const { region: chosen, setRegion } = useRegion()
   const navigate = useNavigate()
   const lastChosen = useRef<string | undefined>(undefined)
+  // The product whose Correct buttons are showing, so that moving to another one hides them.
+  const [correctingProduct, setCorrectingProduct] = useState<string>()
+  const correcting = canEdit && correctingProduct === `${region}/${slug}`
 
   // Changing the store region jumps to the same product there, if it's sold there.
   useEffect(() => {
@@ -378,15 +381,22 @@ export default function ProductPage() {
             </ul>
           </Card>
         )}
-        {canEdit && specs.data && <AddFact region={region} slug={slug} sections={[...new Set(specs.data.specs.filter((e) => e.section_type !== 'Overview').map((e) => e.section))]} />}
         <section aria-label="Specification">
-          <h2 className="mb-2 text-lg font-semibold">Specification</h2>
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <h2 className="text-lg font-semibold">Specification</h2>
+            {canEdit && specs.data && (
+              <button type="button" onClick={() => setCorrectingProduct(correcting ? undefined : `${region}/${slug}`)} className="cursor-pointer text-sm text-accent underline-offset-2 hover:underline">
+                {correcting ? 'Done making corrections' : 'Make corrections'}
+              </button>
+            )}
+          </div>
           {specs.isError ? (
             <Notice tone="bad">Couldn't load the specification.</Notice>
           ) : (
-            <SpecTable specs={specs.data?.specs ?? []} region={region} slug={slug} overrides={specs.data?.overrides ?? []} canEdit={canEdit} />
+            <SpecTable specs={specs.data?.specs ?? []} region={region} slug={slug} overrides={specs.data?.overrides ?? []} canEdit={correcting} />
           )}
         </section>
+        {correcting && specs.data && <AddFact region={region} slug={slug} sections={[...new Set(specs.data.specs.filter((e) => e.section_type !== 'Overview').map((e) => e.section))]} />}
         {canEdit && <OverrideHistory region={region} slug={slug} />}
       </div>
     </main>
