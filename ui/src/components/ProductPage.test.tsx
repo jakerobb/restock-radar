@@ -73,6 +73,19 @@ describe('ProductPage', () => {
     expect(within(overrides).getByRole('link', { name: 'source' })).toHaveAttribute('href', 'https://example.com/teardown')
   })
 
+  it('leaves out of At a glance what the specs do not state', async () => {
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ products: [product({ slug: 'widget', title: 'Widget' })] }) },
+      'GET /v1/products/us/widget/specs': { body: specsResponse({ derived: derived({ power: [{ kind: 'ac', poe_class: '', detail: 'Universal input' }] }) }) },
+      'GET /v1/history?days=90': { body: historyResponse() },
+    })
+    renderRoute('/p/us/widget')
+
+    const glance = await screen.findByRole('region', { name: 'At a glance' })
+    expect(glance).toHaveTextContent('Powered by')
+    for (const label of ['Ports', 'Rack', 'Dimensions', 'not stated']) expect(glance).not.toHaveTextContent(label)
+  })
+
   it('says so for a product that is not tracked', async () => {
     stubFetch({
       'GET /v1/products': { body: productsResponse({ products: [] }) },
