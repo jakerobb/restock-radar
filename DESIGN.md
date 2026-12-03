@@ -397,7 +397,14 @@ so it is rate limited (10 per minute) and bounded by `max_items` and a 75s
 timeout. The HTTP server sets read, write and idle timeouts and a header size
 cap. Every response carries a strict Content-Security-Policy (same-origin
 only, no inline script or style, no framing) plus `nosniff`, `no-referrer` and
-`X-Frame-Options: DENY`; API and metrics responses are `no-store`.
+`X-Frame-Options: DENY`. API and metrics responses are `no-store`, except
+the shared read endpoints (products, specs, derived, overrides, spec gaps,
+UniFi devices, history, variants, events, status), which carry a weak `ETag`
+and `private, no-cache`: the browser keeps them but asks again each time, and
+gets a 304 when nothing changed, so the UI's 30-second refetch rarely moves
+the body. `/v1/me`, `/metrics` and `/v1/debug/poller` stay `no-store`. API,
+metrics and health responses of 1 KB or more are gzipped when the client
+accepts it (`internal/api/encoding.go`); `/v1/products` shrinks about 12x.
 
 ### Notifications
 

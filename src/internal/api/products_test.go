@@ -235,10 +235,14 @@ func TestSecurityHeaders(t *testing.T) {
 			t.Errorf("%s: weak CSP %q", path, csp)
 		}
 	}
-	for _, path := range []string{"/v1/products", "/metrics"} {
+	for _, path := range []string{"/metrics", "/v1/debug/poller"} {
 		if got := request(srv, "GET", path, "", nil).Header().Get("Cache-Control"); got != "no-store" {
 			t.Errorf("%s should not be cacheable, got %q", path, got)
 		}
+	}
+	// Shared read endpoints may be kept by the browser, but must be checked again.
+	if got := request(srv, "GET", "/v1/products", "", nil).Header().Get("Cache-Control"); got != cacheRevalidate {
+		t.Errorf("/v1/products: Cache-Control = %q, want %q", got, cacheRevalidate)
 	}
 }
 
