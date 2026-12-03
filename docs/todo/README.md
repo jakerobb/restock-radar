@@ -6,10 +6,6 @@ the other plans in [docs](..). Each says how it relates to the
 [static publish plan](../static-publish-plan.md), since the public site will
 read static JSON, not this server.
 
-Bugs and performance:
-
-- [Poller state lost on restart](persist-poller-state.md)
-
 Features:
 
 - [Suppress stock flapping](suppress-stock-flapping.md)
