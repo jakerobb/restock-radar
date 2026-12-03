@@ -173,11 +173,28 @@ describe('dayTicks', () => {
 describe('indexHistory', () => {
   it('finds a variant by region and id, and reports the window', () => {
     const h = history({ region: 'us', variant_id: 'v1' })
-    const index = indexHistory({ since: t(1), until: t(31), variants: [h] })
+    const index = indexHistory({ since: t(1), until: t(31), variants: [h] }, ms(31))
     expect(index.variant('us', 'v1')).toBe(h)
     expect(index.variant('eu', 'v1')).toBeUndefined()
     expect(index.days).toBe(30)
+    expect(index.start).toBe(ms(1))
     expect(index.end).toBe(ms(31))
+  })
+
+  it('slides the window with the clock, keeping its length', () => {
+    // The server ends its window at the latest check; the viewer's clock has moved on.
+    const later = ms(31) + 90_000
+    const index = indexHistory({ since: t(1), until: t(31), variants: [] }, later)
+    expect(index.end).toBe(later)
+    expect(index.start).toBe(ms(1) + 90_000)
+    expect(index.days).toBe(30)
+  })
+
+  it('never ends before the data does', () => {
+    // A viewer whose clock is behind the server's.
+    const index = indexHistory({ since: t(1), until: t(31), variants: [] }, ms(31) - 60_000)
+    expect(index.end).toBe(ms(31))
+    expect(index.start).toBe(ms(1))
   })
 })
 

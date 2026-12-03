@@ -4,6 +4,7 @@ import { useCan, useHistory, useProductSpecs, useProducts } from '../api/queries
 import type { Derived, Port, Product, SpecEntry, SpecOverride } from '../api/types'
 import { counterpart } from '../lib/convertPlan'
 import { formatRelative } from '../lib/format'
+import { useNow } from '../hooks/useNow'
 import { indexHistory } from '../lib/history'
 import { powerLabel } from '../lib/power'
 import { REGIONS, regionName } from '../lib/region'
@@ -274,7 +275,8 @@ export default function ProductPage() {
   const history = useHistory(days)
 
   const product: Product | undefined = productData?.products.find((p) => p.region === region && p.slug === slug)
-  const index = useMemo(() => (history.data ? indexHistory(history.data) : undefined), [history.data])
+  const now = useNow()
+  const index = useMemo(() => (history.data ? indexHistory(history.data, now) : undefined), [history.data, now])
   const canEdit = useCan('overrides:write')
   const canRefresh = useCan('products:refresh')
   const { region: chosen, setRegion } = useRegion()

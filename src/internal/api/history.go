@@ -12,7 +12,10 @@ const (
 )
 
 // handleHistory returns each variant's stock and price timeline over the last
-// ?days (default 30).
+// ?days (default 30). The window ends at the latest check, not the time of
+// the request, so the response stays the same (and its ETag matches) until
+// the poller reads something. The UI slides the window along with its own
+// clock.
 func (srv *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 	days := defaultHistoryDays
 	if v := r.URL.Query().Get("days"); v != "" {
@@ -23,7 +26,15 @@ func (srv *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 		}
 		days = min(n, maxHistoryDays)
 	}
+	latest, err := srv.store.LatestCheck(r.Context())
+	if err != nil {
+		serverError(w, "failed to read history", err)
+		return
+	}
 	until := time.Now().UTC()
+	if latest != nil {
+		until = latest.UTC()
+	}
 	since := until.AddDate(0, 0, -days)
 
 	history, err := srv.store.History(r.Context(), since)
