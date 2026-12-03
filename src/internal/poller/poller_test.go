@@ -4,9 +4,12 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -299,6 +302,55 @@ func TestPermanentRejectionDoesNotBlockTheQueue(t *testing.T) {
 	p.cycle(ctx)
 	if len(n.sent) != 1 {
 		t.Fatalf("a dropped event must stay dropped, got %d sent", len(n.sent))
+	}
+}
+
+// A wrong or expired ntfy token is a configuration problem, not a bad
+// message: the events wait, in order, until the token works again.
+func TestNtfyAuthFailureKeepsEventsPending(t *testing.T) {
+	p, f, _ := setup(t)
+	ctx := context.Background()
+	var mu sync.Mutex
+	status, got := http.StatusUnauthorized, []string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if status == http.StatusOK {
+			got = append(got, r.Header.Get("Title"))
+		}
+		w.WriteHeader(status)
+	}))
+	defer srv.Close()
+	p.notifier = notify.NewNtfy(srv.URL, "topic", "expired")
+	p.cycle(ctx) // baseline
+
+	f.status = "Available"
+	f.price = 9900
+	for _, code := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		mu.Lock()
+		status = code
+		mu.Unlock()
+		p.cycle(ctx)
+		if pending, _ := p.store.PendingEvents(ctx); len(pending) != 2 {
+			t.Fatalf("HTTP %d: %d events pending, want both kept", code, len(pending))
+		}
+	}
+	var buf strings.Builder
+	p.Metrics().Render(&buf, metrics.Gauges{})
+	if strings.Contains(buf.String(), `notifications_total{result="dropped"} 1`) || strings.Contains(buf.String(), `notifications_total{result="dropped"} 2`) {
+		t.Errorf("nothing should be dropped:\n%s", buf.String())
+	}
+
+	// The token is fixed: both go out, in order.
+	mu.Lock()
+	status = http.StatusOK
+	mu.Unlock()
+	p.cycle(ctx)
+	if pending, _ := p.store.PendingEvents(ctx); len(pending) != 0 {
+		t.Fatalf("%d events still pending", len(pending))
+	}
+	if len(got) != 2 || !strings.Contains(got[0], "in stock") || !strings.Contains(got[1], "price decreased") {
+		t.Errorf("sent %q", got)
 	}
 }
 

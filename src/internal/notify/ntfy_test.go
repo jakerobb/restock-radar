@@ -28,13 +28,13 @@ func TestNtfySend(t *testing.T) {
 	}
 
 	var perm *PermanentError
-	for _, code := range []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusRequestEntityTooLarge} {
+	for _, code := range []int{http.StatusBadRequest, http.StatusNotFound, http.StatusRequestEntityTooLarge} {
 		status = code
 		if err := n.Send(context.Background(), Message{Body: "b"}); !errors.As(err, &perm) {
 			t.Errorf("HTTP %d should be permanent, got %v", code, err)
 		}
 	}
-	for _, code := range []int{http.StatusRequestTimeout, http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable} {
+	for _, code := range []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusRequestTimeout, http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable} {
 		status = code
 		if err := n.Send(context.Background(), Message{Body: "b"}); err == nil || errors.As(err, &perm) {
 			t.Errorf("HTTP %d should be retryable, got %v", code, err)

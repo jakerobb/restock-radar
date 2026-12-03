@@ -376,7 +376,10 @@ result tells those causes apart.
 
 Delivery is in order and retried: an event is marked delivered only after ntfy
 accepts it. A transient failure (network error, 5xx, 429, 408) stops the pass
-and retries on the next one, so nothing is lost across an ntfy outage. A
+and retries on the next one, so nothing is lost across an ntfy outage. So does
+a 401 or 403: a wrong or expired token, or a topic we may not publish to, is
+fixed in configuration, and dropping the message would lose every event until
+then. The queue waits instead, and the pending-events alert says so. A
 permanent rejection (any other 4xx) can never succeed, and retrying it would
 hold up every event behind it, so the event is marked `failed_at`, counted as
 `dropped`, and skipped. Message headers are built from store-supplied titles,

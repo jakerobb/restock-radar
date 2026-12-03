@@ -59,12 +59,28 @@ func (n *Ntfy) Send(ctx context.Context, m Message) error {
 	if resp.StatusCode/100 != 2 {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 		err := fmt.Errorf("ntfy returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
-		if resp.StatusCode/100 == 4 && resp.StatusCode != http.StatusRequestTimeout && resp.StatusCode != http.StatusTooManyRequests {
+		if permanent(resp.StatusCode) {
 			return &PermanentError{Err: err}
+		}
+		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+			return fmt.Errorf("%w (check ntfy.token and the topic's access)", err)
 		}
 		return err
 	}
 	return nil
+}
+
+// permanent says whether ntfy refused the message itself, so sending it again
+// can't succeed: a 4xx other than a timeout, rate limit or auth failure. A 401
+// or 403 means the token or the topic's access is wrong, which is fixed in
+// configuration, not by dropping the message: retrying holds the queue, and
+// the pending-events alert says so, until it is put right.
+func permanent(status int) bool {
+	switch status {
+	case http.StatusRequestTimeout, http.StatusTooManyRequests, http.StatusUnauthorized, http.StatusForbidden:
+		return false
+	}
+	return status/100 == 4
 }
 
 const maxHeaderValue = 250
