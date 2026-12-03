@@ -316,6 +316,28 @@ func TestHistory(t *testing.T) {
 	}
 }
 
+// The window ends at the latest check, so the response doesn't change from
+// one request to the next while nothing new has been read.
+func TestHistoryWindowEndsAtTheLatestCheck(t *testing.T) {
+	srv, _ := newTestServer(t)
+	latest, err := srv.store.LatestCheck(t.Context())
+	if err != nil || latest == nil {
+		t.Fatalf("latest check: %v, %v", latest, err)
+	}
+	first := request(srv, "GET", "/v1/history?days=7", "", nil)
+	var resp struct{ Since, Until time.Time }
+	if err := json.Unmarshal(first.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if !resp.Until.Equal(*latest) || !resp.Since.Equal(latest.AddDate(0, 0, -7)) {
+		t.Errorf("window %v to %v, want 7 days ending %v", resp.Since, resp.Until, *latest)
+	}
+	again := request(srv, "GET", "/v1/history?days=7", "", map[string]string{"If-None-Match": first.Header().Get("ETag")})
+	if again.Code != http.StatusNotModified {
+		t.Errorf("unchanged history gave %d, want 304", again.Code)
+	}
+}
+
 func TestStatus(t *testing.T) {
 	srv, _ := newTestServer(t)
 	rec := request(srv, "GET", "/v1/status", "", nil)

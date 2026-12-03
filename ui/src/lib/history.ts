@@ -137,9 +137,15 @@ export interface HistoryIndex {
   variant(region: string, id: string): VariantHistory | undefined
 }
 
-export function indexHistory(history: HistoryResponse): HistoryIndex {
+/**
+ * Indexes a history response for a chart window of its length ending at `now`.
+ * The server ends its window at the latest check, so its response stays the
+ * same between polls; the window slides with the viewer's clock instead (never
+ * ending before the data does, in case that clock is behind the server's).
+ */
+export function indexHistory(history: HistoryResponse, now: number): HistoryIndex {
   const byKey = new Map(history.variants.map((h) => [`${h.region}/${h.variant_id}`, h]))
-  const start = Date.parse(history.since)
-  const end = Date.parse(history.until)
-  return { start, end, days: Math.round((end - start) / DAY_MS), variant: (region, id) => byKey.get(`${region}/${id}`) }
+  const days = Math.round((Date.parse(history.until) - Date.parse(history.since)) / DAY_MS)
+  const end = Math.max(now, Date.parse(history.until))
+  return { start: end - days * DAY_MS, end, days, variant: (region, id) => byKey.get(`${region}/${id}`) }
 }

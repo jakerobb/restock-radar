@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"time"
 )
 
@@ -222,4 +223,15 @@ func hasPointAt(points []HistoryPoint, at time.Time) bool {
 		}
 	}
 	return false
+}
+
+// LatestCheck returns when a listed variant was last checked: how far the
+// stored data reaches, which only moves when the poller reads something. It
+// is nil when nothing is listed.
+func (s *Store) LatestCheck(ctx context.Context) (*time.Time, error) {
+	var last sql.NullString
+	if err := s.db.QueryRowContext(ctx, `SELECT MAX(last_checked) FROM variants WHERE delisted_at = ''`).Scan(&last); err != nil {
+		return nil, err
+	}
+	return parseTS(last), nil
 }

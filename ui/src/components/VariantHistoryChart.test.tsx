@@ -32,6 +32,7 @@ describe('price and stock charts on a ProductCard', () => {
         { region: 'us', variant_id: 'w', from: iso(5), until: response.until, points: [{ time: iso(5), status: 'ComingSoon', price_cents: null, price_with_surcharges_cents: null }] },
       ],
     }),
+    until,
   )
 
   it('puts each variant chart directly beneath its own row', () => {
@@ -68,7 +69,7 @@ describe('price and stock charts on a ProductCard', () => {
   })
 
   it('shows the key, and leaves out a variant that has no history', () => {
-    const none = indexHistory(historyResponse())
+    const none = indexHistory(historyResponse(), Date.now())
     render(<ProductCard product={p} showRegion={false} history={none} />)
     expect(screen.getByText('Last 30 days:')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: /price and stock/ })).not.toBeInTheDocument()

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { Product, ProductsResponse } from '../api/types'
 import { useHistory } from '../api/queries'
+import { useNow } from '../hooks/useNow'
 import { indexHistory } from '../lib/history'
 import { sortProducts, type SortKey } from '../lib/sort'
 import { PendingList } from './PendingList'
@@ -18,7 +19,8 @@ interface ProductListProps {
 
 export function ProductList({ data, products: shown, filtered, historyDays, sort }: ProductListProps) {
   const { data: historyData } = useHistory(historyDays)
-  const history = useMemo(() => historyData && indexHistory(historyData), [historyData])
+  const now = useNow()
+  const history = useMemo(() => historyData && indexHistory(historyData, now), [historyData, now])
   const products = useMemo(() => sortProducts(shown, sort), [shown, sort])
   const showRegion = data.regions.length > 1
   if (data.products.length === 0 && data.pending.length === 0) {
