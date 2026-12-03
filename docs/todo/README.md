@@ -8,7 +8,6 @@ read static JSON, not this server.
 
 Bugs and performance:
 
-- [ntfy auth errors drop notifications](ntfy-auth-errors.md)
 - [Honour the store's `Retry-After`](honour-retry-after.md)
 - [Poller state lost on restart](persist-poller-state.md)
 
