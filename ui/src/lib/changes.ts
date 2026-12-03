@@ -5,7 +5,7 @@ import { statusInfo } from './status'
 const unlisted = (s: VariantState) => s.status === '' && s.cents === null
 
 /** What changed in an event, one line for each thing. */
-export function describeChange({ before, after }: ChangeEvent, currency: string): string[] {
+export function describeChange({ before, after, reason }: ChangeEvent, currency: string): string[] {
   const money = (cents: number | null) => (cents === null ? 'no price' : formatMoney(cents, currency))
   if (unlisted(after)) return ['No longer listed']
   if (unlisted(before)) {
@@ -20,5 +20,6 @@ export function describeChange({ before, after }: ChangeEvent, currency: string)
   }
   if (before.cents !== after.cents) lines.push(`Price: ${money(before.cents)} → ${money(after.cents)}`)
   else if (before.base !== after.base) lines.push(`Price before surcharges: ${money(before.base)} → ${money(after.base)}`)
+  if (reason) lines.push(reason)
   return lines
 }

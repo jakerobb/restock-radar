@@ -14,6 +14,9 @@ type HistoryPoint struct {
 	// PriceWithSurchargesCents is the price including the store's surcharges,
 	// or PriceCents where no surcharge was known.
 	PriceWithSurchargesCents *int64 `json:"price_with_surcharges_cents"`
+	// PriceReason says why the price changed at Time ("Sale ended", "Memory surcharge added"); empty
+	// when it didn't, or nothing beyond the new price is known.
+	PriceReason string `json:"price_reason,omitempty"`
 }
 
 // VariantHistory is the timeline of one variant over a window. Nothing is
@@ -80,9 +83,11 @@ func (s *Store) History(ctx context.Context, since time.Time) ([]VariantHistory,
 		oldTotal  *int64
 		newTotal  *int64
 		key       variantKey
+		reason    string
 	}
 	erows, err := s.db.QueryContext(ctx, `
-		SELECT ts, region, variant_id, kind, old_status, new_status, old_price_cents, new_price_cents, old_total_cents, new_total_cents
+		SELECT ts, region, variant_id, kind, old_status, new_status, old_price_cents, new_price_cents, old_total_cents, new_total_cents,
+			old_regular_price_cents, new_regular_price_cents, old_surcharge_types, new_surcharge_types
 		FROM events ORDER BY id`)
 	if err != nil {
 		return nil, err
@@ -91,11 +96,22 @@ func (s *Store) History(ctx context.Context, since time.Time) ([]VariantHistory,
 	changes := map[variantKey][]change{}
 	for erows.Next() {
 		var c change
-		var when string
-		if err := erows.Scan(&when, &c.key.region, &c.key.id, &c.kind, &c.oldStatus, &c.newStatus, &c.oldPrice, &c.newPrice, &c.oldTotal, &c.newTotal); err != nil {
+		var when, oldTypes, newTypes string
+		var oldRegular, newRegular *int64
+		if err := erows.Scan(&when, &c.key.region, &c.key.id, &c.kind, &c.oldStatus, &c.newStatus, &c.oldPrice, &c.newPrice, &c.oldTotal, &c.newTotal,
+			&oldRegular, &newRegular, &oldTypes, &newTypes); err != nil {
 			return nil, err
 		}
 		c.when, _ = time.Parse(time.RFC3339, when)
+		if c.kind == KindPrice {
+			if parts := pricePhrases(Event{
+				OldPriceCents: c.oldPrice, NewPriceCents: c.newPrice,
+				OldRegularPriceCents: oldRegular, NewRegularPriceCents: newRegular,
+				OldSurchargeTypes: parseTypes(oldTypes), NewSurchargeTypes: parseTypes(newTypes),
+			}); len(parts) > 0 {
+				c.reason = joinPhrases(parts)
+			}
+		}
 		changes[c.key] = append(changes[c.key], c)
 	}
 	if err := erows.Err(); err != nil {
@@ -144,11 +160,16 @@ func (s *Store) History(ctx context.Context, since time.Time) ([]VariantHistory,
 		current := HistoryPoint{Time: t.From, Status: status, PriceCents: price, PriceWithSurchargesCents: firstNonNil(total, price)}
 		points := []HistoryPoint{current}
 		for _, e := range evs {
+			// A reason belongs to its own moment, which a status change may share.
+			if !current.Time.Equal(e.when) {
+				current.PriceReason = ""
+			}
 			switch e.kind {
 			case KindStatus:
 				current.Status = e.newStatus
 			case KindPrice:
 				current.PriceCents, current.PriceWithSurchargesCents = e.newPrice, firstNonNil(e.newTotal, e.newPrice)
+				current.PriceReason = e.reason
 			}
 			current.Time = e.when
 			points = append(points, current)
@@ -162,7 +183,7 @@ func (s *Store) History(ctx context.Context, since time.Time) ([]VariantHistory,
 					back = p
 				}
 			}
-			back.Time = g.to
+			back.Time, back.PriceReason = g.to, ""
 			spliced := make([]HistoryPoint, 0, len(points)+2)
 			for _, p := range points {
 				if p.Time.Before(g.from) {

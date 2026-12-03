@@ -12,6 +12,11 @@ describe('describeChange', () => {
     ])
   })
 
+  it('adds the reason for a price change', () => {
+    const event = { time: 0, before: state('Available', 500), after: state('Available', 600), reason: 'Sale ended' }
+    expect(describeChange(event, 'USD')).toEqual(['Price: $5.00 → $6.00', 'Sale ended'])
+  })
+
   it('says when a variant is delisted and relisted', () => {
     expect(describe_(state('Available', 500), state('', null))).toEqual(['No longer listed'])
     expect(describe_(state('', null), state('Available', 500))).toEqual(['Listed again: In stock, $5.00'])

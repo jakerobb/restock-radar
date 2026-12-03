@@ -90,6 +90,8 @@ export interface HistoryPoint {
   price_cents: number | null
   /** price_cents plus the store's surcharges; the same as price_cents when it had none. */
   price_with_surcharges_cents: number | null
+  /** Why the price changed at this time ("Sale ended"); absent when unknown. */
+  price_reason?: string
 }
 
 export interface VariantHistory {

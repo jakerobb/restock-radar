@@ -258,6 +258,29 @@ func TestHistoryReconstructsTimeline(t *testing.T) {
 	}
 }
 
+func TestHistoryGivesPriceReasons(t *testing.T) {
+	ctx := context.Background()
+	s := openTest(t)
+	t0 := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	p := product("Available", 10900)
+	p.SurchargeTypes = []string{}
+	_, _ = s.Apply(ctx, "us", p, t0)
+	p.SurchargeTypes = []string{"Memory"}
+	p.Variants[0].PriceWithSurcharges = &unistore.Money{Amount: 12000, Currency: "USD"}
+	_, _ = s.Apply(ctx, "us", p, t0.Add(time.Hour))
+	p.Variants[0].Status = "SoldOut"
+	_, _ = s.Apply(ctx, "us", p, t0.Add(2*time.Hour))
+
+	h, err := s.History(ctx, t0.Add(-time.Hour))
+	if err != nil || len(h) != 1 {
+		t.Fatalf("history=%+v err=%v", h, err)
+	}
+	pts := h[0].Points
+	if len(pts) != 3 || pts[0].PriceReason != "" || pts[1].PriceReason != "Memory surcharge added" || pts[2].PriceReason != "" {
+		t.Fatalf("unexpected reasons: %+v", pts)
+	}
+}
+
 func TestHistoryIncludesSurcharges(t *testing.T) {
 	ctx := context.Background()
 	s := openTest(t)
