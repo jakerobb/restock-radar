@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useMe } from '../api/queries'
 import { usePlan } from '../hooks/usePlan'
+import { NavMenu } from './NavMenu'
 import { RegionPicker } from './RegionPicker'
 
 /** The heading and links shared by the pages other than the home list. */
@@ -20,21 +21,23 @@ export function PageNav({ title, children }: { title: string; children?: ReactNo
         )}
         {children}
         <RegionPicker />
-        <Link to="/" className={link}>
-          Products
-        </Link>
-        <Link to="/find" className={link}>
-          Finder
-        </Link>
-        <Link to="/compare" className={link}>
-          Compare
-        </Link>
-        <Link to="/plan" className={link}>
-          Plan{items > 0 ? ` (${items})` : ''}
-        </Link>
-        <Link to="/status" className={link}>
-          Status
-        </Link>
+        <NavMenu>
+          <Link to="/" className={link}>
+            Products
+          </Link>
+          <Link to="/find" className={link}>
+            Finder
+          </Link>
+          <Link to="/compare" className={link}>
+            Compare
+          </Link>
+          <Link to="/plan" className={link}>
+            Plan{items > 0 ? ` (${items})` : ''}
+          </Link>
+          <Link to="/status" className={link}>
+            Status
+          </Link>
+        </NavMenu>
       </nav>
     </header>
   )
