@@ -885,3 +885,35 @@ func TestCategoryPriorityAcrossPolls(t *testing.T) {
 		}
 	}
 }
+
+// The subqueries in eventSelect run once per event, so each must seek an index
+// rather than scan the region; a scan made /v1/products take seconds.
+func TestEventSelectSubqueriesUseIndexes(t *testing.T) {
+	s := openTest(t)
+	rows, err := s.db.Query(`EXPLAIN QUERY PLAN ` + eventSelect + ` WHERE e.id > 0 ORDER BY e.id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var plan []string
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		plan = append(plan, detail)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(plan, "\n")
+	for _, want := range []string{
+		"SEARCH c USING INDEX variants_product (region=? AND product_id=?)",
+		"SEARCH x USING INDEX events_variant (region=? AND variant_id=? AND kind=? AND id<?)",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("query plan lacks %q:\n%s", want, joined)
+		}
+	}
+}

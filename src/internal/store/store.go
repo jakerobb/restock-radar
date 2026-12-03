@@ -350,6 +350,11 @@ var migrations = []string{
 		region TEXT PRIMARY KEY,
 		at     TEXT NOT NULL
 	);`,
+	// eventSelect counts each event's product's variants and finds the
+	// variant's previous status change. Without these, both scan the whole
+	// region once per event, which made /v1/products take seconds.
+	`CREATE INDEX variants_product ON variants (region, product_id);
+	CREATE INDEX events_variant ON events (region, variant_id, kind, id);`,
 }
 
 type Store struct {
