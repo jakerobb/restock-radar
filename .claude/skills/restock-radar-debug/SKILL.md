@@ -64,9 +64,9 @@ logs, `/metrics` and the API below, or the last-resort section.
 | Is a notification stuck? | `/v1/status` (`pending_events`, `failed_events`), or SQL on `events` (`notified_at` is NULL until sent) |
 | Anything else about the data | SQL, below |
 
-Note `/v1/debug/poller` is in-memory: it starts empty after a restart, so
-"nothing failing" right after a restart means little. Logs and the database
-cover earlier history.
+`/v1/debug/poller`'s cycle timing and backoff start afresh after a restart,
+but `failing` survives it (the `item_failures` table), so it lists items that
+were failing before. Logs and the database cover earlier history.
 
 ## SQL
 

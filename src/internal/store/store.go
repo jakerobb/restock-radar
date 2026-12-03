@@ -355,6 +355,28 @@ var migrations = []string{
 	// region once per event, which made /v1/products take seconds.
 	`CREATE INDEX variants_product ON variants (region, product_id);
 	CREATE INDEX events_variant ON events (region, variant_id, kind, id);`,
+	// What the poller knows about failing fetches, so a restart doesn't forget
+	// it. item_failures is each item failing since its last success: how many
+	// times in a row, whether the alert has gone out, and the last error.
+	// fetch_skips is a product whose detail or tech specs fetch failed
+	// ("details", "techspecs"), skipped by later cycles for a while.
+	`CREATE TABLE item_failures (
+		region      TEXT NOT NULL,
+		slug        TEXT NOT NULL,
+		consecutive INTEGER NOT NULL,
+		alerted     INTEGER NOT NULL DEFAULT 0,
+		last_error  TEXT NOT NULL DEFAULT '',
+		last_result TEXT NOT NULL DEFAULT '',
+		last_at     TEXT NOT NULL,
+		PRIMARY KEY (region, slug)
+	);
+	CREATE TABLE fetch_skips (
+		kind      TEXT NOT NULL,
+		region    TEXT NOT NULL,
+		slug      TEXT NOT NULL,
+		failed_at TEXT NOT NULL,
+		PRIMARY KEY (kind, region, slug)
+	);`,
 }
 
 type Store struct {

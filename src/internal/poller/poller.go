@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -38,6 +39,11 @@ const (
 	detailRecheck = 7 * 24 * time.Hour
 )
 
+// fetchSkipFor is how long a product whose detail fetch or tech specs check
+// failed is left out of those, so one bad product can't use up every cycle's
+// batch. It is kept in the database, so a restart doesn't end it early.
+const fetchSkipFor = 24 * time.Hour
+
 // techSpecsBatch is how many products a cycle checks for a tech specs page, and
 // techSpecsRecheck how long a result stands before the product is checked again
 // (UniFi moves these pages around, and some products never have one).
@@ -65,16 +71,17 @@ type Poller struct {
 	metrics  *metrics.Metrics
 
 	// failures counts consecutive failed fetches per item; alerted records
-	// which items have already raised a "failing" alert.
+	// which items have already raised a "failing" alert. Both are kept in the
+	// database too (item_failures) and loaded when Run starts.
 	failures map[string]int
 	alerted  map[string]bool
-	// detailFailed holds items whose backfill fetch failed since startup, so one
-	// bad product can't use up every cycle's batch.
-	detailFailed map[string]bool
+	// detailFailed is when each item's backfill fetch last failed; it is
+	// skipped for fetchSkipFor after that.
+	detailFailed map[string]time.Time
 	// techSpecs checks for tech specs pages; nil disables it. techSpecsFailed is
 	// detailFailed's counterpart.
 	techSpecs       TechSpecs
-	techSpecsFailed map[string]bool
+	techSpecsFailed map[string]time.Time
 	// categories lists the store's categories; nil disables looking for new
 	// ones. discoverAt is when each region is next due, and sourceAlerted the
 	// empty sources already reported.
@@ -114,12 +121,12 @@ func New(cfg *config.Config, f Fetcher, s *store.Store, n notify.Notifier) *Poll
 		lastPolled: make(map[string]time.Time),
 		missing:    make(map[string]time.Time),
 
-		detailFailed: make(map[string]bool),
+		detailFailed: make(map[string]time.Time),
 
 		discoverAt:    make(map[string]time.Time),
 		sourceAlerted: make(map[string]bool),
 
-		techSpecsFailed: make(map[string]bool),
+		techSpecsFailed: make(map[string]time.Time),
 	}
 }
 
@@ -142,6 +149,7 @@ func (p *Poller) LastCycle() time.Time {
 // poll interval plus or minus jitter, doubled (up to 8x) while the store is
 // blocking or rate limiting us, and never shorter than the store asked for.
 func (p *Poller) Run(ctx context.Context) {
+	p.loadState(ctx)
 	backoff := 1
 	for {
 		started := time.Now()
@@ -166,6 +174,54 @@ func (p *Poller) Run(ctx context.Context) {
 			return
 		case <-time.After(wait):
 		}
+	}
+}
+
+// loadState reads back the failures and fetch skips a previous run recorded.
+// A failure to read them is logged, and the poller starts without them.
+func (p *Poller) loadState(ctx context.Context) {
+	failures, err := p.store.ItemFailures(ctx)
+	if err != nil {
+		slog.Error("failed to load item failures", "err", err)
+	}
+	p.diag.mu.Lock()
+	for _, f := range failures {
+		key := f.Region + "/" + f.Slug
+		p.failures[key] = f.Consecutive
+		if f.Alerted {
+			p.alerted[key] = true
+		}
+		p.diag.lastErr[key] = failureDetail{Error: f.LastError, At: f.LastAt.UTC(), Result: f.LastResult}
+	}
+	p.metrics.SetItemsFailing(len(p.failures))
+	p.diag.mu.Unlock()
+
+	since := time.Now().Add(-fetchSkipFor)
+	for kind, m := range map[string]map[string]time.Time{store.SkipDetails: p.detailFailed, store.SkipTechSpecs: p.techSpecsFailed} {
+		skips, err := p.store.FetchSkips(ctx, kind, since)
+		if err != nil {
+			slog.Error("failed to load fetch skips", "kind", kind, "err", err)
+			continue
+		}
+		maps.Copy(m, skips)
+	}
+	if len(failures) > 0 {
+		slog.Info("loaded failing items", "items", len(failures))
+	}
+}
+
+// skipping says whether a product whose fetch failed at failedAt (zero if it
+// didn't) is still being left out.
+func skipping(failedAt time.Time, now time.Time) bool {
+	return !failedAt.IsZero() && now.Sub(failedAt) < fetchSkipFor
+}
+
+// skip records a failed fetch of kind, in memory and in the database.
+func (p *Poller) skip(ctx context.Context, m map[string]time.Time, kind, region, slug string) {
+	now := time.Now()
+	m[region+"/"+slug] = now
+	if err := p.store.AddFetchSkip(ctx, kind, region, slug, now); err != nil {
+		slog.Error("failed to record fetch skip", "kind", kind, "item", region+"/"+slug, "err", err)
 	}
 }
 
@@ -411,7 +467,7 @@ func (p *Poller) cycle(ctx context.Context) (blocked bool) {
 // products: those never checked, then those checked longest ago, but none
 // checked within techSpecsRecheck. A product whose page is missing is recorded
 // as having none, so it isn't retried until its turn comes round. A failure
-// skips that product until restart, and a block stops the checks for this cycle.
+// skips that product for fetchSkipFor, and a block stops the checks for this cycle.
 func (p *Poller) checkTechSpecs(ctx context.Context, pace func() bool) {
 	if p.techSpecs == nil {
 		return
@@ -429,7 +485,7 @@ func (p *Poller) checkTechSpecs(ctx context.Context, pace func() bool) {
 		}
 		key := c.Region + "/" + c.Slug
 		u := techspecs.URL(c.Category, c.Slug)
-		if u == "" || p.techSpecsFailed[key] {
+		if u == "" || skipping(p.techSpecsFailed[key], now) {
 			continue
 		}
 		if !pace() {
@@ -442,7 +498,7 @@ func (p *Poller) checkTechSpecs(ctx context.Context, pace func() bool) {
 				return
 			}
 			slog.Warn("tech specs check failed", "item", key, "err", err)
-			p.techSpecsFailed[key] = true
+			p.skip(ctx, p.techSpecsFailed, store.SkipTechSpecs, c.Region, c.Slug)
 			var he *techspecs.HTTPError
 			if errors.As(err, &he) && he.Blocked() {
 				slog.Warn("blocked by tech specs site; skipping its checks this cycle", "status", he.Status)
@@ -466,7 +522,8 @@ func (p *Poller) checkTechSpecs(ctx context.Context, pace func() bool) {
 // this is the only way a product's group and specs are learned and kept
 // current. It reports whether the store blocked us.
 func (p *Poller) backfillDetails(ctx context.Context, pace func() bool, blockedBy func(string, error) bool) (blocked bool) {
-	todo, err := p.store.DetailsDue(ctx, time.Now().Add(-detailRecheck))
+	now := time.Now()
+	todo, err := p.store.DetailsDue(ctx, now.Add(-detailRecheck))
 	if err != nil {
 		slog.Error("failed to list products due a details fetch", "err", err)
 		return false
@@ -476,7 +533,7 @@ func (p *Poller) backfillDetails(ctx context.Context, pace func() bool, blockedB
 		if done >= detailBatch {
 			break
 		}
-		if p.detailFailed[itemKey(it)] {
+		if skipping(p.detailFailed[itemKey(it)], now) {
 			continue
 		}
 		region, ok := p.cfg.RegionByID(it.Region)
@@ -492,7 +549,7 @@ func (p *Poller) backfillDetails(ctx context.Context, pace func() bool, blockedB
 			return true
 		}
 		if err != nil {
-			p.detailFailed[itemKey(it)] = true
+			p.skip(ctx, p.detailFailed, store.SkipDetails, it.Region, it.Slug)
 		}
 	}
 	return false
@@ -625,13 +682,21 @@ func (p *Poller) recordFailure(ctx context.Context, region config.Region, it sto
 	p.diag.mu.Lock()
 	p.failures[key]++
 	failures := p.failures[key]
-	p.diag.lastErr[key] = failureDetail{Error: truncateError(err), At: time.Now().UTC(), Result: fetchResult(err)}
+	detail := failureDetail{Error: truncateError(err), At: time.Now().UTC(), Result: fetchResult(err)}
+	p.diag.lastErr[key] = detail
 	p.metrics.SetItemsFailing(len(p.failures))
 	raise := failures >= p.cfg.FailureAlertAfter && !p.alerted[key]
 	if raise {
 		p.alerted[key] = true
 	}
+	alerted := p.alerted[key]
 	p.diag.mu.Unlock()
+	if err := p.store.SaveItemFailure(ctx, store.ItemFailure{
+		Region: it.Region, Slug: it.Slug, Consecutive: failures, Alerted: alerted,
+		LastError: detail.Error, LastResult: detail.Result, LastAt: detail.At,
+	}); err != nil {
+		slog.Error("failed to record item failure", "item", key, "err", err)
+	}
 	if !raise {
 		return
 	}
@@ -646,12 +711,19 @@ func (p *Poller) recordFailure(ctx context.Context, region config.Region, it sto
 func (p *Poller) recordSuccess(ctx context.Context, it store.Item) {
 	key := itemKey(it)
 	p.diag.mu.Lock()
+	_, wasFailing := p.failures[key]
 	wasAlerted := p.alerted[key]
 	delete(p.failures, key)
 	delete(p.alerted, key)
 	delete(p.diag.lastErr, key)
 	p.metrics.SetItemsFailing(len(p.failures))
 	p.diag.mu.Unlock()
+	// Most successes follow successes; only a recovery has anything to clear.
+	if wasFailing {
+		if err := p.store.ClearItemFailure(ctx, it.Region, it.Slug); err != nil {
+			slog.Error("failed to clear item failure", "item", key, "err", err)
+		}
+	}
 	if wasAlerted {
 		p.sendAlert(ctx, notify.Message{
 			Title: "Restock Radar: " + it.Slug + " is being checked again",

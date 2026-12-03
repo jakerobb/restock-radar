@@ -686,7 +686,7 @@ func TestTechSpecsFailureSkipsProductAndBlockStopsCycle(t *testing.T) {
 	ts.calls = nil
 	p.checkTechSpecs(ctx, pace)
 	if len(ts.calls) != 0 {
-		t.Fatalf("a failed product waits until restart and the rest are fresh, got %v", ts.calls)
+		t.Fatalf("a failed product is skipped for a while and the rest are fresh, got %v", ts.calls)
 	}
 
 	// A block ends the cycle's checks.
