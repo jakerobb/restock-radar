@@ -31,6 +31,8 @@ export interface ChangeEvent {
   time: number
   before: VariantState
   after: VariantState
+  /** Why the price changed, as the server words it. */
+  reason?: string
 }
 
 export interface HistoryModel {
@@ -96,18 +98,19 @@ export function buildHistoryModel(history: VariantHistory, windowStart: number, 
  * arrive as two points with the same time, and make one event.
  */
 function changeEvents(history: VariantHistory, known: { start: number; end: number }): ChangeEvent[] {
-  const states: { time: number; state: VariantState }[] = []
+  const states: { time: number; state: VariantState; reason?: string }[] = []
   for (const point of history.points) {
     const time = Date.parse(point.time)
     const state = { status: point.status, base: point.price_cents, cents: totalCents(point) }
     const last = states[states.length - 1]
-    if (last && last.time === time) last.state = state
-    else states.push({ time, state })
+    const reason = point.price_reason
+    if (last && last.time === time) Object.assign(last, { state, reason: reason ?? last.reason })
+    else states.push({ time, state, reason })
   }
-  return states.slice(1).flatMap(({ time, state: after }, i) => {
+  return states.slice(1).flatMap(({ time, state: after, reason }, i) => {
     const before = states[i]!.state
-    const same = before.status === after.status && before.base === after.base && before.cents === after.cents
-    return same || time < known.start || time > known.end ? [] : [{ time, before, after }]
+    const same = !reason && before.status === after.status && before.base === after.base && before.cents === after.cents
+    return same || time < known.start || time > known.end ? [] : [{ time, before, after, reason }]
   })
 }
 
