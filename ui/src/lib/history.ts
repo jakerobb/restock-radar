@@ -17,6 +17,22 @@ export interface PriceStep {
   cents: number
 }
 
+/** What a variant looked like after (or before) a change. */
+export interface VariantState {
+  status: string
+  /** The store's price before surcharges. */
+  base: number | null
+  /** The price with surcharges, which is what the line shows. */
+  cents: number | null
+}
+
+/** One captured change: everything that differed at a single moment. */
+export interface ChangeEvent {
+  time: number
+  before: VariantState
+  after: VariantState
+}
+
 export interface HistoryModel {
   /** The visible window, epoch ms. */
   start: number
@@ -28,6 +44,8 @@ export interface HistoryModel {
    * is drawn as one unbroken line.
    */
   runs: PriceStep[][]
+  /** The changes inside the window, in time order. */
+  events: ChangeEvent[]
   /** The price range across the window; null when no price was ever known. */
   priceRange: { min: number; max: number } | null
 }
@@ -69,7 +87,28 @@ export function buildHistoryModel(history: VariantHistory, windowStart: number, 
     else runs.push([{ start, end, cents }])
   })
 
-  return { start: windowStart, end: windowEnd, bands, runs, priceRange: runs.length > 0 ? { min, max } : null }
+  return { start: windowStart, end: windowEnd, bands, runs, events: changeEvents(history, known), priceRange: runs.length > 0 ? { min, max } : null }
+}
+
+/**
+ * The changes within the known window. The first point is where tracking (or the
+ * window) starts, not a change. A status and a price change captured together
+ * arrive as two points with the same time, and make one event.
+ */
+function changeEvents(history: VariantHistory, known: { start: number; end: number }): ChangeEvent[] {
+  const states: { time: number; state: VariantState }[] = []
+  for (const point of history.points) {
+    const time = Date.parse(point.time)
+    const state = { status: point.status, base: point.price_cents, cents: totalCents(point) }
+    const last = states[states.length - 1]
+    if (last && last.time === time) last.state = state
+    else states.push({ time, state })
+  }
+  return states.slice(1).flatMap(({ time, state: after }, i) => {
+    const before = states[i]!.state
+    const same = before.status === after.status && before.base === after.base && before.cents === after.cents
+    return same || time < known.start || time > known.end ? [] : [{ time, before, after }]
+  })
 }
 
 /** Days between axis labels, chosen so a window of any length gets about six. */

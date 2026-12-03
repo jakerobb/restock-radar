@@ -131,6 +131,39 @@ describe('buildHistoryModel', () => {
   })
 })
 
+describe('change events', () => {
+  const point = (day: number, status: string, cents: number) => ({
+    time: t(day),
+    status,
+    price_cents: cents,
+    price_with_surcharges_cents: cents,
+  })
+
+  it('skips the starting state and merges changes captured together', () => {
+    const m = buildHistoryModel(
+      history({ points: [point(1, 'SoldOut', 500), point(5, 'Available', 500), point(5, 'Available', 400)] }),
+      ms(1),
+      ms(20),
+    )
+    expect(m.events).toEqual([
+      {
+        time: ms(5),
+        before: { status: 'SoldOut', base: 500, cents: 500 },
+        after: { status: 'Available', base: 400, cents: 400 },
+      },
+    ])
+  })
+
+  it('leaves out changes before the window and points that change nothing', () => {
+    const m = buildHistoryModel(
+      history({ points: [point(1, 'SoldOut', 500), point(5, 'Available', 500), point(12, 'Available', 500)] }),
+      ms(10),
+      ms(20),
+    )
+    expect(m.events).toEqual([])
+  })
+})
+
 describe('dayTicks', () => {
   it('counts back from the end of the window', () => {
     expect(dayTicks(ms(30), 30, 10)).toEqual([ms(0), ms(10), ms(20), ms(30)])

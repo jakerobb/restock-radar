@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { indexHistory } from '../lib/history'
 import { historyResponse, product, variant } from '../test/fixtures'
 import { ProductCard } from './ProductCard'
@@ -38,27 +39,39 @@ describe('price and stock charts on a ProductCard', () => {
     const rows = screen.getAllByRole('row').slice(1) // minus the header row
     expect(rows).toHaveLength(4)
     expect(within(rows[0]!).getByText('Black')).toBeInTheDocument()
-    expect(within(rows[1]!).getByRole('img', { name: /Camera G6, Black/ })).toBeInTheDocument()
+    expect(within(rows[1]!).getByRole('group', { name: /Camera G6, Black/ })).toBeInTheDocument()
     expect(within(rows[2]!).getByText('White')).toBeInTheDocument()
-    expect(within(rows[3]!).getByRole('img', { name: /Camera G6, White/ })).toBeInTheDocument()
+    expect(within(rows[3]!).getByRole('group', { name: /Camera G6, White/ })).toBeInTheDocument()
   })
 
   it('colours the background by stock status and draws the price line', () => {
     render(<ProductCard product={p} showRegion={false} history={history} />)
-    const black = screen.getByRole('img', { name: /Black/ })
+    const black = screen.getByRole('group', { name: /Black/ })
     expect(black.querySelectorAll('rect.fill-stock-out')).toHaveLength(1)
     expect(black.querySelectorAll('rect.fill-stock-in')).toHaveLength(1)
     expect(black.querySelectorAll('path')).toHaveLength(1)
-    const white = screen.getByRole('img', { name: /White/ })
+    const white = screen.getByRole('group', { name: /White/ })
     expect(white.querySelectorAll('rect.fill-stock-soon')).toHaveLength(1)
     expect(white.querySelectorAll('path')).toHaveLength(0)
+  })
+
+  it('marks each change with a point that describes it on hover', async () => {
+    render(<ProductCard product={p} showRegion={false} history={history} />)
+    const black = screen.getByRole('group', { name: /Black/ })
+    const marker = within(black).getByRole('img', { name: /Sold out → In stock/ })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    await userEvent.hover(marker)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Price: $100.00 → $90.00')
+    expect(screen.getByRole('tooltip')).toHaveTextContent(new Date(until - 10 * DAY).toLocaleString())
+    await userEvent.unhover(marker)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
   it('shows the key, and leaves out a variant that has no history', () => {
     const none = indexHistory(historyResponse())
     render(<ProductCard product={p} showRegion={false} history={none} />)
     expect(screen.getByText('Last 30 days:')).toBeInTheDocument()
-    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: /price and stock/ })).not.toBeInTheDocument()
   })
 
   it('has no charts or key until history loads', () => {
