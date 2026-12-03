@@ -15,7 +15,7 @@ export function SidebarTab({ open, onToggle }: { open: boolean; onToggle: () => 
       aria-expanded={open}
       onClick={onToggle}
       className={cn(
-        'absolute top-0 z-10 hidden h-10 w-5 cursor-pointer items-center justify-center border border-line bg-surface text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent lg:flex',
+        'absolute top-[2.625rem] z-10 hidden h-10 w-5 cursor-pointer items-center justify-center border border-line bg-surface text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent lg:flex',
         // 18.125rem centres the 1.25rem tab in the gap after the column; 50% - 50vw is the window's edge.
         open ? 'left-[18.125rem] rounded-md' : 'left-[calc(50%-50vw)] rounded-r-md border-l-0',
       )}
