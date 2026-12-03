@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
-import { useCan, useProducts } from './api/queries'
+import { useProducts } from './api/queries'
 import { usePlan } from './hooks/usePlan'
 import { useHistoryDays } from './hooks/useHistoryDays'
 import { useRegion } from './hooks/useRegion'
 import { useSidebarOpen } from './hooks/useSidebarOpen'
 import { useSort } from './hooks/useSort'
-import { AddProductDialog } from './components/AddProductDialog'
 import { HistoryRangePicker } from './components/HistoryRangePicker'
 import { RegionPicker } from './components/RegionPicker'
 import { ProductList } from './components/ProductList'
@@ -25,7 +24,6 @@ export default function App() {
   const planItems = usePlan().lines.reduce((n, l) => n + l.qty, 0)
   const { data: allData, isPending, isError, refetch } = useProducts()
   const { region } = useRegion()
-  const canAdd = useCan('watchlist:write')
   const [historyDays, setHistoryDays] = useHistoryDays()
   const [sort, setSort] = useSort()
   const [query, setQuery] = useState('')
@@ -95,7 +93,6 @@ export default function App() {
           >
             {sidebarOpen ? '◂ Hide filters' : '▸ Show filters'}
           </Button>
-          {canAdd && <AddProductDialog regions={allData?.regions ?? []} />}
         </div>
       </div>
 

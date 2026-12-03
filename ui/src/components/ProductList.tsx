@@ -22,7 +22,7 @@ export function ProductList({ data, products: shown, filtered, historyDays, sort
   const products = useMemo(() => sortProducts(shown, sort), [shown, sort])
   const showRegion = data.regions.length > 1
   if (data.products.length === 0 && data.pending.length === 0) {
-    return <p className="py-8 text-center text-muted">No products tracked yet. Use “Add product” to start.</p>
+    return <p className="py-8 text-center text-muted">No products tracked yet.</p>
   }
   if (filtered && products.length === 0) {
     return <p className="py-8 text-center text-muted">No products match your search.</p>
