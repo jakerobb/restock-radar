@@ -10,11 +10,11 @@ import { NavMenu } from './components/NavMenu'
 import { RegionPicker } from './components/RegionPicker'
 import { ProductList } from './components/ProductList'
 import { SearchBox } from './components/SearchBox'
+import { SidebarTab } from './components/SidebarTab'
 import { SortPicker } from './components/SortPicker'
 import { SyncStatus } from './components/SyncStatus'
 import { TagFilter } from './components/TagFilter'
 import { TypeFilter } from './components/TypeFilter'
-import { Button } from './components/ui/Button'
 import { Notice } from './components/ui/Notice'
 import { cn } from './lib/cn'
 import { groupProducts } from './lib/group'
@@ -87,15 +87,6 @@ export default function App() {
               About
             </a>
           </NavMenu>
-          <Button
-            type="button"
-            variant="secondary"
-            aria-expanded={sidebarOpen}
-            onClick={toggleSidebar}
-            className="hidden px-3 text-sm lg:inline-flex"
-          >
-            {sidebarOpen ? '◂ Hide filters' : '▸ Show filters'}
-          </Button>
         </div>
       </div>
 
@@ -103,10 +94,11 @@ export default function App() {
 
       <div
         className={cn(
-          'mt-3 lg:grid lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] lg:gap-6',
+          'relative mt-3 lg:grid lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] lg:gap-6',
           sidebarOpen ? 'lg:grid-cols-[18rem_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)]',
         )}
       >
+        <SidebarTab open={sidebarOpen} onToggle={toggleSidebar} />
         <aside aria-label="Search and filters" className={cn('lg:min-h-0', sidebarOpen ? 'lg:flex lg:flex-col lg:overflow-y-auto' : 'lg:hidden')}>
           <div className="flex">
             <SearchBox value={query} onChange={setQuery} />
