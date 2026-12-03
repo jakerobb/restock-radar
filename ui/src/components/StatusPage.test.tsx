@@ -77,6 +77,24 @@ describe('StatusPage', () => {
   })
 })
 
+describe('adding a product', () => {
+  const open = async (permission: 'overrides:write' | 'watchlist:write') => {
+    stubFetch({ 'GET /v1/me': { body: signedInMe('kim', [permission]) }, 'GET /v1/status': { body: status() } })
+    renderWithClient(<StatusPage />)
+    return screen.findByRole('region', { name: 'Catalogue' })
+  }
+
+  it('is not offered without permission to add products', async () => {
+    const card = await open('overrides:write')
+    expect(within(card).queryByRole('button', { name: 'Add product' })).not.toBeInTheDocument()
+  })
+
+  it('is offered on the Stats tab to those who may', async () => {
+    const card = await open('watchlist:write')
+    expect(await within(card).findByRole('button', { name: 'Add product' })).toBeInTheDocument()
+  })
+})
+
 describe('the per-region breakdown', () => {
   const region = (over: Partial<StatusResponse['by_region'][number]>) => ({
     region: 'us',

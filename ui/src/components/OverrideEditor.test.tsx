@@ -261,18 +261,3 @@ describe('an editor', () => {
     expect(within(card).getByLabelText('Label')).toHaveValue('') // ready for the next one
   })
 })
-
-describe('the watch list', () => {
-  it('offers Add product only to those who may add products', async () => {
-    stubFetch({ 'GET /v1/me': { body: signedInMe('kim', ['overrides:write']) }, 'GET /v1/products': { body: productsResponse() }, 'GET /v1/history?days=90': { body: historyResponse() } })
-    renderRoute('/')
-    await screen.findByText(/Last synced/)
-    expect(screen.queryByRole('button', { name: 'Add product' })).not.toBeInTheDocument()
-  })
-
-  it('offers it to those who may', async () => {
-    stubFetch({ 'GET /v1/me': { body: signedInMe('kim', ['watchlist:write']) }, 'GET /v1/products': { body: productsResponse() }, 'GET /v1/history?days=90': { body: historyResponse() } })
-    renderRoute('/')
-    expect(await screen.findByRole('button', { name: 'Add product' })).toBeInTheDocument()
-  })
-})

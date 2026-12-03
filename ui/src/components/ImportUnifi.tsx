@@ -139,7 +139,7 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-1">You can add these yourself with “Add product”.</p>
+                  <p className="mt-1">You can add these yourself with “Add product” on the Status page.</p>
                 </div>
               )}
               <div className="mt-4 flex flex-wrap items-center gap-3">

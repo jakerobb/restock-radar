@@ -6,6 +6,7 @@ import { baseSlug } from '../lib/convertPlan'
 import { formatExact } from '../lib/format'
 import { regionName } from '../lib/region'
 import { statusInfo } from '../lib/status'
+import { AddProductDialog } from './AddProductDialog'
 import { RelativeTime } from './RelativeTime'
 import { SpecOverridesTab } from './SpecOverridesTab'
 import { Card } from './ui/Card'
@@ -309,6 +310,7 @@ function StatusContent({ s }: { s: StatusResponse }) {
 }
 
 function StatsTab({ s }: { s: StatusResponse }) {
+  const canAdd = useCan('watchlist:write')
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
   const regions = Object.entries(s.regions).sort(([a], [b]) => a.localeCompare(b))
   const multiRegion = regions.length > 1 || new Set(s.categories.map((c) => c.region)).size > 1
@@ -376,7 +378,10 @@ function StatsTab({ s }: { s: StatusResponse }) {
       </Card>
 
       <Card aria-label="Catalogue">
-        <h2 className="font-semibold">Catalogue</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-semibold">Catalogue</h2>
+          {canAdd && <AddProductDialog regions={s.by_region.map((r) => r.region)} />}
+        </div>
         <dl className="mt-2 grid grid-cols-2 gap-3">
           <Stat label="Watched from config">{nf.format(s.watched_from_config)}</Stat>
           <Stat label="Watched from the UI">{nf.format(s.watched_from_ui)}</Stat>

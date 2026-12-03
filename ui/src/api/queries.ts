@@ -32,7 +32,11 @@ export function useAddProduct() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: addItem,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: productsKey }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: productsKey }),
+        queryClient.invalidateQueries({ queryKey: ['status'] }),
+      ]),
   })
 }
 
