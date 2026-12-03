@@ -6,6 +6,7 @@ import { useRegion } from './hooks/useRegion'
 import { useSidebarOpen } from './hooks/useSidebarOpen'
 import { useSort } from './hooks/useSort'
 import { HistoryRangePicker } from './components/HistoryRangePicker'
+import { NavMenu } from './components/NavMenu'
 import { RegionPicker } from './components/RegionPicker'
 import { ProductList } from './components/ProductList'
 import { SearchBox } from './components/SearchBox'
@@ -72,18 +73,20 @@ export default function App() {
         <h1 className="text-2xl font-bold">Restock Radar</h1>
         <div className="flex items-center gap-2">
           <RegionPicker />
-          <a href="/find" className="text-sm text-muted underline">
-            Finder
-          </a>
-          <a href="/plan" className="text-sm text-muted underline">
-            Plan{planItems > 0 ? ` (${planItems})` : ''}
-          </a>
-          <a href="/status" className="text-sm text-muted underline">
-            Status
-          </a>
-          <a href="/about" className="text-sm text-muted underline">
-            About
-          </a>
+          <NavMenu>
+            <a href="/find" className="text-sm text-muted underline">
+              Finder
+            </a>
+            <a href="/plan" className="text-sm text-muted underline">
+              Plan{planItems > 0 ? ` (${planItems})` : ''}
+            </a>
+            <a href="/status" className="text-sm text-muted underline">
+              Status
+            </a>
+            <a href="/about" className="text-sm text-muted underline">
+              About
+            </a>
+          </NavMenu>
           <Button
             type="button"
             variant="secondary"
