@@ -99,8 +99,8 @@ func TestProductSpecs(t *testing.T) {
 	if len(derived["ports"].([]any)) != 2 || derived["known"].(map[string]any)["ports"] != true {
 		t.Errorf("derived = %v", derived)
 	}
-	if !strings.Contains(rec.Header().Get("Cache-Control"), "no-store") {
-		t.Error("API responses must not be cached")
+	if cc := rec.Header().Get("Cache-Control"); cc != cacheRevalidate {
+		t.Errorf("Cache-Control = %q, want %q", cc, cacheRevalidate)
 	}
 }
 

@@ -159,6 +159,16 @@ Cloudflare R2, public through a custom domain.
   `securityHeaders`; there's no Go middleware in front of static files, so set
   equivalent response headers with a Cloudflare Transform Rule (or Worker) on
   the domain.
+- **Compression is required.** The data files are large and compress well
+  (in December 2026, `products.json` was 4.0 MB, 340 KB gzipped; `derived.json`
+  3.0 MB, 105 KB; `history-30.json` 1.7 MB, 186 KB). R2 and S3 serve stored
+  bytes as they are and compress nothing themselves. Either confirm that
+  Cloudflare compresses `application/json` from the R2 custom domain (and
+  check a response's `Content-Encoding` end to end), or have the publisher
+  upload gzipped objects with `Content-Encoding: gzip`, which works on any
+  host. The Go server's own gzip (`internal/api/encoding.go`) applies only to
+  the LAN UI and doesn't reach the snapshot, which is built from uncompressed
+  handler output.
 - CORS isn't needed if the UI and data share an origin.
 
 ### 8. Observability
@@ -177,7 +187,7 @@ successful publish for an hour", mirroring the existing fetch alert.
    `cmd/main.go` after poll cycles and override changes.
 4. Metrics and alert rule.
 5. UI public build and read-only mode; `meta.json` freshness display.
-6. Hosting: bucket, CDN, domain, headers; end-to-end check with a preview
+6. Hosting: bucket, CDN, domain, headers, compression; end-to-end check with a preview
    bucket before pointing real DNS at it.
 7. Docs: DESIGN.md section and update README/ops notes.
 
@@ -193,8 +203,8 @@ land first.
   TTL old. Keep the pointer TTL short and show the timestamp.
 - **Object count.** Per-product spec files may mean thousands of small objects;
   hash-skip keeps writes low but lists and prunes need paging.
-- **History file size.** A 365-day history grows with events; check compressed
-  size and serve gzip/brotli.
+- **History file size.** A 365-day history grows with events; it must be
+  served compressed (see Hosting).
 - **Dynamic features.** Anything needing per-user state is out of reach for the
   static tier (see Scope).
 - **UI `history?days=`.** Fixed windows change the public UX slightly.
