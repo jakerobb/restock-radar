@@ -176,6 +176,45 @@ func TestBlockedAbandonsCycle(t *testing.T) {
 	}
 }
 
+func TestNextWait(t *testing.T) {
+	for _, tc := range []struct {
+		backoff            int
+		jitter, retryAfter time.Duration
+		want               time.Duration
+	}{
+		{1, 0, 0, 5 * time.Minute},
+		{2, time.Minute, 0, 11 * time.Minute},
+		{2, 0, time.Minute, 10 * time.Minute}, // the backoff is already longer
+		{2, 0, time.Hour, time.Hour},          // the store asked for longer
+		{8, -time.Minute, 39 * time.Minute, 39 * time.Minute},
+	} {
+		if got := nextWait(5*time.Minute, tc.backoff, tc.jitter, tc.retryAfter); got != tc.want {
+			t.Errorf("nextWait(5m, %d, %v, %v) = %v, want %v", tc.backoff, tc.jitter, tc.retryAfter, got, tc.want)
+		}
+	}
+}
+
+// The longest Retry-After seen in a cycle is kept for the wait after it, and
+// a cycle that isn't blocked forgets it.
+func TestCycleRecordsRetryAfter(t *testing.T) {
+	p, f, _ := setup(t)
+	ctx := context.Background()
+	f.err = &unistore.HTTPError{Status: 503, RetryAfter: 20 * time.Minute}
+	if !p.cycle(ctx) || p.retryAfter != 20*time.Minute {
+		t.Fatalf("blocked cycle: retryAfter = %v", p.retryAfter)
+	}
+	f.err = &unistore.HTTPError{Status: 429} // blocked, but says nothing
+	if !p.cycle(ctx) || p.retryAfter != 0 {
+		t.Fatalf("a block without Retry-After: retryAfter = %v, want 0", p.retryAfter)
+	}
+	f.err = &unistore.HTTPError{Status: 429, RetryAfter: time.Minute}
+	p.cycle(ctx)
+	f.err = nil
+	if p.cycle(ctx) || p.retryAfter != 0 {
+		t.Fatalf("after an unblocked cycle: retryAfter = %v, want 0", p.retryAfter)
+	}
+}
+
 func TestJitterBounds(t *testing.T) {
 	for range 1000 {
 		if j := jitter(time.Minute); j < -time.Minute || j >= time.Minute {

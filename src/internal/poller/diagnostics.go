@@ -32,6 +32,7 @@ type diagState struct {
 	lastDuration  time.Duration
 	lastBlocked   bool
 	backoff       int
+	retryAfter    time.Duration
 	nextCycleAt   time.Time
 	blockedCycles int
 }
@@ -48,7 +49,7 @@ func (d *diagState) cycleStarted(at time.Time) {
 	d.nextCycleAt = time.Time{}
 }
 
-func (d *diagState) cycleDone(at time.Time, took time.Duration, blocked bool, backoff int, wait time.Duration) {
+func (d *diagState) cycleDone(at time.Time, took time.Duration, blocked bool, backoff int, wait, retryAfter time.Duration) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.inCycle = false
@@ -60,6 +61,7 @@ func (d *diagState) cycleDone(at time.Time, took time.Duration, blocked bool, ba
 		d.blockedCycles++
 	}
 	d.backoff = backoff
+	d.retryAfter = retryAfter
 	d.nextCycleAt = at.Add(wait)
 }
 
@@ -105,6 +107,10 @@ type Diagnostics struct {
 	BlockedCycles    int  `json:"blocked_cycles"`
 	// BackoffFactor multiplies the poll interval (1 when not backing off).
 	BackoffFactor int `json:"backoff_factor"`
+	// LastRetryAfterSeconds is how long the store asked us to wait (Retry-After)
+	// when it blocked the last cycle; 0 when it didn't block or didn't say. The
+	// next cycle waits at least this long.
+	LastRetryAfterSeconds float64 `json:"last_retry_after_seconds"`
 	// NextCycle is when the next cycle is due; null while one is running.
 	NextCycle *time.Time `json:"next_cycle"`
 	// Failing are items with at least one failed fetch since their last success,
@@ -119,14 +125,15 @@ func (p *Poller) Diagnostics() Diagnostics {
 	defer d.mu.Unlock()
 
 	out := Diagnostics{
-		Started:          d.started.UTC(),
-		Cycles:           d.cycles,
-		InCycle:          d.inCycle,
-		LastCycleSeconds: d.lastDuration.Seconds(),
-		LastCycleBlocked: d.lastBlocked,
-		BlockedCycles:    d.blockedCycles,
-		BackoffFactor:    d.backoff,
-		Failing:          make([]ItemFailure, 0, len(p.failures)),
+		Started:               d.started.UTC(),
+		Cycles:                d.cycles,
+		InCycle:               d.inCycle,
+		LastCycleSeconds:      d.lastDuration.Seconds(),
+		LastCycleBlocked:      d.lastBlocked,
+		BlockedCycles:         d.blockedCycles,
+		BackoffFactor:         d.backoff,
+		LastRetryAfterSeconds: d.retryAfter.Seconds(),
+		Failing:               make([]ItemFailure, 0, len(p.failures)),
 	}
 	utc := func(t time.Time) *time.Time {
 		if t.IsZero() {

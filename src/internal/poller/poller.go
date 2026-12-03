@@ -93,6 +93,11 @@ type Poller struct {
 
 	lastCycle atomic.Int64 // unix seconds of the last completed cycle
 
+	// retryAfter is the longest wait a blocking response asked for (its
+	// Retry-After) in the current cycle, 0 if none did. Only the poll loop's
+	// goroutine uses it.
+	retryAfter time.Duration
+
 	// diag is what /v1/debug/poller reports. failures and alerted are written
 	// under its lock too, so a snapshot sees them whole.
 	diag diagState
@@ -135,7 +140,7 @@ func (p *Poller) LastCycle() time.Time {
 
 // Run polls until ctx is cancelled. After the first cycle, each wait is the
 // poll interval plus or minus jitter, doubled (up to 8x) while the store is
-// blocking or rate limiting us.
+// blocking or rate limiting us, and never shorter than the store asked for.
 func (p *Poller) Run(ctx context.Context) {
 	backoff := 1
 	for {
@@ -151,14 +156,23 @@ func (p *Poller) Run(ctx context.Context) {
 		p.lastCycle.Store(time.Now().Unix())
 		p.metrics.CycleDone(time.Now())
 
-		wait := p.cfg.PollInterval*time.Duration(backoff) + jitter(p.cfg.PollJitter)
-		p.diag.cycleDone(time.Now(), time.Since(started), blocked, backoff, wait)
+		wait := nextWait(p.cfg.PollInterval, backoff, jitter(p.cfg.PollJitter), p.retryAfter)
+		if p.retryAfter > 0 {
+			slog.Warn("store asked us to wait", "retry_after", p.retryAfter, "next_cycle_in", wait)
+		}
+		p.diag.cycleDone(time.Now(), time.Since(started), blocked, backoff, wait, p.retryAfter)
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
 		}
 	}
+}
+
+// nextWait is the time until the next cycle: the poll interval times the
+// backoff factor, plus jitter, but at least what the store asked for.
+func nextWait(interval time.Duration, backoff int, jitter, retryAfter time.Duration) time.Duration {
+	return max(interval*time.Duration(backoff)+jitter, retryAfter)
 }
 
 func jitter(max time.Duration) time.Duration {
@@ -279,6 +293,7 @@ func (p *Poller) dueItems(items []store.Item) []store.Item {
 // without a known category, or missing from their category's page, get their
 // own request.
 func (p *Poller) cycle(ctx context.Context) (blocked bool) {
+	p.retryAfter = 0
 	p.flush(ctx) // retry anything a previous cycle failed to deliver
 
 	items, err := p.store.Items(ctx)
@@ -332,7 +347,8 @@ func (p *Poller) cycle(ctx context.Context) (blocked bool) {
 		var he *unistore.HTTPError
 		if errors.As(err, &he) && he.Blocked() {
 			// Hammering a store that's pushing back only makes it worse.
-			slog.Warn("blocked by store; abandoning cycle", "item", item, "status", he.Status)
+			slog.Warn("blocked by store; abandoning cycle", "item", item, "status", he.Status, "retry_after", he.RetryAfter)
+			p.retryAfter = max(p.retryAfter, he.RetryAfter)
 			return true
 		}
 		return false
