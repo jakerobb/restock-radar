@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jakerobb/restock-radar/internal/config"
 )
@@ -133,6 +134,42 @@ func TestBlockedStatus(t *testing.T) {
 	var he *HTTPError
 	if !errors.As(err, &he) || !he.Blocked() || he.RetryAfter.Seconds() != 30 {
 		t.Fatalf("want blocked HTTPError with Retry-After, got %v", err)
+	}
+}
+
+func TestParseRetryAfter(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	for header, want := range map[string]time.Duration{
+		"":                                 0,
+		"30":                               30 * time.Second,
+		" 120 ":                            2 * time.Minute,
+		"0":                                0,
+		"-5":                               0,
+		"1.5":                              0, // not a whole number of seconds, nor a date
+		"soon":                             0,
+		"999999999999":                     maxRetryAfter,
+		"Thu, 03 Dec 2026 12:10:00 GMT":    10 * time.Minute,
+		"Thu, 03 Dec 2026 11:59:00 GMT":    0, // already past
+		"Fri, 04 Dec 2026 12:00:00 GMT":    maxRetryAfter,
+		"Thursday, 03-Dec-26 12:01:00 GMT": time.Minute, // RFC 850, which HTTP still accepts
+	} {
+		if got := parseRetryAfter(header, now); got != want {
+			t.Errorf("parseRetryAfter(%q) = %v, want %v", header, got, want)
+		}
+	}
+}
+
+func TestBlockedStatusWithRetryAfterDate(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", time.Now().Add(90*time.Second).UTC().Format(http.TimeFormat))
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer srv.Close()
+
+	_, err := New("test").FetchProduct(context.Background(), config.Region{BaseURL: srv.URL, Path: "us/en"}, "widget")
+	var he *HTTPError
+	if !errors.As(err, &he) || !he.Blocked() || he.RetryAfter < 85*time.Second || he.RetryAfter > 90*time.Second {
+		t.Fatalf("want blocked HTTPError with about 90s Retry-After, got %v (%v)", err, he)
 	}
 }
 

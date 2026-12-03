@@ -293,7 +293,7 @@ cross-site form can't send, and refuses a foreign `Origin` or
 | `GET /` | web UI (static files embedded in the binary) |
 | `GET /v1/products` | products with variants grouped, last sync time, pending items |
 | `POST /v1/items` | add a product: `{"item": slug-or-URL, "region": optional}` |
-| `GET /v1/debug/poller` | the poller's in-memory state, which neither SQLite nor the metrics hold and which a restart empties: when the process started, cycles finished, whether one is running and since when, the last one's duration and whether the store blocked it, the backoff factor, when the next is due, and `failing`: every item with a failed fetch since its last success (most failures first) with the consecutive count, whether the alert has gone out, the last error (cut to 500 bytes) and its `fetches_total` result. Needs no permission, like the other reads: it names products and store error text, not people |
+| `GET /v1/debug/poller` | the poller's in-memory state, which neither SQLite nor the metrics hold and which a restart empties: when the process started, cycles finished, whether one is running and since when, the last one's duration and whether the store blocked it, the backoff factor, how long the store asked us to wait (`last_retry_after_seconds`), when the next is due, and `failing`: every item with a failed fetch since its last success (most failures first) with the consecutive count, whether the alert has gone out, the last error (cut to 500 bytes) and its `fetches_total` result. Needs no permission, like the other reads: it names products and store error text, not people |
 | `GET /v1/status` | counts for the `/status` page: products, categories, specs and techspecs URL coverage, stock, activity, and `by_region`: each configured region's products, variants, in-stock count, ingested categories, newest and stalest check, how often it is read, and how many variants are overdue (unchecked for three read intervals) |
 | `GET /health` | liveness; includes time of last completed poll |
 | `GET /v1/history?days=` | each variant's status and price timeline over the last `days` (default 30, max 365), rebuilt from `events`; a price change carries `price_reason` (sale started or ended, surcharge added or removed) where one applies. The window (`since`, `until`) ends at the latest variant check, not the time of the request, so the response, and its ETag, stay the same until the poller reads something; the UI keeps the window's length and ends it at its own clock, so the chart still moves with time |
@@ -419,7 +419,9 @@ a cart link.
 ## Failure handling
 
 - **Blocked or rate limited** (403, 429, 503): abandon the rest of the cycle,
-  double the wait (max 8x), reset after a clean cycle.
+  double the wait (max 8x), reset after a clean cycle. If the response has a
+  `Retry-After` (seconds or an HTTP date), the next cycle waits at least that
+  long, capped at 6 hours so a bad value can't stop polling.
 - **Per-item failures** (not found, schema drift, network): after
   `failure_alert_after` consecutive failures for one item, send one ntfy
   alert; send one more when it recovers.

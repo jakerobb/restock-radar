@@ -94,3 +94,32 @@ func TestDiagnosticsCycleTracking(t *testing.T) {
 		t.Errorf("next cycle %v should follow the last %v", d.NextCycle, d.LastCycleDone)
 	}
 }
+
+// A block that says how long to wait holds the next cycle off at least that
+// long, even when the backoff alone would come sooner.
+func TestRunWaitsForRetryAfter(t *testing.T) {
+	p, f, _ := setup(t)
+	f.err = &unistore.HTTPError{Status: 429, RetryAfter: 3 * time.Hour}
+	p.cfg.PollInterval = time.Minute
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { p.Run(ctx); close(done) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for p.Diagnostics().Cycles == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("no cycle finished")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	d := p.Diagnostics()
+	cancel()
+	<-done
+
+	if d.LastRetryAfterSeconds != (3 * time.Hour).Seconds() {
+		t.Errorf("last_retry_after_seconds = %v, want 10800", d.LastRetryAfterSeconds)
+	}
+	if wait := d.NextCycle.Sub(*d.LastCycleDone); wait < 3*time.Hour {
+		t.Errorf("next cycle in %v, want at least the 3h the store asked for", wait)
+	}
+}

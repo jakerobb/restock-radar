@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -44,9 +45,38 @@ var (
 // HTTPError is a non-success response worth acting on. 403 and 429 mean we
 // are being blocked or rate limited and should back off.
 type HTTPError struct {
-	Status     int
-	URL        string
+	Status int
+	URL    string
+	// RetryAfter is how long a blocking response asked us to wait (its
+	// Retry-After header), or 0 when it didn't say.
 	RetryAfter time.Duration
+}
+
+// maxRetryAfter caps what a Retry-After header can ask for, so a mistaken or
+// hostile value can't stop polling for days.
+const maxRetryAfter = 6 * time.Hour
+
+// parseRetryAfter reads a Retry-After header, which is either a number of
+// seconds or an HTTP date. It returns 0 for an absent, malformed or past
+// value, and caps the rest at maxRetryAfter.
+func parseRetryAfter(header string, now time.Time) time.Duration {
+	header = strings.TrimSpace(header)
+	if header == "" {
+		return 0
+	}
+	var d time.Duration
+	if secs, err := strconv.ParseInt(header, 10, 64); err == nil {
+		if secs <= 0 {
+			return 0
+		}
+		if secs > int64(maxRetryAfter/time.Second) {
+			return maxRetryAfter
+		}
+		d = time.Duration(secs) * time.Second
+	} else if at, err := http.ParseTime(header); err == nil {
+		d = at.Sub(now)
+	}
+	return min(max(d, 0), maxRetryAfter)
 }
 
 func (e *HTTPError) Error() string { return fmt.Sprintf("HTTP %d from %s", e.Status, e.URL) }
@@ -568,9 +598,7 @@ func (c *Client) get(ctx context.Context, u, accept string) ([]byte, int, error)
 
 	he := &HTTPError{Status: resp.StatusCode, URL: u}
 	if he.Blocked() {
-		if secs, err := time.ParseDuration(resp.Header.Get("Retry-After") + "s"); err == nil {
-			he.RetryAfter = secs
-		}
+		he.RetryAfter = parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
 		return nil, resp.StatusCode, he
 	}
 
