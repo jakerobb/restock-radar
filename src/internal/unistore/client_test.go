@@ -507,3 +507,77 @@ func TestOnlyTheLinkedProductsTheStoreOffersAreKept(t *testing.T) {
 		t.Error("none offered should be empty, not nil, so earlier links are cleared")
 	}
 }
+
+func TestFetchCategoryIfChanged(t *testing.T) {
+	tag := `"v1"`
+	var sent []string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/us/en", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`..."buildId":"b1"...`))
+	})
+	mux.HandleFunc("/_next/data/b1/us/en/category/cat-a.json", func(w http.ResponseWriter, r *http.Request) {
+		sent = append(sent, r.Header.Get("If-None-Match"))
+		w.Header().Set("ETag", tag)
+		if r.Header.Get("If-None-Match") == tag {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		_, _ = w.Write([]byte(categoryJSON))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	region := config.Region{ID: "us", BaseURL: srv.URL, Path: "us/en"}
+	c := New("test")
+	ctx := context.Background()
+
+	// Nothing read yet, so there's no tag to send.
+	if cat, err := c.FetchCategoryIfChanged(ctx, region, "cat-a"); err != nil || len(cat.Products) != 2 {
+		t.Fatalf("first read: %v, %+v", err, cat)
+	}
+	if _, err := c.FetchCategoryIfChanged(ctx, region, "cat-a"); !errors.Is(err, ErrNotModified) {
+		t.Fatalf("unchanged page: want ErrNotModified, got %v", err)
+	}
+	// A plain fetch never asks conditionally, but its tag is remembered.
+	if cat, err := c.FetchCategory(ctx, region, "cat-a"); err != nil || len(cat.Products) != 2 {
+		t.Fatalf("plain read: %v", err)
+	}
+	tag = `"v2"`
+	if cat, err := c.FetchCategoryIfChanged(ctx, region, "cat-a"); err != nil || len(cat.Products) != 2 {
+		t.Fatalf("changed page: %v, %+v", err, cat)
+	}
+	if _, err := c.FetchCategoryIfChanged(ctx, region, "cat-a"); !errors.Is(err, ErrNotModified) {
+		t.Fatalf("after the change: want ErrNotModified, got %v", err)
+	}
+	if want := []string{"", `"v1"`, "", `"v1"`, `"v2"`}; !slices.Equal(sent, want) {
+		t.Errorf("If-None-Match sent: %q, want %q", sent, want)
+	}
+}
+
+// A page that didn't parse leaves no tag behind, so the next conditional read
+// fetches it again rather than skipping it as unchanged.
+func TestFetchCategoryIfChangedForgetsUnreadablePages(t *testing.T) {
+	body := `{"pageProps":{}}`
+	mux := http.NewServeMux()
+	mux.HandleFunc("/us/en", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`..."buildId":"b1"...`))
+	})
+	mux.HandleFunc("/_next/data/b1/us/en/category/cat-a.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("ETag", `"same"`)
+		if r.Header.Get("If-None-Match") == `"same"` {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		_, _ = w.Write([]byte(body))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	region := config.Region{ID: "us", BaseURL: srv.URL, Path: "us/en"}
+	c := New("test")
+	if _, err := c.FetchCategoryIfChanged(context.Background(), region, "cat-a"); !errors.Is(err, ErrSchema) {
+		t.Fatalf("want ErrSchema, got %v", err)
+	}
+	body = categoryJSON
+	if cat, err := c.FetchCategoryIfChanged(context.Background(), region, "cat-a"); err != nil || len(cat.Products) != 2 {
+		t.Fatalf("want the page read again, got %v", err)
+	}
+}

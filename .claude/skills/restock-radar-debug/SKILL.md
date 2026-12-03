@@ -55,6 +55,7 @@ logs, `/metrics` and the API below, or the last-resort section.
 |----------|-----|
 | Is it running and polling at all? | `/health` (last poll time) and `/v1/debug/poller` |
 | Why isn't it fetching, or why slowly? | `/v1/debug/poller`: `in_cycle` stuck for hours means hung; `backoff_factor` over 1 and `last_cycle_blocked` mean the store is rate limiting us; `last_retry_after_seconds` is how long it asked us to wait, and `next_cycle` is never sooner than that |
+| Is it re-reading hot pages between cycles? | `/v1/debug/poller`: `hot_passes`, `last_hot_pass`, `hot_read` (pages the last pass read) and `hot_changed` (those that had changed); in `/metrics`, `fetches_total{result="unchanged"}` counts the 304s |
 | Which items are failing, and with what? | `/v1/debug/poller` → `failing` (consecutive count, last error, `result` as in `fetches_total`) |
 | Blocked vs schema change vs outage over time | `/metrics`: `restock_radar_fetches_total{result}`, `restock_radar_last_success_timestamp_seconds` (also in SigNoz) |
 | What happened in the process? | `kubectl -n restock-radar logs deploy/restock-radar --since=1h` (JSON lines; `jq` isn't in the container but is on the jump box) |

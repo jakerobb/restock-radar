@@ -70,6 +70,24 @@ the design assumes failure is normal and loud (see Failure handling).
   groups (and category-less products) whose last read is oldest, never-read
   first. A page's whole family counts as read, so a family is read once however
   many of its categories are due. The read times are in memory only.
+- **Hot pages.** Restocks cluster right after sell-outs: in the 30 days to
+  December 3, 2026, 46% of US restocks came within half an hour of the product
+  selling out, and 77% within a day. Some last only minutes, less than the time between cycles. So
+  between cycles, once a minute, the poller reads the category pages of
+  products likely to restock soon: those out of stock that sold out within the
+  last 24 hours, or whose published restock date has come (within the last 7
+  days, so a date the store never cleared doesn't keep a product hot for ever).
+  Only the 10 pages with the most such products are read (ties go to the most
+  recent sell-out), in any region, and none the cycle or an earlier page in
+  the same pass read within the last minute. Each read is conditional
+  (`If-None-Match` with the ETag the page last came with), and the store answers
+  an unchanged page with an empty 304, so a quiet minute costs it next to
+  nothing. A changed page is recorded like any other read, and its events are
+  sent at once. An unchanged one isn't counted as a read, so a rolling region
+  still reads it in turn. Coming Soon products aren't hot: other regions list
+  dozens for months, and they would crowd out the pages that matter. Hot reads
+  are skipped while backing off, and a blocked one stops them until the next
+  cycle (see Failure handling).
 - **Variant names.** A variant's title is built from the product's `options`
   and the variant's `optionValueIds` ("White / 0.2 m / 10-Pack"), because the
   store's own variant `title` exists only on the product endpoint and the
@@ -293,7 +311,7 @@ cross-site form can't send, and refuses a foreign `Origin` or
 | `GET /` | web UI (static files embedded in the binary) |
 | `GET /v1/products` | products with variants grouped, last sync time, pending items |
 | `POST /v1/items` | add a product: `{"item": slug-or-URL, "region": optional}` |
-| `GET /v1/debug/poller` | the poller's own state, which the metrics don't hold: when the process started, cycles finished, whether one is running and since when, the last one's duration and whether the store blocked it, the backoff factor, how long the store asked us to wait (`last_retry_after_seconds`), when the next is due, and `failing`: every item with a failed fetch since its last success, including before a restart (most failures first) with the consecutive count, whether the alert has gone out, the last error (cut to 500 bytes) and its `fetches_total` result. Needs no permission, like the other reads: it names products and store error text, not people |
+| `GET /v1/debug/poller` | the poller's own state, which the metrics don't hold: when the process started, cycles finished, whether one is running and since when, the last one's duration and whether the store blocked it, the backoff factor, how long the store asked us to wait (`last_retry_after_seconds`), when the next is due, the hot reads between cycles (`hot_passes`, `last_hot_pass`, and the pages the last one read, `hot_read`, and found changed, `hot_changed`), and `failing`: every item with a failed fetch since its last success, including before a restart (most failures first) with the consecutive count, whether the alert has gone out, the last error (cut to 500 bytes) and its `fetches_total` result. Needs no permission, like the other reads: it names products and store error text, not people |
 | `GET /v1/status` | counts for the `/status` page: products, categories, specs and techspecs URL coverage, stock, activity, and `by_region`: each configured region's products, variants, in-stock count, ingested categories, newest and stalest check, how often it is read, and how many variants are overdue (unchecked for three read intervals) |
 | `GET /health` | liveness; includes time of last completed poll |
 | `GET /v1/history?days=` | each variant's status and price timeline over the last `days` (default 30, max 365), rebuilt from `events`; a price change carries `price_reason` (sale started or ended, surcharge added or removed) where one applies. The window (`since`, `until`) ends at the latest variant check, not the time of the request, so the response, and its ETag, stay the same until the poller reads something; the UI keeps the window's length and ends it at its own clock, so the chart still moves with time |
@@ -421,7 +439,9 @@ a cart link.
 - **Blocked or rate limited** (403, 429, 503): abandon the rest of the cycle,
   double the wait (max 8x), reset after a clean cycle. If the response has a
   `Retry-After` (seconds or an HTTP date), the next cycle waits at least that
-  long, capped at 6 hours so a bad value can't stop polling.
+  long, capped at 6 hours so a bad value can't stop polling. The between-cycle
+  hot reads stop while backing off; a blocked hot read stops them until the next
+  cycle, which waits at least as long as that response asked.
 - **Per-item failures** (not found, schema drift, network): after
   `failure_alert_after` consecutive failures for one item, send one ntfy
   alert; send one more when it recovers.

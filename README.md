@@ -37,6 +37,8 @@ Every configured region is asked about every category any region has, so each re
 
 A region's `poll_every` (e.g. `1h`) rolls it: instead of reading the whole region each cycle, each cycle reads the share that has waited longest (with a 5-minute `poll_interval` and `poll_every: 1h`, a twelfth of its category pages). Left out, a region is read every cycle. After a restart a rolling region simply starts over from its least-recently-read pages.
 
+Between passes, once a minute, the category pages of products that sold out in the last day or reached their published restock date are read again (the 10 with the most such products, in any region), so a restock that lasts only minutes still gets a notification. Each is a conditional request, which costs the store an empty 304 when nothing changed. See [DESIGN.md](DESIGN.md#behaviour).
+
 The plan page's "Add to UniFi cart" fills your cart at the store from the plan, with a bookmarklet you drag to your bookmarks bar once and click on a store page; see [DESIGN.md](DESIGN.md).
 
 The web UI can filter by any of the store's product tags (`black-friday`, `feature:color-black`, ...). Choosing several shows products that have all of them.
@@ -147,7 +149,7 @@ GET /v1/history?days=30   per-variant price and status timeline
 GET /v1/variants?region=us
 GET /v1/events?region=us&since=0&limit=100
 GET /v1/status           counts behind the /status dashboard page
-GET /v1/debug/poller      the poller's state: cycle timing, backoff, failing items and why
+GET /v1/debug/poller      the poller's state: cycle timing, backoff, hot reads, failing items and why
 GET /v1/products/us/ucg-fiber/specs   effective specification, overrides, derived facts
 GET /v1/derived?region=us             ports, PoE budgets, radios, numbers, rack and size for every product
 POST /v1/products/us/ucg-fiber/refresh  fetch this tracked product from the store now (price, stock, specs)
@@ -214,7 +216,7 @@ To restore: stop the service, copy the backup over `db_path` (delete any
 |--------|------|--|
 | `last_success_timestamp_seconds` | gauge | last successful product fetch; starts at process start time, so a poller that never succeeds still ages |
 | `last_cycle_timestamp_seconds` | gauge | when the last poll cycle finished |
-| `fetches_total{result}` | counter | `ok`, `blocked` (403/429/503), `not_found`, `schema` (JSON changed shape), `error` |
+| `fetches_total{result}` | counter | `ok`, `unchanged` (a hot page that hadn't changed: 304), `blocked` (403/429/503), `not_found`, `schema` (JSON changed shape), `error` |
 | `events_total{kind}` | counter | changes detected: `status`, `price` |
 | `notifications_total{result}` | counter | `sent`; `failed` (an attempt that will be retried); `dropped` (rejected for good by ntfy, given up on) |
 | `items_failing` | gauge | watched items whose last fetch failed |

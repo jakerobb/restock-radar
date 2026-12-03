@@ -38,6 +38,8 @@ var (
 	ErrNotFound = errors.New("product not found")
 	// ErrSchema means the response parsed but no longer looks like what we expect.
 	ErrSchema = errors.New("unexpected response shape")
+	// ErrNotModified means a conditional fetch found the page as it was last read.
+	ErrNotModified = errors.New("not modified")
 
 	buildIDRe = regexp.MustCompile(`"buildId":"([^"]+)"`)
 )
@@ -196,6 +198,15 @@ type Client struct {
 
 	mu     sync.Mutex
 	builds map[string]build // keyed by region base URL + path
+	// etags is the ETag of each category page as last read, keyed by region
+	// and category id, for FetchCategoryIfChanged.
+	etags map[string]etag
+}
+
+// etag is a page's ETag and the URL it came from: a new buildId means a new
+// URL, and the old tag says nothing about it.
+type etag struct {
+	url, tag string
 }
 
 func New(userAgent string) *Client {
@@ -203,6 +214,7 @@ func New(userAgent string) *Client {
 		http:      &http.Client{Timeout: 30 * time.Second},
 		userAgent: userAgent,
 		builds:    make(map[string]build),
+		etags:     make(map[string]etag),
 	}
 }
 
@@ -232,20 +244,51 @@ type Category struct {
 // FetchCategory returns every product on the page for the given category id,
 // which must be a leaf category (the store redirects parent categories home).
 // One request covers the whole family, so it replaces a request per product.
-func (c *Client) FetchCategory(ctx context.Context, region config.Region, categoryID string) (cat *Category, err error) {
+func (c *Client) FetchCategory(ctx context.Context, region config.Region, categoryID string) (*Category, error) {
+	return c.fetchCategoryPage(ctx, region, categoryID, false)
+}
+
+// FetchCategoryIfChanged is FetchCategory, but returns ErrNotModified when the
+// page is the same as when this client last read it. The store answers such a
+// request with an empty 304, so it costs next to nothing to ask often.
+func (c *Client) FetchCategoryIfChanged(ctx context.Context, region config.Region, categoryID string) (*Category, error) {
+	return c.fetchCategoryPage(ctx, region, categoryID, true)
+}
+
+func (c *Client) fetchCategoryPage(ctx context.Context, region config.Region, categoryID string, conditional bool) (cat *Category, err error) {
 	err = c.withBuildID(ctx, region, func(id string) (bool, error) {
 		var stale bool
-		cat, stale, err = c.fetchCategory(ctx, region, id, categoryID)
+		cat, stale, err = c.fetchCategory(ctx, region, id, categoryID, conditional)
 		return stale, err
 	})
 	return cat, err
 }
 
-func (c *Client) fetchCategory(ctx context.Context, region config.Region, buildID, categoryID string) (*Category, bool, error) {
+func (c *Client) fetchCategory(ctx context.Context, region config.Region, buildID, categoryID string, conditional bool) (*Category, bool, error) {
 	u := fmt.Sprintf("%s/_next/data/%s/%s/category/%s.json", region.BaseURL, buildID, region.Path, url.PathEscape(categoryID))
-	body, stale, err := c.fetchData(ctx, u)
+	key := region.ID + "/" + categoryID
+	ifNoneMatch := ""
+	if conditional {
+		c.mu.Lock()
+		if e := c.etags[key]; e.url == u {
+			ifNoneMatch = e.tag
+		}
+		c.mu.Unlock()
+	}
+	body, tag, stale, err := c.fetchDataIf(ctx, u, ifNoneMatch)
 	if err != nil {
 		return nil, stale, err
+	}
+	// Remembered only once the page has parsed, below: a tag for a page we
+	// couldn't read would have the next conditional fetch skip it.
+	remember := func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if tag == "" {
+			delete(c.etags, key)
+		} else {
+			c.etags[key] = etag{url: u, tag: tag}
+		}
 	}
 
 	var page struct {
@@ -286,6 +329,7 @@ func (c *Client) fetchCategory(ctx context.Context, region config.Region, buildI
 			cat.Products = append(cat.Products, *p)
 		}
 	}
+	remember()
 	return cat, false, nil
 }
 
@@ -308,23 +352,32 @@ func (c *Client) withBuildID(ctx context.Context, region config.Region, fn func(
 // fetchData GETs one Next.js data URL. stale is true when a 404 without the
 // store's notFound marker suggests the buildId is outdated.
 func (c *Client) fetchData(ctx context.Context, u string) (body []byte, stale bool, err error) {
-	body, status, err := c.get(ctx, u, "application/json")
+	body, _, stale, err = c.fetchDataIf(ctx, u, "")
+	return body, stale, err
+}
+
+// fetchDataIf is fetchData with an If-None-Match of ifNoneMatch, when not
+// empty; a 304 is ErrNotModified. It also returns the response's ETag.
+func (c *Client) fetchDataIf(ctx context.Context, u, ifNoneMatch string) (body []byte, tag string, stale bool, err error) {
+	resp, err := c.request(ctx, u, "application/json", ifNoneMatch)
 	if err != nil {
-		return nil, false, err
+		return nil, "", false, err
 	}
-	switch status {
+	switch resp.status {
 	case http.StatusOK:
-		return body, false, nil
+		return resp.body, resp.etag, false, nil
+	case http.StatusNotModified:
+		return nil, "", false, ErrNotModified
 	case http.StatusNotFound:
 		var nf struct {
 			NotFound bool `json:"notFound"`
 		}
-		if json.Unmarshal(body, &nf) == nil && nf.NotFound {
-			return nil, false, ErrNotFound
+		if json.Unmarshal(resp.body, &nf) == nil && nf.NotFound {
+			return nil, "", false, ErrNotFound
 		}
-		return nil, true, &HTTPError{Status: status, URL: u}
+		return nil, "", true, &HTTPError{Status: resp.status, URL: u}
 	default:
-		return nil, false, &HTTPError{Status: status, URL: u}
+		return nil, "", false, &HTTPError{Status: resp.status, URL: u}
 	}
 }
 
@@ -580,38 +633,61 @@ func (c *Client) buildID(ctx context.Context, region config.Region, force bool) 
 // get returns the body and status for any HTTP response, erroring only on
 // transport failures and on blocked/rate-limited statuses.
 func (c *Client) get(ctx context.Context, u, accept string) ([]byte, int, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	resp, err := c.request(ctx, u, accept, "")
 	if err != nil {
 		return nil, 0, err
+	}
+	return resp.body, resp.status, nil
+}
+
+// response is what request read: the status, the decoded body and the ETag.
+type response struct {
+	status int
+	body   []byte
+	etag   string
+}
+
+// request GETs u, conditionally when ifNoneMatch isn't empty. A blocking
+// status is returned as an *HTTPError; any other status is the caller's to judge.
+func (c *Client) request(ctx context.Context, u, accept, ifNoneMatch string) (*response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
 	}
 	req.Header.Set("User-Agent", c.userAgent)
 	req.Header.Set("Accept", accept)
 	// Setting this ourselves turns off net/http's transparent gzip, so decode
 	// the response by hand. The store's JSON shrinks about 9x.
 	req.Header.Set("Accept-Encoding", "gzip, deflate")
+	if ifNoneMatch != "" {
+		req.Header.Set("If-None-Match", ifNoneMatch)
+	}
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	he := &HTTPError{Status: resp.StatusCode, URL: u}
 	if he.Blocked() {
 		he.RetryAfter = parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
-		return nil, resp.StatusCode, he
+		return nil, he
+	}
+	out := &response{status: resp.StatusCode, etag: resp.Header.Get("ETag")}
+	if resp.StatusCode == http.StatusNotModified {
+		return out, nil
 	}
 
 	r, err := decodedBody(resp)
 	if err != nil {
-		return nil, resp.StatusCode, err
+		return nil, err
 	}
 	// The limit applies after decompression, so a tiny compressed body can't balloon.
-	body, err := io.ReadAll(io.LimitReader(r, maxBody))
-	if err != nil {
-		return nil, resp.StatusCode, err
+	if out.body, err = io.ReadAll(io.LimitReader(r, maxBody)); err != nil {
+		return nil, err
 	}
-	return body, resp.StatusCode, nil
+	return out, nil
 }
 
 // decodedBody undoes the response's Content-Encoding. "deflate" is zlib-wrapped

@@ -8,7 +8,6 @@ read static JSON, not this server.
 
 Features:
 
-- [Suppress stock flapping](suppress-stock-flapping.md)
 - [Choose which events notify](notification-filters.md)
 - [Price context in alerts](price-context-in-alerts.md)
 
