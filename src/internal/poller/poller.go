@@ -103,6 +103,11 @@ type Poller struct {
 	// hotEvery is how often hot category pages are read between cycles
 	// (hotEvery the constant, but tests shorten it); 0 turns that off.
 	hotEvery time.Duration
+	// hotRecorded is what each page a hot pass found changed covered, keyed
+	// "region/categoryID" for every category in its family. The next cycle
+	// skips those pages if they were read within hotEvery, then clears it.
+	// Only the poll loop's goroutine uses it.
+	hotRecorded map[string]*hotRecord
 
 	// retryAfter is the longest wait a blocking response asked for (its
 	// Retry-After) in the current cycle, 0 if none did. Only the poll loop's
@@ -132,7 +137,8 @@ func New(cfg *config.Config, f Fetcher, s *store.Store, n notify.Notifier) *Poll
 
 		techSpecsFailed: make(map[string]time.Time),
 
-		hotEvery: hotEvery,
+		hotEvery:    hotEvery,
+		hotRecorded: make(map[string]*hotRecord),
 	}
 }
 
@@ -386,6 +392,9 @@ func (p *Poller) cycle(ctx context.Context) (blocked bool) {
 		g.items = append(g.items, it)
 	}
 
+	recent := p.hotRecorded
+	p.hotRecorded = make(map[string]*hotRecord)
+
 	now := time.Now()
 	groups = p.withMirrorGroups(groups, items, now)
 	groups = p.dueGroups(groups)
@@ -418,6 +427,10 @@ func (p *Poller) cycle(ctx context.Context) (blocked bool) {
 		return true
 	}
 	for _, g := range groups {
+		// A hot pass may have just read and recorded this page.
+		if r := recent[g.region.ID+"/"+g.category]; r != nil && time.Since(r.at) < p.hotEvery {
+			r.cover(covered, coveredCats)
+		}
 		// An earlier page may already have listed this group's products, since
 		// a page covers the whole family of sibling categories.
 		if coveredCats[g.region.ID+"/"+g.category] ||

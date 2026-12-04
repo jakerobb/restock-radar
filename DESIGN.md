@@ -83,8 +83,9 @@ the design assumes failure is normal and loud (see Failure handling).
   (`If-None-Match` with the ETag the page last came with), and the store answers
   an unchanged page with an empty 304, so a quiet minute costs it next to
   nothing. A changed page is recorded like any other read, and its events are
-  sent at once. An unchanged one isn't counted as a read, so a rolling region
-  still reads it in turn. Coming Soon products aren't hot: other regions list
+  sent at once, and the next cycle leaves the page out if it starts within the
+  minute. An unchanged one isn't counted as a read, so the cycle still reads
+  it, which is what records its products as checked. Coming Soon products aren't hot: other regions list
   dozens for months, and they would crowd out the pages that matter. Hot reads
   are skipped while backing off, and a blocked one stops them until the next
   cycle (see Failure handling).
