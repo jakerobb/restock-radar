@@ -14,11 +14,12 @@ import (
 
 // Fetch results, as the `result` label of restock_radar_fetches_total.
 const (
-	FetchOK       = "ok"
-	FetchBlocked  = "blocked"   // 403, 429 or 503: the store is pushing back
-	FetchNotFound = "not_found" // the slug no longer exists
-	FetchSchema   = "schema"    // the store's JSON changed shape
-	FetchError    = "error"     // network errors and everything else
+	FetchOK        = "ok"
+	FetchUnchanged = "unchanged" // a conditional read found the page as it was (304)
+	FetchBlocked   = "blocked"   // 403, 429 or 503: the store is pushing back
+	FetchNotFound  = "not_found" // the slug no longer exists
+	FetchSchema    = "schema"    // the store's JSON changed shape
+	FetchError     = "error"     // network errors and everything else
 )
 
 // Notification results, as the `result` label of restock_radar_notifications_total.
@@ -81,7 +82,7 @@ type Metrics struct {
 // never manages a fetch looks stale from the moment it starts.
 func New(now time.Time) *Metrics {
 	m := &Metrics{
-		fetches:       newCounterVec(FetchOK, FetchBlocked, FetchNotFound, FetchSchema, FetchError),
+		fetches:       newCounterVec(FetchOK, FetchUnchanged, FetchBlocked, FetchNotFound, FetchSchema, FetchError),
 		events:        newCounterVec("status", "price"),
 		notifications: newCounterVec(NotifySent, NotifyFailed, NotifyDropped),
 		backups:       newCounterVec(BackupOK, BackupError),
@@ -94,7 +95,7 @@ func New(now time.Time) *Metrics {
 // having recently made progress.
 func (m *Metrics) Fetch(result string, now time.Time) {
 	m.fetches.inc(result)
-	if result == FetchOK {
+	if result == FetchOK || result == FetchUnchanged {
 		m.lastSuccess.Store(now.Unix())
 	}
 }

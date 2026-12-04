@@ -35,6 +35,11 @@ type diagState struct {
 	retryAfter    time.Duration
 	nextCycleAt   time.Time
 	blockedCycles int
+
+	hotPasses  int
+	hotAt      time.Time
+	hotRead    []string
+	hotChanged []string
 }
 
 func newDiagState(now time.Time) diagState {
@@ -63,6 +68,22 @@ func (d *diagState) cycleDone(at time.Time, took time.Duration, blocked bool, ba
 	d.backoff = backoff
 	d.retryAfter = retryAfter
 	d.nextCycleAt = at.Add(wait)
+}
+
+// nextCycle moves the next cycle's due time, as a blocked hot read does.
+func (d *diagState) nextCycle(at time.Time) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.nextCycleAt = at
+}
+
+func (d *diagState) hotPassDone(at time.Time, read, changed []string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.hotPasses++
+	d.hotAt = at
+	d.hotRead = read
+	d.hotChanged = changed
 }
 
 // truncateError renders err for diagnostics, cut to maxErrorLen.
@@ -113,6 +134,13 @@ type Diagnostics struct {
 	LastRetryAfterSeconds float64 `json:"last_retry_after_seconds"`
 	// NextCycle is when the next cycle is due; null while one is running.
 	NextCycle *time.Time `json:"next_cycle"`
+	// HotPasses counts the reads of hot category pages between cycles since
+	// Started; LastHotPass is when the last finished, HotRead the pages it read
+	// ("region/category") and HotChanged those that had changed since last read.
+	HotPasses   int        `json:"hot_passes"`
+	LastHotPass *time.Time `json:"last_hot_pass"`
+	HotRead     []string   `json:"hot_read"`
+	HotChanged  []string   `json:"hot_changed"`
 	// Failing are items with at least one failed fetch since their last success,
 	// most failures first.
 	Failing []ItemFailure `json:"failing"`
@@ -145,6 +173,10 @@ func (p *Poller) Diagnostics() Diagnostics {
 	out.CycleStarted = utc(d.cycleStart)
 	out.LastCycleDone = utc(d.lastDone)
 	out.NextCycle = utc(d.nextCycleAt)
+	out.HotPasses = d.hotPasses
+	out.LastHotPass = utc(d.hotAt)
+	out.HotRead = append([]string{}, d.hotRead...)
+	out.HotChanged = append([]string{}, d.hotChanged...)
 
 	for key, n := range p.failures {
 		f := d.lastErr[key]

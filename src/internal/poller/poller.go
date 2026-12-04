@@ -100,6 +100,10 @@ type Poller struct {
 
 	lastCycle atomic.Int64 // unix seconds of the last completed cycle
 
+	// hotEvery is how often hot category pages are read between cycles
+	// (hotEvery the constant, but tests shorten it); 0 turns that off.
+	hotEvery time.Duration
+
 	// retryAfter is the longest wait a blocking response asked for (its
 	// Retry-After) in the current cycle, 0 if none did. Only the poll loop's
 	// goroutine uses it.
@@ -127,6 +131,8 @@ func New(cfg *config.Config, f Fetcher, s *store.Store, n notify.Notifier) *Poll
 		sourceAlerted: make(map[string]bool),
 
 		techSpecsFailed: make(map[string]time.Time),
+
+		hotEvery: hotEvery,
 	}
 }
 
@@ -148,6 +154,7 @@ func (p *Poller) LastCycle() time.Time {
 // Run polls until ctx is cancelled. After the first cycle, each wait is the
 // poll interval plus or minus jitter, doubled (up to 8x) while the store is
 // blocking or rate limiting us, and never shorter than the store asked for.
+// Hot category pages are read every minute during the wait (see idle).
 func (p *Poller) Run(ctx context.Context) {
 	p.loadState(ctx)
 	backoff := 1
@@ -169,10 +176,8 @@ func (p *Poller) Run(ctx context.Context) {
 			slog.Warn("store asked us to wait", "retry_after", p.retryAfter, "next_cycle_in", wait)
 		}
 		p.diag.cycleDone(time.Now(), time.Since(started), blocked, backoff, wait, p.retryAfter)
-		select {
-		case <-ctx.Done():
+		if !p.idle(ctx, wait, backoff) {
 			return
-		case <-time.After(wait):
 		}
 	}
 }
@@ -389,12 +394,8 @@ func (p *Poller) cycle(ctx context.Context) (blocked bool) {
 	requests := 0
 	// pace sleeps between requests, and reports false if we should stop.
 	pace := func() bool {
-		if requests > 0 && p.cfg.RequestDelay > 0 {
-			select {
-			case <-ctx.Done():
-				return false
-			case <-time.After(p.cfg.RequestDelay/2 + time.Duration(rand.Int64N(int64(p.cfg.RequestDelay)))):
-			}
+		if requests > 0 && !p.sleep(ctx, p.requestGap()) {
+			return false
 		}
 		requests++
 		return ctx.Err() == nil
@@ -561,7 +562,15 @@ func (p *Poller) backfillDetails(ctx context.Context, pace func() bool, blockedB
 // categories have a baseline (otherwise we'd announce the whole catalog the
 // first time we looked at it).
 func (p *Poller) pollCategory(ctx context.Context, region config.Region, categoryID string, covered, coveredCats map[string]bool) error {
-	cat, err := p.fetcher.FetchCategory(ctx, region, categoryID)
+	return p.readCategory(ctx, p.fetcher.FetchCategory, region, categoryID, covered, coveredCats)
+}
+
+// readCategory is pollCategory with the fetch to use, which may be a
+// conditional one; an unchanged page is returned as unistore.ErrNotModified,
+// with nothing recorded.
+func (p *Poller) readCategory(ctx context.Context, fetch func(context.Context, config.Region, string) (*unistore.Category, error),
+	region config.Region, categoryID string, covered, coveredCats map[string]bool) error {
+	cat, err := fetch(ctx, region, categoryID)
 	if ctx.Err() == nil {
 		p.metrics.Fetch(fetchResult(err), time.Now())
 	}
@@ -569,6 +578,9 @@ func (p *Poller) pollCategory(ctx context.Context, region config.Region, categor
 		// The region doesn't sell anything in this category (or has no page for it).
 		p.missing[region.ID+"/"+categoryID] = time.Now()
 		slog.Info("region has no page for category", "region", region.ID, "category", categoryID)
+		return err
+	}
+	if errors.Is(err, unistore.ErrNotModified) {
 		return err
 	}
 	if err != nil {
@@ -738,6 +750,8 @@ func fetchResult(err error) string {
 	switch {
 	case err == nil:
 		return metrics.FetchOK
+	case errors.Is(err, unistore.ErrNotModified):
+		return metrics.FetchUnchanged
 	case errors.Is(err, unistore.ErrNotFound):
 		return metrics.FetchNotFound
 	case errors.Is(err, unistore.ErrSchema):
