@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
+	"slices"
 	"time"
 
 	"github.com/jakerobb/restock-radar/internal/config"
@@ -31,6 +33,23 @@ const (
 // changed since it was last read, as unistore.Client can.
 type conditionalFetcher interface {
 	FetchCategoryIfChanged(ctx context.Context, region config.Region, categoryID string) (*unistore.Category, error)
+}
+
+// hotRecord is what a hot read that found its page changed recorded, and when.
+type hotRecord struct {
+	at       time.Time
+	products []string // region/productID
+	cats     []string // region/categoryID
+}
+
+// cover marks what r recorded as covered, as if the cycle had read it.
+func (r *hotRecord) cover(covered, coveredCats map[string]bool) {
+	for _, k := range r.products {
+		covered[k] = true
+	}
+	for _, k := range r.cats {
+		coveredCats[k] = true
+	}
 }
 
 // idle waits until the next cycle is due, wait from now, running a hot pass
@@ -73,6 +92,8 @@ func (p *Poller) idle(ctx context.Context, wait time.Duration, backoff int) bool
 // for those that changed if the fetcher can. A page the last cycle (or an
 // earlier page of this pass) already read within hotEvery is left out. It
 // reports whether the store blocked a read, and how long it asked us to wait.
+// What a changed page recorded is kept in hotRecorded, so the next cycle can
+// leave the page out if it comes within hotEvery.
 func (p *Poller) hotPass(ctx context.Context) (retryAfter time.Duration, blocked bool) {
 	now := time.Now()
 	hot, err := p.store.HotCategories(ctx, now.Add(-hotSoldWithin), now.Add(-hotEtaWithin), now, hotLimit)
@@ -85,7 +106,7 @@ func (p *Poller) hotPass(ctx context.Context) (retryAfter time.Duration, blocked
 		fetch = cf.FetchCategoryIfChanged
 	}
 
-	covered, coveredCats := map[string]bool{}, map[string]bool{}
+	coveredCats := map[string]bool{}
 	var read, changed []string
 	for _, h := range hot {
 		key := h.Region + "/" + h.Category
@@ -97,11 +118,17 @@ func (p *Poller) hotPass(ctx context.Context) (retryAfter time.Duration, blocked
 			break
 		}
 		read = append(read, key)
-		err := p.readCategory(ctx, fetch, region, h.Category, covered, coveredCats)
+		got, gotCats := map[string]bool{}, map[string]bool{}
+		err := p.readCategory(ctx, fetch, region, h.Category, got, gotCats)
+		maps.Copy(coveredCats, gotCats)
 		var he *unistore.HTTPError
 		switch {
 		case err == nil:
 			changed = append(changed, key)
+			r := &hotRecord{at: time.Now(), products: slices.Collect(maps.Keys(got)), cats: slices.Collect(maps.Keys(gotCats))}
+			for _, c := range r.cats {
+				p.hotRecorded[c] = r
+			}
 		case errors.As(err, &he) && he.Blocked():
 			p.diag.hotPassDone(time.Now(), read, changed)
 			return he.RetryAfter, true

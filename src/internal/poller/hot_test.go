@@ -203,3 +203,43 @@ func TestIdleEndsWithContext(t *testing.T) {
 		t.Error("want false once ctx ends")
 	}
 }
+
+// The cycle after a hot pass leaves out a page the pass found changed and
+// recorded within hotEvery, but still reads one it found unchanged, since only
+// a full read records its products as checked.
+func TestCycleSkipsPagesAHotPassRecorded(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		unchanged bool
+		age       time.Duration
+		want      []string
+	}{
+		{"changed", false, 0, []string{"switches"}},
+		{"unchanged", true, 0, []string{"cameras", "switches"}},
+		{"changed too long ago", false, 2 * time.Minute, []string{"cameras", "switches"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, f, _ := hotSetup(t)
+			ctx := context.Background()
+			if tc.unchanged {
+				f.unchanged["cameras"] = true
+			} else {
+				f.pages["cameras"] = page("cameras", listing("cam", "cam", "cameras", "Available"))
+			}
+			p.hotPass(ctx)
+			for _, r := range p.hotRecorded {
+				r.at = r.at.Add(-tc.age)
+			}
+			f.reads = nil
+			if p.cycle(ctx) {
+				t.Fatal("blocked")
+			}
+			if !slices.Equal(f.reads, tc.want) {
+				t.Errorf("cycle read %v, want %v", f.reads, tc.want)
+			}
+			if len(p.hotRecorded) != 0 {
+				t.Errorf("hot records kept past the cycle: %v", p.hotRecorded)
+			}
+		})
+	}
+}
