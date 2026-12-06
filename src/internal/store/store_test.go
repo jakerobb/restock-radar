@@ -253,8 +253,34 @@ func TestHistoryReconstructsTimeline(t *testing.T) {
 	// A window starting mid-way keeps only the state in effect at its start onward.
 	h, _ = s.History(ctx, t0.Add(36*time.Hour))
 	pts = h[0].Points
-	if len(pts) != 2 || pts[0].Status != "Available" || *pts[0].PriceCents != 10900 || *pts[1].PriceCents != 9900 {
+	if len(pts) != 2 || pts[0].Status != "Available" || *pts[0].PriceCents != 10900 || *pts[1].PriceCents != 9900 ||
+		!pts[0].Time.Equal(t0.Add(24*time.Hour)) {
 		t.Fatalf("unexpected windowed points: %+v", pts)
+	}
+
+	// A window it didn't change in has nothing to draw but its current state, which /v1/products has.
+	if h, err := s.History(ctx, t0.Add(60*time.Hour)); err != nil || len(h) != 0 {
+		t.Fatalf("unchanged variant: %+v (%v)", h, err)
+	}
+}
+
+func TestHistoryLeavesOutVariantsNoLongerListed(t *testing.T) {
+	ctx := context.Background()
+	s := openTest(t)
+	t0 := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	other := func(status string) *unistore.Product {
+		p := product(status, 10900)
+		p.Variants[0].ID = "v9"
+		return p
+	}
+	for i, p := range []*unistore.Product{other("SoldOut"), other("Available"), product("SoldOut", 10900), product("Available", 10900)} {
+		if _, err := s.Apply(ctx, "us", p, t0.Add(time.Duration(i)*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h, err := s.History(ctx, t0.Add(-time.Hour))
+	if err != nil || len(h) != 1 || h[0].VariantID != "v1" {
+		t.Fatalf("history=%+v err=%v", h, err)
 	}
 }
 

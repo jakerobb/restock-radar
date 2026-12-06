@@ -38,12 +38,17 @@ type VariantHistory struct {
 
 type variantKey struct{ region, id string }
 
-// History returns every variant's timeline over the window starting at since.
-// Nothing records a variant's initial state, so it's recovered by undoing its
-// events from its current state.
+// History returns the timelines of the listed variants that changed over the
+// window starting at since. A variant with nothing to draw but its state
+// throughout (one point, its current state) is left out: /v1/products already
+// has that state, and when it was first seen and last checked.
+// Only the events inside the window are read. The state at its start is
+// recovered by undoing them from the current state, and timestamped at the
+// variant's last change before it (or its first sighting).
 func (s *Store) History(ctx context.Context, since time.Time) ([]VariantHistory, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT region, id, status, price_cents, surcharge_price_cents, first_seen, last_checked FROM variants ORDER BY region, id`)
+		SELECT region, id, status, price_cents, surcharge_price_cents, first_seen, last_checked FROM variants
+		WHERE delisted_at = '' ORDER BY region, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -74,6 +79,26 @@ func (s *Store) History(ctx context.Context, since time.Time) ([]VariantHistory,
 	}
 	_ = rows.Close()
 
+	lastBefore := map[variantKey]time.Time{}
+	lrows, err := s.db.QueryContext(ctx, `SELECT region, variant_id, MAX(ts) FROM events WHERE ts < ? GROUP BY region, variant_id`, ts(since))
+	if err != nil {
+		return nil, err
+	}
+	for lrows.Next() {
+		var k variantKey
+		var last string
+		if err := lrows.Scan(&k.region, &k.id, &last); err != nil {
+			_ = lrows.Close()
+			return nil, err
+		}
+		lastBefore[k], _ = time.Parse(time.RFC3339, last)
+	}
+	if err := lrows.Err(); err != nil {
+		_ = lrows.Close()
+		return nil, err
+	}
+	_ = lrows.Close()
+
 	type change struct {
 		when      time.Time
 		kind      string
@@ -89,7 +114,7 @@ func (s *Store) History(ctx context.Context, since time.Time) ([]VariantHistory,
 	erows, err := s.db.QueryContext(ctx, `
 		SELECT ts, region, variant_id, kind, old_status, new_status, old_price_cents, new_price_cents, old_total_cents, new_total_cents,
 			old_regular_price_cents, new_regular_price_cents, old_surcharge_types, new_surcharge_types
-		FROM events ORDER BY id`)
+		FROM events WHERE ts >= ? ORDER BY id`, ts(since))
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +171,7 @@ func (s *Store) History(ctx context.Context, since time.Time) ([]VariantHistory,
 		t := byKey[k]
 		evs := changes[k]
 
-		// Undo the events, newest first, to recover the state at first_seen.
+		// Undo the events, newest first, to recover the state at the start of the window.
 		status, price, total := t.status, t.price, t.total
 		for i := len(evs) - 1; i >= 0; i-- {
 			switch evs[i].kind {
@@ -158,7 +183,11 @@ func (s *Store) History(ctx context.Context, since time.Time) ([]VariantHistory,
 		}
 
 		// Replay forward, then drop everything superseded before the window.
-		current := HistoryPoint{Time: t.From, Status: status, PriceCents: price, PriceWithSurchargesCents: firstNonNil(total, price)}
+		from := t.From
+		if last := lastBefore[k]; last.After(from) {
+			from = last
+		}
+		current := HistoryPoint{Time: from, Status: status, PriceCents: price, PriceWithSurchargesCents: firstNonNil(total, price)}
 		points := []HistoryPoint{current}
 		for _, e := range evs {
 			// A reason belongs to its own moment, which a status change may share.
@@ -210,6 +239,9 @@ func (s *Store) History(ctx context.Context, since time.Time) ([]VariantHistory,
 			}
 		}
 		points = points[start:]
+		if len(points) == 1 {
+			continue
+		}
 		t.Points = points
 		out = append(out, t.VariantHistory)
 	}

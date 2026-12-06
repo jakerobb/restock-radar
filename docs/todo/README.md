@@ -13,5 +13,4 @@ Features:
 
 Code and tests:
 
-- [Smaller history](smaller-history.md)
 - [Finder test gaps](finder-test-gaps.md)

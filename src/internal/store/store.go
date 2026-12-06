@@ -381,6 +381,9 @@ var migrations = []string{
 	// last 24 hours."); empty when there's nothing to say, and NULL until worked
 	// out, which FillEventContext does for events recorded before it existed.
 	`ALTER TABLE events ADD COLUMN context TEXT;`,
+	// History reads only the events inside its window, and each variant's
+	// last change before it.
+	`CREATE INDEX events_ts ON events (ts);`,
 }
 
 type Store struct {
