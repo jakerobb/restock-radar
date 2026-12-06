@@ -186,6 +186,12 @@ describe('findNvrs', () => {
     expect(names(s, ['c4k', 7])).toEqual(['Cheapest that fits: unvr', 'Cheaper, but not in stock: gone'])
   })
 
+  it('offers the cheapest that is out of stock when none in stock has room', () => {
+    const s = setup([small, gone, cam('c4k', 8.3)])
+    // 7 4K cameras: the small holds 6, so only the sold-out one fits.
+    expect(names(s, ['c4k', 7])).toEqual(['Cheapest, but not in stock: gone'])
+  })
+
   it('never suggests several of one NVR', () => {
     const s = setup([small, cam('c4k', 8.3)])
     expect(findNvrs(s.plan(['c4k', 11]), s.rows, s.map)).toEqual({ options: [], all: [] }) // two smalls would hold them, but one is all we try

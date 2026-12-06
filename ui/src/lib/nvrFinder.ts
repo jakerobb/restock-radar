@@ -39,9 +39,9 @@ export interface NvrSuggestions {
  * Tries each NVR in the catalogue added to the plan, one of it (several NVRs share no facial recognition data or
  * alarm settings, so they aren't suggested), and keeps those after which the plan's NVR check finds room for every
  * camera (so an NVR already in the plan counts, and so does the PoE one with built-in ports, which takes part in
- * the plan's PoE checks like any switch). Offers the cheapest in stock and a cheaper one that isn't in stock. A
- * gateway or console that records too (a Dream Machine) is a candidate. An NVR in the plan that can't be bought
- * now is checked without and replaced. Storage isn't considered.
+ * the plan's PoE checks like any switch). Offers the cheapest in stock and a cheaper one that isn't in stock (or,
+ * when none in stock fits, the cheapest that would). A gateway or console that records too (a Dream Machine) is a
+ * candidate. An NVR in the plan that can't be bought now is checked without and replaced. Storage isn't considered.
  */
 export function findNvrs(fullPlan: DerivedLine[], rows: CatalogRow[], products: Map<string, Product>, filters: FinderFilters = NO_FILTERS): NvrSuggestions {
   // An NVR that can't be bought now gives nothing to count on, so the plan is checked without it and stand-ins offered.
@@ -69,7 +69,8 @@ export function findNvrs(fullPlan: DerivedLine[], rows: CatalogRow[], products: 
   const cheapest = best(stocked, price)
   const picks: [string, Fit | undefined][] = [
     ['Cheapest that fits', cheapest],
-    ['Cheaper, but not in stock', best(fits.filter((f) => !f.inStock && price(f) < price(cheapest ?? f)), price)],
+    // When nothing in stock fits, the cheapest that would once it's back.
+    [cheapest ? 'Cheaper, but not in stock' : 'Cheapest, but not in stock', best(fits.filter((f) => !f.inStock && (cheapest === undefined || price(f) < price(cheapest))), price)],
   ]
   const options: NvrOption[] = []
   for (const [label, fit] of picks) if (fit && !options.some((o) => o.row === fit.row)) options.push({ ...fit, label, replaces })
