@@ -10,7 +10,3 @@ Features:
 
 - [Choose which events notify](notification-filters.md)
 - [Batch store-wide price changes](batch-store-wide-changes.md)
-
-Code and tests:
-
-- [Finder test gaps](finder-test-gaps.md)

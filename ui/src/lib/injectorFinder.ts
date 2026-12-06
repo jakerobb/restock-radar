@@ -127,7 +127,8 @@ export function findInjectors(fullPlan: DerivedLine[], rows: CatalogRow[], produ
   const picks: [string, Fit | undefined][] = [
     ['Cheapest that fits', cheapest],
     ['Cheapest at full speed', best(stocked.filter((f) => f.slowed === 0), price)],
-    ['Cheaper, but not in stock', best(fits.filter((f) => !f.inStock && price(f) < price(cheapest ?? f)), price)],
+    // When nothing in stock fits, the cheapest that would once it's back.
+    [cheapest ? 'Cheaper, but not in stock' : 'Cheapest, but not in stock', best(fits.filter((f) => !f.inStock && (cheapest === undefined || price(f) < price(cheapest))), price)],
   ]
   const options: InjectorOption[] = []
   for (const [label, fit] of picks) if (fit && !options.some((o) => o.adds === fit.adds)) options.push({ ...fit, label, replaces })

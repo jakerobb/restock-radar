@@ -119,8 +119,41 @@ describe('findRoles', () => {
     expect(found.options[0]?.rows[0]?.product.slug).not.toBe('ucg-ultra')
   })
 
+  it('offers a cheaper product that is out of stock as such', () => {
+    const x = world([...specs, { slug: 'ucg-max', type: 'Gateways', cents: 15900, status: 'SoldOut', d: { metrics: app('network') } }])
+    const found = findRoles(x.plan(['ap', 2]), x.rows, x.map)
+    expect(found.options.map((o) => `${o.label}: ${o.rows[0]?.product.slug}`)).toContain('Cheaper, but not in stock: ucg-max')
+    expect(found.all.find((o) => o.rows[0]?.product.slug === 'ucg-max')).toMatchObject({ inStock: false, covers: ['gateway', 'network'] })
+  })
+
+  it('offers the cheapest that is out of stock when none in stock fills the roles', () => {
+    const x = world([{ slug: 'ap', type: 'WiFi' }, { slug: 'ucg', type: 'Gateways', cents: 20900, status: 'SoldOut', d: { metrics: app('network') } }])
+    expect(findRoles(x.plan(['ap', 1]), x.rows, x.map).options.map((o) => `${o.label}: ${o.rows[0]?.product.slug}`)).toEqual(['Cheapest, but not in stock: ucg'])
+  })
+
   it('has nothing to suggest when nothing is missing', () => {
     expect(findRoles(w.plan(['ap', 1], ['udm-pro', 1]), w.rows, w.map).options).toEqual([])
+  })
+
+  it('only counts applications among those within twice the price of the cheapest', () => {
+    // The SE runs more applications than the Pro, but costs more than twice the Ultra.
+    const x = world([...specs, { slug: 'udm-se', type: 'Gateways', cents: 49900, d: { metrics: app('network', 'protect', 'access', 'talk') } }])
+    expect(findRoles(x.plan(['ap', 2]), x.rows, x.map).options.find((o) => o.label === 'Runs the most applications')?.rows[0]?.product.slug).toBe('udm-pro')
+  })
+
+  it('does not suggest a console that would leave the switch ports short, unless they already were', () => {
+    // A gateway takes no switch port; a console does. Five access points fill the five-port switch with its uplink.
+    const x = world([
+      { slug: 'ap', type: 'WiFi', d: { ports: [port({ count: 1 })] } },
+      { slug: 'switch', type: 'Switches', d: { ports: [port({ count: 5 })] } },
+      { slug: 'uxg-lite', type: 'Gateways', cents: 8900, d: { ports: [port({ count: 2 })] } },
+      { slug: 'cloud-key', type: 'Accessories', cents: 9900, d: { metrics: app('network'), ports: [port({ count: 1 })] } },
+      { slug: 'ucg', type: 'Gateways', cents: 20900, d: { metrics: app('network'), ports: [port({ count: 5 })] } },
+    ])
+    const fits = (aps: number) => findRoles(x.plan(['switch', 1], ['ap', aps], ['uxg-lite', 1]), x.rows, x.map).all.map((o) => o.rows[0]?.product.slug)
+    expect(fits(4)).toEqual(['cloud-key', 'ucg'])
+    expect(fits(5)).toEqual(['ucg'])
+    expect(fits(6)).toEqual(['cloud-key', 'ucg']) // short already: the console doesn't make it worse
   })
 })
 

@@ -307,6 +307,55 @@ describe('spec overrides', () => {
     expect(screen.queryByRole('combobox', { name: 'Product to add an override to' })).not.toBeInTheDocument()
   })
 
+  it('marks what changed since, what matches nothing, and gives the reason and note', async () => {
+    stubFetch({
+      'GET /v1/status': { body: status() },
+      'GET /v1/derived': { body: [derived({ slug: 'sw', title: 'A Switch' })] },
+      'GET /v1/overrides': {
+        body: [
+          ov({ stale: true, note: 'measured' }),
+          ov({ id: 2, label: 'Fan', kind: 'flag', value: 'false', status: 'orphan', reason: '', note: 'gone from the page' }),
+          ov({ id: 3, label: 'Color', kind: 'flag', value: 'maybe', published_now: '' }),
+          ov({ id: 4, slug: 'old', label: 'Weight', status: 'unknown_product' }),
+        ],
+      },
+    })
+    renderRoute('/status')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Spec overrides' }))
+    expect(await screen.findByText(/4 overrides on 2 products\./)).toBeInTheDocument()
+    const row = (spec: string) => screen.getByText(`Hardware › ${spec}`).closest('li')!
+    expect(row('Max. Power')).toHaveTextContent('changed since')
+    expect(row('Max. Power')).toHaveTextContent('teardown · note: measured')
+    expect(row('Fan')).toHaveTextContent('No')
+    expect(row('Fan')).toHaveTextContent('matches nothing')
+    expect(row('Fan')).toHaveTextContent('note: gone from the page')
+    expect(row('Fan')).not.toHaveTextContent('·')
+    expect(row('Color')).toHaveTextContent('(empty)')
+    expect(row('Color')).toHaveTextContent('maybe')
+    expect(row('Color')).not.toHaveTextContent('changed since')
+    // A product the derived specs don't know goes by its slug.
+    const old = screen.getByRole('region', { name: /Overrides of old/ })
+    expect(old).toHaveTextContent('unknown product')
+    // Products by title, and each product's overrides by spec.
+    expect(screen.getAllByRole('region', { name: /^Overrides of/ }).map((r) => r.getAttribute('aria-label'))).toEqual(['Overrides of A Switch (United States)', 'Overrides of old (United States)'])
+    const sw = screen.getByRole('region', { name: /Overrides of A Switch/ })
+    expect(within(sw).getAllByText(/Hardware › /).map((e) => e.textContent?.replace('Spec: ', ''))).toEqual(['Hardware › Color', 'Hardware › Fan', 'Hardware › Max. Power'])
+  })
+
+  it('counts one override in the singular', async () => {
+    stubFetch({ 'GET /v1/status': { body: status() }, 'GET /v1/derived': { body: [] }, 'GET /v1/overrides': { body: [ov({})] } })
+    renderRoute('/status')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Spec overrides' }))
+    expect(await screen.findByText(/1 override on 1 product\./)).toBeInTheDocument()
+  })
+
+  it('says so when the overrides can\'t be loaded', async () => {
+    stubFetch({ 'GET /v1/status': { body: status() }, 'GET /v1/derived': { body: [] }, 'GET /v1/overrides': { status: 500, body: { error: 'boom' } } })
+    renderRoute('/status')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Spec overrides' }))
+    expect(await screen.findByText("Couldn't load the overrides.")).toBeInTheDocument()
+  })
+
   it('says so when there are none', async () => {
     stubFetch({ 'GET /v1/status': { body: status() }, 'GET /v1/derived': { body: [] }, 'GET /v1/overrides': { body: [] } })
     renderRoute('/status')

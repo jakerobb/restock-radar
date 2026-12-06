@@ -71,6 +71,12 @@ describe('findSwitches', () => {
     expect(options[0]!.inStock).toBe(true)
   })
 
+  it('offers the cheapest that is out of stock when none in stock fits', () => {
+    const c = catalog([base[0]!, base[4]!, { slug: 'gone', type: 'Switches', cents: 20000, status: 'SoldOut' as const, d: sw(24, 'PoE++', 400) }])
+    // The weak switch's ports are PoE, too low a class for an E7; the sold-out one fits.
+    expect(slugs(c, ['e7', 6])).toEqual(['Cheapest, but not in stock: 1 × gone'])
+  })
+
   it('says nothing fits when even several of the same do not', () => {
     const c = catalog(base)
     expect(findSwitches(plan(c, ['e7', 99]), c.rows, c.map)).toMatchObject({ options: [], all: [], hidden: 0 })
