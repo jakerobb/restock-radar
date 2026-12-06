@@ -143,6 +143,25 @@ the design assumes failure is normal and loud (see Failure handling).
   whether a type was added or removed. The store gives only the total, so a
   surcharge's own amount isn't known when a product has several types. Values
   not yet known (rows from before surcharges were tracked) never count as a change.
+- **Event context.** A restock or a price change gets a sentence or two saying
+  whether it's notable, worked out from the history recorded before it and
+  stored with the event (`events.context`), so a retried notification, the API
+  and the UI say the same thing. Notifications add it to the body; it doesn't
+  change their priority. A restock says how often the variant came back lately
+  ("Back in stock 3 times in the last 24 hours", "4 times in the last 30
+  days", or "First restock in 30 days" for one tracked that long) and how long
+  it usually stays in stock: the median of its restocks that ended in the last
+  90 days, given at least 3, or else the median of the region's in the last 30
+  days ("Restocks in this region usually last about 2 hours"). In the 30 days
+  to December 3, 2026, 18% of restocks were gone within 30 minutes and 42%
+  within 2 hours. A price change compares the base price, without surcharges,
+  because totals were only recorded from November 2026 and a surcharge would
+  read as a new high: how far below the regular price a sale is, how long a sale
+  that ended lasted, and, for a variant tracked at least 30 days, whether the
+  price is the lowest since tracking began (or matches it), the lowest in 90
+  days, or the highest yet. A change to the surcharges or the regular price
+  alone gets none. At startup, events recorded before the column existed (NULL)
+  are filled in the same way, from the history before each.
 - Events are the system's source of truth. Notification is a separate step:
   an event is marked `notified_at` only after a successful send, and unsent
   events are retried at the start of each cycle and after each product.
@@ -310,14 +329,14 @@ cross-site form can't send, and refuses a foreign `Origin` or
 | Endpoint | Purpose |
 |----------|---------|
 | `GET /` | web UI (static files embedded in the binary) |
-| `GET /v1/products` | products with variants grouped, last sync time, pending items |
+| `GET /v1/products` | products with variants grouped, last sync time, pending items. Each variant's `last_change` says what last changed, and `last_change_context` whether it was notable (see Event context) |
 | `POST /v1/items` | add a product: `{"item": slug-or-URL, "region": optional}` |
 | `GET /v1/debug/poller` | the poller's own state, which the metrics don't hold: when the process started, cycles finished, whether one is running and since when, the last one's duration and whether the store blocked it, the backoff factor, how long the store asked us to wait (`last_retry_after_seconds`), when the next is due, the hot reads between cycles (`hot_passes`, `last_hot_pass`, and the pages the last one read, `hot_read`, and found changed, `hot_changed`), and `failing`: every item with a failed fetch since its last success, including before a restart (most failures first) with the consecutive count, whether the alert has gone out, the last error (cut to 500 bytes) and its `fetches_total` result. Needs no permission, like the other reads: it names products and store error text, not people |
 | `GET /v1/status` | counts for the `/status` page: products, categories, specs and techspecs URL coverage, stock, activity, and `by_region`: each configured region's products, variants, in-stock count, ingested categories, newest and stalest check, how often it is read, and how many variants are overdue (unchecked for three read intervals) |
 | `GET /health` | liveness; includes time of last completed poll |
 | `GET /v1/history?days=` | each variant's status and price timeline over the last `days` (default 30, max 365), rebuilt from `events`; a price change carries `price_reason` (sale started or ended, surcharge added or removed) where one applies. The window (`since`, `until`) ends at the latest variant check, not the time of the request, so the response, and its ETag, stay the same until the poller reads something; the UI keeps the window's length and ends it at its own clock, so the chart still moves with time |
 | `GET /v1/variants?region=` | latest state of every variant |
-| `GET /v1/events?region=&since=&limit=` | changes with `id > since`, oldest first |
+| `GET /v1/events?region=&since=&limit=` | changes with `id > since`, oldest first, each with its `context` where it has one |
 | `GET /v1/products/{region}/{slug}/specs` | a product's effective specification (origin of each entry, published value beside an overridden one), its overrides with their status, and what is derived from it |
 | `POST /v1/products/{region}/{slug}/refresh` | fetch one tracked product from the store now, instead of waiting for the next read, and record what it finds as a poll would: price and stock, group, specification (re-derived if it changed). Returns `{region, slug, title, variants, spec_entries, specs_changed, events}`. `404` for a product we don't track, `400` if the store no longer has it or has given the slug to another product, `502` if the store can't be reached. Notifications for any change it finds go out with the next poll. |
 | `GET /v1/derived?region=` | what is derived for every product: ports, PoE budgets, radios, numbers, rack, size |

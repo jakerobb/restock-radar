@@ -34,6 +34,7 @@ export function VariantRow({ variant, chart, named = true }: VariantRowProps) {
         <td className="hidden py-1.5 pl-2 text-right text-muted sm:table-cell">
           {variant.last_change && `${variant.last_change} `}
           <RelativeTime iso={variant.last_changed} />
+          {variant.last_change_context && <div className="text-xs">{variant.last_change_context}</div>}
         </td>
       </tr>
       {chart && (

@@ -81,6 +81,13 @@ func main() {
 	} else if n > 0 {
 		slog.Info("derived stored specifications", "products", n)
 	}
+	// Events recorded before they had a context get one, worked out from the
+	// history before each. Likewise, a failure doesn't stop startup.
+	if n, err := st.FillEventContext(context.Background()); err != nil {
+		slog.Error("failed to fill in event context", "err", err)
+	} else if n > 0 {
+		slog.Info("filled in event context", "events", n)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

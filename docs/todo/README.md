@@ -9,7 +9,7 @@ read static JSON, not this server.
 Features:
 
 - [Choose which events notify](notification-filters.md)
-- [Price context in alerts](price-context-in-alerts.md)
+- [Batch store-wide price changes](batch-store-wide-changes.md)
 
 Code and tests:
 
