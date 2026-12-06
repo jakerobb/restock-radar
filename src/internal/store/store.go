@@ -377,6 +377,10 @@ var migrations = []string{
 		failed_at TEXT NOT NULL,
 		PRIMARY KEY (kind, region, slug)
 	);`,
+	// context says whether an event is notable ("Back in stock 3 times in the
+	// last 24 hours."); empty when there's nothing to say, and NULL until worked
+	// out, which FillEventContext does for events recorded before it existed.
+	`ALTER TABLE events ADD COLUMN context TEXT;`,
 }
 
 type Store struct {
@@ -462,6 +466,11 @@ type Event struct {
 	// the true duration may be longer than we can tell.
 	PreviousStateSince          time.Time `json:"previous_state_since,omitzero"`
 	PreviousStateSinceFirstSeen bool      `json:"previous_state_since_first_seen,omitempty"`
+	// Context says whether the event is notable, from the history before it:
+	// how often a variant has restocked lately and how long its restocks last,
+	// or how a new price compares ("Lowest price in 90 days."). Empty when
+	// there's nothing to say.
+	Context string `json:"context,omitempty"`
 }
 
 // TotalOld is the price including surcharges before the event, falling back to
@@ -511,8 +520,10 @@ type VariantState struct {
 	LastChecked    time.Time `json:"last_checked"`
 	LastChanged    time.Time `json:"last_changed"`
 	// LastChange says what happened at LastChanged ("Back in stock", "Price increased"); empty when unknown.
-	LastChange string    `json:"last_change,omitempty"`
-	FirstSeen  time.Time `json:"first_seen"`
+	LastChange string `json:"last_change,omitempty"`
+	// LastChangeContext says whether that change was notable (see Event.Context); empty when not.
+	LastChangeContext string    `json:"last_change_context,omitempty"`
+	FirstSeen         time.Time `json:"first_seen"`
 }
 
 func cents(m *unistore.Money) *int64 {
@@ -849,14 +860,18 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 }
 
 func insertEvent(ctx context.Context, tx *sql.Tx, e Event) (Event, error) {
+	var err error
+	if e.Context, err = contextBeforeInsert(ctx, tx, e); err != nil {
+		return e, fmt.Errorf("working out event context: %w", err)
+	}
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO events (ts, region, product_id, variant_id, kind, old_status, new_status,
 			old_price_cents, new_price_cents, old_regular_price_cents, new_regular_price_cents, currency,
-			old_total_cents, new_total_cents, old_surcharge_types, new_surcharge_types)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			old_total_cents, new_total_cents, old_surcharge_types, new_surcharge_types, context)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		ts(e.Timestamp), e.Region, e.ProductID, e.VariantID, e.Kind, e.OldStatus, e.NewStatus,
 		e.OldPriceCents, e.NewPriceCents, e.OldRegularPriceCents, e.NewRegularPriceCents, e.Currency,
-		e.OldTotalCents, e.NewTotalCents, typesJSON(e.OldSurchargeTypes), typesJSON(e.NewSurchargeTypes))
+		e.OldTotalCents, e.NewTotalCents, typesJSON(e.OldSurchargeTypes), typesJSON(e.NewSurchargeTypes), e.Context)
 	if err != nil {
 		return e, fmt.Errorf("inserting event: %w", err)
 	}
@@ -872,7 +887,7 @@ const eventSelect = `
 		(SELECT COUNT(*) FROM variants c WHERE c.region = e.region AND c.product_id = e.product_id AND c.delisted_at = ''),
 		(SELECT MAX(x.ts) FROM events x WHERE x.region = e.region AND x.variant_id = e.variant_id
 			AND x.kind = 'status' AND x.id < e.id),
-		v.first_seen
+		v.first_seen, COALESCE(e.context, '')
 	FROM events e
 	JOIN products p ON p.region = e.region AND p.id = e.product_id
 	JOIN variants v ON v.region = e.region AND v.id = e.variant_id`
@@ -889,7 +904,7 @@ func scanEvents(rows *sql.Rows) ([]Event, error) {
 			&e.VariantID, &e.VariantSKU, &e.VariantTitle, &e.Kind, &e.OldStatus, &e.NewStatus,
 			&e.OldPriceCents, &e.NewPriceCents, &e.OldRegularPriceCents, &e.NewRegularPriceCents,
 			&e.Currency, &notified, &failed, &e.OldTotalCents, &e.NewTotalCents, &oldTypes, &newTypes,
-			&e.VariantCount, &prevStatusTS, &firstSeen); err != nil {
+			&e.VariantCount, &prevStatusTS, &firstSeen, &e.Context); err != nil {
 			return nil, err
 		}
 		e.OldSurchargeTypes, e.NewSurchargeTypes = parseTypes(oldTypes), parseTypes(newTypes)
@@ -1028,8 +1043,14 @@ func (s *Store) describeLastChanges(ctx context.Context, region string, vs []Var
 	}
 	for i := range vs {
 		v := &vs[i]
-		if v.LastChange = DescribeChange(byVariant[key{v.Region, v.VariantID}]); v.LastChange == "" && v.LastChanged.Equal(v.FirstSeen) {
+		changes := byVariant[key{v.Region, v.VariantID}]
+		if v.LastChange = DescribeChange(changes); v.LastChange == "" && v.LastChanged.Equal(v.FirstSeen) {
 			v.LastChange = "First tracked"
+		}
+		for _, e := range changes {
+			if e.Context != "" {
+				v.LastChangeContext = e.Context // the newest
+			}
 		}
 	}
 	return nil

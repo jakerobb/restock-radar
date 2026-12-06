@@ -202,6 +202,9 @@ func FromEvent(e store.Event, storeURL string) Message {
 			m.Tags = []string{"chart_with_downwards_trend"}
 		}
 	}
+	if e.Context != "" {
+		m.Body = strings.TrimSpace(m.Body + " " + e.Context)
+	}
 	return m
 }
 
