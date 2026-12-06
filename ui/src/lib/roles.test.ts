@@ -119,6 +119,18 @@ describe('findRoles', () => {
     expect(found.options[0]?.rows[0]?.product.slug).not.toBe('ucg-ultra')
   })
 
+  it('offers a cheaper product that is out of stock as such', () => {
+    const x = world([...specs, { slug: 'ucg-max', type: 'Gateways', cents: 15900, status: 'SoldOut', d: { metrics: app('network') } }])
+    const found = findRoles(x.plan(['ap', 2]), x.rows, x.map)
+    expect(found.options.map((o) => `${o.label}: ${o.rows[0]?.product.slug}`)).toContain('Cheaper, but not in stock: ucg-max')
+    expect(found.all.find((o) => o.rows[0]?.product.slug === 'ucg-max')).toMatchObject({ inStock: false, covers: ['gateway', 'network'] })
+  })
+
+  it('offers the cheapest that is out of stock when none in stock fills the roles', () => {
+    const x = world([{ slug: 'ap', type: 'WiFi' }, { slug: 'ucg', type: 'Gateways', cents: 20900, status: 'SoldOut', d: { metrics: app('network') } }])
+    expect(findRoles(x.plan(['ap', 1]), x.rows, x.map).options.map((o) => `${o.label}: ${o.rows[0]?.product.slug}`)).toEqual(['Cheapest, but not in stock: ucg'])
+  })
+
   it('has nothing to suggest when nothing is missing', () => {
     expect(findRoles(w.plan(['ap', 1], ['udm-pro', 1]), w.rows, w.map).options).toEqual([])
   })

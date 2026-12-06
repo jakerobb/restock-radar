@@ -98,6 +98,12 @@ describe('findInjectors', () => {
     expect(findInjectors(plan(c, ['cam', 2], ['sw', 1]), c.rows, c.map)).toMatchObject({ devices: 0, options: [] })
   })
 
+  it('offers the cheapest that is out of stock when none in stock fits', () => {
+    // The in-stock injector is PoE, too low a class for the camera; the sold-out one is PoE+.
+    const c = catalog([base[0]!, base[1]!, base[2]!, { slug: 'gone', type: 'Accessories', cents: 500, status: 'SoldOut' as const, d: inj('PoE+', 30) }])
+    expect(slugs(c, ['cam', 4], ['sw', 1])).toEqual(['Cheapest, but not in stock: 1 × gone'])
+  })
+
   it('counts an injector already in the plan, and replaces one that cannot be bought now', () => {
     const c = catalog([...base, { slug: 'gone', type: 'Accessories', cents: 500, status: 'SoldOut' as const, d: inj('PoE+', 30) }])
     // One injector is already there: nothing is left to power.

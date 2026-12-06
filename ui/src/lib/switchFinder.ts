@@ -212,7 +212,8 @@ export function pickOptions({ fits: allFits, pairs: allPairs, replaces }: Fits, 
     ['Cheapest at full speed', best(stocked.filter((f) => f.stats.slowed === 0), price)],
     // Room to grow, but not at any price: within twice the cheapest.
     ['Most room to spare', best(stocked.filter((f) => price(f) <= 2 * price(cheapest ?? f)), (f) => -room(f))],
-    ['Cheaper, but not in stock', best(fits.filter((f) => !f.inStock && price(f) < price(cheapest ?? f)), price)],
+    // When nothing in stock fits, the cheapest that would once it's back.
+    [cheapest ? 'Cheaper, but not in stock' : 'Cheapest, but not in stock', best(fits.filter((f) => !f.inStock && (cheapest === undefined || price(f) < price(cheapest))), price)],
   ]
   // A pair is only worth showing when no one model does, or it undercuts the one that does.
   const stockedPairs = pairs.filter((f) => f.inStock && (cheapest === undefined || price(f) < price(cheapest)))

@@ -70,7 +70,8 @@ export function findRoles(fullPlan: DerivedLine[], rows: CatalogRow[], products:
       if (!line) return []
       const view = viewLine(line, products)
       const added: DerivedLine = { view, derived: row.derived }
-      const after = roleCheck([...plan, added], hosting)
+      // Whether it would fill the role, sold out or not; what can be bought now is the picks' to weigh.
+      const after = roleCheck([...plan, { ...added, view: { ...view, state: 'in' } }], hosting)
       // A controller whose capacity the store doesn't state can't be shown to manage the plan's devices: offered, but after those that can.
       const unverified = after.some((c) => c.id.endsWith('-capacity') && c.verdict === 'unknown')
       const left = after.flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []))
@@ -117,7 +118,8 @@ export function findRoles(fullPlan: DerivedLine[], rows: CatalogRow[], products:
   const picks: [string, Fit | undefined][] = [
     ['Cheapest that fits', cheapest],
     ['Runs the most applications', best(stocked.filter((f) => price(f) <= 2 * price(cheapest ?? f)), (f) => -apps(f))],
-    ['Cheaper, but not in stock', best(preferred.filter((f) => !f.inStock && price(f) < price(cheapest ?? f)), price)],
+    // When nothing in stock fits, the cheapest that would once it's back.
+    [cheapest ? 'Cheaper, but not in stock' : 'Cheapest, but not in stock', best(preferred.filter((f) => !f.inStock && (cheapest === undefined || price(f) < price(cheapest))), price)],
     ['Cheapest as separate products', best(preferred.filter((f) => f.split && f.inStock), price)],
   ]
   const same = (a: Fit, b: Fit) => a.rows.length === b.rows.length && a.rows.every((r, i) => r === b.rows[i])
