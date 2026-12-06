@@ -1,4 +1,4 @@
-import type { HistoryResponse, VariantHistory } from '../api/types'
+import type { HistoryResponse, Variant, VariantHistory } from '../api/types'
 import { totalCents } from './format'
 
 const DAY_MS = 86_400_000
@@ -134,7 +134,8 @@ export interface HistoryIndex {
   start: number
   end: number
   days: number
-  variant(region: string, id: string): VariantHistory | undefined
+  /** The variant's history; one the response leaves out is drawn from its current state. */
+  variant(region: string, variant: Variant): VariantHistory
 }
 
 /**
@@ -145,7 +146,30 @@ export interface HistoryIndex {
  */
 export function indexHistory(history: HistoryResponse, now: number): HistoryIndex {
   const byKey = new Map(history.variants.map((h) => [`${h.region}/${h.variant_id}`, h]))
-  const days = Math.round((Date.parse(history.until) - Date.parse(history.since)) / DAY_MS)
-  const end = Math.max(now, Date.parse(history.until))
-  return { start: end - days * DAY_MS, end, days, variant: (region, id) => byKey.get(`${region}/${id}`) }
+  const until = Date.parse(history.until)
+  const days = Math.round((until - Date.parse(history.since)) / DAY_MS)
+  const end = Math.max(now, until)
+  return {
+    start: end - days * DAY_MS,
+    end,
+    days,
+    variant: (region, variant) => byKey.get(`${region}/${variant.id}`) ?? unchanged(region, variant, until),
+  }
+}
+
+/**
+ * The server leaves out a variant that didn't change in its window, so it's
+ * drawn in its current state throughout. Products and history are read
+ * separately, though: if it changed after the history was read, what it was
+ * before isn't known here yet, so it's drawn from that change on.
+ */
+function unchanged(region: string, variant: Variant, until: number): VariantHistory {
+  const time = Date.parse(variant.last_changed) > until ? variant.last_changed : variant.first_seen
+  return {
+    region,
+    variant_id: variant.id,
+    from: variant.first_seen,
+    until: variant.last_checked,
+    points: [{ time, status: variant.status, price_cents: variant.price_cents, price_with_surcharges_cents: variant.price_with_surcharges_cents }],
+  }
 }

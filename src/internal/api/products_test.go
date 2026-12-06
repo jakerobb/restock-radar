@@ -293,6 +293,12 @@ func TestWindowLimiterSlides(t *testing.T) {
 
 func TestHistory(t *testing.T) {
 	srv, _ := newTestServer(t)
+	// Alpha comes back into stock; the others don't change, so there's nothing to draw for them.
+	alpha := &unistore.Product{ID: "p1", Slug: "alpha", Title: "Alpha Switch", Variants: []unistore.Variant{
+		{ID: "v1", SKU: "ALPHA", Title: "Default", Status: "Available", Price: &unistore.Money{Amount: 10900, Currency: "USD"}}}}
+	if _, err := srv.store.Apply(t.Context(), "us", alpha, time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	rec := request(srv, "GET", "/v1/history", "", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
@@ -308,7 +314,8 @@ func TestHistory(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
-	if len(resp.Variants) != 3 || len(resp.Variants[0].Points) != 1 {
+	if len(resp.Variants) != 1 || resp.Variants[0].VariantID != "v1" || len(resp.Variants[0].Points) != 2 ||
+		resp.Variants[0].Points[0].Status != "SoldOut" || resp.Variants[0].Points[1].Status != "Available" {
 		t.Fatalf("unexpected history: %s", rec.Body)
 	}
 	if rec := request(srv, "GET", "/v1/history?days=0", "", nil); rec.Code != http.StatusBadRequest {

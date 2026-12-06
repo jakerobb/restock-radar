@@ -68,11 +68,14 @@ describe('price and stock charts on a ProductCard', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
-  it('shows the key, and leaves out a variant that has no history', () => {
+  it("shows the key, and draws a variant that didn't change in the window in its current state", () => {
     const none = indexHistory(historyResponse(), Date.now())
-    render(<ProductCard product={p} showRegion={false} history={none} />)
+    const tracked = product({ title: 'Camera G6', variants: [variant({ id: 'b', title: 'Black', first_seen: iso(40) })] })
+    render(<ProductCard product={tracked} showRegion={false} history={none} />)
     expect(screen.getByText('Last 30 days:')).toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: /price and stock/ })).not.toBeInTheDocument()
+    const black = screen.getByRole('group', { name: /Camera G6, Black/ })
+    expect(black.querySelectorAll('rect.fill-stock-in')).toHaveLength(1)
+    expect(within(black).queryByRole('img')).not.toBeInTheDocument()
   })
 
   it('has no charts or key until history loads', () => {

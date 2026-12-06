@@ -1,4 +1,5 @@
 import type { VariantHistory } from '../api/types'
+import { variant } from '../test/fixtures'
 import { buildHistoryModel, dayTicks, indexHistory, tickEveryDays } from './history'
 
 const t = (day: number) => new Date(Date.UTC(2026, 9, day)).toISOString()
@@ -174,11 +175,30 @@ describe('indexHistory', () => {
   it('finds a variant by region and id, and reports the window', () => {
     const h = history({ region: 'us', variant_id: 'v1' })
     const index = indexHistory({ since: t(1), until: t(31), variants: [h] }, ms(31))
-    expect(index.variant('us', 'v1')).toBe(h)
-    expect(index.variant('eu', 'v1')).toBeUndefined()
+    expect(index.variant('us', variant({ id: 'v1' }))).toBe(h)
     expect(index.days).toBe(30)
     expect(index.start).toBe(ms(1))
     expect(index.end).toBe(ms(31))
+  })
+
+  it('draws a variant the response leaves out in its current state throughout', () => {
+    const index = indexHistory({ since: t(1), until: t(31), variants: [] }, ms(31))
+    const v = variant({ id: 'v1', status: 'SoldOut', price_cents: 9900, price_with_surcharges_cents: 10900, first_seen: t(2), last_changed: t(3), last_checked: t(31) })
+    expect(index.variant('eu', v)).toEqual({
+      region: 'eu',
+      variant_id: 'v1',
+      from: t(2),
+      until: t(31),
+      points: [{ time: t(2), status: 'SoldOut', price_cents: 9900, price_with_surcharges_cents: 10900 }],
+    })
+  })
+
+  it('draws one that changed after the history was read only from that change', () => {
+    // Products and history are read separately; what it was before isn't in this history.
+    const index = indexHistory({ since: t(1), until: t(31), variants: [] }, ms(31))
+    const v = variant({ id: 'v1', first_seen: t(2), last_changed: new Date(ms(31) + 60_000).toISOString(), last_checked: t(32) })
+    const model = buildHistoryModel(index.variant('us', v), index.start, index.end + 2 * 86_400_000)
+    expect(model.bands).toEqual([{ start: ms(31) + 60_000, end: ms(32), status: 'Available' }])
   })
 
   it('slides the window with the clock, keeping its length', () => {

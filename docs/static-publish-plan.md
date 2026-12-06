@@ -161,7 +161,8 @@ Cloudflare R2, public through a custom domain.
   the domain.
 - **Compression is required.** The data files are large and compress well
   (in December 2026, `products.json` was 4.0 MB, 340 KB gzipped; `derived.json`
-  3.0 MB, 105 KB; `history-30.json` 1.7 MB, 186 KB). R2 and S3 serve stored
+  3.0 MB, 105 KB; `history-30.json` 1.7 MB, 186 KB, and 435 KB, 41 KB once it carried only the
+  variants that changed). R2 and S3 serve stored
   bytes as they are and compress nothing themselves. Either confirm that
   Cloudflare compresses `application/json` from the R2 custom domain (and
   check a response's `Content-Encoding` end to end), or have the publisher
@@ -203,8 +204,11 @@ land first.
   TTL old. Keep the pointer TTL short and show the timestamp.
 - **Object count.** Per-product spec files may mean thousands of small objects;
   hash-skip keeps writes low but lists and prunes need paging.
-- **History file size.** A 365-day history grows with events; it must be
-  served compressed (see Hosting).
+- **History file size.** The history files carry only the variants that
+  changed in their window (the UI draws the rest from `products.json`, which
+  comes from the same snapshot, so the two always agree), but a 365-day
+  history still grows with events; it must be served compressed (see Hosting).
+  They change on every publish, since each variant carries its last check.
 - **Dynamic features.** Anything needing per-user state is out of reach for the
   static tier (see Scope).
 - **UI `history?days=`.** Fixed windows change the public UX slightly.

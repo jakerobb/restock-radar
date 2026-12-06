@@ -11,8 +11,10 @@ const (
 	maxHistoryDays     = 365
 )
 
-// handleHistory returns each variant's stock and price timeline over the last
-// ?days (default 30). The window ends at the latest check, not the time of
+// handleHistory returns the stock and price timelines over the last ?days
+// (default 30) of the listed variants that changed in that window. The UI
+// draws the others as a flat line from their state in /v1/products. The
+// window ends at the latest check, not the time of
 // the request, so the response stays the same (and its ETag matches) until
 // the poller reads something. The UI slides the window along with its own
 // clock.
