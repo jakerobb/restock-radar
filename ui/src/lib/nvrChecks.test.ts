@@ -1,6 +1,7 @@
 import type { Derived, Product } from '../api/types'
 import { derived, port, product, variant } from '../test/fixtures'
 import { buildCatalog } from './catalog'
+import { NO_FILTERS, type FinderFilters } from './finderFilters'
 import { findNvrs } from './nvrFinder'
 import { cameraClass } from './nvrChecks'
 import { viewLine, type PlanLine } from './plan'
@@ -216,6 +217,35 @@ describe('findNvrs', () => {
     const { options } = findNvrs(s.plan(['c4k', 1]), s.rows, s.map)
     expect(options).toMatchObject([{ alsoGateway: true }])
     expect(findNvrs(s.plan(['c4k', 2]), s.rows, s.map).options).toEqual([]) // two of a gateway aren't suggested
+  })
+
+  it('lists every NVR that fits cheapest first, with the room each leaves, and the same NVR only once among the options', () => {
+    const s = setup([big, small, UNVR, cam('c4k', 8.3)])
+    const { options, all } = findNvrs(s.plan(['c4k', 3]), s.rows, s.map)
+    expect(all.map((o) => `${o.row.product.slug}: ${o.cents}, room for ${o.room} ${o.benchmark}`)).toEqual(['small: 20000, room for 3 4k', 'unvr: 30000, room for 15 4k', 'big: 100000, room for 47 4k'])
+    expect(options.map((o) => o.label)).toEqual(['Cheapest that fits']) // nothing cheaper is out of stock
+  })
+
+  it('leaves out what can\'t be bought now when in stock only is asked for', () => {
+    const s = setup([small, UNVR, gone, cam('c4k', 8.3)])
+    const found = findNvrs(s.plan(['c4k', 3]), s.rows, s.map, { ...NO_FILTERS, inStock: true })
+    expect(found.all.map((o) => o.row.product.slug)).toEqual(['small', 'unvr'])
+    expect(found.options.map((o) => o.label)).toEqual(['Cheapest that fits'])
+  })
+
+  it('narrows to rack-mount NVRs, adding the mount one needs at the price of both, and leaves it out when the mount can\'t be bought', () => {
+    const rack = (mountable: boolean) => ({ rack: { mountable, units: mountable ? 1 : 0, full_depth: false } })
+    const s = setup([
+      nvr('small', 20000, [15, 8, 6], rack(false)),
+      nvr('unvr', 30000, [60, 30, 18], rack(true)),
+      { ...nvr('uck-g2-ssd', 15000, [20, 10, 5], rack(false)), category: 'cloud-keys' },
+      { slug: 'ckg2-rack-mount', category: 'accessories', cents: 4000, status: 'SoldOut', d: {} },
+      cam('c4k', 8.3),
+    ])
+    const found = (f: FinderFilters) => findNvrs(s.plan(['c4k', 3]), s.rows, s.map, f).all.map((o) => `${[o.row.product.slug, ...o.mounts.map((m) => m.product.slug)].join('+')}: ${o.cents}`)
+    expect(found({ ...NO_FILTERS, rack: 'rack' })).toEqual(['uck-g2-ssd+ckg2-rack-mount: 19000', 'unvr: 30000'])
+    expect(found({ ...NO_FILTERS, rack: 'rack', inStock: true })).toEqual(['unvr: 30000'])
+    expect(found({ ...NO_FILTERS, rack: 'desk' })).toEqual(['uck-g2-ssd: 15000', 'small: 20000'])
   })
 
   it('takes part in the PoE checks when the NVR has a switch built in', () => {
