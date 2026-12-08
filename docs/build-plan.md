@@ -133,6 +133,10 @@ camera takes 1/capacity of an NVR for its resolution class, a rough linear
 estimate. It offers "Find an NVR" when there is none, it is full, or one in the
 plan is sold out.
 
+It warns when an NVR that cameras are on has a drive bay or SSD slot and nothing
+in it, since nothing is recorded there. It is only a warning: the setup is
+allowed. The UNVR Instant Kit counts the drive it comes with.
+
 An NVR with drive bays (a UNVR, an ENVR, a Dream Machine) gets a drive choice on
 its row: a size (1, 4, 16 or 24 TB, what the store sells) and a number up to its
 bays. That puts the drives in the plan with it. For each NVR the check then

@@ -8,6 +8,7 @@ import PlanPage from './components/PlanPage'
 import ProductPage from './components/ProductPage'
 import RecommendationsPage from './components/RecommendationsPage'
 import StatusPage from './components/StatusPage'
+import { validateRecommendationsSearch } from './lib/recommendations'
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -22,7 +23,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/', component: App }),
   createRoute({ getParentRoute: () => rootRoute, path: '/status', component: StatusPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/about', component: AboutPage }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/recommendations', component: RecommendationsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/recommendations', component: RecommendationsPage, validateSearch: validateRecommendationsSearch }),
   createRoute({ getParentRoute: () => rootRoute, path: '/find', component: FindPage, validateSearch: validateFindSearch }),
   createRoute({ getParentRoute: () => rootRoute, path: '/compare', component: ComparePage, validateSearch: validateCompareSearch }),
   createRoute({ getParentRoute: () => rootRoute, path: '/plan', component: PlanPage }),
