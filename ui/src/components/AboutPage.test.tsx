@@ -9,5 +9,6 @@ describe('AboutPage', () => {
     renderRoute('/about')
     expect(await screen.findByRole('heading', { name: 'About' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Restock Radar/ })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'several recommended setups' })).toHaveAttribute('href', '/recommendations')
   })
 })

@@ -69,6 +69,8 @@
 @layer base {
   html {
     color-scheme: light dark;
+    /* Keeps the navigation bar from shifting between pages that scroll and pages that don't. */
+    scrollbar-gutter: stable;
   }
   body {
     @apply bg-canvas text-ink font-sans text-[15px] leading-snug antialiased;

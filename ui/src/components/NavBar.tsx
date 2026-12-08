@@ -1,0 +1,135 @@
+import { Link, useRouterState } from '@tanstack/react-router'
+import { useEffect, useId, useRef, useState } from 'react'
+import { useMe } from '../api/queries'
+import { usePlan } from '../hooks/usePlan'
+import { cn } from '../lib/cn'
+import { RegionPicker } from './RegionPicker'
+
+/** The site's top-level pages, in the order they are listed. A new page goes here. */
+const PAGES = [
+  { to: '/', label: 'Products', under: '/p' },
+  { to: '/find', label: 'Finder' },
+  { to: '/compare', label: 'Compare' },
+  { to: '/plan', label: 'Plan' },
+  { to: '/recommendations', label: 'Recommendations' },
+  { to: '/status', label: 'Status' },
+  { to: '/about', label: 'About' },
+] as const
+
+/** Whether a menu item is the page being shown ('page'), has it under it (true), or neither. */
+function current(pathname: string, page: (typeof PAGES)[number]): 'page' | true | undefined {
+  if (pathname === page.to) return 'page'
+  const under = 'under' in page ? page.under : page.to
+  return pathname.startsWith(`${under}/`) ? true : undefined
+}
+
+/**
+ * The bar across the top of every page. The pages are listed in it where there is room, and in a ☰ menu where there
+ * isn't. It spans the window whatever the width of the page below, so nothing in it moves from one page to another.
+ */
+export function NavBar() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const me = useMe().data
+  const planned = usePlan().lines.reduce((n, l) => n + l.qty, 0)
+  const signedIn = me?.authenticated && (
+    <>
+      Signed in as <strong className="font-medium text-ink">{me.name || me.user}</strong>
+    </>
+  )
+  const label = (page: (typeof PAGES)[number]) => (page.to === '/plan' && planned > 0 ? `${page.label} (${planned})` : page.label)
+
+  const [open, setOpen] = useState(false)
+  const menu = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const menuId = useId()
+
+  useEffect(() => {
+    if (!open) return
+    const away = (e: MouseEvent) => {
+      if (menu.current && !menu.current.contains(e.target as Node)) setOpen(false)
+    }
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      button.current?.focus()
+    }
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', away)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+
+  return (
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface px-4 lg:gap-6">
+      <Link to="/" activeProps={{ 'aria-current': undefined }} className="flex shrink-0 items-center gap-1.5 text-base font-bold whitespace-nowrap sm:gap-2 sm:text-lg">
+        {/* The favicon is the logo, so there is one drawing of it. */}
+        <img src="/favicon.svg" alt="" className="size-6 sm:size-7" />
+        {/* The logo stands alone where the name would crowd out the pages. */}
+        <span className="md:max-lg:sr-only">Restock Radar</span>
+      </Link>
+      <nav aria-label="Pages" className="hidden self-stretch md:flex">
+        {PAGES.map((page) => {
+          const here = current(pathname, page)
+          return (
+            <Link
+              key={page.to}
+              to={page.to}
+              activeProps={{ 'aria-current': here }}
+              aria-current={here}
+              className={cn(
+                // The weight is the same either way: bolding the current one would shift the ones after it.
+                'flex items-center border-y-3 border-transparent px-2.5 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent xl:px-4',
+                here ? 'border-b-accent bg-accent/10 text-accent' : 'text-muted hover:bg-line/40 hover:text-ink',
+              )}
+            >
+              {label(page)}
+            </Link>
+          )
+        })}
+      </nav>
+      <div className="ml-auto flex min-w-0 items-center gap-2">
+        {signedIn && <span className="hidden truncate text-sm text-muted xl:inline">{signedIn}</span>}
+        <RegionPicker />
+        <div ref={menu} className="relative shrink-0 md:hidden">
+          <button
+            ref={button}
+            type="button"
+            aria-label="Menu"
+            aria-expanded={open}
+            aria-controls={menuId}
+            onClick={() => setOpen(!open)}
+            className="cursor-pointer rounded-lg border border-line bg-surface px-3 py-1 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <span aria-hidden>☰</span>
+          </button>
+          {open && (
+            <nav
+              id={menuId}
+              aria-label="Menu"
+              onClick={(e) => (e.target as Element).closest('a') && setOpen(false)}
+              className="absolute right-0 z-20 mt-1 flex min-w-48 flex-col rounded-lg border border-line bg-surface py-1 shadow-lg"
+            >
+              {PAGES.map((page) => {
+                const here = current(pathname, page)
+                return (
+                  <Link
+                    key={page.to}
+                    to={page.to}
+                    activeProps={{ 'aria-current': here }}
+                    aria-current={here}
+                    className={cn('border-l-3 px-3 py-2', here ? 'border-accent bg-accent/10 font-semibold text-accent' : 'border-transparent')}
+                  >
+                    {label(page)}
+                  </Link>
+                )
+              })}
+              {signedIn && <p className="mt-1 border-t border-line px-3 pt-2 pb-1 text-sm text-muted">{signedIn}</p>}
+            </nav>
+          )}
+        </div>
+      </div>
+    </header>
+  )
+}

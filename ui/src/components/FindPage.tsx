@@ -10,7 +10,7 @@ import { formatPrice } from '../lib/format'
 import { describeRequirement, judge, parseRequirements, serializeRequirement, type Judgement, type Requirement } from '../lib/requirements'
 import { statusInfo } from '../lib/status'
 import { AddToPlan } from './AddToPlan'
-import { PageNav } from './PageNav'
+import { PageTitle } from './PageTitle'
 import { RequirementForm } from './RequirementForm'
 import { TypeFilter } from './TypeFilter'
 import { Badge } from './ui/Badge'
@@ -195,8 +195,8 @@ export default function FindPage() {
   const setReqs = (next: Requirement[]) => update({ r: next.length > 0 ? next.map(serializeRequirement) : undefined })
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pt-6 pb-12">
-      <PageNav title="Product finder" />
+    <main className="mx-auto max-w-6xl px-4 pt-6 pb-12 md:pt-3">
+      <PageTitle>Product finder</PageTitle>
       <p className="mt-1 text-sm text-muted">Say what you need; see which products can do it, with current price and stock.</p>
 
       {isPending && <p className="py-8 text-center text-muted">Loading…</p>}

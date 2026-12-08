@@ -14,7 +14,7 @@ import { useHistoryDays } from '../hooks/useHistoryDays'
 import { useRegion } from '../hooks/useRegion'
 import { ProductCard } from './ProductCard'
 import { AddFact, EntryEditor, OverrideHistory, RemoveOverrideButton } from './OverrideEditor'
-import { PageNav } from './PageNav'
+import { PageTitle } from './PageTitle'
 import { Flag } from './RegionPicker'
 import { RegionBanner } from './RegionBanner'
 import { RefreshButton } from './RefreshButton'
@@ -307,7 +307,7 @@ export default function ProductPage() {
   if (isPending || (specs.isPending && !product)) {
     return (
       <main className="mx-auto max-w-4xl px-4 pt-6 pb-12">
-        <PageNav title="Product" />
+        <PageTitle>Product</PageTitle>
         <p className="py-8 text-center text-muted">Loading…</p>
       </main>
     )
@@ -315,7 +315,7 @@ export default function ProductPage() {
   if (!product && specs.isError) {
     return (
       <main className="mx-auto max-w-4xl px-4 pt-6 pb-12">
-        <PageNav title="Product" />
+        <PageTitle>Product</PageTitle>
         <Notice tone="bad" className="mt-4">
           We aren't tracking a product called <code>{region}/{slug}</code>. <Link to="/find" className="underline">Find one</Link>
         </Notice>
@@ -326,7 +326,7 @@ export default function ProductPage() {
   const title = product?.title ?? specs.data?.title ?? slug
   return (
     <main className="mx-auto max-w-4xl px-4 pt-6 pb-12">
-      <PageNav title={title} />
+      <h1 className="text-2xl font-bold">{title}</h1>
       {product && productData && chosen !== region && <ProductRegionBanner product={product} chosen={chosen} products={productData.products} regions={productData.regions} onChoose={setRegion} />}
       <div className="mt-4 space-y-5">
         {product && (

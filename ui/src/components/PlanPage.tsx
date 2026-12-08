@@ -20,7 +20,7 @@ import { APP_NAME, HOSTED_ROLES, type HostedRole, type Hosting } from '../lib/ro
 import { statusInfo } from '../lib/status'
 import { MAX_PLANS, nameTaken, uniqueName } from '../lib/planStore'
 import { Dialog } from './Dialog'
-import { PageNav } from './PageNav'
+import { PageTitle } from './PageTitle'
 import { TopologyGraph } from './TopologyGraph'
 import { RoleFinder } from './RoleFinder'
 import { NvrFinder } from './NvrFinder'
@@ -577,8 +577,8 @@ export default function PlanPage() {
   const leaveShared = () => void navigate({ to: '/plan', replace: true })
 
   return (
-    <main className="mx-auto max-w-4xl px-4 pt-6 pb-12 xl:max-w-[88rem]">
-      <PageNav title="Build plan" />
+    <main className="mx-auto max-w-4xl px-4 pt-6 pb-12 md:pt-3 xl:max-w-[88rem]">
+      <PageTitle>Build plan</PageTitle>
       <p className="mt-1 text-sm text-muted">What you intend to use, with current prices and whether it adds up. Nothing is bought here. Your plans are kept in this browser.</p>
       {!shared && (
         <div className="mt-3">
