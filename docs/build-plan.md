@@ -126,6 +126,26 @@ a device that a switch would power but slower than it could run.
 - Each device that runs on the mains rather than PoE takes an AC outlet; a
   switch counts by the input chosen for it.
 
+### Rack fit
+
+With a rack in the plan (a UniFi cabinet, the Toolless Mini Rack or the
+Vertical Mount Bracket), everything that goes in a rack is put in one and
+checked for:
+
+- **Rack units.** More than the racks hold, or no one rack with room for a
+  device, is a "No".
+- **Depth.** A device deeper than the farthest the posts can be set is a "No".
+  An open frame takes any depth. A device that doesn't say which of its sizes is
+  the depth passes if every candidate fits, and otherwise is "can't tell".
+- **Posts.** A device the store says needs a 4-post rack is a warning on a
+  2-post one (the bracket), since a center-mount bracket or cantilever shelf
+  also supports it.
+- **Rails.** A device that fits but whose rails need a greater post depth than
+  the rack gives, or four posts, is noted. This doesn't count against the plan.
+
+The store doesn't give the open frames' number of posts, so it is stated in the
+code.
+
 ### NVRs and storage
 
 With cameras in the plan, the check looks for an NVR with room for them. Each

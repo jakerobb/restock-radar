@@ -82,7 +82,7 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
       ...(rackOf.has(k) ? { rack: u === null || u === undefined ? ('desktop' as const) : u * count } : {}),
       ...(outletsOf.has(k) ? { outlets: Math.min(count, outletsOf.get(k)!) } : {}),
       ...(state === 'out' || state === 'soon' ? { stock: state } : {}),
-      checks: [...(state === 'out' || state === 'soon' ? ['stock'] : []), ...(rackOf.has(k) ? ['rack'] : []), ...(outletsOf.has(k) ? ['outlets'] : [])],
+      checks: [...(state === 'out' || state === 'soon' ? ['stock'] : []), ...(rackOf.has(k) ? ['rack'] : []), ...(trace.rackFit && typeof u === 'number' ? ['rack-fit'] : []), ...(outletsOf.has(k) ? ['outlets'] : [])],
     }
   }
 

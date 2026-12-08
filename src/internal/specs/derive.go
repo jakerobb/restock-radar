@@ -104,6 +104,7 @@ func deriveWith(in Input, hook func()) (r Result) {
 	derivePower(ix, &r)
 	deriveInjector(ix, in, &r)
 	deriveRack(ix, &r)
+	deriveRackFit(ix, &r)
 	deriveDims(ix, &r)
 
 	r.Known.PoE = len(r.PoEBudget) > 0 || r.PoEMaxClass != "" || slicesAnyPoE(r.Ports)

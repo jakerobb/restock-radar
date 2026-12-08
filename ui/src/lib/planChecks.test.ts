@@ -176,6 +176,68 @@ describe('planChecks', () => {
     expect(byId([rack('sw', 2, 2), rack('gw', 1, 1), item('ap', 1, { rack: { mountable: false, units: 0, full_depth: false } })]).rack).toMatchObject({ verdict: 'info', text: '5U of rack space (2 × sw 2U, gw 1U).' })
     expect(byId([rack('sw', 1, 2), rack('odd', 1, 0)]).rack).toMatchObject({ verdict: 'unknown', text: expect.stringContaining("height of odd isn't known") })
   })
+  describe('rack fit', () => {
+    const rackMetrics = (m: Record<string, number>) => Object.entries(m).map(([n, v]) => metric(n, v))
+    const dims = (depth: number) => ({ min_mm: 44, mid_mm: 100, max_mm: 442, width_mm: 442, depth_mm: depth, height_mm: 44 })
+    const device = (slug: string, depth: number, extra: Record<string, number> = {}, qty = 1, units = 1) =>
+      item(slug, qty, { rack: { mountable: true, units, full_depth: false }, dims: dims(depth), metrics: rackMetrics(extra) })
+    const cabinet = (u: number, depth: number, qty = 1) =>
+      item('cabinet', qty, { rack: { mountable: false, units: 0, full_depth: false }, metrics: rackMetrics({ rack_posts: 4, rack_capacity_u: u, rack_mount_depth_max_mm: depth }) })
+    const bracket = () => item('uacc-rack-vmb', 1, { metrics: rackMetrics({ rack_open_frame: 1, rack_capacity_u: 3 }) })
+    const fit = (lines: DerivedLine[]) => byId(lines)['rack-fit']
+
+    it('is not mentioned without a rack', () => {
+      expect(fit([device('sw', 200)])).toBeUndefined()
+    })
+
+    it('passes what fits, and says how full the rack is', () => {
+      expect(fit([cabinet(12, 508), device('sw', 400, {}, 2)])).toMatchObject({ verdict: 'ok', text: 'Everything fits: 2U of 12U.' })
+      expect(fit([cabinet(12, 508)])).toMatchObject({ verdict: 'ok', text: 'Nothing to put in the rack yet: 12U free.' })
+    })
+
+    it('fails on too few rack units', () => {
+      const c = fit([cabinet(2, 508), device('nas', 400, {}, 1, 3)])
+      expect(c?.verdict).toBe('bad')
+      expect(c?.text).toContain('the equipment needs 3U and the rack has 2U')
+    })
+
+    it('fails on what is too deep', () => {
+      const c = fit([cabinet(12, 305), device('ecs', 496)])
+      expect(c?.verdict).toBe('bad')
+      expect(c?.text).toContain('Too deep for the rack, which takes up to 305 mm: ecs (496 mm).')
+    })
+
+    it('puts deep equipment in the deeper of two racks', () => {
+      const c = fit([cabinet(1, 305), item('big', 1, { metrics: rackMetrics({ rack_posts: 4, rack_capacity_u: 1, rack_mount_depth_max_mm: 559 }) }), device('shallow', 200), device('deep', 496)])
+      expect(c?.verdict).toBe('ok')
+    })
+
+    it('notes rails that need more depth than the rack has, without failing', () => {
+      const c = fit([cabinet(12, 508), device('ecs', 496, { rack_rails_min_depth_mm: 650 })])
+      expect(c?.verdict).toBe('ok')
+      expect(c?.text).toContain('Fits, but not on its rails: ecs (its rails need 650 mm; cabinet gives up to 508 mm).')
+    })
+
+    it('takes any depth in an open frame, but warns of two posts for what needs four', () => {
+      const c = fit([bracket(), device('ecs', 496, { rack_requires_4_post: 1, rack_rails_min_depth_mm: 650 })])
+      expect(c?.verdict).toBe('warn')
+      expect(c?.text).toContain('Needs a 4-post rack')
+      expect(c?.text).toContain('its rails need 4 posts')
+    })
+
+    it("can't tell when a device's size isn't known", () => {
+      const c = fit([cabinet(12, 508), item('mystery', 1, { rack: { mountable: true, units: 1, full_depth: false }, known: { ...known, dims: false } })])
+      expect(c?.verdict).toBe('unknown')
+      expect(c?.text).toContain("Can't tell whether these are shallow enough: mystery.")
+    })
+
+    it('counts a PDU once when its specs also say it is rack-mount', () => {
+      const c = byId([cabinet(12, 508), device('usp-pdu-pro', 106, {}, 1, 2)])
+      expect(c.rack?.text).toContain('2U of rack space')
+      expect(c['rack-fit']?.text).toBe('Everything fits: 2U of 12U.')
+    })
+  })
+
   describe('rack space', () => {
     const typed = (slug: string, type: string, d: Parameters<typeof derived>[0] | null, qty = 1): DerivedLine => {
       const l: PlanLine = { ref: `us/${slug}`, sku: 'S', qty, addedCents: null }

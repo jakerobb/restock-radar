@@ -27,6 +27,16 @@ export const RACK_UNITS: Record<string, number> = {
   'uacc-rack-panel-patch-blank-24': 1,
 }
 
+/** The posts of the open-frame racks, which the store doesn't state, by slug. A cabinet's are in its specs. */
+export const OPEN_FRAME_POSTS: Record<string, number> = {
+  'toolless-mini-rack': 4,
+  // A bracket that holds equipment flat against a wall, by its ears alone.
+  'uacc-rack-vmb': 2,
+}
+
+/** Rack equipment too shallow for depth to matter, whose size the store doesn't give in a way we can read. */
+export const SHALLOW: ReadonlySet<string> = new Set([...Object.keys(RACK_MOUNTS), 'uacc-rack-panel-ocd', 'uacc-rack-panel-patch-blank-24', 'usp-pdu-hd'])
+
 /** Products sold as panels of several heights, one variant for each, which says so in its SKU ("...-Vented-2U"). */
 export const RACK_PANELS: ReadonlySet<string> = new Set(['uacc-rack-panel-ocd'])
 
