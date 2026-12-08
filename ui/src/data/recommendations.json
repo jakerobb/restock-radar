@@ -11,90 +11,100 @@
       "title": "UniFi Network Residential Multi-Gig Starter Kit for small homes",
       "text": ["If your ISP provides between 1gig and 2.5gig speeds and you have a small home, this setup is a great starting point."],
       "items": [
-        { "slug": "ucg-fiber", "qty": 1 },
-        { "slug": "u7-pro-xg", "qty": 1 }
+        { "slug": "u7-pro-xg", "qty": 1 },
+        { "slug": "ucg-fiber", "qty": 1 }
       ]
     },
     {
       "title": "UniFi Network Residential Multi-Gig Starter Kit for mid-sized homes",
       "text": ["If your ISP provides between 1gig and 2.5gig speeds and you have a typical home, this setup is a great starting point."],
       "items": [
-        { "slug": "ucg-fiber", "qty": 1 },
+        { "slug": "u7-pro-xg", "qty": 3 },
         { "slug": "usw-flex-2-5g-8-poe", "qty": 1 },
         {
           "slug": "uacc-adapter-ac-210w",
           "qty": 1,
           "powers": { "slug": "usw-flex-2-5g-8-poe", "input": "210W AC adapter input" }
         },
-        { "slug": "u7-pro-xg", "qty": 3 }
+        { "slug": "ucg-fiber", "qty": 1 }
       ]
     },
     {
       "title": "UniFi Network 8gig kit",
       "text": ["For users with ISP speeds between 2.5gig and 8gig."],
       "items": [
-        { "slug": "ucg-fiber", "qty": 1 },
+        { "slug": "u7-pro-xg", "qty": 3 },
         { "slug": "usw-pro-xg-8-poe", "qty": 1 },
-        { "slug": "u7-pro-xg", "qty": 3 }
+        { "slug": "ucg-fiber", "qty": 1 }
       ]
     },
     {
       "title": "UniFi Network 10gig kit",
       "text": ["For users with ISP speeds greater than 8gig."],
       "items": [
-        { "slug": "toolless-mini-rack", "qty": 1 },
-        { "slug": "udm-beast", "qty": 1 },
+        { "slug": "u7-pro-xgs", "qty": 3 },
         { "slug": "usw-pro-xg-10-poe", "qty": 1 },
-        { "slug": "u7-pro-xgs", "qty": 3 }
+        { "slug": "udm-beast", "qty": 1 },
+        { "slug": "usp-pdu-pro", "qty": 1 },
+        { "slug": "ups-2u-us", "qty": 1 },
+        { "slug": "toolless-mini-rack", "qty": 1 }
       ]
     }
   ],
   "protect": [
     {
       "title": "UniFi Protect Starter Kit",
-      "text": ["TBD"],
+      "text": ["Already have a network and just want to add a few cameras? This setup is for you."],
       "items": [
+        { "slug": "uvc-g6-turret", "qty": 2 },
+        { "slug": "uvc-g6-entry", "qty": 1 },
         { "slug": "unvr-instant", "qty": 1 },
-        { "slug": "uacc-hdd-s-4tb", "qty": 1 },
-        { "slug": "uvc-g6-turret", "qty": 3 }
+        { "slug": "uacc-hdd-s-4tb", "qty": 1 }
       ]
     },
     {
       "title": "UniFi Protect - More cameras",
-      "text": ["TBD"],
+      "text": ["If you already have a network but want to add a serious surveillance setup, consider this."],
       "items": [
-        { "slug": "toolless-mini-rack", "qty": 1 },
+        { "slug": "uvc-g6-turret", "qty": 10 },
+        { "slug": "uvc-g6-entry", "qty": 1 },
+        { "slug": "usw-pro-max-16-poe", "qty": 1 },
         { "slug": "unvr", "qty": 1 },
         { "slug": "uacc-hdd-e-16tb", "qty": 3 },
-        { "slug": "usw-pro-max-16-poe", "qty": 1 },
-        { "slug": "uvc-g6-turret", "qty": 10 }
+        { "slug": "usp-pdu-pro", "qty": 1 },
+        { "slug": "ups-2u-us", "qty": 1 },
+        { "slug": "uacc-pro-max-16-rm", "qty": 1 },
+        { "slug": "toolless-mini-rack", "qty": 1 }
       ]
     }
   ],
   "both": [
     {
       "title": "UniFi Network+Protect Starter Kit",
-      "text": ["TBD"],
+      "text": ["This setup is perfect for someone who has a small home and wants a few cameras."],
       "items": [
-        { "slug": "ucg-fiber", "qty": 1 },
+        { "slug": "uvc-g6-turret", "qty": 2 },
+        { "slug": "uvc-g6-entry", "qty": 1 },
         { "slug": "u7-pro-xg", "qty": 1 },
+        { "slug": "ucg-fiber", "qty": 1 },
         { "slug": "unvr-instant", "qty": 1 },
-        { "slug": "uacc-hdd-s-4tb", "qty": 1 },
-        { "slug": "uvc-g6-turret", "qty": 3 }
+        { "slug": "uacc-hdd-s-4tb", "qty": 1 }
       ]
     },
     {
       "title": "UniFi Network+Protect Advanced Kit",
-      "text": ["TBD"],
+      "text": ["Check all the boxes. 10gig networking, unbeatable Wi-Fi, tons of NVR storage, and a barrage of cameras."],
       "items": [
-        { "slug": "toolless-mini-rack", "qty": 1 },
-        { "slug": "udm-beast", "qty": 1 },
-        { "slug": "usw-pro-xg-10-poe", "qty": 1 },
-        { "slug": "usw-pro-24-poe", "qty": 1 },
+        { "slug": "uvc-g6-turret", "qty": 10 },
+        { "slug": "uvc-g6-pro-entry", "qty": 1 },
         { "slug": "e7", "qty": 3 },
+        { "slug": "usw-pro-xg-10-poe", "qty": 1 },
+        { "slug": "usw-pro-hd-24-poe", "qty": 1 },
+        { "slug": "udm-beast", "qty": 1 },
         { "slug": "unvr-g2-pro", "qty": 1 },
         { "slug": "uacc-hdd-e-16tb", "qty": 3 },
-        { "slug": "uvc-g6-turret", "qty": 10 }
+        { "slug": "ups-2u-pro-us", "qty": 1 },
+        { "slug": "toolless-mini-rack", "qty": 1 }
       ]
     }
   ]
