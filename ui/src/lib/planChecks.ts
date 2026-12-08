@@ -3,6 +3,7 @@ import type { LineView } from './plan'
 import { netPortCheck, unitDepths, type NetStats, type PoeHost } from './netPorts'
 import { nvrCheck, type NvrStats } from './nvrChecks'
 import { panelUnits, RACK_MOUNTS, RACK_PANELS, RACK_UNITS, NEEDS_RACK_MOUNT } from './rackMounts'
+import { isRack, rackFitCheck } from './rackFit'
 import { acSocketsOf } from './acSockets'
 import { budgetOf, poeBudgetAt, powerOptions, type Powering } from './powering'
 import { isGatewayProduct, roleCheck, type Hosting, type Role } from './roles'
@@ -49,6 +50,8 @@ export interface Trace {
   poe?: { unit: UnitRef; usedW: number; budgetW: number | null; sparePorts: number }[]
   /** Rack height of each line that goes in a rack, per unit of the line; null for one that sits on a shelf or desk. */
   rack?: { line: DerivedLine; units: number | null }[]
+  /** Whether the plan has a rack to check what goes in one against. */
+  rackFit?: boolean
   /** The lines that take wall outlets, and how many of their units do: those a PDU or UPS has no socket for. */
   outlets?: { line: DerivedLine; n: number }[]
   /** Devices that got no port. */
@@ -613,11 +616,14 @@ function rackCheck(lines: DerivedLine[], trace?: Trace): PlanCheck[] {
   // Rack equipment the store doesn't describe as such (a PDU, a patch panel), of a height known here.
   const statedUnits = (l: DerivedLine) => RACK_UNITS[slugOf(l)] ?? (RACK_PANELS.has(slugOf(l)) ? panelUnits(l.view.line.sku) : null) ?? undefined
   const stated = lines.filter((l) => statedUnits(l) !== undefined)
-  const mounted = lines.filter((l) => l.derived?.known.rack && l.derived.rack.mountable && !NEEDS_RACK_MOUNT.has(slugOf(l)))
+  // What is stated here isn't counted again when the product's specs (an override, say) say it is rack-mount too.
+  const mounted = lines.filter((l) => statedUnits(l) === undefined && l.derived?.known.rack && l.derived.rack.mountable && !NEEDS_RACK_MOUNT.has(slugOf(l)))
   // Equipment that sits on a shelf or desk, and equipment whose mounting isn't known (not the same thing).
   const desktop = lines.filter((l) => (rackable(l) && l.derived?.known.rack && !l.derived.rack.mountable && !NEEDS_RACK_MOUNT.has(slugOf(l))) || (loose.get(l) ?? 0) > 0)
   const unsureMounting = lines.filter((l) => rackable(l) && !l.derived?.known.rack && !NEEDS_RACK_MOUNT.has(slugOf(l)))
-  if (mounted.length === 0 && stated.length === 0 && mounts.length === 0 && desktop.length === 0 && unsureMounting.length === 0) return []
+  if (mounted.length === 0 && stated.length === 0 && mounts.length === 0 && desktop.length === 0 && unsureMounting.length === 0) {
+    return rackFitCheck(lines, [])
+  }
 
   if (trace) trace.rack = [...mounted.filter((l) => l.derived!.rack.units > 0).map((l) => ({ line: l, units: l.derived!.rack.units })), ...stated.map((l) => ({ line: l, units: statedUnits(l)! })), ...desktop.map((l) => ({ line: l, units: null }))]
   const unitsOf = (l: DerivedLine) => l.derived!.rack.units
@@ -648,7 +654,15 @@ function rackCheck(lines: DerivedLine[], trace?: Trace): PlanCheck[] {
     desktop.length > 0 && `Not rack-mount, so it needs a shelf or desk space: ${shelf.join(', ')}.`,
     unsureMounting.length > 0 && `Can't tell whether ${list(unsureMounting)} ${unsureMounting.length === 1 ? 'is' : 'are'} rack-mount.`,
   ].filter(Boolean)
-  return [{ id: 'rack', label: 'Rack space', verdict: unsure ? 'unknown' : 'info', text: flat.join(' '), groups }]
+  // What the racks have to take: everything counted above, what sits in a rack-mount accessory, and what is of unknown height.
+  const held = lines.filter((l) => NEEDS_RACK_MOUNT.has(slugOf(l))).map((l) => ({ line: l, name: name(l), count: l.view.line.qty - (loose.get(l) ?? 0), units: 0 }))
+  const fit = rackFitCheck(lines, [
+    ...sized.map((x) => ({ line: x.l, name: rackName(x.l), count: x.l.view.line.qty, units: x.u })),
+    ...unsureHeight.map((l) => ({ line: l, name: name(l), count: l.view.line.qty, units: null })),
+    ...held,
+  ])
+  if (trace && lines.some(isRack)) trace.rackFit = true
+  return [{ id: 'rack', label: 'Rack space', verdict: unsure ? 'unknown' : 'info', text: flat.join(' '), groups }, ...fit]
 }
 
 /** A point in a nested list: a device, with what is plugged into it under it. */
@@ -936,7 +950,7 @@ export function sectionOf(c: PlanCheck): CheckSection | null {
   if (c.id === 'stock') return 'In Stock'
   if (c.id === 'role-gateway' || c.id.startsWith('role-gateway-')) return 'Network'
   if (c.id.startsWith('role-') || c.id.startsWith('nvr')) return 'Controllers'
-  if (c.id === 'rack') return 'Physical Space'
+  if (c.id === 'rack' || c.id === 'rack-fit') return 'Physical Space'
   if (c.id === 'poe-power' || c.id === 'poe-ports' || c.id === 'poe-layout' || c.id === 'power-adapter' || c.id === 'outlets') return 'Power'
   if (c.id.startsWith('poe-') || c.id.startsWith('net-')) return 'Network'
   return null
