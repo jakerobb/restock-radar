@@ -25,6 +25,9 @@ export function fixedStorageTb(d: Derived | null): number {
   return typeof v === 'number' && v > 0 ? v : 0
 }
 
+/** The recorders sold with a drive already in a bay, by slug, and its size in TB. The specs' figures don't say so. */
+export const INCLUDED_DRIVE_TB: Record<string, number> = { 'unvr-instant-kit': 1 }
+
 /** One way to protect a set of drives, and how many drives' worth of data it leaves room for. */
 export interface RaidOption {
   /** "RAID 5". Empty for storage that isn't an array (one drive, a card). */

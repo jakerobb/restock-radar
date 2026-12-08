@@ -1,0 +1,38 @@
+{
+  "network": [
+    {
+      "title": "Sample Kit",
+      "text": ["First paragraph, with **bold** and a [link](/about).", "- one\n- two"],
+      "items": [
+        { "slug": "gateway", "qty": 1 },
+        { "slug": "switch", "qty": 1 },
+        { "slug": "adapter", "qty": 1, "powers": { "slug": "switch", "input": "210W AC adapter input" } },
+        { "slug": "ap", "qty": 3 }
+      ]
+    },
+    {
+      "title": "Another Kit",
+      "text": ["Its text."],
+      "items": [{ "slug": "ap", "qty": 2 }]
+    },
+    {
+      "title": "Pack Kit",
+      "text": ["A variant by SKU."],
+      "items": [{ "slug": "mesh", "variant": "MESH-3", "qty": 1 }]
+    }
+  ],
+  "protect": [
+    {
+      "title": "Camera Kit",
+      "text": ["For the other list."],
+      "items": [{ "slug": "ap", "qty": 1 }]
+    }
+  ],
+  "both": [
+    {
+      "title": "Combined Kit",
+      "text": ["For the third list."],
+      "items": [{ "slug": "ap", "qty": 1 }]
+    }
+  ]
+}

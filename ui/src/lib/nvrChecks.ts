@@ -1,6 +1,6 @@
 import type { Derived } from '../api/types'
 import { cameraMbps } from './cameraBitrate'
-import { driveBays, driveOf, fixedStorageTb, formatTb, raidOptions, retentionDays } from './nvrStorage'
+import { driveBays, driveOf, fixedStorageTb, formatTb, INCLUDED_DRIVE_TB, raidOptions, retentionDays } from './nvrStorage'
 import type { DerivedLine, DetailRow, PlanCheck } from './planChecks'
 
 /** The resolution classes an NVR states its camera capacity in. */
@@ -131,6 +131,7 @@ export function nvrCheck(lines: DerivedLine[]): PlanCheck[] {
   const spilled = units.filter((u) => u.used > 0).length > 1
   const spillNote = " Cameras are spread over several NVRs, which works, but they share no facial recognition data, alarm settings or the like."
   dealDrives(lines, units)
+  const storage = storageCheck(units)
   const detail = units.map((u, i) => {
     const mix = CAMERA_CLASSES.filter((c) => u.counts[c] > 0).map((c) => `${u.counts[c]} × ${CLASS_LABEL[c]}`)
     return {
@@ -140,14 +141,14 @@ export function nvrCheck(lines: DerivedLine[]): PlanCheck[] {
   })
 
   if (unplaced > 0) {
-    return [...stock, { id: 'nvr', label: 'Protect controller (NVR)', verdict: 'bad', nvrShortfall: true, nvr: stats, detail, text: `${unplaced} of ${cameras} cameras have no room on the plan's ${many ? 'NVRs' : 'NVR'}.` }]
+    return [...stock, { id: 'nvr', label: 'Protect controller (NVR)', verdict: 'bad', nvrShortfall: true, nvr: stats, detail, text: `${unplaced} of ${cameras} cameras have no room on the plan's ${many ? 'NVRs' : 'NVR'}.` }, ...storage]
   }
   const used = units.length - spare
   const text = `${cameras} camera${s(cameras)} use${cameras === 1 ? 's' : ''} ${pct(used / units.length)} of the NVR${many ? 's’ combined' : '’s'} capacity.`
   if (unknown > 0) {
-    return [...stock, { id: 'nvr', label: 'Protect controller (NVR)', verdict: 'unknown', nvr: stats, detail, text: `Can't tell for ${unknown} camera${s(unknown)} whose resolution isn't known. The other ${known} use ${pct(used / units.length)} of the NVR${many ? 's’ combined' : '’s'} capacity.${spilled ? spillNote : ''}` }]
+    return [...stock, { id: 'nvr', label: 'Protect controller (NVR)', verdict: 'unknown', nvr: stats, detail, text: `Can't tell for ${unknown} camera${s(unknown)} whose resolution isn't known. The other ${known} use ${pct(used / units.length)} of the NVR${many ? 's’ combined' : '’s'} capacity.${spilled ? spillNote : ''}` }, ...storage]
   }
-  return [...stock, { id: 'nvr', label: 'Protect controller (NVR)', verdict: spilled ? 'warn' : 'ok', nvr: stats, detail, text: spilled ? text + spillNote : text }]
+  return [...stock, { id: 'nvr', label: 'Protect controller (NVR)', verdict: spilled ? 'warn' : 'ok', nvr: stats, detail, text: spilled ? text + spillNote : text }, ...storage]
 }
 
 /**
@@ -177,6 +178,32 @@ function dealDrives(lines: DerivedLine[], units: Unit[]): void {
   const slot = (u: Unit) => (u.line.view.product?.linked ?? []).some((x) => x.slug.startsWith('uacc-ssd')) ? 1 : 0
   deal(pools.bay, units.map((u) => ({ u, cap: driveBays(u.line.derived) })).filter((t) => t.cap > 0))
   deal(pools.m2, units.map((u) => ({ u, cap: driveBays(u.line.derived) > 0 ? 0 : slot(u) })).filter((t) => t.cap > 0))
+  for (const u of units) {
+    const included = INCLUDED_DRIVE_TB[u.line.view.product?.slug ?? '']
+    if (included && u.drives.length === 0) u.drives.push(included)
+  }
+}
+
+/**
+ * Warns of an NVR that cameras are on and that has somewhere to put storage but none there. It is a warning only: Protect
+ * allows it. An NVR whose specs say nothing about storage isn't judged. When no camera could be placed (their
+ * resolutions aren't known), it warns only if no NVR has any.
+ */
+function storageCheck(units: Unit[]): PlanCheck[] {
+  const empty = (u: Unit) => {
+    const takes = driveBays(u.line.derived) > 0 || (u.line.view.product?.linked ?? []).some((x) => x.slug.startsWith('uacc-ssd'))
+    return takes && u.drives.length === 0 && fixedStorageTb(u.line.derived) === 0
+  }
+  const recording = units.filter((u) => u.used > 0)
+  const lacking = recording.length > 0 ? recording.filter(empty) : units.every(empty) ? units : []
+  if (lacking.length === 0) return []
+  const counts = new Map<string, number>()
+  for (const u of lacking) {
+    const title = u.line.view.product?.title ?? u.line.view.line.ref
+    counts.set(title, (counts.get(title) ?? 0) + 1)
+  }
+  const names = [...counts].map(([title, n]) => (n > 1 ? `${n} × ${title}` : title)).join(', ')
+  return [{ id: 'nvr-storage', label: 'Recording storage', verdict: 'warn', text: `No storage in the plan for ${names}, so nothing is recorded there.` }]
 }
 
 const days = (n: number) => (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString('en-US')

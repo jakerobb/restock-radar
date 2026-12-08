@@ -263,3 +263,34 @@ describe('findNvrs', () => {
     expect(after.find((c) => c.id === 'poe-power')).toMatchObject({ verdict: 'ok', text: 'Devices draw up to 32 W of the 40 W supplied.' })
   })
 })
+
+describe('the recording storage check', () => {
+  const bays = (n: number) => ({ metrics: [metric('nvr_drive_bays', n)] })
+  const BAYS = nvr('unvr', 30000, [60, 30, 18], bays(4))
+  const drive: Spec = { slug: 'uacc-hdd-s-4tb', category: 'accessories', cents: 16500, d: {} }
+  const storage = (specs: Spec[], ...items: [string, number][]) => planChecks(setup(specs).plan(...items)).find((c) => c.id === 'nvr-storage')
+
+  it('warns, and no worse, of cameras on an NVR with no drives', () => {
+    expect(storage([BAYS, cam('c4k', 8.3)], ['unvr', 1], ['c4k', 2])).toMatchObject({ verdict: 'warn', text: 'No storage in the plan for unvr, so nothing is recorded there.' })
+  })
+
+  it('is satisfied by a drive in the plan, or storage built in', () => {
+    expect(storage([BAYS, cam('c4k', 8.3), drive], ['unvr', 1], ['c4k', 2], ['uacc-hdd-s-4tb', 1])).toBeUndefined()
+    const builtIn = nvr('key', 20000, [60, 30, 18], { metrics: [metric('nvr_storage_tb', 1)] })
+    expect(storage([builtIn, cam('c4k', 8.3)], ['key', 1], ['c4k', 2])).toBeUndefined()
+  })
+
+  it('counts the drive a kit comes with', () => {
+    const kit = nvr('unvr-instant-kit', 70000, [15, 8, 6], bays(1))
+    expect(storage([kit, cam('c4k', 8.3)], ['unvr-instant-kit', 1], ['c4k', 2])).toBeUndefined()
+  })
+
+  it('says nothing without cameras, or of an NVR whose storage is unknown', () => {
+    expect(storage([BAYS], ['unvr', 1])).toBeUndefined()
+    expect(storage([UNVR, cam('c4k', 8.3)], ['unvr', 1], ['c4k', 2])).toBeUndefined()
+  })
+
+  it("still warns when the cameras' resolution is unknown", () => {
+    expect(storage([BAYS, cam('mystery', null)], ['unvr', 1], ['mystery', 1])).toMatchObject({ verdict: 'warn' })
+  })
+})
