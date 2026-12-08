@@ -47,7 +47,11 @@
         { "slug": "udm-beast", "qty": 1 },
         { "slug": "usp-pdu-pro", "qty": 1 },
         { "slug": "ups-2u-us", "qty": 1 },
-        { "slug": "toolless-mini-rack", "qty": 1 }
+        { "slug": "toolless-mini-rack", "qty": 1 },
+        { "slug": "uacc-rack-panel-patch-blank-24", "qty": 1 },
+        { "slug": "uacc-keystone-jack-c6", "qty": 2 },
+        { "slug": "uacc-cable-patch-el", "variant": "uacc-cable-patch-el-0.15m-w-24", "qty": 1 },
+        { "slug": "uacc-uplink-sfp28", "variant": "uacc-uplink-sfp28-0.15m", "qty": 1 }
       ]
     }
   ],
@@ -74,7 +78,11 @@
         { "slug": "usp-pdu-pro", "qty": 1 },
         { "slug": "ups-2u-us", "qty": 1 },
         { "slug": "uacc-pro-max-16-rm", "qty": 1 },
-        { "slug": "toolless-mini-rack", "qty": 1 }
+        { "slug": "toolless-mini-rack", "qty": 1 },
+        { "slug": "uacc-rack-panel-patch-blank-24", "qty": 1 },
+        { "slug": "uacc-keystone-jack-c6", "qty": 2 },
+        { "slug": "uacc-cable-patch-el", "variant": "uacc-cable-patch-el-0.15m-w-24", "qty": 1 },
+        { "slug": "uacc-uplink-sfp28", "variant": "uacc-uplink-sfp28-0.15m", "qty": 2 }
       ]
     }
   ],
@@ -103,8 +111,15 @@
         { "slug": "udm-beast", "qty": 1 },
         { "slug": "unvr-g2-pro", "qty": 1 },
         { "slug": "uacc-hdd-e-16tb", "qty": 3 },
-        { "slug": "ups-2u-pro-us", "qty": 1 },
-        { "slug": "toolless-mini-rack", "qty": 1 }
+        { "slug": "usp-pdu-pro", "qty": 1 },
+        { "slug": "ups-2u-us", "qty": 1 },
+        { "slug": "uacc-rack-12u-wall-600-g", "qty": 1 },
+        { "slug": "uacc-rack-panel-patch-blank-24", "qty": 1 },
+        { "slug": "uacc-keystone-jack-c6", "qty": 2 },
+        { "slug": "uacc-cable-patch-el", "variant": "uacc-cable-patch-el-0.15m-w-24", "qty": 1 },
+        { "slug": "uacc-uplink-sfp28", "variant": "uacc-uplink-sfp28-0.15m", "qty": 1 },
+        { "slug": "uacc-uplink-sfp28", "variant": "uacc-uplink-sfp28-0.3m", "qty": 1 },
+        { "slug": "10gbps-direct-attach-cable", "variant": "uacc-dac-sfp10-1m", "qty": 1 }
       ]
     }
   ]

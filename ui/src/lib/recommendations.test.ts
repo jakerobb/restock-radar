@@ -16,8 +16,10 @@ describe('data/recommendations.json', () => {
   })
 
   it.each(sets)('$title is well formed', (set) => {
+    // A product may be listed more than once, but only for different variants.
+    const picks = set.items.map((i) => `${i.slug}:${i.variant?.toLowerCase() ?? ''}`)
+    expect(new Set(picks).size).toBe(picks.length)
     const slugs = set.items.map((i) => i.slug)
-    expect(new Set(slugs).size).toBe(slugs.length)
     for (const item of set.items) {
       expect(Number.isInteger(item.qty) && item.qty >= 1 && item.qty <= MAX_QTY, `${item.slug} quantity`).toBe(true)
       if (item.powers) expect(slugs, `${item.slug} powers a product in the set`).toContain(item.powers.slug)

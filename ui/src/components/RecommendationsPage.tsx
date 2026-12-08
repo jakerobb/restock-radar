@@ -91,8 +91,9 @@ function RecommendationCard({ recommendation, products, region }: { recommendati
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
-            <tr key={r.slug} className="border-b border-line align-top">
+          {/* A product can be listed twice, for two of its variants, and a store may sell neither: the position tells them apart. */}
+          {rows.map((r, i) => (
+            <tr key={`${r.slug}:${i}`} className="border-b border-line align-top">
               <td className="py-1.5 pr-2 tabular-nums">{r.qty} ×</td>
               <td className="px-2 py-1.5">
                 {r.product ? (
