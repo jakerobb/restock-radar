@@ -1,17 +1,14 @@
+import {Link} from '@tanstack/react-router'
+import {PageTitle} from './PageTitle'
 import {Card} from './ui/Card'
 
 /** Static page about the project. Each section is a Card with an h2; add or remove sections freely. */
 export default function AboutPage() {
   return (
-      <main className="mx-auto max-w-3xl px-4 pt-6 pb-12">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-2xl font-bold">About</h1>
-          <a href="/" className="underline">
-            ← Restock Radar
-          </a>
-        </div>
+      <main className="mx-auto max-w-3xl px-4 pt-6 pb-12 md:pt-3">
+        <PageTitle>About</PageTitle>
 
-        <div className="mt-4 flex flex-col gap-4">
+        <div className="mt-4 flex flex-col gap-4 md:mt-1">
           <Card aria-label="What is Restock Radar?">
             <h2 className="font-semibold">What is Restock Radar?</h2>
             <p className="mt-2">
@@ -61,10 +58,10 @@ export default function AboutPage() {
               </a>. Or, if you love what I&apos;m doing and want to talk about integrating it into your own
               offerings. Whatever &mdash; I&apos;m happy to discuss.
             </p>
-            <h3 className="font-semibold">Is this why the site doesn't have any product images?</h3>
+            <h2 className="mt-4 font-semibold">Is this why the site doesn&apos;t have any product images?</h2>
             <p className="mt-2">
-              Yep, exactly! I don't want to step on any copyright land mines. If you want photos, click on the Store
-              link and check them out there.
+              Yep, exactly! I don&apos;t want to step on any copyright land mines. If you want photos, click on the
+              Store link and check them out there.
             </p>
           </Card>
 
@@ -97,6 +94,64 @@ export default function AboutPage() {
               can&apos;t say I&apos;m at peace with it, but I am doing my best and for me that&apos;s enough.
             </p>
           </Card>
+
+          <Card aria-label="What do you recommend?">
+            <h2 className="font-semibold">What products do you recommend?</h2>
+            <p className="mt-2">
+              I've put together{' '}
+              <Link to="/recommendations" className="underline underline-offset-2">
+                several recommended setups
+              </Link>{' '}
+              for users getting started with Ubiquiti products.
+            </p>
+          </Card>
+
+          <Card aria-label="Do we really need to be so strict about PoE?">
+            <h2 className="font-semibold">Do we really need to be so strict about PoE?</h2>
+            <p className="mt-2">
+              The plan checker computes PoE usage based on maximum draw of each device, and complains if you exceed its
+              budget by even half a watt. In most cases, most devices rarely if ever actually draw their maximum, so
+              this seems like overkill &mdash; right? Well, kinda.
+            </p>
+            <p className="mt-2">
+              Some PoE devices draw their maximum power right at startup time. Cameras with condensation mitigation
+              heaters that run for six hours after every power-up. Embedded Linux operating systems running through
+              everything they need to do at startup; powering on all subsystems. When you first power on a switch, power
+              to every downstream PoE device is going to come on at about the same time.
+            </p>
+            <p className="mt-2">
+              It&apos;s not just a first-boot thing, either. If you have PoE cameras with infrared illuminators, those
+              are probably all going to turn on at the same time. PTZ cameras with overlapping coverage might all track
+              a subject at the same time.
+            </p>
+            <p className="mt-2">
+              Cables incur voltage drop. Since power scales with voltage, this means that the switch has to
+              provide more power than the device actually consumes. We don&apos;t account for this anywhere (even in
+              Restock Radar&apos;s calculator), so leaving some wiggle room is a good idea.
+            </p>
+            <p className="mt-2">
+              If you&apos;ve underprovisioned, you&apos;re likely to experience brownouts at some point; this will cause
+              some or maybe all of your devices to shut down and start over. In the worst case, this puts you in a
+              situation where none of your devices can start up unless you unplug some subset of devices and then
+              babysit them as they come online, reconnecting more devices as you make progress.
+            </p>
+            <p className="mt-2">
+              Given that, the most responsible thing is to be strict.
+            </p>
+          </Card>
+
+          <Card aria-label="How can I send feedback?">
+            <h2 className="font-semibold">How can I send feedback?</h2>
+            <p className="mt-2">
+              Ideas, bugs, complaints, and questions are all welcome. Submit them{' '}
+              <a href="https://github.com/jakerobb/restock-radar/issues">on GitHub</a>. If you&apos;re up for it, fork
+              the project and address it yourself in a pull request. I can&apos;t promise promptness, but I’ll do my
+              best.
+            </p>
+          </Card>
+
+
+
         </div>
       </main>
   )

@@ -11,7 +11,7 @@ import { matchesQuery, typeOf } from '../lib/filter'
 import { regionName } from '../lib/region'
 import { statusInfo } from '../lib/status'
 import { AddToPlan } from './AddToPlan'
-import { PageNav } from './PageNav'
+import { PageTitle } from './PageTitle'
 import { Flag } from './RegionPicker'
 import { Badge } from './ui/Badge'
 import { Card } from './ui/Card'
@@ -145,8 +145,8 @@ export default function ComparePage() {
   const setRefs = (next: string[]) => update({ p: next.length > 0 ? next : undefined })
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pt-6 pb-12">
-      <PageNav title="Compare" />
+    <main className="mx-auto max-w-6xl px-4 pt-6 pb-12 md:pt-3">
+      <PageTitle>Compare</PageTitle>
       <p className="mt-1 text-sm text-muted">Products side by side. Corrections to the published specifications are included.</p>
 
       {isPending && <p className="py-8 text-center text-muted">Loading…</p>}

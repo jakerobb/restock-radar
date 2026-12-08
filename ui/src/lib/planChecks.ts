@@ -821,7 +821,7 @@ function specsCheck(lines: DerivedLine[]): PlanCheck[] {
     id: 'specs',
     label: 'Tech specs',
     verdict: 'unknown',
-    text: `No tech specs are known yet for ${list(missing)}, so ${n === 1 ? 'it is' : 'they are'} left out of the checks below: ${n === 1 ? 'its' : 'their'} power, ports, rack space, and whether ${n === 1 ? 'it is' : 'they are'} a controller or recorder, aren't counted. The results may be incomplete.${why.length > 0 ? ` (${why.join('; ')}.)` : ''}`,
+    text: `No tech specs are known yet for ${list(missing)}, so ${n === 1 ? 'it is' : 'they are'} left out of the checks: ${n === 1 ? 'its' : 'their'} power, ports, rack space, and whether ${n === 1 ? 'it is' : 'they are'} a controller or recorder, aren't counted. The results may be incomplete.${why.length > 0 ? ` (${why.join('; ')}.)` : ''}`,
   }]
 }
 

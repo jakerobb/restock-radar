@@ -1,13 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useProducts } from './api/queries'
-import { usePlan } from './hooks/usePlan'
 import { useHistoryDays } from './hooks/useHistoryDays'
 import { useRegion } from './hooks/useRegion'
 import { useSidebarOpen } from './hooks/useSidebarOpen'
 import { useSort } from './hooks/useSort'
 import { HistoryRangePicker } from './components/HistoryRangePicker'
-import { NavMenu } from './components/NavMenu'
-import { RegionPicker } from './components/RegionPicker'
+import { PageTitle } from './components/PageTitle'
 import { ProductList } from './components/ProductList'
 import { SearchBox } from './components/SearchBox'
 import { SidebarTab } from './components/SidebarTab'
@@ -22,7 +20,6 @@ import { filterProducts, prefixCounts, tagCounts, typeCounts } from './lib/filte
 import { inRegion } from './lib/region'
 
 export default function App() {
-  const planItems = usePlan().lines.reduce((n, l) => n + l.qty, 0)
   const { data: allData, isPending, isError, refetch } = useProducts()
   const { region } = useRegion()
   const [historyDays, setHistoryDays] = useHistoryDays()
@@ -68,27 +65,8 @@ export default function App() {
 
   return (
     // On wide screens the page itself never scrolls: the filter column and the results each scroll on their own.
-    <main className={cn('mx-auto flex max-w-3xl flex-col px-4 pt-6 pb-12 lg:h-dvh lg:pb-4', sidebarOpen && 'lg:max-w-[96rem]')}>
-      <div className="flex shrink-0 items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">Restock Radar</h1>
-        <div className="flex items-center gap-2">
-          <RegionPicker />
-          <NavMenu>
-            <a href="/find" className="text-sm text-muted underline">
-              Finder
-            </a>
-            <a href="/plan" className="text-sm text-muted underline">
-              Plan{planItems > 0 ? ` (${planItems})` : ''}
-            </a>
-            <a href="/status" className="text-sm text-muted underline">
-              Status
-            </a>
-            <a href="/about" className="text-sm text-muted underline">
-              About
-            </a>
-          </NavMenu>
-        </div>
-      </div>
+    <main className={cn('mx-auto flex max-w-3xl flex-col px-4 pt-6 pb-12 md:pt-3 lg:h-[calc(100dvh-3.5rem)] lg:pb-4', sidebarOpen && 'lg:max-w-[96rem]')}>
+      <PageTitle>Products</PageTitle>
 
       {data && <TypeFilter types={types} selected={activeType} total={withoutType.length} onChange={setType} />}
 

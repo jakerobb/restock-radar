@@ -7,6 +7,7 @@ import { formatExact } from '../lib/format'
 import { regionName } from '../lib/region'
 import { statusInfo } from '../lib/status'
 import { AddProductDialog } from './AddProductDialog'
+import { PageTitle } from './PageTitle'
 import { RelativeTime } from './RelativeTime'
 import { SpecOverridesTab } from './SpecOverridesTab'
 import { Card } from './ui/Card'
@@ -427,13 +428,8 @@ function StatsTab({ s }: { s: StatusResponse }) {
 export default function StatusPage() {
   const { data, isPending, isError, refetch } = useStatus()
   return (
-    <main className="mx-auto max-w-6xl px-4 pt-6 pb-12">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">Status</h1>
-        <a href="/" className="underline">
-          ← Restock Radar
-        </a>
-      </div>
+    <main className="mx-auto max-w-6xl px-4 pt-6 pb-12 md:pt-3">
+      <PageTitle>Status</PageTitle>
       {isPending && <p className="py-8 text-center text-muted">Loading…</p>}
       {isError && !data && (
         <Notice tone="bad" className="mt-4">
