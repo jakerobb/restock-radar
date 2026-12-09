@@ -2,7 +2,7 @@
   "network": [
     {
       "title": "UniFi Network Mesh kit",
-      "text": ["Great for ISP speeds up to 2.3gig where you don't want to mess with wires or mounting anything. Just plug in and go!\n\nIf this is out of stock, switch to the single-unit variant and increase the quantity. You'll pay slightly more for the privilege of having it now."],
+      "text": ["Great for ISP speeds up to 2.3gig where you don't want to mess with running wires or mounting anything. Just plug in and go!\n\nIf this is out of stock, switch to the single-unit variant and increase the quantity. You'll pay slightly more for the privilege of having it now."],
       "items": [
         { "slug": "ux7", "variant": "ux7-3", "qty": 1 }
       ]

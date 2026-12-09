@@ -65,7 +65,7 @@ export default function App() {
 
   return (
     // On wide screens the page itself never scrolls: the filter column and the results each scroll on their own.
-    <main className={cn('mx-auto flex max-w-3xl flex-col px-4 pt-6 pb-12 md:pt-3 lg:h-[calc(100dvh-3.5rem)] lg:pb-4', sidebarOpen && 'lg:max-w-[96rem]')}>
+    <main className="flex flex-col px-4 pt-6 pb-12 md:pt-3 lg:h-[calc(100dvh-3.5rem)] lg:pb-4">
       <PageTitle>Products</PageTitle>
 
       {data && <TypeFilter types={types} selected={activeType} total={withoutType.length} onChange={setType} />}
@@ -94,7 +94,8 @@ export default function App() {
           {data && <TagFilter tags={shownTags} groupTotals={groupTotals} selected={activeTags} onToggle={toggleTag} onClear={() => setChosenTags([])} />}
         </aside>
 
-        <div className="min-w-0 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+        {/* With the filters hidden, their tab is on the window's edge, and the results stand clear of it. */}
+        <div className={cn('min-w-0 lg:min-h-0 lg:overflow-y-auto lg:pr-1', !sidebarOpen && 'lg:pl-3')}>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4">
             <div>{data && <SyncStatus lastSync={data.last_sync} productCount={products.length} />}</div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

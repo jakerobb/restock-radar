@@ -5,7 +5,7 @@ import {Card} from './ui/Card'
 /** Static page about the project. Each section is a Card with an h2; add or remove sections freely. */
 export default function AboutPage() {
   return (
-      <main className="mx-auto max-w-3xl px-4 pt-6 pb-12 md:pt-3">
+      <main className="max-w-3xl px-4 pt-6 pb-12 md:pt-3">
         <PageTitle>About</PageTitle>
 
         <div className="mt-4 flex flex-col gap-4 md:mt-1">

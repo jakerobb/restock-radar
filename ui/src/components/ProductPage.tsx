@@ -306,7 +306,7 @@ export default function ProductPage() {
 
   if (isPending || (specs.isPending && !product)) {
     return (
-      <main className="mx-auto max-w-4xl px-4 pt-6 pb-12">
+      <main className="max-w-4xl px-4 pt-6 pb-12">
         <PageTitle>Product</PageTitle>
         <p className="py-8 text-center text-muted">Loading…</p>
       </main>
@@ -314,7 +314,7 @@ export default function ProductPage() {
   }
   if (!product && specs.isError) {
     return (
-      <main className="mx-auto max-w-4xl px-4 pt-6 pb-12">
+      <main className="max-w-4xl px-4 pt-6 pb-12">
         <PageTitle>Product</PageTitle>
         <Notice tone="bad" className="mt-4">
           We aren't tracking a product called <code>{region}/{slug}</code>. <Link to="/find" className="underline">Find one</Link>
@@ -325,7 +325,7 @@ export default function ProductPage() {
 
   const title = product?.title ?? specs.data?.title ?? slug
   return (
-    <main className="mx-auto max-w-4xl px-4 pt-6 pb-12">
+    <main className="px-4 pt-6 pb-12">
       <h1 className="text-2xl font-bold">{title}</h1>
       {product && productData && chosen !== region && <ProductRegionBanner product={product} chosen={chosen} products={productData.products} regions={productData.regions} onChoose={setRegion} />}
       <div className="mt-4 space-y-5">
@@ -346,60 +346,63 @@ export default function ProductPage() {
             </div>
           </div>
         )}
-        {specs.data?.derived && <DerivedSummary d={specs.data.derived} />}
-        {specs.data && specs.data.overrides.length > 0 && (
-          <Card aria-label="Overrides">
-            <h2 className="mb-1 text-lg font-semibold">Corrections to the published specification</h2>
-            <ul className="space-y-2 text-sm">
-              {specs.data.overrides.map((o) => (
-                <li key={o.id}>
-                  <strong>{o.label}</strong>: {o.action === 'hide' ? 'hidden' : o.value}
-                  {o.stale && (
-                    <Badge tone="warn" className="ml-2">
-                      published value changed
-                    </Badge>
-                  )}
-                  {canEdit && <RemoveOverrideButton region={region} slug={slug} id={o.id} label={o.label} />}
-                  {(o.reason || o.source_url) && (
-                    <span className="block text-muted">
-                      {o.reason}
-                      {o.source_url && (
-                        <>
-                          {' '}
-                          <a href={o.source_url} target="_blank" rel="noopener noreferrer" className="text-accent underline">
-                            source
-                          </a>
-                        </>
-                      )}
-                    </span>
-                  )}
-                  {canEdit && o.updated_by && o.updated_at && (
-                    <span className="block text-xs text-muted">
-                      {o.created_by && o.created_by !== o.updated_by ? `Made by ${o.created_by}, last changed by ${o.updated_by}` : `By ${o.updated_by}`}, {formatRelative(o.updated_at)}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-        <section aria-label="Specification">
-          <div className="mb-2 flex items-baseline justify-between gap-3">
-            <h2 className="text-lg font-semibold">Specification</h2>
-            {canEdit && specs.data && (
-              <button type="button" onClick={() => setCorrectingProduct(correcting ? undefined : `${region}/${slug}`)} className="cursor-pointer text-sm text-accent underline-offset-2 hover:underline">
-                {correcting ? 'Done making corrections' : 'Make corrections'}
-              </button>
-            )}
-          </div>
-          {specs.isError ? (
-            <Notice tone="bad">Couldn't load the specification.</Notice>
-          ) : (
-            <SpecTable specs={specs.data?.specs ?? []} region={region} slug={slug} overrides={specs.data?.overrides ?? []} canEdit={correcting} />
+        {/* The card above takes the width there is; what is read below it keeps to a reading width. */}
+        <div className="max-w-4xl space-y-5">
+          {specs.data?.derived && <DerivedSummary d={specs.data.derived} />}
+          {specs.data && specs.data.overrides.length > 0 && (
+            <Card aria-label="Overrides">
+              <h2 className="mb-1 text-lg font-semibold">Corrections to the published specification</h2>
+              <ul className="space-y-2 text-sm">
+                {specs.data.overrides.map((o) => (
+                  <li key={o.id}>
+                    <strong>{o.label}</strong>: {o.action === 'hide' ? 'hidden' : o.value}
+                    {o.stale && (
+                      <Badge tone="warn" className="ml-2">
+                        published value changed
+                      </Badge>
+                    )}
+                    {canEdit && <RemoveOverrideButton region={region} slug={slug} id={o.id} label={o.label} />}
+                    {(o.reason || o.source_url) && (
+                      <span className="block text-muted">
+                        {o.reason}
+                        {o.source_url && (
+                          <>
+                            {' '}
+                            <a href={o.source_url} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+                              source
+                            </a>
+                          </>
+                        )}
+                      </span>
+                    )}
+                    {canEdit && o.updated_by && o.updated_at && (
+                      <span className="block text-xs text-muted">
+                        {o.created_by && o.created_by !== o.updated_by ? `Made by ${o.created_by}, last changed by ${o.updated_by}` : `By ${o.updated_by}`}, {formatRelative(o.updated_at)}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Card>
           )}
-        </section>
-        {correcting && specs.data && <AddFact region={region} slug={slug} sections={[...new Set(specs.data.specs.filter((e) => e.section_type !== 'Overview').map((e) => e.section))]} />}
-        {canEdit && <OverrideHistory region={region} slug={slug} />}
+          <section aria-label="Specification">
+            <div className="mb-2 flex items-baseline justify-between gap-3">
+              <h2 className="text-lg font-semibold">Specification</h2>
+              {canEdit && specs.data && (
+                <button type="button" onClick={() => setCorrectingProduct(correcting ? undefined : `${region}/${slug}`)} className="cursor-pointer text-sm text-accent underline-offset-2 hover:underline">
+                  {correcting ? 'Done making corrections' : 'Make corrections'}
+                </button>
+              )}
+            </div>
+            {specs.isError ? (
+              <Notice tone="bad">Couldn't load the specification.</Notice>
+            ) : (
+              <SpecTable specs={specs.data?.specs ?? []} region={region} slug={slug} overrides={specs.data?.overrides ?? []} canEdit={correcting} />
+            )}
+          </section>
+          {correcting && specs.data && <AddFact region={region} slug={slug} sections={[...new Set(specs.data.specs.filter((e) => e.section_type !== 'Overview').map((e) => e.section))]} />}
+          {canEdit && <OverrideHistory region={region} slug={slug} />}
+        </div>
       </div>
     </main>
   )

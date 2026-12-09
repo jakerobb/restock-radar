@@ -55,22 +55,53 @@ describe('ComparePage', () => {
     expect(screen.getByText(/Choose one more product/)).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Add a product'), 'a')
-    const suggestions = await screen.findByRole('list', { name: 'Suggestions' })
-    const names = within(suggestions).getAllByRole('button').map((b) => b.textContent)
+    const suggestions = await screen.findByRole('listbox', { name: 'Suggestions' })
+    const names = within(suggestions).getAllByRole('option').map((b) => b.textContent)
     expect(names[0]).toMatch(/^Switch/) // Switches before the access point
     expect(names.some((n) => n?.startsWith('Switch A'))).toBe(false) // already chosen
-    await user.click(within(suggestions).getByRole('button', { name: /Switch B/ }))
+    await user.click(within(suggestions).getByRole('option', { name: /Switch B/ }))
     await waitFor(() => expect(router.state.location.search).toMatchObject({ p: ['us/sw-a', 'us/sw-b'] }))
 
     await user.click(screen.getByRole('button', { name: 'Remove Switch A' }))
     await waitFor(() => expect(router.state.location.search).toMatchObject({ p: ['us/sw-b'] }))
   })
 
-  it('stops at four products', async () => {
+  it('lists a product named as typed, though more than fit match by store category', async () => {
+    const dome = (n: number) => product({ id: `d${n}`, slug: `dome-${n}`, title: `Camera Dome ${n}`, category: 'dome-turret' })
+    const products = [...Array.from({ length: 9 }, (_, n) => dome(n)), product({ id: 't', slug: 'turret', title: 'Camera Turret', category: 'dome-turret' })]
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } })
+    const user = userEvent.setup()
+    renderRoute('/compare')
+
+    await user.type(await screen.findByLabelText('Add a product'), 'turret')
+    const suggestions = await screen.findByRole('listbox', { name: 'Suggestions' })
+    expect(within(suggestions).getAllByRole('option')[0]).toHaveTextContent('Camera Turret')
+  })
+
+  it('adds products with the arrows and Enter or a click, and stays in the box for the next', async () => {
     catalog()
-    renderRoute('/compare?p=us/sw-a&p=us/sw-b&p=us/sw-c&p=us/ap&p=us/extra')
+    const user = userEvent.setup()
+    const { router } = renderRoute('/compare')
+    const box = await screen.findByRole('combobox', { name: 'Add a product' })
+
+    await user.type(box, 'switch')
+    await user.keyboard('{ArrowDown}{Enter}')
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ p: ['us/sw-b'] }))
+    expect(box).toHaveValue('')
+    expect(box).toHaveFocus()
+
+    await user.keyboard('switch')
+    await user.click(screen.getByRole('option', { name: /Switch C/ }))
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ p: ['us/sw-b', 'us/sw-c'] }))
+    expect(box).toHaveFocus()
+  })
+
+  it('stops at ten products', async () => {
+    const products = Array.from({ length: 11 }, (_, i) => product({ id: `p${i}`, slug: `sw-${i}`, title: `Switch ${i}` }))
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } })
+    renderRoute(`/compare?${products.map((p) => `p=us/${p.slug}`).join('&')}`)
     await screen.findByRole('table')
-    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(4)
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(10)
     expect(screen.getByLabelText('Add a product')).toBeDisabled()
   })
 

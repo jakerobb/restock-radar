@@ -1,5 +1,5 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useDerived, useProducts } from '../api/queries'
 import type { Product } from '../api/types'
 import { buildCatalog, type CatalogRow } from '../lib/catalog'
@@ -7,7 +7,7 @@ import { useRegion } from '../hooks/useRegion'
 import { buildComparison, cleanRefs, MAX_COMPARE, productRef } from '../lib/compare'
 import { cn } from '../lib/cn'
 import { counterpart } from '../lib/convertPlan'
-import { matchesQuery, typeOf } from '../lib/filter'
+import { matchesQuery, nameHasPhrase, typeOf } from '../lib/filter'
 import { regionName } from '../lib/region'
 import { statusInfo } from '../lib/status'
 import { AddToPlan } from './AddToPlan'
@@ -32,45 +32,85 @@ export function validateCompareSearch(raw: Record<string, unknown>): CompareSear
   return { p: refs.length > 0 ? refs : undefined, diff: raw.diff === true || raw.diff === 'true' ? true : undefined }
 }
 
-/** A search box that offers products to add, the first product's type first. */
+/** A search box that offers products to add, the first product's type first, then those named as typed. Pick one by click, or arrows and Enter. */
 function AddProduct({ catalog, chosen, count, onAdd }: { catalog: CatalogRow[]; chosen: CatalogRow[]; /** How many slots the comparison has, shown or not. */ count: number; onAdd: (ref: string) => void }) {
   const [text, setText] = useState('')
+  const [active, setActive] = useState(0)
+  const input = useRef<HTMLInputElement>(null)
   const suggestions = useMemo(() => {
     if (text.trim() === '') return []
     const taken = new Set(chosen.map((r) => productRef(r.product)))
     const type = chosen[0] ? typeOf(chosen[0].product) : ''
     return catalog
       .filter((r) => !taken.has(productRef(r.product)) && matchesQuery(r.product, text))
-      .sort((a, b) => Number(typeOf(b.product) === type) - Number(typeOf(a.product) === type) || a.product.title.localeCompare(b.product.title))
+      .sort(
+        (a, b) =>
+          Number(typeOf(b.product) === type) - Number(typeOf(a.product) === type) ||
+          Number(nameHasPhrase(b.product, text)) - Number(nameHasPhrase(a.product, text)) ||
+          a.product.title.localeCompare(b.product.title),
+      )
       .slice(0, 8)
   }, [catalog, chosen, text])
   const full = count >= MAX_COMPARE
+  const listed = suggestions.length > 0
+  const current = Math.min(active, suggestions.length - 1)
+  const optionId = (i: number) => `compare-add-option-${i}`
+
+  const add = (row: CatalogRow) => {
+    onAdd(productRef(row.product))
+    setText('')
+    // Ready for the next one.
+    input.current?.focus()
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!listed) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      setActive((current + (e.key === 'ArrowDown' ? 1 : suggestions.length - 1)) % suggestions.length)
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      add(suggestions[current]!)
+    }
+  }
+
   return (
     <div className="mt-4">
       <TextInput
+        ref={input}
         type="search"
         className="w-full sm:max-w-sm"
+        role="combobox"
+        aria-expanded={listed}
+        aria-controls={listed ? 'compare-add-results' : undefined}
+        aria-activedescendant={listed ? optionId(current) : undefined}
+        aria-autocomplete="list"
+        autoComplete="off"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value)
+          setActive(0)
+        }}
+        onKeyDown={onKeyDown}
         placeholder={full ? `Up to ${MAX_COMPARE} products` : 'Add a product by name'}
         aria-label="Add a product"
         disabled={full}
       />
-      {suggestions.length > 0 && (
-        <ul className="mt-1 max-w-sm divide-y divide-line rounded-lg border border-line bg-surface text-sm" aria-label="Suggestions">
-          {suggestions.map((r) => (
-            <li key={productRef(r.product)}>
-              <button
-                type="button"
-                className="flex w-full cursor-pointer items-baseline justify-between gap-3 px-3 py-1.5 text-left hover:bg-canvas"
-                onClick={() => {
-                  onAdd(productRef(r.product))
-                  setText('')
-                }}
-              >
-                <span>{r.product.title}</span>
-                <span className="text-xs text-muted">{typeOf(r.product)}</span>
-              </button>
+      {listed && (
+        <ul id="compare-add-results" role="listbox" className="mt-1 max-w-sm divide-y divide-line rounded-lg border border-line bg-surface text-sm" aria-label="Suggestions">
+          {suggestions.map((r, i) => (
+            <li
+              key={productRef(r.product)}
+              id={optionId(i)}
+              role="option"
+              aria-selected={i === current}
+              className={cn('flex cursor-pointer items-baseline justify-between gap-3 px-3 py-1.5', i === current && 'bg-accent/10')}
+              // The box keeps the focus, so a phone's keyboard stays up for the next one.
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseMove={() => i !== current && setActive(i)}
+              onClick={() => add(r)}
+            >
+              <span>{r.product.title}</span>
+              <span className="text-xs text-muted">{typeOf(r.product)}</span>
             </li>
           ))}
         </ul>
@@ -145,7 +185,7 @@ export default function ComparePage() {
   const setRefs = (next: string[]) => update({ p: next.length > 0 ? next : undefined })
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pt-6 pb-12 md:pt-3">
+    <main className="px-4 pt-6 pb-12 md:pt-3">
       <PageTitle>Compare</PageTitle>
       <p className="mt-1 text-sm text-muted">Products side by side. Corrections to the published specifications are included.</p>
 
@@ -173,73 +213,79 @@ export default function ComparePage() {
             </p>
           )}
           {slots.length > 0 && (
-            <Card className="mt-4 overflow-x-auto p-0" aria-label="Comparison">
+            /* As wide as the products need, up to the window, and never narrower than a reading width where there is room. */
+            <Card className="mt-4 w-fit max-w-full min-w-[min(100%,72rem)]" aria-label="Comparison">
               <label className="flex cursor-pointer items-center gap-1.5 border-b border-line px-3 py-2 text-sm">
                 <input type="checkbox" checked={!!search.diff} onChange={(e) => update({ diff: e.target.checked || undefined })} />
                 Show only the differences
               </label>
-              <table className="w-full min-w-max border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-line align-top">
-                    <td />
-                    {slots.map((slot) => {
-                      const r = slot.shown
-                      if (!r) return <UnavailableHeader key={slot.ref} slot={slot} region={region} regions={productData.regions} products={productData.products} onRemove={() => setRefs(refs.filter((x) => x !== slot.ref))} />
-                      const status = r.price.stock === 'in' ? statusInfo('Available') : r.price.stock === 'soon' ? statusInfo('ComingSoon') : statusInfo('SoldOut')
-                      return (
-                        <th key={productRef(r.product)} scope="col" className="min-w-44 px-3 py-3 text-left font-normal">
-                          <Link to="/p/$region/$slug" params={{ region: r.product.region, slug: r.product.slug }} className="font-semibold text-accent underline-offset-2 hover:underline">
-                            {r.product.title}
-                          </Link>
-                          <div className="mt-1">
-                            <Badge tone={status.tone}>{status.label}</Badge>
-                          </div>
-                          <AddToPlan product={r.product} className="mt-1 mr-3" />
-                          <button
-                            type="button"
-                            aria-label={`Remove ${r.product.title}`}
-                            onClick={() => setRefs(refs.filter((x) => x !== slot.ref))}
-                            className="mt-1 cursor-pointer text-xs text-muted underline underline-offset-2 hover:text-ink"
-                          >
-                            Remove
-                          </button>
-                        </th>
-                      )
-                    })}
-                  </tr>
-                </thead>
-                {sections.map((s) => {
-                  const lines = search.diff ? s.lines.filter((l) => l.differs) : s.lines
-                  if (lines.length === 0) return null
-                  return (
-                    <tbody key={s.title} aria-label={s.title}>
-                      <tr>
-                        <th colSpan={slots.length + 1} scope="colgroup" className="bg-canvas px-3 py-1.5 text-left text-xs font-semibold tracking-wide text-muted uppercase">
-                          {s.title}
-                        </th>
-                      </tr>
-                      {lines.map((l) => (
-                        <tr key={l.id} className="border-b border-line align-top last:border-0">
-                          <th scope="row" className="px-3 py-2 text-left font-normal text-muted">
-                            {l.label}
+              {/* The table scrolls in a box with no padding, which the pinned labels would stand in from, and
+                  positioned, so its screen-reader text doesn't widen the page. */}
+              <div className="relative overflow-x-auto">
+                <table className="w-full min-w-max border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-line align-top">
+                      {/* The labels stay put while the products scroll sideways past them. */}
+                      <td className="sticky left-0 bg-surface" />
+                      {slots.map((slot) => {
+                        const r = slot.shown
+                        if (!r) return <UnavailableHeader key={slot.ref} slot={slot} region={region} regions={productData.regions} products={productData.products} onRemove={() => setRefs(refs.filter((x) => x !== slot.ref))} />
+                        const status = r.price.stock === 'in' ? statusInfo('Available') : r.price.stock === 'soon' ? statusInfo('ComingSoon') : statusInfo('SoldOut')
+                        return (
+                          <th key={productRef(r.product)} scope="col" className="min-w-44 px-3 py-3 text-left font-normal">
+                            <Link to="/p/$region/$slug" params={{ region: r.product.region, slug: r.product.slug }} className="font-semibold text-accent underline-offset-2 hover:underline">
+                              {r.product.title}
+                            </Link>
+                            <div className="mt-1">
+                              <Badge tone={status.tone}>{status.label}</Badge>
+                            </div>
+                            <AddToPlan product={r.product} className="mt-1 mr-3" />
+                            <button
+                              type="button"
+                              aria-label={`Remove ${r.product.title}`}
+                              onClick={() => setRefs(refs.filter((x) => x !== slot.ref))}
+                              className="mt-1 cursor-pointer text-xs text-muted underline underline-offset-2 hover:text-ink"
+                            >
+                              Remove
+                            </button>
                           </th>
-                          {slots.map((slot) => {
-                            const i = slot.shown ? rows.indexOf(slot.shown) : -1
-                            if (i < 0) return <td key={slot.ref} className="px-3 py-2 text-muted">–</td>
-                            const cell = l.cells[i]
-                            return (
-                              <td key={slot.ref} className={cn('px-3 py-2', l.best[i] && 'font-semibold text-accent')}>
-                                {cell === null ? <span className="text-muted">?</span> : cell?.map((t, j) => <div key={j}>{t}</div>)}
-                                {l.best[i] && <span className="sr-only"> (best)</span>}
-                              </td>
-                            )
-                          })}
+                        )
+                      })}
+                    </tr>
+                  </thead>
+                  {sections.map((s) => {
+                    const lines = search.diff ? s.lines.filter((l) => l.differs) : s.lines
+                    if (lines.length === 0) return null
+                    return (
+                      <tbody key={s.title} aria-label={s.title}>
+                        <tr>
+                          <th colSpan={slots.length + 1} scope="colgroup" className="bg-canvas px-3 py-1.5 text-left text-xs font-semibold tracking-wide text-muted uppercase">
+                            <span className="sticky left-3">{s.title}</span>
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  )
-                })}
-              </table>
+                        {lines.map((l) => (
+                          <tr key={l.id} className="border-b border-line align-top last:border-0">
+                            <th scope="row" className="sticky left-0 bg-surface px-3 py-2 text-left font-normal text-muted">
+                              {l.label}
+                            </th>
+                            {slots.map((slot) => {
+                              const i = slot.shown ? rows.indexOf(slot.shown) : -1
+                              if (i < 0) return <td key={slot.ref} className="px-3 py-2 text-muted">–</td>
+                              const cell = l.cells[i]
+                              return (
+                                <td key={slot.ref} className={cn('px-3 py-2', l.best[i] && 'font-semibold text-accent')}>
+                                  {cell === null ? <span className="text-muted">?</span> : cell?.map((t, j) => <div key={j}>{t}</div>)}
+                                  {l.best[i] && <span className="sr-only"> (best)</span>}
+                                </td>
+                              )
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    )
+                  })}
+                </table>
+              </div>
             </Card>
           )}
         </>

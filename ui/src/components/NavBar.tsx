@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useMe } from '../api/queries'
 import { usePlan } from '../hooks/usePlan'
 import { cn } from '../lib/cn'
+import { NavSearchBox, NavSearchButton } from './NavSearch'
 import { RegionPicker } from './RegionPicker'
 
 /** The site's top-level pages, in the order they are listed. A new page goes here. */
@@ -89,9 +90,11 @@ export function NavBar() {
           )
         })}
       </nav>
-      <div className="ml-auto flex min-w-0 items-center gap-2">
-        {signedIn && <span className="hidden truncate text-sm text-muted xl:inline">{signedIn}</span>}
+      <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
+        {signedIn && <span className="hidden truncate text-sm text-muted 2xl:inline">{signedIn}</span>}
+        <NavSearchBox />
         <RegionPicker />
+        <NavSearchButton />
         <div ref={menu} className="relative shrink-0 md:hidden">
           <button
             ref={button}

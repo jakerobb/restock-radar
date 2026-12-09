@@ -126,7 +126,7 @@ describe('FindPage', () => {
     expect(screen.getByRole('link', { name: 'Switch Mystery' })).toBeInTheDocument()
   })
 
-  it('picks products to compare, up to four, and links to the comparison', async () => {
+  it('picks products to compare, and links to the comparison', async () => {
     catalog()
     const user = userEvent.setup()
     const { router } = renderRoute('/find?type=Switches')
@@ -145,16 +145,17 @@ describe('FindPage', () => {
     expect(router.state.location.search).not.toHaveProperty('c')
   })
 
-  it('lets no more than four be picked at once', async () => {
-    const products = ['a', 'b', 'c', 'd', 'e'].map((n, i) => product({ id: n, slug: `sw-${n}`, title: `Switch ${n.toUpperCase()}`, type: 'Switches', variants: [variant({ id: `v${i}` })] }))
+  it('lets no more than ten be picked at once', async () => {
+    const letters = [...'ABCDEFGHIJK']
+    const products = letters.map((l) => l.toLowerCase()).map((n, i) => product({ id: n, slug: `sw-${n}`, title: `Switch ${n.toUpperCase()}`, type: 'Switches', variants: [variant({ id: `v${i}` })] }))
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: products.map((p) => derived({ slug: p.slug })) } })
     const user = userEvent.setup()
     renderRoute('/find?type=Switches')
     await waitFor(() => rowFor('Switch A'))
-    for (const n of ['A', 'B', 'C', 'D']) await user.click(screen.getByLabelText(`Compare Switch ${n}`))
-    expect(screen.getByLabelText('Compare Switch E')).toBeDisabled()
+    for (const n of letters.slice(0, 10)) await user.click(screen.getByLabelText(`Compare Switch ${n}`))
+    expect(screen.getByLabelText('Compare Switch K')).toBeDisabled()
     expect(screen.getByLabelText('Compare Switch A')).toBeEnabled() // the picked ones can still be unpicked
-    expect(await screen.findByRole('status')).toHaveTextContent('the most that fit: 4')
+    expect(await screen.findByRole('status')).toHaveTextContent('the most that fit: 10')
   })
 
   it('offers price-per-unit columns, apart from the others, in the column picker', async () => {

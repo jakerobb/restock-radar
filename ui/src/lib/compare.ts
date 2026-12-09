@@ -2,8 +2,8 @@ import type { Product, Radio } from '../api/types'
 import { columnById, type CatalogRow, type Column } from './catalog'
 import { formatPrice, formatRelative, onSale } from './format'
 
-/** How many products fit side by side. */
-export const MAX_COMPARE = 4
+/** The most products compared side by side; the table scrolls sideways where they don't fit. */
+export const MAX_COMPARE = 10
 
 /** A product's name in the URL: "us/usw-pro-max-24-poe". */
 export const productRef = (p: Pick<Product, 'region' | 'slug'>): string => `${p.region}/${p.slug}`

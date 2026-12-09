@@ -25,6 +25,14 @@ function searchText(p: Product): string {
 }
 
 /**
+ * True when the product's name has what was typed as one phrase. Search boxes that list only a few matches put these
+ * first, since a product can match on its store category alone.
+ */
+export function nameHasPhrase(p: Product, query: string): boolean {
+  return p.title.toLowerCase().includes(query.trim().toLowerCase())
+}
+
+/**
  * True when every word of `query` (or one of its aliases) appears in the
  * product's or its variants' names or SKUs, or in its store category.
  */
