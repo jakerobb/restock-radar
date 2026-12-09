@@ -1,6 +1,6 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { addItem, deleteOverride, getDerived, getHistory, getMe, getOverrides, getOverrideHistory, getProductSpecs, getProducts, getSpecsGaps, getStatus, getUnifiDevices, markSpecsNotExpected, putOverride, refreshProduct, unmarkSpecsNotExpected } from './client'
-import type { OverrideRequest, Permission } from './types'
+import type { OverrideRequest, Permission, SpecEntry } from './types'
 
 const productsKey = ['products'] as const
 
@@ -45,8 +45,22 @@ export function useDerived() {
   return useQuery({ queryKey: ['derived'], queryFn: getDerived, staleTime: 10 * 60_000 })
 }
 
+const specsQuery = (region: string, slug: string) => ({ queryKey: ['specs', region, slug], queryFn: () => getProductSpecs(region, slug), staleTime: 60_000 })
+
 export function useProductSpecs(region: string, slug: string) {
-  return useQuery({ queryKey: ['specs', region, slug], queryFn: () => getProductSpecs(region, slug), staleTime: 60_000 })
+  return useQuery(specsQuery(region, slug))
+}
+
+/** Several products' specifications, in the order asked for; undefined for one not (or not yet) read. */
+export function useSpecsOf(products: { region: string; slug: string }[]) {
+  return useQueries({
+    queries: products.map((p) => specsQuery(p.region, p.slug)),
+    combine: (results) => ({
+      specs: results.map((r): SpecEntry[] | undefined => r.data?.specs),
+      isPending: results.some((r) => r.isPending),
+      isError: results.some((r) => r.isError),
+    }),
+  })
 }
 
 /**

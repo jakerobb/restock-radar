@@ -89,11 +89,11 @@ export function parsePlan(list: unknown): PlanLine[] {
 /** Longest slug we'll read; MAX_LINES lines and a name of MAX_NAME characters need well under this. */
 export const MAX_SLUG = 900
 
-const toBase64Url = (b: number[]): string => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+export const toBase64Url = (b: number[]): string => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 
-const fromBase64Url = (s: string): number[] => [...atob(s.replace(/-/g, '+').replace(/_/g, '/'))].map((c) => c.charCodeAt(0))
+export const fromBase64Url = (s: string): number[] => [...atob(s.replace(/-/g, '+').replace(/_/g, '/'))].map((c) => c.charCodeAt(0))
 
-function writeVarint(out: number[], n: number): void {
+export function writeVarint(out: number[], n: number): void {
   while (n >= 0x80) {
     out.push((n & 0x7f) | 0x80)
     n = Math.floor(n / 128)
@@ -102,7 +102,7 @@ function writeVarint(out: number[], n: number): void {
 }
 
 /** Reads one integer starting at bytes[at]; null when the bytes run out or it is implausibly long. */
-function readVarint(bytes: number[], at: number): { value: number; next: number } | null {
+export function readVarint(bytes: number[], at: number): { value: number; next: number } | null {
   let value = 0
   for (let i = 0; i < 5; i++) {
     const b = bytes[at + i]

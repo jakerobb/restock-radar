@@ -26,6 +26,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/recommendations', component: RecommendationsPage, validateSearch: validateRecommendationsSearch }),
   createRoute({ getParentRoute: () => rootRoute, path: '/find', component: FindPage, validateSearch: validateFindSearch }),
   createRoute({ getParentRoute: () => rootRoute, path: '/compare', component: ComparePage, validateSearch: validateCompareSearch }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/compare/$slug', component: ComparePage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/plan', component: PlanPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/plan/$slug', component: PlanPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/p/$region/$slug', component: ProductPage }),
