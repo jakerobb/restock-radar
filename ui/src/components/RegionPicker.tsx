@@ -68,7 +68,7 @@ export function RegionPicker() {
         className="flex max-w-full cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent"
       >
         <Flag region={region} />
-        <span className="truncate max-[26rem]:sr-only md:max-lg:sr-only">{regionName(region)}</span>
+        <span className="truncate max-[26rem]:sr-only md:max-xl:sr-only">{regionName(region)}</span>
         <span aria-hidden className="text-muted">
           ▾
         </span>
