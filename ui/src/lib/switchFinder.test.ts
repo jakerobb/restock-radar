@@ -243,3 +243,34 @@ describe('findSwitches with the finder filters', () => {
     expect(all({ ...NO_FILTERS, hotSwap: true })).toEqual(['ecs: 90000'])
   })
 })
+
+describe('findSwitches with ports to leave free', () => {
+  const ac = [{ kind: 'ac' as const, poe_class: '', detail: 'AC' }]
+  const c = catalog([
+    { slug: 'e7', type: 'WiFi', cents: 54900, d: e7() },
+    { slug: 'small', type: 'Switches', cents: 30000, d: sw(8, 'PoE++', 150) },
+    { slug: 'mid', type: 'Switches', cents: 55000, d: sw(24, 'PoE++', 400) },
+    // 8 PoE+ and 8 PoE++ ports, and SFP+ cages to uplink by.
+    { slug: 'mixed', type: 'Switches', cents: 40000, d: { ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' }), port({ count: 8, poe_class: 'PoE++', poe_direction: 'out' }), port({ count: 2, media: 'sfp+', max_speed_mbps: 10000 })], metrics: [metric('poe_budget_w', 400)], power: ac } },
+  ])
+  const poePlusPlus = (n: number) => [{ kind: 'port' as const, poeClass: 'PoE++', poeDirection: 'out' as const, minCount: n }]
+  const all = (items: [string, number][], free: ReturnType<typeof poePlusPlus>) => findSwitches(plan(c, ...items), c.rows, c.map, undefined, undefined, free).all.map((o) => `${o.qty} × ${o.row.product.slug}${o.also ? ` + ${o.also.qty} × ${o.also.row.product.slug}` : ''}`)
+
+  it("counts only the ports left once the plan's devices and the uplink have theirs", () => {
+    // 24 ports, less 6 for the access points and 1 for the uplink, leaves 17.
+    expect(all([['e7', 6]], poePlusPlus(17))).toContain('1 × mid')
+    expect(all([['e7', 6]], poePlusPlus(18))).not.toContain('1 × mid')
+    expect(all([['e7', 6]], poePlusPlus(18))).toContain('2 × mid')
+  })
+
+  it('leaves free ports of the kind asked for, where the devices took the same kind', () => {
+    // The access points take 6 of the 8 PoE++ ports, not the PoE+ ones, which can't power them; the uplink goes over SFP+.
+    expect(all([['e7', 6]], poePlusPlus(2))).toContain('1 × mixed')
+    expect(all([['e7', 6]], poePlusPlus(3))).not.toContain('1 × mixed')
+  })
+
+  it('looks for a switch for the ports alone when nothing in the plan needs one', () => {
+    // Of 8 ports one goes to the uplink, unless the switch has a cage for it.
+    expect(all([], poePlusPlus(8))).toEqual(['1 × mixed', '1 × mid', '2 × small'])
+  })
+})

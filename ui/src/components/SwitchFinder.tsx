@@ -9,10 +9,11 @@ import type { DerivedLine } from '../lib/planChecks'
 import { powerSummary } from '../lib/power'
 import type { Powering } from '../lib/powering'
 import { lineName, planWithout, rowsWithout } from '../lib/replace'
-import { formatSpeed } from '../lib/requirements'
+import { formatSpeed, type PortRequirement } from '../lib/requirements'
 import { isFiltering, mountLines, NO_FILTERS } from '../lib/finderFilters'
 import { DEFAULT_POWER_METHODS, findFits, MAX_SWITCHES, pickOptions, POWER_METHODS, type ListedSwitch, type PowerMethod } from '../lib/switchFinder'
 import { FinderFilterBar, HotSwapBox } from './FinderFilterBar'
+import { RequirementChips, RequirementForm, withRequirement } from './RequirementForm'
 import { Badge } from './ui/Badge'
 import { Button } from './ui/Button'
 import { PlanRegionNotice } from './PlanRegionNotice'
@@ -82,14 +83,21 @@ function SwitchRow({ o, label, replacing, onAdd }: { o: ListedSwitch; label?: st
  * Switches that, added to the plan, give its PoE devices the power and ports they need. With `replacing`, a line of the plan,
  * they are worked out as if that line weren't in it, and its own product isn't among them.
  */
-export function SwitchFinder({ plan, replacing, products, derived, powering, onAdd, onClose }: { plan: DerivedLine[]; replacing?: DerivedLine; products: Product[]; derived: Derived[]; powering?: Powering; onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void; onClose: () => void }) {
+export function SwitchFinder({ plan, replacing, covered = false, products, derived, powering, onAdd, onClose }: { plan: DerivedLine[]; replacing?: DerivedLine; /** Nothing in the plan falls short, so it was opened to leave ports free or to speed devices up. */ covered?: boolean; products: Product[]; derived: Derived[]; powering?: Powering; onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void; onClose: () => void }) {
   const [methods, setMethods] = useState<ReadonlySet<PowerMethod>>(new Set(DEFAULT_POWER_METHODS))
   // Trying every switch is the costly part; the power filter only narrows what it found.
   const [filters, setFilters] = useState(NO_FILTERS)
+  // Ports to leave free for devices that aren't in the plan yet. These change which quantities work, so they are part of the costly part.
+  const [ports, setPorts] = useState<PortRequirement[]>([])
   const byRef = useMemo(() => new Map(products.map((p) => [productRef(p), p])), [products])
   const old = replacing?.view.line
   const oldName = replacing && lineName(replacing)
-  const fits = useMemo(() => findFits(planWithout(plan, replacing), rowsWithout(buildCatalog(products, derived), replacing), byRef, powering), [plan, replacing, products, derived, byRef, powering])
+  // Opened with nothing short, it has something to look for only once ports are asked for.
+  const idle = covered && !replacing && ports.length === 0
+  const fits = useMemo(
+    () => (idle ? { fits: [], pairs: [], replaces: [], needed: false } : findFits(planWithout(plan, replacing), rowsWithout(buildCatalog(products, derived), replacing), byRef, powering, ports)),
+    [idle, plan, replacing, products, derived, byRef, powering, ports],
+  )
   // Hot-swappable power supplies are a matter of mains power, so the box is there, and counts, only while AC is accepted.
   const applied = useMemo(() => ({ ...filters, hotSwap: filters.hotSwap && methods.has('ac') }), [filters, methods])
   const found = useMemo(() => pickOptions(fits, methods, applied, byRef), [fits, methods, applied, byRef])
@@ -111,6 +119,15 @@ export function SwitchFinder({ plan, replacing, products, derived, powering, onA
           : "Each is added to what's already in the plan, with its own PoE budget and ports counted, so a switch you have already chosen still helps."}
       </p>
       <FinderFilterBar filters={filters} onChange={setFilters} hideHotSwap />
+      <section className="mt-3 space-y-2 border-t border-line pt-3" aria-label="Ports to leave free">
+        <p className="text-sm text-muted">Leave ports free for devices that aren't in the plan yet:</p>
+        <RequirementChips reqs={ports} onRemove={(i) => setPorts(ports.filter((_, j) => j !== i))} />
+        <RequirementForm
+          kinds={['port']}
+          lead=""
+          onAdd={(r) => r.kind === 'port' && setPorts(withRequirement(ports, r) as PortRequirement[])}
+        />
+      </section>
       <fieldset className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         <legend className="sr-only">Power methods you can use</legend>
         <span className="text-muted" aria-hidden>
@@ -130,9 +147,12 @@ export function SwitchFinder({ plan, replacing, products, derived, powering, onA
       )}
       {!fits.needed && old ? (
         <p className="mt-3 text-sm">Nothing else in the plan needs a switch, so there is nothing to match one against.</p>
+      ) : idle ? (
+        <p className="mt-3 text-sm">The plan already has the PoE power and switch ports its devices need. Add ports to leave free to look for more.</p>
       ) : found.options.length === 0 ? (
         <p className="mt-3 text-sm">
           No switch we track{isFiltering(applied) ? ' that fits the filters' : ''}, even {MAX_SWITCHES} of one, gives these devices the power and ports they need
+          {ports.length > 0 ? ' and leaves the ports you asked for free' : ''}
           {found.hidden > 0 ? ` on the power methods you've chosen (${found.hidden} would work on others)` : ''}. A device may want a higher PoE class than any switch offers.
         </p>
       ) : (

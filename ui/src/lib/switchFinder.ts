@@ -4,7 +4,8 @@ import { lineFor, viewLine } from './plan'
 import { acceptsRow, mountsFor, NO_FILTERS, withMounts, type FinderFilters, type Mount } from './finderFilters'
 import { isInjector } from './injectors'
 import { assumeBest, type Powering } from './powering'
-import { isPoePowered, planChecks, type DerivedLine, type PoeStats } from './planChecks'
+import { isPoePowered, planChecks, type DerivedLine, type PoeStats, type Trace } from './planChecks'
+import { portMeets, type PortRequirement } from './requirements'
 
 /** The most of one switch we'll suggest buying together. */
 export const MAX_SWITCHES = 4
@@ -66,6 +67,13 @@ const hasBudget = (r: CatalogRow): boolean => (r.derived?.metrics.find((m) => m.
 
 type Fit = Omit<SwitchOption, 'label' | 'replaces'>
 
+/**
+ * How many ports meeting `r` are free once everything in the plan has its port and uplink, on every switch and gateway.
+ * A combo position counts once, if either of its ports meets it. A port whose speed or direction isn't stated doesn't count.
+ */
+export const freeMatching = (r: PortRequirement, trace: Trace): number =>
+  (trace.freePorts ?? []).reduce((n, u) => n + u.groups.reduce((m, g) => m + (g.ports.some((p) => portMeets(r, p) === 'match') ? g.free : 0), 0), 0)
+
 /** The PoE figures when no device in the plan needs PoE. */
 const NO_POE: PoeStats = { devices: 0, stranded: 0, slowed: 0, crawling: 0, slowestMbps: null, slowedFromMbps: null, spareWatts: null, sparePorts: 0, netSpare: null }
 
@@ -80,6 +88,8 @@ export interface Fits {
 }
 
 /**
+ * With `free`, the plan must also be left with that many ports of each kind free, for devices that aren't in it yet.
+ *
  * Tries each PoE switch in the catalogue added to the plan, one at a time and then a few of the same,
  * and keeps those after which the plan's PoE power and ports check out (worked out by the same placement
  * the plan page uses, so each switch's own budget counts). Suggests the cheapest that is in stock, the
@@ -90,7 +100,7 @@ export interface Fits {
  * below 1 GbE (or below its own speed, if lower), and when the plan only falls short on speed, one that doesn't
  * speed anything up.
  */
-export function findFits(fullPlan: DerivedLine[], rows: CatalogRow[], products: Map<string, Product>, powering: Powering = {}): Fits {
+export function findFits(fullPlan: DerivedLine[], rows: CatalogRow[], products: Map<string, Product>, powering: Powering = {}, free: readonly PortRequirement[] = []): Fits {
   // A switch that can't be bought now gives nothing to count on, so it is checked without and its stand-ins offered.
   const replaces = fullPlan.filter((l) => l.view.state !== 'in' && !isInjector(l.derived) && !!l.derived?.known.ports && l.derived.ports.some((p) => p.role === 'data' && p.poe_class !== '' && p.poe_direction === 'out'))
   const plan = fullPlan.filter((l) => !replaces.includes(l))
@@ -106,7 +116,9 @@ export function findFits(fullPlan: DerivedLine[], rows: CatalogRow[], products: 
   // When only some switch with cages is uplinked over copper, a switch is worth suggesting only if it cuts that down (any switch will do, PoE or not).
   const sfpBefore = before.find((c) => c.id === 'net-sfp')?.net?.sfpMisses ?? 0
   const sfpOnly = sfpBefore > 0 && before.every((c) => c.id === 'net-sfp' || !c.shortfall)
-  if (!needsPoe && !needsPorts) return { fits: [], pairs: [], replaces, needed: false }
+  // Ports asked for are a reason to add a switch, and one that adds them is worth suggesting whether or not it speeds anything up.
+  const wantsPorts = free.length > 0
+  if (!needsPoe && !needsPorts && !wantsPorts) return { fits: [], pairs: [], replaces, needed: false }
   const cands = rows.filter(
     (row) => row.product.type === 'Switches' && !!row.derived?.known.ports && (!needsPoe || sfpOnly || (hasPoeOut(row) && hasBudget(row))),
   )
@@ -126,7 +138,9 @@ export function findFits(fullPlan: DerivedLine[], rows: CatalogRow[], products: 
       inStock &&= view.state === 'in'
       currency = view.currency
     }
-    const checks = planChecks([...plan, ...added], {}, powered([...plan, ...added]))
+    // Only the ports asked for need the trace, which costs a second run of the layout.
+    const trace: Trace | undefined = wantsPorts ? {} : undefined
+    const checks = planChecks([...plan, ...added], {}, powered([...plan, ...added]), trace)
     const power = checks.find((c) => c.id === 'poe-power')
     const ports = checks.find((c) => c.id === 'poe-ports')
     const poeStats = checks.find((c) => c.id === 'poe-layout')?.stats
@@ -135,10 +149,11 @@ export function findFits(fullPlan: DerivedLine[], rows: CatalogRow[], products: 
     const net = checks.find((c) => c.id === 'net-ports')
     if (net && (net.verdict === 'bad' || net.shortfall)) return null
     if (needsPorts && !net) return null
-    if (sfpOnly && (net?.net?.sfpMisses ?? 0) >= sfpBefore) return null
+    if (sfpOnly && !wantsPorts && (net?.net?.sfpMisses ?? 0) >= sfpBefore) return null
+    if (trace && free.some((r) => freeMatching(r, trace) < (r.minCount ?? 1))) return null
     const stats: PoeStats = { ...(needsPoe ? poeStats! : NO_POE), netSpare: net?.net?.spare ?? null }
     // Never recommend a switch that leaves devices crawling (an access point on a 100 Mbps port), however cheap.
-    if (stats.crawling > 0 || (slowedBefore > 0 && stats.slowed >= slowedBefore)) return null
+    if (stats.crawling > 0 || (!wantsPorts && slowedBefore > 0 && stats.slowed >= slowedBefore)) return null
     const [first, second] = adds
     if (!first) return null
     return { row: first.row, qty: first.qty, mounts: [], ...(second && { also: second }), cents, currency, inStock, stats, partial: needsPoe && power?.verdict === 'unknown' }
@@ -234,4 +249,4 @@ export function pickOptions({ fits: allFits, pairs: allPairs, replaces }: Fits, 
 }
 
 /** Both steps at once, for when the power methods are settled. */
-export const findSwitches = (plan: DerivedLine[], rows: CatalogRow[], products: Map<string, Product>, accepted: ReadonlySet<PowerMethod> = new Set<PowerMethod>(['ac', 'dc', 'poe']), filters: FinderFilters = NO_FILTERS): SwitchSuggestions => pickOptions(findFits(plan, rows, products), accepted, filters, products)
+export const findSwitches = (plan: DerivedLine[], rows: CatalogRow[], products: Map<string, Product>, accepted: ReadonlySet<PowerMethod> = new Set<PowerMethod>(['ac', 'dc', 'poe']), filters: FinderFilters = NO_FILTERS, ports: readonly PortRequirement[] = []): SwitchSuggestions => pickOptions(findFits(plan, rows, products, {}, ports), accepted, filters, products)
