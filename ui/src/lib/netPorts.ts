@@ -20,6 +20,8 @@ export interface PoeHost {
   line: DerivedLine
   n: number
   speed: number
+  /** The PoE class of that group of ports, so the same group is taken here when two differ only by class. */
+  poeClass?: string
 }
 
 /** Which kind of device plugs in where: copper, an SFP-style cage (SFP, SFP+, SFP28), or a combo position that takes either. */
@@ -39,6 +41,10 @@ interface Group {
   label: string
   /** The kind of cage (SFP, SFP+, SFP28) when there is one, as the store names it. */
   cage: string
+  /** The PoE class the ports give out; '' for none. */
+  poeClass: string
+  /** The ports as the specification lists them: two for a combo position, which can be either. */
+  ports: Port[]
 }
 
 /** One switch or gateway (one unit of a line). */
@@ -90,6 +96,8 @@ function groupsOf(unit: Unit): Group[] {
     uplinkOnly: false,
     label: `${speedLabel(speedOf(p))}${mediaLabel(p.media)}`,
     cage: isSfp(p.media) ? mediaLabel(p.media) : '',
+    poeClass: p.poe_direction === 'out' ? p.poe_class : '',
+    ports: [p],
     ...over,
   })
   const poeIn = ports.filter((p) => p.poe_direction === 'in')
@@ -102,7 +110,7 @@ function groupsOf(unit: Unit): Group[] {
     const fiber = combo.filter((p) => p.media !== 'rj45')
     const n = (ps: Port[]) => ps.reduce((a, p) => a + p.count, 0)
     const speed = Math.max(...combo.map(speedOf))
-    groups.push({ ...mk(combo[0]!), cage: fiber[0] ? mediaLabel(fiber[0].media) : '', media: copper.length > 0 && fiber.length > 0 ? 'either' : copper.length > 0 ? 'rj45' : 'sfp', speed, free: Math.max(n(copper), n(fiber)), poe: false, label: `${speedLabel(speed)}${[...new Set(combo.map((p) => mediaLabel(p.media)))].join('/')} combo` })
+    groups.push({ ...mk(combo[0]!), cage: fiber[0] ? mediaLabel(fiber[0].media) : '', media: copper.length > 0 && fiber.length > 0 ? 'either' : copper.length > 0 ? 'rj45' : 'sfp', speed, free: Math.max(n(copper), n(fiber)), poe: false, poeClass: '', ports: combo, label: `${speedLabel(speed)}${[...new Set(combo.map((p) => mediaLabel(p.media)))].join('/')} combo` })
   }
   if (unit.kind === 'switch') groups.push(...poeIn.map((p) => mk(p, { uplinkOnly: true, poe: false, label: `${speedLabel(speedOf(p))}${mediaLabel(p.media)} (PoE in)` })))
   return groups.filter((g) => g.free > 0)
@@ -285,7 +293,7 @@ export function netPortCheck(lines: DerivedLine[], poeHosted: PoeHost[], poePowe
   let poeShort = 0
   for (const h of poeHosted) {
     const open = (units.find((u) => u.line === h.line && u.n === h.n)?.groups ?? []).filter((g) => g.poe && g.free > 0)
-    const g = open.find((x) => x.speed === h.speed) ?? [...open].sort((a, b) => a.speed - b.speed)[0]
+    const g = open.find((x) => x.speed === h.speed && (h.poeClass === undefined || x.poeClass === h.poeClass)) ?? open.find((x) => x.speed === h.speed) ?? [...open].sort((a, b) => a.speed - b.speed)[0]
     if (g) g.free--
     else if (units.some((u) => u.line === h.line && u.n === h.n)) poeShort++
   }
@@ -343,6 +351,7 @@ export function netPortCheck(lines: DerivedLine[], poeHosted: PoeHost[], poePowe
     })
     trace.sfpMisses = misses.map((l) => ref(l.unit))
     trace.spare = units.map((u) => ({ unit: ref(u), spare: u.groups.reduce((n, g) => n + (g.uplinkOnly ? 0 : g.free), 0) }))
+    trace.freePorts = units.map((u) => ({ unit: ref(u), groups: u.groups.filter((g) => !g.uplinkOnly && g.free > 0).map((g) => ({ ports: g.ports, free: g.free })) }))
     trace.portLost = lostDevices.map((d) => d.line)
   }
   const lost = lostDevices.length + noUplink.length + poeShort

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BANDS, METRICS, PORT_MEDIA, POE_CLASSES, type Requirement } from '../lib/requirements'
+import { BANDS, describeRequirement, METRICS, PORT_MEDIA, POE_CLASSES, serializeRequirement, type Requirement } from '../lib/requirements'
 import { Button } from './ui/Button'
 import { Select } from './ui/Select'
 import { TextInput } from './ui/TextInput'
@@ -30,9 +30,39 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-/** Builds one requirement at a time; the page keeps the list. */
-export function RequirementForm({ onAdd }: { onAdd: (r: Requirement) => void }) {
-  const [kind, setKind] = useState<Kind>('port')
+const KINDS: [Kind, string][] = [
+  ['port', 'a port'],
+  ['radio', 'a radio'],
+  ['metric', 'a number'],
+  ['rack', 'rack mounting'],
+]
+
+/** The requirements so far, as chips that can each be removed. */
+export function RequirementChips({ reqs, onRemove }: { reqs: Requirement[]; onRemove: (i: number) => void }) {
+  if (reqs.length === 0) return null
+  return (
+    <ul className="flex flex-wrap gap-2" aria-label="Current requirements">
+      {reqs.map((r, i) => (
+        <li key={serializeRequirement(r)} className="flex items-center gap-1.5 rounded-full border border-line bg-canvas py-1 pr-1 pl-3 text-sm">
+          {describeRequirement(r)}
+          <button type="button" aria-label={`Remove: ${describeRequirement(r)}`} onClick={() => onRemove(i)} className="cursor-pointer rounded-full px-2 text-muted hover:bg-line hover:text-ink">
+            ✕
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Adds `r` to the list, in place of one that says the same. */
+export const withRequirement = (reqs: Requirement[], r: Requirement): Requirement[] => [...reqs.filter((x) => serializeRequirement(x) !== serializeRequirement(r)), r]
+
+/**
+ * Builds one requirement at a time; the page keeps the list. `kinds` limits what can be asked for; with only one, there is
+ * no choosing, and `lead` (default "I need") labels the line instead, or nothing when it is empty.
+ */
+export function RequirementForm({ onAdd, kinds = ['port', 'radio', 'metric', 'rack'], lead = 'I need' }: { onAdd: (r: Requirement) => void; kinds?: Kind[]; lead?: string }) {
+  const [kind, setKind] = useState<Kind>(kinds[0] ?? 'port')
   const [speed, setSpeed] = useState('')
   const [media, setMedia] = useState('')
   const [poe, setPoe] = useState('')
@@ -94,14 +124,19 @@ export function RequirementForm({ onAdd }: { onAdd: (r: Requirement) => void }) 
 
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-3" aria-label="Add a requirement">
-      <Field label="I need">
-        <Select value={kind} onChange={(e) => setKind(e.target.value as Kind)} aria-label="Kind of requirement">
-          <option value="port">a port</option>
-          <option value="radio">a radio</option>
-          <option value="metric">a number</option>
-          <option value="rack">rack mounting</option>
-        </Select>
-      </Field>
+      {kinds.length > 1 ? (
+        <Field label={lead}>
+          <Select value={kind} onChange={(e) => setKind(e.target.value as Kind)} aria-label="Kind of requirement">
+            {KINDS.filter(([k]) => kinds.includes(k)).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : (
+        lead && <span className="basis-full text-sm text-muted">{lead}</span>
+      )}
 
       {kind === 'port' && (
         <>

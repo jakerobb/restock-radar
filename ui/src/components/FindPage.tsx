@@ -12,7 +12,7 @@ import { describeRequirement, judge, parseRequirements, serializeRequirement, ty
 import { statusInfo } from '../lib/status'
 import { AddToPlan } from './AddToPlan'
 import { PageTitle } from './PageTitle'
-import { RequirementForm } from './RequirementForm'
+import { RequirementChips, RequirementForm, withRequirement } from './RequirementForm'
 import { TypeFilter } from './TypeFilter'
 import { Badge } from './ui/Badge'
 import { Card } from './ui/Card'
@@ -208,24 +208,8 @@ export default function FindPage() {
           <TypeFilter types={types} selected={type} total={catalog.length} onChange={(t) => update({ type: t || undefined, cols: undefined, sort: undefined, dir: undefined })} />
 
           <Card className="space-y-3" aria-label="Requirements">
-            {reqs.length > 0 && (
-              <ul className="flex flex-wrap gap-2" aria-label="Current requirements">
-                {reqs.map((r, i) => (
-                  <li key={serializeRequirement(r)} className="flex items-center gap-1.5 rounded-full border border-line bg-canvas py-1 pr-1 pl-3 text-sm">
-                    {describeRequirement(r)}
-                    <button
-                      type="button"
-                      aria-label={`Remove: ${describeRequirement(r)}`}
-                      onClick={() => setReqs(reqs.filter((_, j) => j !== i))}
-                      className="cursor-pointer rounded-full px-2 text-muted hover:bg-line hover:text-ink"
-                    >
-                      ✕
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <RequirementForm onAdd={(r) => setReqs([...reqs.filter((x) => serializeRequirement(x) !== serializeRequirement(r)), r])} />
+            <RequirementChips reqs={reqs} onRemove={(i) => setReqs(reqs.filter((_, j) => j !== i))} />
+            <RequirementForm onAdd={(r) => setReqs(withRequirement(reqs, r))} />
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3">
               <TextInput type="search" className="min-w-0 flex-1 sm:max-w-xs" value={search.q ?? ''} onChange={(e) => update({ q: e.target.value || undefined })} placeholder="Search by name" aria-label="Search by name" />
               <label className="flex cursor-pointer items-center gap-1.5 text-sm">

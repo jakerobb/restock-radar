@@ -241,6 +241,11 @@ pair.
   problem; a sold-out switch is checked without, and replaced.
 - It never suggests a switch that leaves a device below 1 GbE.
 - A power filter (AC and PoE by default, DC optional) narrows the list.
+- Ports can be asked for, in the finder's terms ("24 2.5 GbE ports with PoE++
+  out"), for devices that aren't in the plan yet. They count only once the
+  plan's devices and the uplinks have their ports, on any switch or gateway in
+  the plan. A port whose speed or PoE direction isn't stated doesn't count. They
+  reserve ports, not PoE budget.
 
 **Find a PoE injector** adds each candidate to the plan, one up to as many as
 there are devices, and keeps those after which the checks find power, a high

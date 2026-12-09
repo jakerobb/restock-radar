@@ -39,6 +39,17 @@ describe('RequirementForm', () => {
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ poeClass: 'PoE', poeDirection: undefined }))
   })
 
+  it('asks only for a port, with no kind to choose, when that is all it is for', async () => {
+    const onAdd = vi.fn()
+    render(<RequirementForm onAdd={onAdd} kinds={['port']} lead="Leave ports free:" />)
+    expect(screen.queryByRole('combobox', { name: 'Kind of requirement' })).not.toBeInTheDocument()
+    expect(screen.getByText('Leave ports free:')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('At least'), '2.5 GbE')
+    await userEvent.type(screen.getByLabelText('How many'), '24')
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ kind: 'port', minSpeedMbps: 2500, minCount: 24 }))
+  })
+
   it.each(['0', '1.5', 'two'])('refuses %s ports', async (count) => {
     const { onAdd, add, field } = setup()
     await userEvent.type(field('How many'), count)

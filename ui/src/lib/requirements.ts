@@ -85,28 +85,36 @@ export function formatSpeed(mbps: number): string {
   return `${mbps} Mbps`
 }
 
-function matchPorts(r: Extract<Requirement, { kind: 'port' }>, d: Derived): Outcome {
+export type PortRequirement = Extract<Requirement, { kind: 'port' }>
+
+/** Whether one port meets a port requirement (its count aside): "unknown" when its speed or PoE direction isn't stated. */
+export function portMeets(r: PortRequirement, p: Port): Verdict {
+  if (r.media && p.media !== r.media) return 'no'
+  if (r.poeClass && poeRank(p.poe_class) < poeRank(r.poeClass)) return 'no'
+  let uncertain = false
+  if (r.minSpeedMbps !== undefined) {
+    if (p.max_speed_mbps === 0) uncertain = true
+    else if (p.max_speed_mbps < r.minSpeedMbps) return 'no'
+  }
+  if (r.poeDirection) {
+    // A port with no PoE has no direction to speak of; a PoE port whose direction isn't stated might be either.
+    if (p.poe_class === '') return 'no'
+    if (p.poe_direction === '') uncertain = true
+    else if (p.poe_direction !== r.poeDirection) return 'no'
+  }
+  return uncertain ? 'unknown' : 'match'
+}
+
+function matchPorts(r: PortRequirement, d: Derived): Outcome {
   if (!d.known.ports) return { verdict: 'unknown', detail: "ports aren't known" }
   const need = r.minCount ?? 1
   let sure = 0
   let maybe = 0
   const names: string[] = []
   for (const p of dataPorts(d)) {
-    if (r.media && p.media !== r.media) continue
-    if (r.poeClass && poeRank(p.poe_class) < poeRank(r.poeClass)) continue
-    let uncertain = false
-    if (r.minSpeedMbps !== undefined) {
-      if (p.max_speed_mbps === 0) uncertain = true
-      else if (p.max_speed_mbps < r.minSpeedMbps) continue
-    }
-    if (r.poeDirection) {
-      // A port with no PoE has no direction to speak of; a PoE port whose direction isn't stated might be either.
-      if (p.poe_class === '') continue
-      if (p.poe_direction === '') uncertain = true
-      else if (p.poe_direction !== r.poeDirection) continue
-    }
-    if (uncertain) maybe += p.count
-    else {
+    const v = portMeets(r, p)
+    if (v === 'unknown') maybe += p.count
+    else if (v === 'match') {
       sure += p.count
       names.push(`${p.count} × ${p.label}${p.poe_class ? ` (${p.poe_class}${p.poe_direction ? ` ${p.poe_direction}` : ''})` : ''}`)
     }

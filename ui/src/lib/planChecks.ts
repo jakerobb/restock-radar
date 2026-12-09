@@ -1,4 +1,4 @@
-import type { Derived } from '../api/types'
+import type { Derived, Port } from '../api/types'
 import type { LineView } from './plan'
 import { netPortCheck, unitDepths, type NetStats, type PoeHost } from './netPorts'
 import { nvrCheck, type NvrStats } from './nvrChecks'
@@ -44,6 +44,8 @@ export interface Trace {
   portHosts?: { line: DerivedLine; host: UnitRef; link: Link }[]
   /** The ports each switch or gateway has left once everything is plugged in. */
   spare?: { unit: UnitRef; spare: number }[]
+  /** The same, by group of alike ports: how many of each are free (a combo position lists both of its ports, and is one free port). */
+  freePorts?: { unit: UnitRef; groups: { ports: Port[]; free: number }[] }[]
   /** Switches uplinked over copper for want of a free SFP cage upstream. */
   sfpMisses?: UnitRef[]
   /** What each PoE switch carries: watts drawn of its budget (null when not known), and PoE ports left. */
@@ -391,11 +393,11 @@ function poeCheck(lines: DerivedLine[], powering: Powering, trace?: Trace, outco
   for (const l of consumers) for (let i = 0; i < qty(l); i++) placing.push({ line: l, rank: rank(needs.get(l)!), speed: (l.derived && deviceSpeed(l.derived)) ?? 0, draw: drawOf(l) ?? 0 })
   const units: { line: DerivedLine; n: number }[] = suppliers.flatMap((l) => Array.from({ length: qty(l) }, (_, n) => ({ line: l, n })))
   const budgets = units.map((u) => budget(u.line).watts ?? Infinity)
-  const groups: { unit: number; label: string; count: number; rank: number; speed: number }[] = []
+  const groups: { unit: number; label: string; count: number; rank: number; speed: number; poeClass: string }[] = []
   const depths = unitDepths(lines)
   const socketList: Socket[] = units.flatMap((u, unit) =>
     poePortsOut(u.line.derived!).flatMap((p) => {
-      const group = groups.push({ unit, label: `${p.max_speed_mbps > 0 ? `${formatSpeed(p.max_speed_mbps)} ` : ''}${p.poe_class}`, count: p.count, rank: rank(p.poe_class), speed: p.max_speed_mbps > 0 ? p.max_speed_mbps : Infinity }) - 1
+      const group = groups.push({ unit, label: `${p.max_speed_mbps > 0 ? `${formatSpeed(p.max_speed_mbps)} ` : ''}${p.poe_class}`, count: p.count, rank: rank(p.poe_class), speed: p.max_speed_mbps > 0 ? p.max_speed_mbps : Infinity, poeClass: p.poe_class }) - 1
       return Array.from({ length: p.count }, () => ({ rank: rank(p.poe_class), speed: p.max_speed_mbps > 0 ? p.max_speed_mbps : Infinity, unit, group, gateway: isGatewayProduct(u.line.view.product, u.line.derived), depth: depths.get(u.line)?.[u.n] ?? Infinity }))
     }),
   )
@@ -489,7 +491,7 @@ function poeCheck(lines: DerivedLine[], powering: Powering, trace?: Trace, outco
     // Cameras on an NVR's PoE ports take none of a switch's or gateway's, so only a switch or gateway counts as a host.
     const onNetwork = (k: number) => units[k]!.line.view.product?.type === 'Switches' || isGatewayProduct(units[k]!.line.view.product, units[k]!.line.derived)
     outcome.onSwitches = placed.filter((at) => at !== null && !injectorUnit[at.unit] && onNetwork(at.unit)).length
-    outcome.hosted = placed.flatMap((at) => (at !== null && !injectorUnit[at.unit] && onNetwork(at.unit) ? [{ line: units[at.unit]!.line, n: units[at.unit]!.n, speed: groups[at.group]!.speed }] : []))
+    outcome.hosted = placed.flatMap((at) => (at !== null && !injectorUnit[at.unit] && onNetwork(at.unit) ? [{ line: units[at.unit]!.line, n: units[at.unit]!.n, speed: groups[at.group]!.speed, poeClass: groups[at.group]!.poeClass }] : []))
     outcome.stranded = stranded.length
     outcome.carrying = new Map()
     placed.forEach((at) => {
