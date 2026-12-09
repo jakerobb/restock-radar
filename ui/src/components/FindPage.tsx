@@ -195,7 +195,7 @@ export default function FindPage() {
   const setReqs = (next: Requirement[]) => update({ r: next.length > 0 ? next.map(serializeRequirement) : undefined })
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pt-6 pb-12 md:pt-3">
+    <main className="max-w-6xl px-4 pt-6 pb-12 md:pt-3">
       <PageTitle>Product finder</PageTitle>
       <p className="mt-1 text-sm text-muted">Say what you need; see which products can do it, with current price and stock.</p>
 

@@ -169,7 +169,7 @@ export default function RecommendationsPage() {
   const { region } = useRegion()
   const list = validateRecommendationsSearch(useSearch({ strict: false })).list ?? LISTS[0].id
   return (
-    <main className="mx-auto max-w-3xl px-4 pt-6 pb-12 md:pt-3">
+    <main className="max-w-3xl px-4 pt-6 pb-12 md:pt-3">
       <PageTitle>Recommendations</PageTitle>
       <ListSelector chosen={list} />
       {isPending && <p className="py-8 text-center text-muted">Loading…</p>}

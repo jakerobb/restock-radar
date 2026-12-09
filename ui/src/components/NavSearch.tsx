@@ -134,11 +134,20 @@ function ProductSearch({ className, listClassName, autoFocus, onChosen }: { clas
   )
 }
 
+/** The nav bar's product search where there is room for a box in the bar. */
+export function NavSearchBox() {
+  return (
+    <ProductSearch
+      className="relative hidden max-w-64 min-w-0 flex-1 lg:block"
+      listClassName="absolute right-0 z-20 mt-1 w-80 overflow-hidden rounded-lg border border-line bg-surface shadow-lg"
+    />
+  )
+}
+
 /**
- * The nav bar's product search: a box where there is room for one, and a magnifying glass that opens one under the bar
- * where there isn't.
+ * The nav bar's product search where there isn't room for a box: a magnifying glass that opens one under the bar.
  */
-export function NavSearch() {
+export function NavSearchButton() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -171,37 +180,31 @@ export function NavSearch() {
   }, [open])
 
   return (
-    <>
-      <ProductSearch
-        className="relative hidden max-w-64 min-w-0 flex-1 lg:block"
-        listClassName="absolute right-0 z-20 mt-1 w-80 overflow-hidden rounded-lg border border-line bg-surface shadow-lg"
-      />
-      <div ref={root} className="shrink-0 lg:hidden">
-        <button
-          ref={button}
-          type="button"
-          aria-label="Search"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => setOpen(!open)}
-          className="flex h-7.5 cursor-pointer items-center rounded-lg border border-line bg-surface px-2.5 text-ink focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-4">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-4-4" />
-          </svg>
-        </button>
-        {open && (
-          // Placed against the bar, so it is as wide as the window.
-          <div id={panelId} className="absolute inset-x-0 top-full border-b border-line bg-surface px-4 py-2 shadow-lg">
-            <ProductSearch
-              autoFocus
-              onChosen={() => setOpen(false)}
-              listClassName="mt-2 max-h-[60dvh] overflow-y-auto rounded-lg border border-line"
-            />
-          </div>
-        )}
-      </div>
-    </>
+    <div ref={root} className="shrink-0 lg:hidden">
+      <button
+        ref={button}
+        type="button"
+        aria-label="Search"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen(!open)}
+        className="flex h-7.5 cursor-pointer items-center rounded-lg border border-line bg-surface px-2.5 text-ink focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-4">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-4-4" />
+        </svg>
+      </button>
+      {open && (
+        // Placed against the bar, so it is as wide as the window.
+        <div id={panelId} className="absolute inset-x-0 top-full border-b border-line bg-surface px-4 py-2 shadow-lg">
+          <ProductSearch
+            autoFocus
+            onChosen={() => setOpen(false)}
+            listClassName="mt-2 max-h-[60dvh] overflow-y-auto rounded-lg border border-line"
+          />
+        </div>
+      )}
+    </div>
   )
 }

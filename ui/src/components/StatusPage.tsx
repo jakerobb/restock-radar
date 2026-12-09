@@ -428,7 +428,7 @@ function StatsTab({ s }: { s: StatusResponse }) {
 export default function StatusPage() {
   const { data, isPending, isError, refetch } = useStatus()
   return (
-    <main className="mx-auto max-w-6xl px-4 pt-6 pb-12 md:pt-3">
+    <main className="max-w-6xl px-4 pt-6 pb-12 md:pt-3">
       <PageTitle>Status</PageTitle>
       {isPending && <p className="py-8 text-center text-muted">Loading…</p>}
       {isError && !data && (

@@ -577,7 +577,7 @@ export default function PlanPage() {
   const leaveShared = () => void navigate({ to: '/plan', replace: true })
 
   return (
-    <main className="mx-auto max-w-4xl px-4 pt-6 pb-12 md:pt-3 xl:max-w-[88rem]">
+    <main className="max-w-4xl px-4 pt-6 pb-12 md:pt-3 xl:max-w-[88rem]">
       <PageTitle>Build plan</PageTitle>
       <p className="mt-1 text-sm text-muted">What you intend to use, with current prices and whether it adds up. Nothing is bought here. Your plans are kept in this browser.</p>
       {!shared && (

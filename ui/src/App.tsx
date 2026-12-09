@@ -65,7 +65,7 @@ export default function App() {
 
   return (
     // On wide screens the page itself never scrolls: the filter column and the results each scroll on their own.
-    <main className={cn('mx-auto flex max-w-3xl flex-col px-4 pt-6 pb-12 md:pt-3 lg:h-[calc(100dvh-3.5rem)] lg:pb-4', sidebarOpen && 'lg:max-w-[96rem]')}>
+    <main className="flex flex-col px-4 pt-6 pb-12 md:pt-3 lg:h-[calc(100dvh-3.5rem)] lg:pb-4">
       <PageTitle>Products</PageTitle>
 
       {data && <TypeFilter types={types} selected={activeType} total={withoutType.length} onChange={setType} />}

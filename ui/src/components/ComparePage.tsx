@@ -145,7 +145,7 @@ export default function ComparePage() {
   const setRefs = (next: string[]) => update({ p: next.length > 0 ? next : undefined })
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pt-6 pb-12 md:pt-3">
+    <main className="max-w-6xl px-4 pt-6 pb-12 md:pt-3">
       <PageTitle>Compare</PageTitle>
       <p className="mt-1 text-sm text-muted">Products side by side. Corrections to the published specifications are included.</p>
 

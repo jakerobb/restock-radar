@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { describeChange } from '../lib/changes'
 import type { ChangeEvent, HistoryModel, PriceStep } from '../lib/history'
 import { dayTicks, tickEveryDays } from '../lib/history'
@@ -14,8 +14,11 @@ export const stockFill: Record<Tone, string> = {
   neutral: 'fill-chart-empty',
 }
 
-const WIDTH = 600
+/** The narrowest the drawing is, in its own units; a narrower chart is this scaled down. */
+const MIN_WIDTH = 600
 const HEIGHT = 120
+/** The most the drawing is enlarged. A chart wider than that gets a longer time axis, not a taller one with bigger text. */
+const MAX_SCALE = 1.5
 const PLOT = { left: 52, right: 8, top: 8, bottom: 20 }
 /** Events closer together than this share a marker, so each stays hoverable. */
 const MARKER_SPACING = 8
@@ -36,6 +39,19 @@ interface Marker {
   events: ChangeEvent[]
 }
 
+/** How wide to draw, in the chart's own units, for the room it has. */
+function useDrawingWidth() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(MIN_WIDTH)
+  useEffect(() => {
+    if (!ref.current || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(MIN_WIDTH, entry!.contentRect.width / MAX_SCALE)))
+    observer.observe(ref.current)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, width] as const
+}
+
 /**
  * One variant's price (a line) over its stock status (the background colour),
  * with a point for each change that shows its details on hover, focus or tap.
@@ -43,7 +59,8 @@ interface Marker {
 export function HistoryChart({ model, currency, label }: HistoryChartProps) {
   const [activeTime, setActiveTime] = useState<number | null>(null)
   const { start, end, bands, runs, events, priceRange } = model
-  const plotWidth = WIDTH - PLOT.left - PLOT.right
+  const [frame, width] = useDrawingWidth()
+  const plotWidth = width - PLOT.left - PLOT.right
   const plotHeight = HEIGHT - PLOT.top - PLOT.bottom
   const x = (ms: number) => PLOT.left + ((ms - start) / (end - start)) * plotWidth
 
@@ -70,8 +87,8 @@ export function HistoryChart({ model, currency, label }: HistoryChartProps) {
 
   const days = Math.round((end - start) / 86_400_000)
   return (
-    <div className="relative">
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="group" aria-label={label} className="block w-full text-[10px]">
+    <div ref={frame} className="relative">
+      <svg viewBox={`0 0 ${width} ${HEIGHT}`} role="group" aria-label={label} className="block w-full text-[10px]">
         <rect x={PLOT.left} y={PLOT.top} width={plotWidth} height={plotHeight} className="fill-chart-empty" />
         {bands.map((band) => (
           <rect
@@ -178,9 +195,9 @@ export function HistoryChart({ model, currency, label }: HistoryChartProps) {
           role="tooltip"
           className="pointer-events-none absolute z-10 mb-2 w-max max-w-full rounded border border-line bg-surface px-2 py-1 text-xs text-ink shadow-md"
           style={{
-            left: `${(active.x / WIDTH) * 100}%`,
+            left: `${(active.x / width) * 100}%`,
             bottom: `${(1 - active.y / HEIGHT) * 100}%`,
-            transform: `translateX(-${(active.x / WIDTH) * 100}%)`,
+            transform: `translateX(-${(active.x / width) * 100}%)`,
           }}
         >
           {active.events.map((event) => (
