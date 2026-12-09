@@ -4,6 +4,7 @@ import { resetRegionChoice } from '../hooks/useRegion'
 import type { ProductSpecsResponse, SpecEntry } from '../api/types'
 import { derived, historyResponse, port, product, productsResponse } from '../test/fixtures'
 import { renderRoute, stubFetch } from '../test/render'
+import { getCompared, setCompared } from '../lib/compareStore'
 
 const entry = (o: Partial<SpecEntry>): SpecEntry => ({ section_id: 'hw', section: 'Hardware', section_type: 'Standard', feature_id: 'f', label: 'Thing', kind: 'text', value: 'x', origin: 'published', ...o })
 
@@ -41,6 +42,20 @@ const specsResponse = (o: Partial<ProductSpecsResponse> = {}): ProductSpecsRespo
 })
 
 describe('ProductPage', () => {
+  it('adds the product to the comparison already being put together', async () => {
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ products: [product({ slug: 'widget', title: 'Widget' }), product({ id: 'p2', slug: 'other', title: 'Other' })] }) },
+      'GET /v1/products/us/widget/specs': { body: specsResponse() },
+      'GET /v1/history?days=90': { body: historyResponse() },
+      'GET /v1/derived': { body: [] },
+    })
+    setCompared(['us/other'])
+    renderRoute('/p/us/widget')
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Compare with…' }))
+    await waitFor(() => expect(getCompared()).toEqual(['us/other', 'us/widget']))
+  })
+
   it('shows the product, what is derived from its specs, and the specification with overrides beside the published value', async () => {
     stubFetch({
       'GET /v1/products': { body: productsResponse({ products: [product({ slug: 'widget', title: 'Widget' })] }) },

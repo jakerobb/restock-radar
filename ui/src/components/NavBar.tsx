@@ -1,6 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useMe } from '../api/queries'
+import { useComparison } from '../hooks/useComparison'
 import { usePlan } from '../hooks/usePlan'
 import { cn } from '../lib/cn'
 import { NavSearchBox, NavSearchButton } from './NavSearch'
@@ -32,12 +33,13 @@ export function NavBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const me = useMe().data
   const planned = usePlan().lines.reduce((n, l) => n + l.qty, 0)
+  const counts: Partial<Record<(typeof PAGES)[number]['to'], number>> = { '/compare': useComparison().refs.length, '/plan': planned }
   const signedIn = me?.authenticated && (
     <>
       Signed in as <strong className="font-medium text-ink">{me.name || me.user}</strong>
     </>
   )
-  const label = (page: (typeof PAGES)[number]) => (page.to === '/plan' && planned > 0 ? `${page.label} (${planned})` : page.label)
+  const label = (page: (typeof PAGES)[number]) => (counts[page.to] ? `${page.label} (${counts[page.to]})` : page.label)
 
   const [open, setOpen] = useState(false)
   const menu = useRef<HTMLDivElement>(null)

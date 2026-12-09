@@ -5,6 +5,7 @@ import { buildCatalog, columnById, defaultColumns, COLUMNS, NAME_SORT, PRICE_SOR
 import { useRegion } from '../hooks/useRegion'
 import { inRegion } from '../lib/region'
 import { MAX_COMPARE, productRef } from '../lib/compare'
+import { setCompared } from '../lib/compareStore'
 import { matchesQuery, typeCounts, typeOf } from '../lib/filter'
 import { formatPrice } from '../lib/format'
 import { describeRequirement, judge, parseRequirements, serializeRequirement, type Judgement, type Requirement } from '../lib/requirements'
@@ -255,7 +256,7 @@ export default function FindPage() {
                 {picked.length} picked to compare{picked.length >= MAX_COMPARE ? ` (the most that fit: ${MAX_COMPARE})` : ''}
               </span>
               {picked.length >= 2 ? (
-                <Link to="/compare" search={{ p: picked }} className="font-medium text-accent underline underline-offset-2">
+                <Link to="/compare" onClick={() => setCompared(picked)} className="font-medium text-accent underline underline-offset-2">
                   Compare them
                 </Link>
               ) : (

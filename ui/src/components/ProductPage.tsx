@@ -2,6 +2,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCan, useHistory, useProductSpecs, useProducts } from '../api/queries'
 import type { Derived, Port, Product, SpecEntry, SpecOverride } from '../api/types'
+import { MAX_COMPARE, productRef } from '../lib/compare'
 import { counterpart } from '../lib/convertPlan'
 import { formatRelative } from '../lib/format'
 import { useNow } from '../hooks/useNow'
@@ -11,6 +12,7 @@ import { REGIONS, regionName } from '../lib/region'
 import { FLAG_METRICS, formatSpeed, metricInfo } from '../lib/requirements'
 import { summarizeVariants } from '../lib/status'
 import { useHistoryDays } from '../hooks/useHistoryDays'
+import { useComparison } from '../hooks/useComparison'
 import { useRegion } from '../hooks/useRegion'
 import { ProductCard } from './ProductCard'
 import { AddFact, EntryEditor, OverrideHistory, RemoveOverrideButton } from './OverrideEditor'
@@ -267,6 +269,23 @@ function ProductRegionBanner({ product, chosen, products, regions, onChoose }: {
   )
 }
 
+/** Adds the product to the comparison being put together, beside what is already there, and goes to it. */
+function CompareWith({ product, products }: { product: Product; products: Product[] }) {
+  const { refs, setRefs } = useComparison()
+  const ref = productRef(product)
+  // A slot made in another region already shows this product here.
+  const there = refs.some((r) => {
+    const source = products.find((p) => productRef(p) === r)
+    return r === ref || (source !== undefined && counterpart(source, product.region, products) === product)
+  })
+  const full = !there && refs.length >= MAX_COMPARE
+  return (
+    <Link to="/compare" onClick={() => !there && !full && setRefs([...refs, ref])} className="text-sm text-muted underline underline-offset-2 hover:text-ink">
+      {full ? `Comparison is full (${MAX_COMPARE})` : 'Compare with…'}
+    </Link>
+  )
+}
+
 export default function ProductPage() {
   const { region, slug } = useParams({ strict: false }) as { region: string; slug: string }
   const { data: productData, isPending } = useProducts()
@@ -334,9 +353,7 @@ export default function ProductPage() {
             <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <div className="flex flex-wrap items-center gap-3">
                 {canRefresh && <RefreshButton region={region} slug={slug} />}
-                <Link to="/compare" search={{ p: [`${region}/${slug}`] }} className="text-sm text-muted underline underline-offset-2 hover:text-ink">
-                  Compare with…
-                </Link>
+                <CompareWith product={product} products={productData?.products ?? []} />
               </div>
               <HistoryRangePicker days={days} onChange={setDays} />
             </div>

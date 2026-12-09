@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { derived, port, product, productsResponse, variant } from '../test/fixtures'
 import { renderRoute, stubFetch } from '../test/render'
+import { getCompared } from '../lib/compareStore'
 
 const known = { ports: true, poe: true, radios: true, rack: true, dims: true }
 
@@ -143,6 +144,18 @@ describe('FindPage', () => {
     await user.click(screen.getByRole('button', { name: 'Clear' }))
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
     expect(router.state.location.search).not.toHaveProperty('c')
+  })
+
+  it('makes the picked products the comparison', async () => {
+    catalog()
+    const user = userEvent.setup()
+    const { router } = renderRoute('/find?type=Switches')
+    await waitFor(() => rowFor('Switch 1G'))
+    await user.click(screen.getByLabelText('Compare Switch 1G'))
+    await user.click(screen.getByLabelText('Compare Switch 10G PoE'))
+    await user.click(await screen.findByRole('link', { name: 'Compare them' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/compare'))
+    expect(getCompared()).toEqual(['us/switch-1g', 'us/switch-10g'])
   })
 
   it('lets no more than ten be picked at once', async () => {

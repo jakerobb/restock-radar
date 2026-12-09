@@ -18,6 +18,8 @@ export function cleanRefs(list: string[]): string[] {
 export interface CompareLine {
   id: string
   label: string
+  /** The heading this line sits under, within its section. */
+  group?: string
   /** Per product, the lines of text to show, or null when it isn't known. */
   cells: (string[] | null)[]
   /** Per product, true where its number beats the others'. Only set for numbers that differ. */

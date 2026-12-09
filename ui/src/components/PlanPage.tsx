@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { useDerived, useProducts, useSpecsGaps } from '../api/queries'
 import type { Derived, Product } from '../api/types'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -27,6 +27,7 @@ import { NvrFinder } from './NvrFinder'
 import { InjectorFinder } from './InjectorFinder'
 import { PlanSearch } from './PlanSearch'
 import { RegionBanner } from './RegionBanner'
+import { ShareLink } from './ShareLink'
 import { AddToStoreCart } from './AddToStoreCart'
 import { ConvertPlan } from './ConvertPlan'
 import { ImportUnifi } from './ImportUnifi'
@@ -37,7 +38,6 @@ import { Button } from './ui/Button'
 import { Card } from './ui/Card'
 import { Notice } from './ui/Notice'
 import { Select } from './ui/Select'
-import { TextInput } from './ui/TextInput'
 import type { Tone } from './ui/tone'
 
 const STATE: Record<LineState, { label: string; tone: Tone }> = {
@@ -363,65 +363,6 @@ function powerChoiceOf(l: DerivedLine, powering: Powering, products: Map<string,
   }
 }
 
-function ShareLink({ name, lines, products, hosting, powering }: { name: string; lines: PlanLine[]; products: Product[]; hosting: Hosting; powering: Powering }) {
-  const [open, setOpen] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const slug = encodePlan(lines, products, hosting, powering, name)
-  if (slug === '') return null
-  const url = `${window.location.origin}/plan/${slug}`
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopied(true)
-    } catch {
-      // The link is in the box to copy by hand.
-    }
-  }
-  const icon = (children: ReactNode) => (
-    <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      {children}
-    </svg>
-  )
-  return (
-    <div className="flex min-w-0 flex-1 items-center justify-end">
-      <Button variant="secondary" className="px-2 py-1" onClick={() => setOpen(true)} aria-label="Share this plan" title="Share this plan">
-        {icon(
-          <>
-            <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" />
-            <path d="M16 6l-4-4-4 4" />
-            <path d="M12 2v13" />
-          </>,
-        )}
-      </Button>
-      {open && (
-        <Dialog
-          title="Share this plan"
-          onClose={() => {
-            setOpen(false)
-            setCopied(false)
-          }}
-        >
-          <div className="flex items-center gap-2">
-            <TextInput readOnly className="min-w-0 flex-1 py-1 text-sm" value={url} aria-label="Link to this plan" onFocus={(e) => e.currentTarget.select()} />
-            <Button variant="secondary" className="px-2 py-1" onClick={() => void copy()} aria-label={copied ? 'Copied' : 'Copy link'} title={copied ? 'Copied' : 'Copy link'}>
-              {icon(
-                copied ? (
-                  <path d="M5 13l4 4L19 7" />
-                ) : (
-                  <>
-                    <rect x="9" y="9" width="11" height="11" rx="2" />
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                  </>
-                ),
-              )}
-            </Button>
-          </div>
-        </Dialog>
-      )}
-    </div>
-  )
-}
-
 /** Which plan is being edited, and the ways to start, rename and delete them. */
 function PlanSwitcher() {
   const { plans, activeId, name, select, create, rename, destroy } = usePlan()
@@ -536,6 +477,7 @@ export default function PlanPage() {
   const powering = useMemo(() => (shared ? (decoded?.powering ?? {}) : mine.powering), [shared, decoded, mine.powering])
   const checks = useMemo(() => planChecks(derivedLines, hosting, powering), [derivedLines, hosting, powering])
   const answer = useMemo(() => overall(checks), [checks])
+  const shareSlug = encodePlan(lines, productData?.products ?? [], hosting, powering, shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name)
   const topology = useMemo(() => buildTopology(derivedLines, hosting, powering), [derivedLines, hosting, powering])
   // Pointing at a check outlines the boxes it is about, and pointing at a box outlines its checks.
   const [hotCheck, setHotCheck] = useState<string | null>(null)
@@ -604,7 +546,7 @@ export default function PlanPage() {
             suggested={lines.some((l) => !l.ref.startsWith(`${region}/`)) ? region : (productData.regions.find((r) => r !== region) ?? region)}
           />
           <AddToStoreCart name={shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name} views={views} region={region} />
-          <ShareLink name={shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name} lines={lines} products={productData.products} hosting={hosting} powering={powering} />
+          {shareSlug !== '' && <ShareLink what="plan" url={`${window.location.origin}/plan/${shareSlug}`} />}
         </div>
       )}
       {productData && regionState.kind !== 'none' && regionState.kind !== 'match' && (

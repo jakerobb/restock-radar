@@ -1,35 +1,41 @@
-import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { useDerived, useProducts } from '../api/queries'
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
+import { Fragment, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useDerived, useProducts, useSpecsOf } from '../api/queries'
 import type { Product } from '../api/types'
 import { buildCatalog, type CatalogRow } from '../lib/catalog'
+import { useComparison } from '../hooks/useComparison'
 import { useRegion } from '../hooks/useRegion'
 import { buildComparison, cleanRefs, MAX_COMPARE, productRef } from '../lib/compare'
 import { cn } from '../lib/cn'
 import { counterpart } from '../lib/convertPlan'
+import { decodeComparison, encodeComparison } from '../lib/compareShare'
 import { matchesQuery, nameHasPhrase, typeOf } from '../lib/filter'
 import { regionName } from '../lib/region'
+import { buildSpecSections, withSpecs } from '../lib/specCompare'
 import { statusInfo } from '../lib/status'
 import { AddToPlan } from './AddToPlan'
 import { PageTitle } from './PageTitle'
 import { Flag } from './RegionPicker'
+import { ShareLink } from './ShareLink'
 import { Badge } from './ui/Badge'
+import { Button } from './ui/Button'
 import { Card } from './ui/Card'
 import { Notice } from './ui/Notice'
 import { TextInput } from './ui/TextInput'
 
-/** What the compare page keeps in the URL: the products, so a comparison can be shared. */
+/**
+ * A comparison named in the URL as products, as links were once shared; it is shown like one shared by its slug.
+ * The visitor's own comparison is kept in the browser, not the URL.
+ */
 export interface CompareSearch {
   /** Products as "region/slug". */
   p?: string[]
-  /** Show only the rows where the products differ. */
-  diff?: boolean
 }
 
 export function validateCompareSearch(raw: Record<string, unknown>): CompareSearch {
   const list = Array.isArray(raw.p) ? raw.p : raw.p === undefined ? [] : [raw.p]
   const refs = cleanRefs(list.filter((x): x is string => typeof x === 'string'))
-  return { p: refs.length > 0 ? refs : undefined, diff: raw.diff === true || raw.diff === 'true' ? true : undefined }
+  return { p: refs.length > 0 ? refs : undefined }
 }
 
 /** A search box that offers products to add, the first product's type first, then those named as typed. Pick one by click, or arrows and Enter. */
@@ -74,11 +80,11 @@ function AddProduct({ catalog, chosen, count, onAdd }: { catalog: CatalogRow[]; 
   }
 
   return (
-    <div className="mt-4">
+    <div className="mt-4 min-w-0 grow-[100] basis-48 sm:max-w-sm">
       <TextInput
         ref={input}
         type="search"
-        className="w-full sm:max-w-sm"
+        className="w-full"
         role="combobox"
         aria-expanded={listed}
         aria-controls={listed ? 'compare-add-results' : undefined}
@@ -130,7 +136,7 @@ interface Slot {
 }
 
 /** The header of a slot with no product in the picked region: says so, and where it is sold. */
-function UnavailableHeader({ slot, region, regions, products, onRemove }: { slot: Slot; region: string; regions: string[]; products: Product[]; onRemove: () => void }) {
+function UnavailableHeader({ slot, region, regions, products, onRemove }: { slot: Slot; region: string; regions: string[]; products: Product[]; /** Absent on a shared comparison, which isn't edited. */ onRemove?: () => void }) {
   const source = slot.source!.product
   const elsewhere = regions.flatMap((r) => {
     const p = r === source.region ? source : counterpart(source, r, products)
@@ -152,21 +158,28 @@ function UnavailableHeader({ slot, region, regions, products, onRemove }: { slot
           ))}
         </ul>
       )}
-      <button type="button" aria-label={`Remove ${source.title}`} onClick={onRemove} className="mt-1 cursor-pointer text-xs text-muted underline underline-offset-2 hover:text-ink">
-        Remove
-      </button>
+      {onRemove && (
+        <button type="button" aria-label={`Remove ${source.title}`} onClick={onRemove} className="mt-1 cursor-pointer text-xs text-muted underline underline-offset-2 hover:text-ink">
+          Remove
+        </button>
+      )}
     </th>
   )
 }
 
 export default function ComparePage() {
   const search = useSearch({ strict: false }) as CompareSearch
+  const { slug } = useParams({ strict: false }) as { slug?: string }
   const navigate = useNavigate()
   const { data: productData, isPending, isError } = useProducts()
   const { data: derived, isError: derivedError } = useDerived()
   const { region } = useRegion()
+  const mine = useComparison()
 
-  const refs = useMemo(() => search.p ?? [], [search.p])
+  const shared = slug !== undefined || search.p !== undefined
+  // Numbers in a link mean something only next to the catalogue, so a shared comparison waits for it.
+  const decoded = useMemo(() => (slug === undefined || !productData ? undefined : decodeComparison(slug, productData.products)), [slug, productData])
+  const refs = useMemo(() => (slug !== undefined ? (decoded?.refs ?? []) : (search.p ?? mine.refs)), [slug, decoded, search.p, mine.refs])
   const catalog = useMemo(() => buildCatalog(productData?.products ?? [], derived ?? []), [productData?.products, derived])
   const byRef = useMemo(() => new Map(catalog.map((r) => [productRef(r.product), r])), [catalog])
   // Each slot keeps the product it was made with; what it shows is that product's equivalent in the picked region.
@@ -178,11 +191,14 @@ export default function ComparePage() {
   }), [refs, byRef, region, productData?.products])
   const rows = useMemo(() => slots.flatMap((s) => s.shown ?? []), [slots])
   const missing = productData ? refs.filter((ref) => !byRef.has(ref)) : []
-  const sections = useMemo(() => buildComparison(rows), [rows])
+  const specs = useSpecsOf(rows.map((r) => r.product))
+  // The specifications go in once they have all been read, so the table doesn't grow column by column.
+  const sections = useMemo(() => withSpecs(buildComparison(rows), specs.isPending ? [] : buildSpecSections(specs.specs)), [rows, specs])
 
-  const update = (patch: CompareSearch) =>
-    void navigate({ to: '/compare', search: ((prev: CompareSearch) => ({ ...validateCompareSearch(prev as Record<string, unknown>), ...patch })) as never, replace: true })
-  const setRefs = (next: string[]) => update({ p: next.length > 0 ? next : undefined })
+  const setRefs = mine.setRefs
+  const leaveShared = () => void navigate({ to: '/compare', replace: true })
+  // The link holds what is shown: a product the catalogue doesn't have is left out of it.
+  const shareSlug = encodeComparison(refs, productData?.products ?? [])
 
   return (
     <main className="px-4 pt-6 pb-12 md:pt-3">
@@ -194,16 +210,56 @@ export default function ComparePage() {
       {missing.length > 0 && (
         <Notice tone="bad" className="mt-4">
           Not tracking {missing.map((m) => m).join(', ')}.{' '}
-          <button type="button" className="cursor-pointer underline" onClick={() => setRefs(refs.filter((r) => !missing.includes(r)))}>
-            Drop {missing.length === 1 ? 'it' : 'them'}
-          </button>
+          {!shared && (
+            <button type="button" className="cursor-pointer underline" onClick={() => setRefs(refs.filter((r) => !missing.includes(r)))}>
+              Drop {missing.length === 1 ? 'it' : 'them'}
+            </button>
+          )}
         </Notice>
       )}
 
       {productData && (
         <>
-          <AddProduct catalog={catalog.filter((r) => r.product.region === region)} chosen={rows} count={refs.length} onAdd={(ref) => setRefs(cleanRefs([...refs, ref]))} />
-          {slots.length < 2 && (
+          {shared && (slug === undefined || decoded) && (
+            <Notice tone="ok" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span>
+                This is a comparison someone shared with you. It isn’t yours.
+                {!!decoded?.unknown && ` ${decoded.unknown === 1 ? '1 product in it isn’t' : `${decoded.unknown} products in it aren’t`} tracked here, so ${decoded.unknown === 1 ? 'it is' : 'they are'} left out.`}
+              </span>
+              {slots.length > 0 && (
+                <Button
+                  variant="secondary"
+                  className="py-1 text-sm"
+                  onClick={() => {
+                    setRefs(slots.map((s) => s.ref))
+                    leaveShared()
+                  }}
+                >
+                  {mine.refs.length > 0 ? 'Replace my comparison with this one' : 'Save as my comparison'}
+                </Button>
+              )}
+              <button type="button" className="cursor-pointer text-sm underline underline-offset-2" onClick={leaveShared}>
+                Back to my comparison
+              </button>
+            </Notice>
+          )}
+          {slug !== undefined && decoded === null && (
+            <Notice tone="bad" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span>That link doesn't hold a comparison; it may have been cut short.</span>
+              <button type="button" className="cursor-pointer text-sm underline underline-offset-2" onClick={leaveShared}>
+                Back to my comparison
+              </button>
+            </Notice>
+          )}
+          <div className="flex flex-wrap items-start gap-x-3">
+            {!shared && <AddProduct catalog={catalog.filter((r) => r.product.region === region)} chosen={rows} count={refs.length} onAdd={(ref) => setRefs([...refs, ref])} />}
+            {shareSlug !== '' && (
+              <div className="mt-4 flex flex-1">
+                <ShareLink what="comparison" url={`${window.location.origin}/compare/${shareSlug}`} />
+              </div>
+            )}
+          </div>
+          {!shared && slots.length < 2 && (
             <p className="py-6 text-muted">
               {slots.length === 0 ? 'Choose at least two products to compare, here or from the ' : 'Choose one more product, or pick several in the '}
               <Link to="/find" className="underline">
@@ -216,7 +272,7 @@ export default function ComparePage() {
             /* As wide as the products need, up to the window, and never narrower than a reading width where there is room. */
             <Card className="mt-4 w-fit max-w-full min-w-[min(100%,72rem)]" aria-label="Comparison">
               <label className="flex cursor-pointer items-center gap-1.5 border-b border-line px-3 py-2 text-sm">
-                <input type="checkbox" checked={!!search.diff} onChange={(e) => update({ diff: e.target.checked || undefined })} />
+                <input type="checkbox" checked={mine.diff} onChange={(e) => mine.setDiff(e.target.checked)} />
                 Show only the differences
               </label>
               {/* The table scrolls in a box with no padding, which the pinned labels would stand in from, and
@@ -229,7 +285,7 @@ export default function ComparePage() {
                       <td className="sticky left-0 bg-surface" />
                       {slots.map((slot) => {
                         const r = slot.shown
-                        if (!r) return <UnavailableHeader key={slot.ref} slot={slot} region={region} regions={productData.regions} products={productData.products} onRemove={() => setRefs(refs.filter((x) => x !== slot.ref))} />
+                        if (!r) return <UnavailableHeader key={slot.ref} slot={slot} region={region} regions={productData.regions} products={productData.products} onRemove={shared ? undefined : () => setRefs(refs.filter((x) => x !== slot.ref))} />
                         const status = r.price.stock === 'in' ? statusInfo('Available') : r.price.stock === 'soon' ? statusInfo('ComingSoon') : statusInfo('SoldOut')
                         return (
                           <th key={productRef(r.product)} scope="col" className="min-w-44 px-3 py-3 text-left font-normal">
@@ -240,21 +296,23 @@ export default function ComparePage() {
                               <Badge tone={status.tone}>{status.label}</Badge>
                             </div>
                             <AddToPlan product={r.product} className="mt-1 mr-3" />
-                            <button
-                              type="button"
-                              aria-label={`Remove ${r.product.title}`}
-                              onClick={() => setRefs(refs.filter((x) => x !== slot.ref))}
-                              className="mt-1 cursor-pointer text-xs text-muted underline underline-offset-2 hover:text-ink"
-                            >
-                              Remove
-                            </button>
+                            {!shared && (
+                              <button
+                                type="button"
+                                aria-label={`Remove ${r.product.title}`}
+                                onClick={() => setRefs(refs.filter((x) => x !== slot.ref))}
+                                className="mt-1 cursor-pointer text-xs text-muted underline underline-offset-2 hover:text-ink"
+                              >
+                                Remove
+                              </button>
+                            )}
                           </th>
                         )
                       })}
                     </tr>
                   </thead>
                   {sections.map((s) => {
-                    const lines = search.diff ? s.lines.filter((l) => l.differs) : s.lines
+                    const lines = mine.diff ? s.lines.filter((l) => l.differs) : s.lines
                     if (lines.length === 0) return null
                     return (
                       <tbody key={s.title} aria-label={s.title}>
@@ -263,29 +321,43 @@ export default function ComparePage() {
                             <span className="sticky left-3">{s.title}</span>
                           </th>
                         </tr>
-                        {lines.map((l) => (
-                          <tr key={l.id} className="border-b border-line align-top last:border-0">
-                            <th scope="row" className="sticky left-0 bg-surface px-3 py-2 text-left font-normal text-muted">
-                              {l.label}
-                            </th>
-                            {slots.map((slot) => {
-                              const i = slot.shown ? rows.indexOf(slot.shown) : -1
-                              if (i < 0) return <td key={slot.ref} className="px-3 py-2 text-muted">–</td>
-                              const cell = l.cells[i]
-                              return (
-                                <td key={slot.ref} className={cn('px-3 py-2', l.best[i] && 'font-semibold text-accent')}>
-                                  {cell === null ? <span className="text-muted">?</span> : cell?.map((t, j) => <div key={j}>{t}</div>)}
-                                  {l.best[i] && <span className="sr-only"> (best)</span>}
-                                </td>
-                              )
-                            })}
-                          </tr>
+                        {lines.map((l, n) => (
+                          <Fragment key={l.id}>
+                            {l.group && l.group !== lines[n - 1]?.group && (
+                              <tr className="border-b border-line">
+                                <th colSpan={slots.length + 1} scope="colgroup" className="px-3 py-2 text-left font-medium">
+                                  <span className="sticky left-3">{l.group}</span>
+                                </th>
+                              </tr>
+                            )}
+                            <tr className="border-b border-line align-top last:border-0">
+                              <th scope="row" className={cn('sticky left-0 bg-surface px-3 py-2 text-left font-normal text-muted', l.group && 'pl-6')}>
+                                <div className="max-w-24 sm:max-w-56">{l.label}</div>
+                              </th>
+                              {slots.map((slot) => {
+                                const i = slot.shown ? rows.indexOf(slot.shown) : -1
+                                if (i < 0) return <td key={slot.ref} className="px-3 py-2 text-muted">–</td>
+                                const cell = l.cells[i]
+                                return (
+                                  <td key={slot.ref} className={cn('px-3 py-2', l.best[i] && 'font-semibold text-accent')}>
+                                    {/* The table is as wide as its content, so long values need a width to wrap at. */}
+                                    <div className="max-w-40 whitespace-pre-line sm:max-w-80">
+                                      {cell === null ? <span className="text-muted">?</span> : cell?.map((t, j) => <div key={j}>{t}</div>)}
+                                      {l.best[i] && <span className="sr-only"> (best)</span>}
+                                    </div>
+                                  </td>
+                                )
+                              })}
+                            </tr>
+                          </Fragment>
                         ))}
                       </tbody>
                     )
                   })}
                 </table>
               </div>
+              {rows.length > 0 && specs.isPending && <p className="border-t border-line px-3 py-2 text-sm text-muted">Loading specifications…</p>}
+              {specs.isError && <p className="border-t border-line px-3 py-2 text-sm text-bad">Couldn't load every specification.</p>}
             </Card>
           )}
         </>
