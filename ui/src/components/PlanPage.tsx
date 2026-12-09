@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDerived, useProducts, useSpecsGaps } from '../api/queries'
 import type { Derived, Product } from '../api/types'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -12,6 +12,7 @@ import { productRef } from '../lib/compare'
 import { DRIVE_SIZES_TB, driveBays, driveOf } from '../lib/nvrStorage'
 import { formatPrice, totalCents } from '../lib/format'
 import { specsGapOf } from '../lib/specsGaps'
+import { replaceFinders } from '../lib/replace'
 import { decodePlan, DEFAULT_PLAN_NAME, defaultVariant, encodePlan, lineKey, MAX_QTY, planTotals, viewLine, type LineState, type LineView, type PlanLine } from '../lib/plan'
 import { budgetOf, includedScenario, powerOptions, withSiblings, type PowerOption, type Powering } from '../lib/powering'
 import { buildTopology, type TopoNode } from '../lib/topology'
@@ -118,7 +119,7 @@ interface DriveChoice {
   options: { product: Product; tb: number }[]
 }
 
-function LineRow({ view, editable, replacement, linked, power, drives }: { view: LineView; editable: boolean; /** The line as the plan's own region sells it, when this one is from another and there is such a thing. */ replacement: { line: PlanLine; region: string } | null; linked: { product: Product; label?: string }[]; power: PowerChoice | null; drives: DriveChoice | null }) {
+function LineRow({ view, editable, replacement, linked, power, drives, onReplace }: { view: LineView; editable: boolean; /** The line as the plan's own region sells it, when this one is from another and there is such a thing. */ replacement: { line: PlanLine; region: string } | null; linked: { product: Product; label?: string }[]; power: PowerChoice | null; drives: DriveChoice | null; /** Looks for something to take this line's place; absent when no finder covers this kind of product. */ onReplace?: () => void }) {
   const { lines, remove, changeQty, changeOwned, switchVariant, addOn, swapProduct, moveLine, power: choosePower } = usePlan()
   const { line, product, variant } = view
   const key = lineKey(line)
@@ -279,6 +280,11 @@ function LineRow({ view, editable, replacement, linked, power, drives }: { view:
         </td>
         {editable && (
           <td rowSpan={span} className="px-2 py-2 text-right">
+            {onReplace && (
+              <button type="button" className="mb-1 ml-auto block cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" aria-label={`Replace ${product?.title ?? line.ref}`} onClick={onReplace}>
+                Replace
+              </button>
+            )}
             <button type="button" className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" aria-label={`Remove ${product?.title ?? line.ref} from the plan`} onClick={() => remove(key)}>
               Remove
             </button>
@@ -484,10 +490,27 @@ export default function PlanPage() {
   const [hotNode, setHotNode] = useState<TopoNode | null>(null)
   const wide = useMediaQuery('(min-width: 80rem)') // Tailwind's xl: two columns under a full-width topology, which is open
   const [finding, setFinding] = useState(false)
+  // The line something is being found to replace, and the plan it is in.
+  const [replacing, setReplacing] = useState<{ plan: string; key: string } | null>(null)
   const [findingNvr, setFindingNvr] = useState(false)
   const [findingInjector, setFindingInjector] = useState(false)
   const [findingRoles, setFindingRoles] = useState(false)
   const [searching, setSearching] = useState(false)
+  const replacingLine = !shared && replacing?.plan === mine.activeId ? derivedLines.find((l) => lineKey(l.view.line) === replacing.key) : undefined
+  const replacingKinds = replacingLine ? replaceFinders(replacingLine, derivedLines, hosting) : []
+  // The button that asked for a replacement can be well away from where the finders appear.
+  const replaceArea = useRef<HTMLDivElement>(null)
+  const replacingKey = replacingLine && replacing?.key
+  useEffect(() => {
+    if (replacingKey) replaceArea.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+  }, [replacingKey])
+  const takeItsPlace = (added: PlanLine[], alsoReplacing: PlanLine[]) => {
+    if (!replacingLine) return
+    for (const r of alsoReplacing) mine.remove(lineKey(r))
+    mine.substitute(lineKey(replacingLine.view.line), added)
+    setReplacing(null)
+  }
+  const stopReplacing = () => setReplacing(null)
   const shortfall = checks.some((c) => c.shortfall)
   const injectorShortfall = checks.some((c) => c.injectorShortfall)
   const nvrShortfall = checks.some((c) => c.nvrShortfall)
@@ -643,12 +666,18 @@ export default function PlanPage() {
                   <th scope="col" className="px-2 py-1.5 text-right font-medium">Qty</th>
                   <th scope="col" className="px-2 py-1.5 text-right font-medium">Total</th>
                   <th scope="col" className="px-2 py-1.5 text-left font-medium">Stock</th>
-                  {!shared && <th scope="col" className="px-2 py-1.5"><span className="sr-only">Remove</span></th>}
+                  {!shared && <th scope="col" className="px-2 py-1.5"><span className="sr-only">Replace or remove</span></th>}
                 </tr>
               </thead>
               <tbody>
                 {derivedLines.map(({ view: v, derived: d }) => (
-                  <LineRow key={lineKey(v.line)} view={v} editable={!shared} replacement={replacementOf(v.line)} drives={driveChoiceOf(d, v.product, products)} power={powerChoiceOf({ view: v, derived: d }, powering, products, derived ?? [])} linked={(v.product?.linked ?? []).flatMap((l) => {
+                  <LineRow key={lineKey(v.line)} view={v} editable={!shared} onReplace={replaceFinders({ view: v, derived: d }, derivedLines, hosting).length > 0 ? () => {
+                    setFinding(false)
+                    setFindingNvr(false)
+                    setFindingInjector(false)
+                    setFindingRoles(false)
+                    setReplacing({ plan: mine.activeId, key: lineKey(v.line) })
+                  } : undefined} replacement={replacementOf(v.line)} drives={driveChoiceOf(d, v.product, products)} power={powerChoiceOf({ view: v, derived: d }, powering, products, derived ?? [])} linked={(v.product?.linked ?? []).flatMap((l) => {
                     const p = products.get(`${v.product!.region}/${l.slug}`)
                     return p ? [{ product: p, label: l.label }] : []
                   })} />
@@ -778,22 +807,34 @@ export default function PlanPage() {
               {!shared && ((shortfall && !finding) || (injectorShortfall && !findingInjector) || (nvrShortfall && !findingNvr) || (roleShortfall && !findingRoles)) && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {shortfall && !finding && (
-                    <Button variant="secondary" className="py-1 text-sm" onClick={() => setFinding(true)}>
+                    <Button variant="secondary" className="py-1 text-sm" onClick={() => {
+                      setReplacing(null)
+                      setFinding(true)
+                    }}>
                       Find a switch
                     </Button>
                   )}
                   {injectorShortfall && !findingInjector && (
-                    <Button variant="secondary" className="py-1 text-sm" onClick={() => setFindingInjector(true)}>
+                    <Button variant="secondary" className="py-1 text-sm" onClick={() => {
+                      setReplacing(null)
+                      setFindingInjector(true)
+                    }}>
                       Find a PoE injector
                     </Button>
                   )}
                   {nvrShortfall && !findingNvr && (
-                    <Button variant="secondary" className="py-1 text-sm" onClick={() => setFindingNvr(true)}>
+                    <Button variant="secondary" className="py-1 text-sm" onClick={() => {
+                      setReplacing(null)
+                      setFindingNvr(true)
+                    }}>
                       Find an NVR
                     </Button>
                   )}
                   {roleShortfall && !findingRoles && (
-                    <Button variant="secondary" className="py-1 text-sm" onClick={() => setFindingRoles(true)}>
+                    <Button variant="secondary" className="py-1 text-sm" onClick={() => {
+                      setReplacing(null)
+                      setFindingRoles(true)
+                    }}>
                       Find {roleLabel}
                     </Button>
                   )}
@@ -807,6 +848,21 @@ export default function PlanPage() {
             for (const r of replacing) mine.remove(lineKey(r))
             for (const l of added) mine.add(l)
           }} onClose={() => setFinding(false)} />}
+          {replacingLine && (
+            <div ref={replaceArea} key={replacing!.key} className="scroll-mt-16">
+              {replacingKinds.includes('switch') && <SwitchFinder plan={derivedLines} replacing={replacingLine} products={offered} derived={derived ?? []} powering={powering} onAdd={takeItsPlace} onClose={stopReplacing} />}
+              {replacingKinds.includes('injector') && <InjectorFinder plan={derivedLines} replacing={replacingLine} products={offered} derived={derived ?? []} powering={powering} onAdd={takeItsPlace} onClose={stopReplacing} />}
+              {replacingKinds.includes('role') && <RoleFinder plan={derivedLines} replacing={replacingLine} products={offered} derived={derived ?? []} hosting={hosting} onHost={(role, only) => {
+                mine.host(role, 'self')
+                // Running the one thing it was wanted for yourself leaves nothing to buy in its place.
+                if (only) {
+                  mine.remove(lineKey(replacingLine.view.line))
+                  setReplacing(null)
+                }
+              }} onAdd={takeItsPlace} onClose={stopReplacing} />}
+              {replacingKinds.includes('nvr') && <NvrFinder plan={derivedLines} replacing={replacingLine} products={offered} derived={derived ?? []} onAdd={takeItsPlace} onClose={stopReplacing} />}
+            </div>
+          )}
           {injectorShortfall && !shared && findingInjector && <InjectorFinder plan={derivedLines} products={offered} derived={derived ?? []} powering={powering} onAdd={(added, replacing) => {
             for (const r of replacing) mine.remove(lineKey(r))
             for (const l of added) mine.add(l)

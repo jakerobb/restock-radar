@@ -334,6 +334,11 @@ export function replaceLine(plan: PlanLine[], key: string, line: PlanLine): Plan
   return plan.map((l) => (l === old ? line : l))
 }
 
+/** Swaps a line for others (a switch for the one, or two, replacing it): the first takes its place and the rest are added. */
+export function substituteLine(plan: PlanLine[], key: string, [first, ...rest]: PlanLine[]): PlanLine[] {
+  return first ? rest.reduce(addLine, replaceLine(plan, key, first)) : plan
+}
+
 /** Makes sure the plan has at least `qty` of a product (one more line, or a bigger quantity on its line), which is what an adapter for each switch needs. */
 export function ensureQty(plan: PlanLine[], p: Product, qty: number): PlanLine[] {
   const line = lineFor(p, qty)

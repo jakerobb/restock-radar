@@ -75,6 +75,8 @@ export interface Fits {
   pairs: Fit[]
   /** The plan's switches that can't be bought now; the fits were worked out without them. */
   replaces: DerivedLine[]
+  /** False when nothing in the plan needs a switch, so none was tried. */
+  needed: boolean
 }
 
 /**
@@ -104,7 +106,7 @@ export function findFits(fullPlan: DerivedLine[], rows: CatalogRow[], products: 
   // When only some switch with cages is uplinked over copper, a switch is worth suggesting only if it cuts that down (any switch will do, PoE or not).
   const sfpBefore = before.find((c) => c.id === 'net-sfp')?.net?.sfpMisses ?? 0
   const sfpOnly = sfpBefore > 0 && before.every((c) => c.id === 'net-sfp' || !c.shortfall)
-  if (!needsPoe && !needsPorts) return { fits: [], pairs: [], replaces }
+  if (!needsPoe && !needsPorts) return { fits: [], pairs: [], replaces, needed: false }
   const cands = rows.filter(
     (row) => row.product.type === 'Switches' && !!row.derived?.known.ports && (!needsPoe || sfpOnly || (hasPoeOut(row) && hasBudget(row))),
   )
@@ -176,7 +178,7 @@ export function findFits(fullPlan: DerivedLine[], rows: CatalogRow[], products: 
     })
   })
 
-  return { fits, pairs, replaces }
+  return { fits, pairs, replaces, needed: true }
 }
 
 const price = (f: Fit) => f.cents ?? Infinity

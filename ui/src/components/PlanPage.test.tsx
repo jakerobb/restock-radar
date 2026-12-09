@@ -799,3 +799,138 @@ describe('Adding to a plan from another region than the picked one', () => {
     expect(screen.queryByRole('button', { name: /^Replace with/ })).not.toBeInTheDocument()
   })
 })
+
+describe('replacing a switch', () => {
+  const switches = () => {
+    const sw = (id: string, num: number, title: string, price_cents: number) => product({ id, slug: id, title, type: 'Switches', variants: [variant({ id, num, sku: id.toUpperCase(), price_cents })] })
+    const prods = [sw('old', 1, 'Old Switch', 30000), sw('new', 2, 'New Switch', 20000), product({ id: 'ap', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] })]
+    const poeSwitch = (slug: string) => derived({ slug, known, ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })], metrics: [metric('poe_budget_w', 100)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] })
+    const ds = [poeSwitch('old'), poeSwitch('new'), derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] })]
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
+  }
+  const ap = line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })
+
+  it('finds others as if the switch were not in the plan, and puts the chosen one where it was', async () => {
+    switches()
+    const user = userEvent.setup()
+    setPlan([line({ ref: 'us/old', sku: 'OLD', addedCents: 30000 }), ap])
+    renderRoute('/plan')
+
+    await user.click(await screen.findByRole('button', { name: 'Replace Old Switch' }))
+    const finder = within(await screen.findByLabelText('Replace a switch'))
+    expect(finder.getByRole('heading', { name: 'Switches to replace Old Switch' })).toBeInTheDocument()
+    expect(finder.queryByRole('link', { name: 'Old Switch' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Replace Access Point' })).not.toBeInTheDocument()
+
+    await user.click(finder.getByRole('button', { name: 'Replace Old Switch with New Switch' }))
+    await waitFor(() => expect(stored('lines')).toEqual(['us/new:NEW:1:20000', 'us/ap:AP-1:1:15000']))
+    expect(screen.queryByLabelText('Replace a switch')).not.toBeInTheDocument()
+  })
+
+  it('says when nothing else needs a switch', async () => {
+    switches()
+    const user = userEvent.setup()
+    setPlan([line({ ref: 'us/old', sku: 'OLD', addedCents: 30000 })])
+    renderRoute('/plan')
+    await user.click(await screen.findByRole('button', { name: 'Replace Old Switch' }))
+    expect(await screen.findByText(/Nothing else in the plan needs a switch/)).toBeInTheDocument()
+  })
+})
+
+describe('replacing other kinds of product', () => {
+  const item = (slug: string, num: number, title: string, type: string, price_cents: number, category = '') =>
+    product({ id: slug, slug, title, type, category, variants: [variant({ id: slug, num, sku: slug.toUpperCase(), price_cents })] })
+  const net = port({ count: 4 })
+  const nvr = [metric('nvr_cameras_hd', 60), metric('nvr_cameras_2k', 30), metric('nvr_cameras_4k', 18)]
+  const injectorPorts = [port({ count: 1, source: 'injector' }), port({ count: 1, poe_class: 'PoE+', poe_direction: 'out', source: 'injector' })]
+  const serve = () => {
+    const prods = [
+      item('sw', 1, 'Plain Switch', 'Switches', 10000),
+      item('gw-a', 2, 'Gateway A', 'Gateways', 20000),
+      item('gw-b', 3, 'Gateway B', 'Gateways', 25000),
+      item('nvr-a', 4, 'Recorder A', 'Cameras & Security', 30000, 'physical-security-nvr'),
+      item('nvr-b', 5, 'Recorder B', 'Cameras & Security', 35000, 'physical-security-nvr'),
+      item('cam', 6, 'Dome Camera', 'Cameras & Security', 15000, 'physical-security-dome-turret'),
+      item('console', 7, 'Big Console', 'Gateways', 50000),
+      item('inj-a', 8, 'Injector A', 'Accessories', 1500),
+      item('inj-b', 9, 'Injector B', 'Accessories', 1200),
+      item('ap', 10, 'Access Point', 'WiFi', 15000),
+      item('key', 11, 'Controller Key', 'Cloud Keys', 18000),
+      item('router', 12, 'Router Only', 'Gateways', 9000),
+    ]
+    const gateway = (slug: string, more: ReturnType<typeof metric>[] = []) => derived({ slug, known, ports: [net], metrics: [metric('app_network', 1), ...more] })
+    const injector = (slug: string) => derived({ slug, known, ports: injectorPorts, metrics: [metric('poe_budget_w', 30)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] })
+    const ds = [
+      derived({ slug: 'sw', known, ports: [net] }),
+      gateway('gw-a'),
+      gateway('gw-b'),
+      derived({ slug: 'nvr-a', known, metrics: nvr }),
+      derived({ slug: 'nvr-b', known, metrics: nvr }),
+      derived({ slug: 'cam', known, metrics: [metric('camera_megapixels', 8), metric('power_draw_max_w', 8)], power: [{ kind: 'poe', poe_class: 'PoE', detail: 'PoE' }] }),
+      gateway('console', nvr),
+      derived({ slug: 'key', known, ports: [port({ count: 1 })], metrics: [metric('app_network', 1)] }),
+      derived({ slug: 'router', known, ports: [net] }),
+      injector('inj-a'),
+      injector('inj-b'),
+      derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] }),
+    ]
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
+  }
+  const held = (slug: string, price: number) => line({ ref: `us/${slug}`, sku: slug.toUpperCase(), addedCents: price })
+  const refs = () => (stored('lines') as string[]).map((l) => l.split(':')[0])
+  const open = async (plan: PlanLine[], title: string) => {
+    serve()
+    const user = userEvent.setup()
+    setPlan(plan)
+    renderRoute('/plan')
+    await user.click(await screen.findByRole('button', { name: `Replace ${title}` }))
+    return user
+  }
+
+  it('swaps a gateway for another', async () => {
+    const user = await open([held('gw-a', 20000), held('sw', 10000)], 'Gateway A')
+    const finder = within(await screen.findByLabelText('Replace a gateway or controller'))
+    expect(finder.queryByRole('link', { name: 'Gateway A' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Replace an NVR')).not.toBeInTheDocument()
+    await user.click(finder.getAllByRole('button', { name: 'Replace Gateway A with Gateway B' })[0]!)
+    await waitFor(() => expect(refs()).toEqual(['us/gw-b', 'us/sw']))
+  })
+
+  it('keeps the gateway line when self-hosting does not cover everything it does', async () => {
+    const user = await open([held('gw-a', 20000), held('sw', 10000)], 'Gateway A')
+    const finder = within(await screen.findByLabelText('Replace a gateway or controller'))
+    await user.click(finder.getByRole('button', { name: 'Self-host UniFi Network' }))
+    // The gateway role is still to be filled, so the line and the finder stay.
+    expect(refs()).toEqual(['us/gw-a', 'us/sw'])
+    expect(screen.getByLabelText('Replace a gateway or controller')).toBeInTheDocument()
+  })
+
+  it('removes a controller that is self-hosted instead', async () => {
+    const user = await open([held('router', 9000), held('key', 18000), held('sw', 10000)], 'Controller Key')
+    const finder = within(await screen.findByLabelText('Replace a gateway or controller'))
+    await user.click(finder.getByRole('button', { name: 'Self-host UniFi Network' }))
+    await waitFor(() => expect(refs()).toEqual(['us/router', 'us/sw']))
+  })
+
+  it('swaps an NVR for another', async () => {
+    const user = await open([held('cam', 15000), held('nvr-a', 30000)], 'Recorder A')
+    const finder = within(await screen.findByLabelText('Replace an NVR'))
+    expect(finder.queryByRole('link', { name: 'Recorder A' })).not.toBeInTheDocument()
+    await user.click(finder.getAllByRole('button', { name: 'Replace Recorder A with Recorder B' })[0]!)
+    await waitFor(() => expect(refs()).toEqual(['us/cam', 'us/nvr-b']))
+  })
+
+  it('opens both finders for a console doing both jobs', async () => {
+    await open([held('console', 50000), held('cam', 15000), held('sw', 10000)], 'Big Console')
+    expect(await screen.findByLabelText('Replace a gateway or controller')).toBeInTheDocument()
+    expect(screen.getByLabelText('Replace an NVR')).toBeInTheDocument()
+  })
+
+  it('swaps a PoE injector for another', async () => {
+    const user = await open([held('sw', 10000), held('ap', 15000), held('inj-a', 1500)], 'Injector A')
+    const finder = within(await screen.findByLabelText('Replace a PoE injector'))
+    expect(finder.queryByRole('link', { name: 'Injector A' })).not.toBeInTheDocument()
+    await user.click(finder.getAllByRole('button', { name: 'Replace Injector A with Injector B' })[0]!)
+    await waitFor(() => expect(refs()).toEqual(['us/sw', 'us/ap', 'us/inj-b']))
+  })
+})

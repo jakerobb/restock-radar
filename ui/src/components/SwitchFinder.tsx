@@ -8,6 +8,7 @@ import { lineFor, type PlanLine } from '../lib/plan'
 import type { DerivedLine } from '../lib/planChecks'
 import { powerSummary } from '../lib/power'
 import type { Powering } from '../lib/powering'
+import { lineName, planWithout, rowsWithout } from '../lib/replace'
 import { formatSpeed } from '../lib/requirements'
 import { isFiltering, mountLines, NO_FILTERS } from '../lib/finderFilters'
 import { DEFAULT_POWER_METHODS, findFits, MAX_SWITCHES, pickOptions, POWER_METHODS, type ListedSwitch, type PowerMethod } from '../lib/switchFinder'
@@ -29,9 +30,12 @@ function facts(o: ListedSwitch): string {
   return parts.filter(Boolean).join(' · ')
 }
 
-/** One switch (or a few of the same) with its price, stock, how it is powered, how it would sit in the plan, and a way to add it. */
-function SwitchRow({ o, label, onAdd }: { o: ListedSwitch; label?: string; onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void }) {
-  const parts = [{ row: o.row, qty: o.qty }, ...(o.also ? [o.also] : [])]
+const partsOf = (o: ListedSwitch) => [{ row: o.row, qty: o.qty }, ...(o.also ? [o.also] : [])]
+
+/** One switch (or a few of the same) with its price, stock, how it is powered, how it would sit in the plan, and a way to add it (or to put it in place of the switch being replaced). */
+function SwitchRow({ o, label, replacing, onAdd }: { o: ListedSwitch; label?: string; /** The name of the switch this one would take the place of. */ replacing?: string; onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void }) {
+  const names = partsOf(o).map((p) => `${p.qty > 1 ? `${p.qty} × ` : ''}${p.row.product.title}`).join(' and ')
+  const parts = partsOf(o)
   const powers = parts.map((p) => powerSummary(p.row.derived?.power))
   const power = powers.every(Boolean) ? powers.join(' / ') : null
   return (
@@ -62,25 +66,30 @@ function SwitchRow({ o, label, onAdd }: { o: ListedSwitch; label?: string; onAdd
       <Button
         variant="secondary"
         className="shrink-0 py-1 text-sm"
-        aria-label={`Add ${parts.map((p) => `${p.qty > 1 ? `${p.qty} × ` : ''}${p.row.product.title}`).join(' and ')} to the plan`}
+        aria-label={replacing ? `Replace ${replacing} with ${names}` : `Add ${names} to the plan`}
         onClick={() => {
           const lines = parts.flatMap((p) => lineFor(p.row.product, p.qty) ?? [])
           if (lines.length === parts.length) onAdd([...lines, ...mountLines(o.mounts)], o.replaces.map((l) => l.view.line))
         }}
       >
-        Add to plan
+        {replacing ? 'Use this instead' : 'Add to plan'}
       </Button>
     </li>
   )
 }
 
-/** Switches that, added to the plan, give its PoE devices the power and ports they need. */
-export function SwitchFinder({ plan, products, derived, powering, onAdd, onClose }: { plan: DerivedLine[]; products: Product[]; derived: Derived[]; powering?: Powering; onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void; onClose: () => void }) {
+/**
+ * Switches that, added to the plan, give its PoE devices the power and ports they need. With `replacing`, a line of the plan,
+ * they are worked out as if that line weren't in it, and its own product isn't among them.
+ */
+export function SwitchFinder({ plan, replacing, products, derived, powering, onAdd, onClose }: { plan: DerivedLine[]; replacing?: DerivedLine; products: Product[]; derived: Derived[]; powering?: Powering; onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void; onClose: () => void }) {
   const [methods, setMethods] = useState<ReadonlySet<PowerMethod>>(new Set(DEFAULT_POWER_METHODS))
   // Trying every switch is the costly part; the power filter only narrows what it found.
   const [filters, setFilters] = useState(NO_FILTERS)
   const byRef = useMemo(() => new Map(products.map((p) => [productRef(p), p])), [products])
-  const fits = useMemo(() => findFits(plan, buildCatalog(products, derived), byRef, powering), [plan, products, derived, byRef, powering])
+  const old = replacing?.view.line
+  const oldName = replacing && lineName(replacing)
+  const fits = useMemo(() => findFits(planWithout(plan, replacing), rowsWithout(buildCatalog(products, derived), replacing), byRef, powering), [plan, replacing, products, derived, byRef, powering])
   // Hot-swappable power supplies are a matter of mains power, so the box is there, and counts, only while AC is accepted.
   const applied = useMemo(() => ({ ...filters, hotSwap: filters.hotSwap && methods.has('ac') }), [filters, methods])
   const found = useMemo(() => pickOptions(fits, methods, applied, byRef), [fits, methods, applied, byRef])
@@ -88,15 +97,19 @@ export function SwitchFinder({ plan, products, derived, powering, onAdd, onClose
   const extra = found.all.length - found.options.length
 
   return (
-    <Card className="mt-5" aria-label="Find a switch">
+    <Card className="mt-5" aria-label={old ? 'Replace a switch' : 'Find a switch'}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">Switches that would cover it</h2>
+        <h2 className="text-lg font-semibold">{old ? `Switches to replace ${oldName}` : 'Switches that would cover it'}</h2>
         <button type="button" className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={onClose}>
           Close
         </button>
       </div>
       <PlanRegionNotice refs={plan.map((l) => l.view.line.ref)} />
-      <p className="mt-1 text-sm text-muted">Each is added to what's already in the plan, with its own PoE budget and ports counted, so a switch you have already chosen still helps.</p>
+      <p className="mt-1 text-sm text-muted">
+        {old
+          ? `Each is checked against the rest of the plan, as if ${old.qty > 1 ? `the ${old.qty} × ${oldName} weren't` : `${oldName} weren't`} in it.`
+          : "Each is added to what's already in the plan, with its own PoE budget and ports counted, so a switch you have already chosen still helps."}
+      </p>
       <FinderFilterBar filters={filters} onChange={setFilters} hideHotSwap />
       <fieldset className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         <legend className="sr-only">Power methods you can use</legend>
@@ -115,7 +128,9 @@ export function SwitchFinder({ plan, products, derived, powering, onAdd, onClose
           <HotSwapBox filters={filters} onChange={setFilters} />
         </div>
       )}
-      {found.options.length === 0 ? (
+      {!fits.needed && old ? (
+        <p className="mt-3 text-sm">Nothing else in the plan needs a switch, so there is nothing to match one against.</p>
+      ) : found.options.length === 0 ? (
         <p className="mt-3 text-sm">
           No switch we track{isFiltering(applied) ? ' that fits the filters' : ''}, even {MAX_SWITCHES} of one, gives these devices the power and ports they need
           {found.hidden > 0 ? ` on the power methods you've chosen (${found.hidden} would work on others)` : ''}. A device may want a higher PoE class than any switch offers.
@@ -123,7 +138,7 @@ export function SwitchFinder({ plan, products, derived, powering, onAdd, onClose
       ) : (
         <ul className="mt-2 divide-y divide-line">
           {found.options.map((o) => (
-            <SwitchRow key={o.label} o={o} label={o.label} onAdd={onAdd} />
+            <SwitchRow key={o.label} o={o} label={o.label} replacing={oldName} onAdd={onAdd} />
           ))}
         </ul>
       )}
@@ -135,7 +150,7 @@ export function SwitchFinder({ plan, products, derived, powering, onAdd, onClose
           </summary>
           <ul className="mt-1 divide-y divide-line">
             {found.all.map((o) => (
-              <SwitchRow key={`${o.row.product.region}/${o.row.product.slug}/${o.qty}/${o.also?.row.product.slug ?? ''}/${o.also?.qty ?? ''}`} o={o} onAdd={onAdd} />
+              <SwitchRow key={`${o.row.product.region}/${o.row.product.slug}/${o.qty}/${o.also?.row.product.slug ?? ''}/${o.also?.qty ?? ''}`} o={o} replacing={oldName} onAdd={onAdd} />
             ))}
           </ul>
         </details>
