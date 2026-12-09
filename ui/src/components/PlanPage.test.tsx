@@ -404,7 +404,7 @@ describe('PlanPage', () => {
     expect(finder).toHaveTextContent('Cheapest that fits')
     await user.click(within(finder).getByRole('button', { name: /^Add .*PoE Switch to the plan$/ }))
     await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('of the 200 W supplied'))
-    expect(screen.queryByRole('button', { name: 'Find a switch' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Find a switch')).not.toBeInTheDocument()
   })
 
   it('offers a PoE injector for the device the switch has no power left for, and adds the one chosen', async () => {
@@ -450,12 +450,15 @@ describe('PlanPage', () => {
     expect(finder).toHaveTextContent('would work on others')
   })
 
-  it('does not offer a switch when the plan already has the power and ports', async () => {
+  it('still offers a switch when the plan already has the power and ports, to leave ports free', async () => {
     catalog()
+    const user = userEvent.setup()
     setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 2, addedCents: 15000 })])
     renderRoute('/plan')
-    await screen.findByLabelText('Checks')
-    expect(screen.queryByRole('button', { name: 'Find a switch' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Find a switch' }))
+    const finder = await screen.findByLabelText('Find a switch')
+    expect(finder).toHaveTextContent('The plan already has the PoE power and switch ports its devices need.')
+    expect(finder).not.toHaveTextContent('No switch we track')
   })
 
   it('says so when the plan is empty', async () => {

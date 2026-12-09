@@ -239,6 +239,8 @@ pair.
 
 - It is also offered when a port-speed warning or a sold-out switch is the
   problem; a sold-out switch is checked without, and replaced.
+- It is offered when nothing is short too, for asking for ports (below).
+  Choosing a switch closes it.
 - It never suggests a switch that leaves a device below 1 GbE.
 - A power filter (AC and PoE by default, DC optional) narrows the list.
 - Ports can be asked for, in the finder's terms ("24 2.5 GbE ports with PoE++

@@ -804,9 +804,10 @@ export default function PlanPage() {
                 </section>
               ))}
               <p className="mt-2 text-xs text-muted">Based on published specifications and any corrections/additions. Unknown stats are labeled as such, not guessed.</p>
-              {!shared && ((shortfall && !finding) || (injectorShortfall && !findingInjector) || (nvrShortfall && !findingNvr) || (roleShortfall && !findingRoles)) && (
+              {!shared && (!finding || (injectorShortfall && !findingInjector) || (nvrShortfall && !findingNvr) || (roleShortfall && !findingRoles)) && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {shortfall && !finding && (
+                  {/* Offered even when nothing is short, to leave ports free for devices not in the plan yet. */}
+                  {!finding && (
                     <Button variant="secondary" className="py-1 text-sm" onClick={() => {
                       setReplacing(null)
                       setFinding(true)
@@ -844,9 +845,10 @@ export default function PlanPage() {
           )
           const finders = (
           <div>
-          {shortfall && !shared && finding && <SwitchFinder plan={derivedLines} products={offered} derived={derived ?? []} powering={powering} onAdd={(added, replacing) => {
+          {!shared && finding && <SwitchFinder plan={derivedLines} covered={!shortfall} products={offered} derived={derived ?? []} powering={powering} onAdd={(added, replacing) => {
             for (const r of replacing) mine.remove(lineKey(r))
             for (const l of added) mine.add(l)
+            setFinding(false)
           }} onClose={() => setFinding(false)} />}
           {replacingLine && (
             <div ref={replaceArea} key={replacing!.key} className="scroll-mt-16">
