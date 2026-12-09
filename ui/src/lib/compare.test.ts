@@ -139,7 +139,7 @@ describe('sales and price changes in a comparison', () => {
 
 describe('cleanRefs', () => {
   it('keeps well-formed references once each, up to the limit', () => {
-    expect(cleanRefs(['us/a', 'us/a', 'nonsense', 'us/b/c', '', 'eu/d', 'us/e', 'us/f', 'us/g'])).toEqual(['us/a', 'eu/d', 'us/e', 'us/f'])
-    expect(cleanRefs(['us/a', 'us/b', 'us/c', 'us/d', 'us/e'])).toHaveLength(MAX_COMPARE)
+    expect(cleanRefs(['us/a', 'us/a', 'nonsense', 'us/b/c', '', 'eu/d'])).toEqual(['us/a', 'eu/d'])
+    expect(cleanRefs(Array.from({ length: MAX_COMPARE + 1 }, (_, i) => `us/${i}`))).toHaveLength(MAX_COMPARE)
   })
 })
