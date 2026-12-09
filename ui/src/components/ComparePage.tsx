@@ -167,6 +167,29 @@ function UnavailableHeader({ slot, region, regions, products, onRemove }: { slot
   )
 }
 
+/** Removes every product from the comparison, after asking, as clearing a plan does. */
+function ClearComparison({ onClear }: { onClear: () => void }) {
+  const [confirming, setConfirming] = useState(false)
+  if (!confirming) {
+    return (
+      <button type="button" className="mt-3 cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={() => setConfirming(true)}>
+        Clear the comparison
+      </button>
+    )
+  }
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+      <span>Remove every product?</span>
+      <Button variant="secondary" className="py-1 text-sm" onClick={onClear}>
+        Yes, clear the comparison
+      </Button>
+      <button type="button" className="cursor-pointer underline underline-offset-2" onClick={() => setConfirming(false)}>
+        Keep it
+      </button>
+    </div>
+  )
+}
+
 export default function ComparePage() {
   const search = useSearch({ strict: false }) as CompareSearch
   const { slug } = useParams({ strict: false }) as { slug?: string }
@@ -360,6 +383,7 @@ export default function ComparePage() {
               {specs.isError && <p className="border-t border-line px-3 py-2 text-sm text-bad">Couldn't load every specification.</p>}
             </Card>
           )}
+          {!shared && refs.length > 0 && <ClearComparison onClear={() => setRefs([])} />}
         </>
       )}
     </main>

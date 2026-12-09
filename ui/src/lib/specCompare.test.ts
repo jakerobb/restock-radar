@@ -27,9 +27,11 @@ describe('buildSpecSections', () => {
     ])
   })
 
-  it('doesn’t count spacing or the kind of dash as a difference', () => {
+  it('doesn’t count spacing or the kind of dash or quote as a difference', () => {
     const [section] = buildSpecSections([[entry('Voltage', '37-57V DC')], [entry('Voltage', '37—57 V DC')]])
     expect(section!.lines[0]!.differs).toBe(false)
+    const [optics] = buildSpecSections([[entry('Sensor', '1/1.8" 8MP')], [entry('Sensor', '1/1.8” 8MP')]])
+    expect(optics!.lines[0]!.differs).toBe(false)
   })
 })
 

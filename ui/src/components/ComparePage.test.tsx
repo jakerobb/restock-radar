@@ -162,6 +162,21 @@ describe('ComparePage', () => {
     expect(within(bar).getByRole('link', { name: 'Compare (1)' })).toBeInTheDocument()
   })
 
+  it('clears the whole comparison, after asking', async () => {
+    catalog()
+    const user = userEvent.setup()
+    renderOwn('sw-a', 'sw-b')
+    await user.click(await screen.findByRole('button', { name: 'Clear the comparison' }))
+    await user.click(screen.getByRole('button', { name: 'Keep it' }))
+    expect(getCompared()).toEqual(['us/sw-a', 'us/sw-b'])
+
+    await user.click(screen.getByRole('button', { name: 'Clear the comparison' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, clear the comparison' }))
+    expect(getCompared()).toEqual([])
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear the comparison' })).not.toBeInTheDocument()
+  })
+
   it('shares a link that opens read-only, leaving the visitor’s own alone until they take it', async () => {
     const products = catalog()
     const user = userEvent.setup()
@@ -171,6 +186,7 @@ describe('ComparePage', () => {
     await screen.findByRole('table')
     expect(screen.getByRole('link', { name: 'Switch B' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear the comparison' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Add a product')).not.toBeInTheDocument()
     expect(getCompared()).toEqual(['us/sw-c'])
 

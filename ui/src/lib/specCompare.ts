@@ -32,8 +32,8 @@ function texts(e: SpecEntry): string[] {
   return [value, e.note ? `(${e.note})` : ''].filter(Boolean)
 }
 
-/** Two cells read the same however the store spaced or dashed them ("37-57V DC" and "37—57V DC"). */
-const sameness = (cell: string[] | null): string => (cell === null ? '?' : cell.join('\n').toLowerCase().replace(/[‐-―−]/g, '-').replace(/\s+/g, ''))
+/** Two cells read the same however the store spaced, dashed or quoted them ("37-57V DC" and "37—57V DC", 1/1.8" and 1/1.8”). */
+const sameness = (cell: string[] | null): string => (cell === null ? '?' : cell.join('\n').toLowerCase().replace(/[‐-―−]/g, '-').replace(/[“”″]/g, '"').replace(/[‘’′]/g, "'").replace(/[º˚]/g, '°').replace(/\s+/g, ''))
 
 /**
  * Each product's specification entries, as sections of lines. A product with none (not collected, or not read) shows
