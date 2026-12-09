@@ -267,6 +267,24 @@ gateway"). It also offers pairs that fill the roles between them (a Gateway Lite
 and a Cloud Key can undercut a console) and self-hosting the Network, Access and
 Talk controllers. A controller that is too small is replaced.
 
+**Find an access point** and **Find a camera** are always offered, even for
+an empty plan, since wanting one is not a shortfall. Each tries as many of every
+candidate as asked for in the plan and says whether the plan takes them as it is
+or what it would then fall short on (PoE power or ports, a switch port, room on
+the NVR, the Network controller's capacity). A missing gateway, controller or
+NVR isn't held against a device, since any of them would need one and each has
+its own finder. They suggest the cheapest in stock that the plan takes as it
+is, a cheaper one that would need more, and, when nothing in stock fits, one
+that would once back.
+
+- Access points are those the store files under its access point categories,
+  not bridges or travel routers. They can be narrowed to indoors, in-wall or
+  outdoors (by the store's category), a Wi-Fi generation, and a 6 GHz radio.
+- Cameras are those of known resolution, not a lens that needs a hub or a
+  chime. They can be narrowed by kind (bullet, dome or turret, compact, PTZ,
+  doorbell) and resolution class (2K or more, 4K).
+- Coverage and placement aren't worked out.
+
 The finders can be narrowed to:
 
 - rackmount or not (a switch, gateway or NVR that needs an accessory to go in a

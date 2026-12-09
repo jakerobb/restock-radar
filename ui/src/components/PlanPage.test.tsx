@@ -99,6 +99,69 @@ describe('Find an NVR', () => {
   })
 })
 
+describe('Find an access point or a camera', () => {
+  const deviceCatalog = () => {
+    const prods = [
+      product({ id: 's', slug: 'switch', title: 'PoE Switch', type: 'Switches', variants: [variant({ id: 's', num: 1, sku: 'SW-8', price_cents: 20000 })] }),
+      product({ id: 'a', slug: 'ap', title: 'Access Point', type: 'WiFi', category: 'wifi-flagship', variants: [variant({ id: 'a', num: 2, sku: 'AP-1', price_cents: 15000 })] }),
+      product({ id: 'b', slug: 'big-ap', title: 'Big Access Point', type: 'WiFi', category: 'wifi-flagship', variants: [variant({ id: 'b', num: 3, sku: 'AP-2', price_cents: 9000 })] }),
+      product({ id: 'c', slug: 'cam', title: 'Dome Camera', type: 'Cameras & Security', category: 'physical-security-dome-turret', variants: [variant({ id: 'c', num: 4, sku: 'CAM-1', price_cents: 12000 })] }),
+    ]
+    const ds = [
+      derived({ slug: 'switch', known, ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })], metrics: [metric('poe_budget_w', 100)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] }),
+      derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20), metric('wifi_generation', 7)], power: [{ kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }] }),
+      // Cheaper, but draws more than the switch has.
+      derived({ slug: 'big-ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 120), metric('wifi_generation', 6)], power: [{ kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }] }),
+      derived({ slug: 'cam', known, ports: [port({ count: 1, poe_class: 'PoE', poe_direction: 'in' })], metrics: [metric('camera_megapixels', 8), metric('power_draw_max_w', 8)], power: [{ kind: 'poe', poe_class: 'PoE', detail: 'PoE' }] }),
+    ]
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
+  }
+
+  it('always offers both, even with nothing short and nothing in the plan', async () => {
+    deviceCatalog()
+    renderRoute('/plan')
+    expect(await screen.findByText(/Nothing in the plan yet/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Find an access point' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Find a camera' })).toBeInTheDocument()
+  })
+
+  it('tries as many access points as asked for, says which the plan takes as it is, and adds the one chosen', async () => {
+    deviceCatalog()
+    const user = userEvent.setup()
+    setPlan([line({})])
+    renderRoute('/plan')
+    await screen.findByLabelText('Checks')
+    // Nothing falls short: the switch finder is offered regardless, but nothing that only a shortfall brings.
+    expect(screen.queryByRole('button', { name: 'Find a PoE injector' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Find an access point' }))
+    const finder = await screen.findByLabelText('Find an access point')
+    expect(finder).toHaveTextContent('Cheapest that fits the plan')
+    expect(finder).toHaveTextContent('Cheaper, but the plan would need more')
+    expect(finder).toHaveTextContent('fall short on: PoE power')
+    expect(finder).not.toHaveTextContent('Dome Camera')
+    const count = within(finder).getByRole('spinbutton', { name: 'How many access points' })
+    await user.clear(count)
+    await user.type(count, '3')
+    await user.click(within(finder).getAllByRole('button', { name: 'Add 3 × Access Point to the plan' })[0]!)
+    await waitFor(() => expect(screen.queryByLabelText('Find an access point')).not.toBeInTheDocument())
+    expect(stored('lines')).toEqual(['us/switch:SW-8:1:20000', 'us/ap:AP-1:3:15000'])
+  })
+
+  it('finds a camera, and adding it leaves the plan to find an NVR', async () => {
+    deviceCatalog()
+    const user = userEvent.setup()
+    setPlan([line({})])
+    renderRoute('/plan')
+    await user.click(await screen.findByRole('button', { name: 'Find a camera' }))
+    const finder = await screen.findByLabelText('Find a camera')
+    expect(finder).toHaveTextContent('4K (8 MP) · Dome or turret · PoE')
+    expect(finder).toHaveTextContent('The plan takes it as it is.')
+    await user.click(within(finder).getByRole('button', { name: 'Add Dome Camera to the plan' }))
+    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('1 camera in the plan, and no NVR'))
+    expect(screen.getByRole('button', { name: 'Find an NVR' })).toBeInTheDocument()
+  })
+})
+
 describe('Find a gateway or controller', () => {
   it('notes the missing gateway and Network controller, and adds a product that fills both', async () => {
     const prods = [

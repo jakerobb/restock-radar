@@ -9,7 +9,7 @@ export const CAMERA_CLASSES: readonly CameraClass[] = ['4k', '2k', 'hd']
 export const CLASS_LABEL: Record<CameraClass, string> = { hd: 'HD', '2k': '2K', '4k': '4K' }
 
 /** Store categories that hold cameras (and doorbells), as opposed to recorders, sensors and accessories. */
-const CAMERA_CATEGORIES = new Set(['physical-security-bullet', 'physical-security-compact', 'physical-security-dome-turret', 'physical-security-doorbells', 'physical-security-ptz'])
+export const CAMERA_CATEGORIES = new Set(['physical-security-bullet', 'physical-security-compact', 'physical-security-dome-turret', 'physical-security-doorbells', 'physical-security-ptz'])
 
 const metric = (d: Derived | null, n: string): number | null => {
   const v = d?.metrics.find((m) => m.name === n)?.value
