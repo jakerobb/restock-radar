@@ -8,6 +8,7 @@ import { findInjectors, type ListedInjector } from '../lib/injectorFinder'
 import { lineFor, type PlanLine } from '../lib/plan'
 import type { DerivedLine } from '../lib/planChecks'
 import type { Powering } from '../lib/powering'
+import { lineName, planWithout, rowsWithout } from '../lib/replace'
 import { formatSpeed } from '../lib/requirements'
 import { Badge } from './ui/Badge'
 import { Button } from './ui/Button'
@@ -21,7 +22,7 @@ function facts(row: ListedInjector['adds'][number]['row']): string {
   return [out?.poe_class, watts !== undefined && `${watts} W`, out && out.max_speed_mbps > 0 && formatSpeed(out.max_speed_mbps)].filter(Boolean).join(' · ')
 }
 
-function InjectorRow({ o, label, onAdd }: { o: ListedInjector & { label?: string }; label?: string; onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void }) {
+function InjectorRow({ o, label, replacing, onAdd }: { o: ListedInjector & { label?: string }; label?: string; /** The name of the line this one would take the place of. */ replacing?: string; onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void }) {
   const text = o.adds.map((a) => `${a.qty > 1 ? `${a.qty} × ` : ''}${a.row.product.title}`).join(' and ')
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
@@ -49,46 +50,48 @@ function InjectorRow({ o, label, onAdd }: { o: ListedInjector & { label?: string
       <Button
         variant="secondary"
         className="shrink-0 py-1 text-sm"
-        aria-label={`Add ${text} to the plan`}
+        aria-label={replacing ? `Replace ${replacing} with ${text}` : `Add ${text} to the plan`}
         onClick={() => {
           const lines = o.adds.flatMap((a) => lineFor(a.row.product, a.qty) ?? [])
           if (lines.length === o.adds.length) onAdd(lines, o.replaces.map((l) => l.view.line))
         }}
       >
-        Add to plan
+        {replacing ? 'Use this instead' : 'Add to plan'}
       </Button>
     </li>
   )
 }
 
-/** PoE injectors that, added to the plan, power the devices its switches can't. */
-export function InjectorFinder({ plan, products, derived, powering, onAdd, onClose }: { plan: DerivedLine[]; products: Product[]; derived: Derived[]; powering: Powering; onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void; onClose: () => void }) {
+/** PoE injectors that, added to the plan, power the devices its switches can't. With `replacing`, a line of the plan, as if that line weren't in it. */
+export function InjectorFinder({ plan, replacing, products, derived, powering, onAdd, onClose }: { plan: DerivedLine[]; replacing?: DerivedLine; products: Product[]; derived: Derived[]; powering: Powering; onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void; onClose: () => void }) {
   const found = useMemo(() => {
     const byRef = new Map(products.map((p) => [productRef(p), p]))
-    return findInjectors(plan, buildCatalog(products, derived), byRef, powering)
-  }, [plan, products, derived, powering])
+    return findInjectors(planWithout(plan, replacing), rowsWithout(buildCatalog(products, derived), replacing), byRef, powering)
+  }, [plan, replacing, products, derived, powering])
+  const oldName = replacing && lineName(replacing)
   const extra = found.all.length - found.options.length
 
   return (
-    <Card className="mt-5" aria-label="Find a PoE injector">
+    <Card className="mt-5" aria-label={replacing ? 'Replace a PoE injector' : 'Find a PoE injector'}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">PoE injectors that would power {found.devices === 1 ? 'it' : 'them'}</h2>
+        <h2 className="text-lg font-semibold">{replacing ? `PoE injectors to replace ${oldName}` : `PoE injectors that would power ${found.devices === 1 ? 'it' : 'them'}`}</h2>
         <button type="button" className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={onClose}>
           Close
         </button>
       </div>
       <PlanRegionNotice refs={plan.map((l) => l.view.line.ref)} />
-      <p className="mt-1 text-sm text-muted">
+      {replacing && <p className="mt-1 text-sm text-muted">Each is checked against the rest of the plan, as if {oldName} weren't in it.</p>}
+      {(!replacing || found.devices > 0) && <p className="mt-1 text-sm text-muted">
         {found.devices === 1 ? 'One device has' : `${found.devices} devices have`} no port with the PoE class and power it needs on a switch. An injector goes between a switch port and the device, so each takes a port of the switch and a wall outlet. Only injectors of a high enough class are listed; one slower than a device's own port says so.
-      </p>
+      </p>}
       {found.devices === 0 ? (
-        <p className="mt-3 text-sm">Every device now has power.</p>
+        <p className="mt-3 text-sm">{replacing ? `Every device has power without ${oldName}, so there is nothing to match an injector against.` : 'Every device now has power.'}</p>
       ) : found.options.length === 0 ? (
         <p className="mt-3 text-sm">No PoE injector we track would do: either none has the class and speed these devices need, or the switches have no free port to plug them into. A switch with more ports or PoE would.</p>
       ) : (
         <ul className="mt-2 divide-y divide-line">
           {found.options.map((o) => (
-            <InjectorRow key={o.label} o={o} label={o.label} onAdd={onAdd} />
+            <InjectorRow key={o.label} o={o} label={o.label} replacing={oldName} onAdd={onAdd} />
           ))}
         </ul>
       )}
@@ -97,7 +100,7 @@ export function InjectorFinder({ plan, products, derived, powering, onAdd, onClo
           <summary className="cursor-pointer text-muted">{found.all.length} choices would work in all</summary>
           <ul className="mt-1 divide-y divide-line">
             {found.all.map((o) => (
-              <InjectorRow key={o.adds.map((a) => `${a.row.product.slug}/${a.qty}`).join('+')} o={o} onAdd={onAdd} />
+              <InjectorRow key={o.adds.map((a) => `${a.row.product.slug}/${a.qty}`).join('+')} o={o} replacing={oldName} onAdd={onAdd} />
             ))}
           </ul>
         </details>

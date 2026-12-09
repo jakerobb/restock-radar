@@ -9,6 +9,7 @@ import { CLASS_LABEL } from '../lib/nvrChecks'
 import { findNvrs, type ListedNvr } from '../lib/nvrFinder'
 import { lineFor, type PlanLine } from '../lib/plan'
 import type { DerivedLine } from '../lib/planChecks'
+import { lineName, planWithout, rowsWithout, needsNvr } from '../lib/replace'
 import { FinderFilterBar } from './FinderFilterBar'
 import { Badge } from './ui/Badge'
 import { Button } from './ui/Button'
@@ -28,7 +29,7 @@ function facts(o: ListedNvr): string {
     .join(' · ')
 }
 
-function NvrRow({ o, label, onAdd }: { o: ListedNvr; label?: string; onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void }) {
+function NvrRow({ o, label, replacing, onAdd }: { o: ListedNvr; label?: string; /** The name of the line this one would take the place of. */ replacing?: string; onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void }) {
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
       <div className="min-w-0 flex-1 basis-56 text-sm">
@@ -50,53 +51,59 @@ function NvrRow({ o, label, onAdd }: { o: ListedNvr; label?: string; onAdd: (lin
       <Button
         variant="secondary"
         className="shrink-0 py-1 text-sm"
-        aria-label={`Add ${o.row.product.title} to the plan`}
+        aria-label={replacing ? `Replace ${replacing} with ${o.row.product.title}` : `Add ${o.row.product.title} to the plan`}
         onClick={() => {
           const line = lineFor(o.row.product, 1)
           if (line) onAdd([line, ...mountLines(o.mounts)], o.replaces.map((l) => l.view.line))
         }}
       >
-        Add to plan
+        {replacing ? 'Use this instead' : 'Add to plan'}
       </Button>
     </li>
   )
 }
 
-/** NVRs that, added to the plan, have room for its cameras. */
-export function NvrFinder({ plan, products, derived, onAdd, onClose }: { plan: DerivedLine[]; products: Product[]; derived: Derived[]; onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void; onClose: () => void }) {
+/** NVRs that, added to the plan, have room for its cameras. With `replacing`, a line of the plan, as if that line weren't in it. */
+export function NvrFinder({ plan, replacing, products, derived, onAdd, onClose }: { plan: DerivedLine[]; replacing?: DerivedLine; products: Product[]; derived: Derived[]; onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void; onClose: () => void }) {
   const [filters, setFilters] = useState(NO_FILTERS)
   const found = useMemo(() => {
     const byRef = new Map(products.map((p) => [productRef(p), p]))
-    return findNvrs(plan, buildCatalog(products, derived), byRef, filters)
-  }, [plan, products, derived, filters])
+    return findNvrs(planWithout(plan, replacing), rowsWithout(buildCatalog(products, derived), replacing), byRef, filters)
+  }, [plan, replacing, products, derived, filters])
+  const oldName = replacing && lineName(replacing)
+  const unneeded = !!replacing && !needsNvr(planWithout(plan, replacing))
   const extra = found.all.length - found.options.length
 
   return (
-    <Card className="mt-5" aria-label="Find an NVR">
+    <Card className="mt-5" aria-label={replacing ? 'Replace an NVR' : 'Find an NVR'}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">NVRs that would cover it</h2>
+        <h2 className="text-lg font-semibold">{replacing ? `NVRs to replace ${oldName}` : 'NVRs that would cover it'}</h2>
         <button type="button" className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={onClose}>
           Close
         </button>
       </div>
       <PlanRegionNotice refs={plan.map((l) => l.view.line.ref)} />
-      <p className="mt-1 text-sm text-muted">Each is added to what's already in the plan, so an NVR you have already chosen still counts. Only the number of cameras is considered, not storage.</p>
-      <FinderFilterBar filters={filters} onChange={setFilters} />
-      {found.options.length === 0 ? (
+      <p className="mt-1 text-sm text-muted">
+        {replacing ? `Each is checked against the rest of the plan, as if ${oldName} weren't in it.` : "Each is added to what's already in the plan, so an NVR you have already chosen still counts."} Only the number of cameras is considered, not storage.
+      </p>
+      {!unneeded && <FinderFilterBar filters={filters} onChange={setFilters} />}
+      {unneeded ? (
+        <p className="mt-3 text-sm">There are no cameras in the plan, so there is nothing to match an NVR against.</p>
+      ) : found.options.length === 0 ? (
         <p className="mt-3 text-sm">No NVR we track{isFiltering(filters) ? ' that fits the filters' : ''}, has room for these cameras.</p>
       ) : (
         <ul className="mt-2 divide-y divide-line">
           {found.options.map((o) => (
-            <NvrRow key={o.label} o={o} label={o.label} onAdd={onAdd} />
+            <NvrRow key={o.label} o={o} label={o.label} replacing={oldName} onAdd={onAdd} />
           ))}
         </ul>
       )}
-      {extra > 0 && (
+      {!unneeded && extra > 0 && (
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer text-muted">{found.all.length} NVRs would work in all</summary>
           <ul className="mt-1 divide-y divide-line">
             {found.all.map((o) => (
-              <NvrRow key={`${o.row.product.region}/${o.row.product.slug}`} o={o} onAdd={onAdd} />
+              <NvrRow key={`${o.row.product.region}/${o.row.product.slug}`} o={o} replacing={oldName} onAdd={onAdd} />
             ))}
           </ul>
         </details>

@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import { addLine, changeVariant, ensureQty, lineFor, lineKey, removeLine, replaceLine, setAddOn, setOwned, setQty, type PlanLine } from '../lib/plan'
+import { addLine, changeVariant, ensureQty, lineFor, lineKey, removeLine, replaceLine, setAddOn, setOwned, setQty, substituteLine, type PlanLine } from '../lib/plan'
 import { createPlan, deletePlan, getActiveId, getHosting, getPlan, getPlanName, getPlans, getPowering, renamePlan, selectPlan, setHosting, setPlan, setPowering, subscribePlan } from '../lib/planStore'
 import type { Powering } from '../lib/powering'
 import type { Hosting, HostedRole, HostedWhere } from '../lib/roles'
@@ -41,6 +41,8 @@ export function usePlan() {
       setPowering(powered)
     }
   }, [])
+  /** Swaps a line for others, which go where it was. */
+  const substitute = useCallback((key: string, to: PlanLine[]) => setPlan(substituteLine(getPlan(), key, to)), [])
   /** Replaces the plan, and where its controllers run (nowhere else, unless said). */
   const replace = useCallback((next: PlanLine[], hosted: Hosting = {}, powered: Powering = {}) => {
     setPlan(next)
@@ -54,5 +56,5 @@ export function usePlan() {
     else delete next[role]
     setHosting(next)
   }, [])
-  return { name, plans, activeId, rename: renamePlan, select: selectPlan, create: createPlan, destroy: deletePlan, lines, hosting, powering, power, swapProduct, moveLine, add, remove, changeQty, changeOwned, switchVariant, addOn, replace, host }
+  return { name, plans, activeId, rename: renamePlan, select: selectPlan, create: createPlan, destroy: deletePlan, lines, hosting, powering, power, swapProduct, moveLine, substitute, add, remove, changeQty, changeOwned, switchVariant, addOn, replace, host }
 }
