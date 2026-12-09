@@ -1,0 +1,158 @@
+import type { Derived, Product, Radio } from '../api/types'
+import { buildCatalog } from './catalog'
+import { acceptsAp, acceptsCamera, findDevices, isCamera, newProblems, NO_AP_FILTERS, NO_CAMERA_FILTERS } from './deviceFinder'
+import { viewLine, type PlanLine } from './plan'
+import type { DerivedLine, PlanCheck } from './planChecks'
+import { derived, port, product, variant } from '../test/fixtures'
+
+const known = { ports: true, poe: true, radios: true, rack: true, dims: true }
+const metric = (name: string, value: number) => ({ name, value, unit: '', at_least: false, raw: '' })
+const ac = [{ kind: 'ac' as const, poe_class: '', detail: 'AC' }]
+const poe = (cls: string) => [{ kind: 'poe' as const, poe_class: cls, detail: cls }]
+const radio = (band: string): Radio => ({ band, tech: 'wifi', antenna_gain_dbi: null, tx_power_dbm: null, streams: null, max_rate_mbps: null })
+
+interface Spec {
+  slug: string
+  category: string
+  type?: string
+  cents: number
+  status?: 'Available' | 'SoldOut'
+  d: Partial<Derived>
+}
+
+function catalog(specs: Spec[]) {
+  const products: Product[] = specs.map((s, i) =>
+    product({ id: s.slug, slug: s.slug, title: s.slug, type: s.type ?? '', category: s.category, variants: [variant({ id: s.slug, num: i + 1, sku: s.slug.toUpperCase(), price_cents: s.cents, status: s.status ?? 'Available' })] }),
+  )
+  const ds = specs.map((s) => derived({ slug: s.slug, known, ...s.d }))
+  const map = new Map(products.map((p) => [`${p.region}/${p.slug}`, p]))
+  return { rows: buildCatalog(products, ds), map, ds }
+}
+
+function plan(c: ReturnType<typeof catalog>, ...items: [string, number][]): DerivedLine[] {
+  return items.map(([slug, qty]) => {
+    const l: PlanLine = { ref: `us/${slug}`, sku: slug.toUpperCase(), qty, addedCents: null }
+    return { view: viewLine(l, c.map), derived: c.ds.find((d) => d.slug === slug) ?? null }
+  })
+}
+
+/** An access point drawing `watts` over PoE of `cls`. */
+const ap = (gen: number, watts: number, cls = 'PoE+', bands = ['2.4 GHz', '5 GHz']): Partial<Derived> => ({
+  ports: [port({ count: 1, poe_class: cls, poe_direction: 'in' })],
+  radios: bands.map(radio),
+  metrics: [metric('wifi_generation', gen), metric('power_draw_max_w', watts)],
+  power: poe(cls),
+})
+const cam = (mp: number, watts = 8): Partial<Derived> => ({ ports: [port({ count: 1, poe_class: 'PoE', poe_direction: 'in' })], metrics: [metric('camera_megapixels', mp), metric('power_draw_max_w', watts)], power: poe('PoE') })
+/** A gateway that runs Network, with a PoE+ switch of 4 ports and a 60 W budget built in. */
+const gw: Partial<Derived> = { ports: [port({ count: 4, poe_class: 'PoE+', poe_direction: 'out' }), port({ count: 1 })], metrics: [metric('poe_budget_w', 60), metric('app_network', 1), metric('ids_ips_throughput_mbps', 1000)], power: ac }
+
+const base: Spec[] = [
+  { slug: 'gw', category: 'cloud-gateways', type: 'Gateways', cents: 30000, d: gw },
+  { slug: 'u6', category: 'wifi-flagship', type: 'WiFi', cents: 10000, d: ap(6, 13, 'PoE') },
+  { slug: 'u7', category: 'wifi-flagship', type: 'WiFi', cents: 19000, d: ap(7, 21, 'PoE+', ['2.4 GHz', '5 GHz', '6 GHz']) },
+  { slug: 'outdoor', category: 'wifi-outdoor', type: 'WiFi', cents: 20000, d: ap(7, 18) },
+  { slug: 'wall', category: 'wifi-wall', type: 'WiFi', cents: 15000, d: ap(6, 16) },
+  { slug: 'bridge', category: 'wifi-bridging', type: 'WiFi', cents: 5000, d: ap(5, 5) },
+  { slug: 'dome', category: 'physical-security-dome-turret', cents: 12900, d: cam(4) },
+  { slug: 'bullet', category: 'physical-security-bullet', cents: 19900, d: cam(8) },
+  { slug: 'lens', category: 'physical-security-compact', cents: 5900, d: { metrics: [metric('camera_megapixels', 8)], power: [{ kind: 'other', poe_class: '', detail: '' }] } },
+  { slug: 'chime', category: 'physical-security-doorbells', cents: 7900, d: { metrics: [], power: poe('PoE') } },
+]
+
+describe('which products are access points and cameras', () => {
+  const c = catalog(base)
+  const row = (slug: string) => c.rows.find((r) => r.product.slug === slug)!
+
+  it('takes access points by category, not bridges', () => {
+    expect(c.rows.filter((r) => acceptsAp(r, NO_AP_FILTERS)).map((r) => r.product.slug)).toEqual(['u6', 'u7', 'outdoor', 'wall'])
+  })
+
+  it('narrows access points by where they go, Wi-Fi generation and a 6 GHz radio', () => {
+    const slugs = (f: Partial<typeof NO_AP_FILTERS>) => c.rows.filter((r) => acceptsAp(r, { ...NO_AP_FILTERS, ...f })).map((r) => r.product.slug)
+    expect(slugs({ place: 'outdoor' })).toEqual(['outdoor'])
+    expect(slugs({ place: 'wall' })).toEqual(['wall'])
+    expect(slugs({ place: 'indoor' })).toEqual(['u6', 'u7', 'wall'])
+    expect(slugs({ minWifi: 7 })).toEqual(['u7', 'outdoor'])
+    expect(slugs({ sixGhz: true })).toEqual(['u7'])
+  })
+
+  it('takes cameras of known resolution, not a lens that needs a hub or a chime', () => {
+    expect(isCamera(row('dome'))).toBe(true)
+    expect(isCamera(row('lens'))).toBe(false)
+    expect(isCamera(row('chime'))).toBe(false)
+  })
+
+  it('narrows cameras by kind and resolution', () => {
+    const slugs = (f: Partial<typeof NO_CAMERA_FILTERS>) => c.rows.filter((r) => acceptsCamera(r, { ...NO_CAMERA_FILTERS, ...f })).map((r) => r.product.slug)
+    expect(slugs({})).toEqual(['dome', 'bullet'])
+    expect(slugs({ form: 'bullet' })).toEqual(['bullet'])
+    expect(slugs({ minClass: '2k' })).toEqual(['dome', 'bullet'])
+    expect(slugs({ minClass: '4k' })).toEqual(['bullet'])
+  })
+})
+
+describe('newProblems', () => {
+  const chk = (id: string, verdict: PlanCheck['verdict'], over: Partial<PlanCheck> = {}): PlanCheck => ({ id, label: id, verdict, text: '', ...over })
+
+  it('lists what falls short after and not before, leaving out stock and a missing gateway or controller, but not one too small', () => {
+    const before = [chk('poe-power', 'ok'), chk('nvr', 'bad', { nvrShortfall: true })]
+    const after = [
+      chk('poe-power', 'bad'),
+      chk('nvr', 'bad', { nvrShortfall: true }),
+      chk('stock', 'warn'),
+      chk('net-ports', 'info', { shortfall: true }),
+      chk('role-gateway', 'warn', { roleShortfall: 'gateway' }),
+      chk('role-network-capacity', 'bad', { roleShortfall: 'network' }),
+    ]
+    expect(newProblems(before, after).map((c) => c.id)).toEqual(['poe-power', 'net-ports', 'role-network-capacity'])
+  })
+
+  it('leaves out an NVR the plan has none of, but not one without room', () => {
+    const stats = { unplaced: 1, spare: 0, benchmark: '4k' as const, room: 0 }
+    expect(newProblems([], [chk('nvr', 'warn', { nvrShortfall: true })])).toEqual([])
+    expect(newProblems([], [chk('nvr', 'bad', { nvrShortfall: true, nvr: stats })]).map((c) => c.id)).toEqual(['nvr'])
+  })
+})
+
+describe('findDevices', () => {
+  const accept = (r: Parameters<typeof acceptsAp>[0]) => acceptsAp(r, NO_AP_FILTERS)
+
+  it('says which access points the plan takes as it is and suggests the cheapest of them, and a cheaper one that would need more', () => {
+    // The gateway's 60 W runs 4 × 13 W but not 4 × 21 W or 4 × 15 W.
+    const c = catalog(base)
+    const found = findDevices(plan(c, ['gw', 1]), c.rows, c.map, { qty: 4, inStock: false, accept })
+    expect(found.options.map((o) => [o.label, o.row.product.slug])).toEqual([['Cheapest that fits the plan', 'u6']])
+    const u7 = found.all.find((o) => o.row.product.slug === 'u7')!
+    expect(u7.problems.map((p) => p.label)).toContain('PoE power')
+    expect(u7.cents).toBe(4 * 19000)
+    expect(found.all[0]!.row.product.slug).toBe('u6') // what fits first
+  })
+
+  it('offers a cheaper one that would need more when the one that fits costs more', () => {
+    const c = catalog(base.map((s) => (s.slug === 'u6' ? { ...s, cents: 50000 } : s)))
+    const found = findDevices(plan(c, ['gw', 1]), c.rows, c.map, { qty: 4, inStock: false, accept })
+    expect(found.options.map((o) => [o.label, o.row.product.slug])).toEqual([
+      ['Cheapest that fits the plan', 'u6'],
+      ['Cheaper, but the plan would need more', 'wall'],
+    ])
+  })
+
+  it('leaves out what is not in stock on request, and when nothing in stock fits, suggests one that would once back', () => {
+    const c = catalog(base.map((s) => (s.slug === 'u6' ? { ...s, status: 'SoldOut' as const } : s)))
+    const all = findDevices(plan(c, ['gw', 1]), c.rows, c.map, { qty: 4, inStock: false, accept })
+    expect(all.options.map((o) => o.label)).toEqual(['Cheapest, but the plan would need more', 'Fits the plan, but not in stock'])
+    const stocked = findDevices(plan(c, ['gw', 1]), c.rows, c.map, { qty: 4, inStock: true, accept })
+    expect(stocked.all.map((o) => o.row.product.slug)).not.toContain('u6')
+  })
+
+  it('counts room on the plan’s NVR for cameras, but not that it has none', () => {
+    const c = catalog([...base, { slug: 'nvr', category: 'physical-security-nvr', cents: 30000, d: { metrics: [metric('nvr_cameras_4k', 2), metric('nvr_cameras_2k', 4), metric('nvr_cameras_hd', 8)] } }])
+    const accept = (r: Parameters<typeof acceptsCamera>[0]) => acceptsCamera(r, NO_CAMERA_FILTERS)
+    const none = findDevices(plan(c, ['gw', 1]), c.rows, c.map, { qty: 2, inStock: false, accept })
+    expect(none.all.map((o) => [o.row.product.slug, o.problems.length])).toEqual([['dome', 0], ['bullet', 0]])
+    // The NVR takes two 4K cameras or four 2K: three of either fit only when 2K.
+    const small = findDevices(plan(c, ['gw', 1], ['nvr', 1]), c.rows, c.map, { qty: 3, inStock: false, accept })
+    expect(small.all.map((o) => [o.row.product.slug, o.problems.map((p) => p.label)])).toEqual([['dome', []], ['bullet', ['Protect controller (NVR)']]])
+  })
+})
