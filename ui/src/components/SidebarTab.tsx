@@ -2,8 +2,8 @@ import { cn } from '../lib/cn'
 
 /**
  * The wide-screen control for the filter column: a tab on the boundary between it and the results while it is shown,
- * and on the window's left edge while it is hidden. Its parent must be positioned, centred in the window, and have
- * an 18rem filter column and a 1.5rem gap.
+ * and on the window's left edge while it is hidden. Its parent must be positioned, 1rem in from the window's edge, and
+ * have an 18rem filter column and a 1.5rem gap. While hidden, what is beside it must leave it room.
  */
 export function SidebarTab({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const label = open ? 'Hide Filters' : 'Show Filters'
@@ -16,8 +16,8 @@ export function SidebarTab({ open, onToggle }: { open: boolean; onToggle: () => 
       onClick={onToggle}
       className={cn(
         'absolute top-[2.625rem] z-10 hidden h-10 w-5 cursor-pointer items-center justify-center border border-line bg-surface text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent lg:flex',
-        // 18.125rem centres the 1.25rem tab in the gap after the column; 50% - 50vw is the window's edge.
-        open ? 'left-[18.125rem] rounded-md' : 'left-[calc(50%-50vw)] rounded-r-md border-l-0',
+        // 18.125rem centres the 1.25rem tab in the gap after the column; -1rem is the window's edge.
+        open ? 'left-[18.125rem] rounded-md' : '-left-4 rounded-r-md border-l-0',
       )}
     >
       <svg aria-hidden viewBox="0 0 16 16" className={cn('h-3.5 w-3.5', !open && 'rotate-180')} fill="none" stroke="currentColor" strokeWidth="1.5">

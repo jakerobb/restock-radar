@@ -66,6 +66,18 @@ describe('ComparePage', () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ p: ['us/sw-b'] }))
   })
 
+  it('lists a product named as typed, though more than fit match by store category', async () => {
+    const dome = (n: number) => product({ id: `d${n}`, slug: `dome-${n}`, title: `Camera Dome ${n}`, category: 'dome-turret' })
+    const products = [...Array.from({ length: 9 }, (_, n) => dome(n)), product({ id: 't', slug: 'turret', title: 'Camera Turret', category: 'dome-turret' })]
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } })
+    const user = userEvent.setup()
+    renderRoute('/compare')
+
+    await user.type(await screen.findByLabelText('Add a product'), 'turret')
+    const suggestions = await screen.findByRole('list', { name: 'Suggestions' })
+    expect(within(suggestions).getAllByRole('button')[0]).toHaveTextContent('Camera Turret')
+  })
+
   it('stops at four products', async () => {
     catalog()
     renderRoute('/compare?p=us/sw-a&p=us/sw-b&p=us/sw-c&p=us/ap&p=us/extra')

@@ -5,7 +5,7 @@ import type { Product } from '../api/types'
 import { useRegion } from '../hooks/useRegion'
 import { cn } from '../lib/cn'
 import { productRef } from '../lib/compare'
-import { matchesQuery, typeOf } from '../lib/filter'
+import { matchesQuery, nameHasPhrase, typeOf } from '../lib/filter'
 import { inRegion } from '../lib/region'
 import { TextInput } from './ui/TextInput'
 
@@ -16,7 +16,7 @@ const MAX_RESULTS = 8
 function suggest(products: Product[], query: string): Product[] {
   const q = query.trim().toLowerCase()
   if (!q) return []
-  const named = (p: Product) => Number(p.title.toLowerCase().includes(q))
+  const named = (p: Product) => Number(nameHasPhrase(p, q))
   return products
     .filter((p) => matchesQuery(p, q))
     .sort((a, b) => named(b) - named(a) || a.title.localeCompare(b.title))

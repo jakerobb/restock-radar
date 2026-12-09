@@ -7,7 +7,7 @@ import { useRegion } from '../hooks/useRegion'
 import { buildComparison, cleanRefs, MAX_COMPARE, productRef } from '../lib/compare'
 import { cn } from '../lib/cn'
 import { counterpart } from '../lib/convertPlan'
-import { matchesQuery, typeOf } from '../lib/filter'
+import { matchesQuery, nameHasPhrase, typeOf } from '../lib/filter'
 import { regionName } from '../lib/region'
 import { statusInfo } from '../lib/status'
 import { AddToPlan } from './AddToPlan'
@@ -32,7 +32,7 @@ export function validateCompareSearch(raw: Record<string, unknown>): CompareSear
   return { p: refs.length > 0 ? refs : undefined, diff: raw.diff === true || raw.diff === 'true' ? true : undefined }
 }
 
-/** A search box that offers products to add, the first product's type first. */
+/** A search box that offers products to add, the first product's type first, then those named as typed. */
 function AddProduct({ catalog, chosen, count, onAdd }: { catalog: CatalogRow[]; chosen: CatalogRow[]; /** How many slots the comparison has, shown or not. */ count: number; onAdd: (ref: string) => void }) {
   const [text, setText] = useState('')
   const suggestions = useMemo(() => {
@@ -41,7 +41,12 @@ function AddProduct({ catalog, chosen, count, onAdd }: { catalog: CatalogRow[]; 
     const type = chosen[0] ? typeOf(chosen[0].product) : ''
     return catalog
       .filter((r) => !taken.has(productRef(r.product)) && matchesQuery(r.product, text))
-      .sort((a, b) => Number(typeOf(b.product) === type) - Number(typeOf(a.product) === type) || a.product.title.localeCompare(b.product.title))
+      .sort(
+        (a, b) =>
+          Number(typeOf(b.product) === type) - Number(typeOf(a.product) === type) ||
+          Number(nameHasPhrase(b.product, text)) - Number(nameHasPhrase(a.product, text)) ||
+          a.product.title.localeCompare(b.product.title),
+      )
       .slice(0, 8)
   }, [catalog, chosen, text])
   const full = count >= MAX_COMPARE
