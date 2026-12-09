@@ -26,6 +26,7 @@ import { TopologyGraph } from './TopologyGraph'
 import { RoleFinder } from './RoleFinder'
 import { NvrFinder } from './NvrFinder'
 import { InjectorFinder } from './InjectorFinder'
+import { DeviceFinder, type DeviceKind } from './DeviceFinder'
 import { PlanSearch } from './PlanSearch'
 import { RegionBanner } from './RegionBanner'
 import { ShareLink } from './ShareLink'
@@ -495,6 +496,8 @@ export default function PlanPage() {
   const [findingNvr, setFindingNvr] = useState(false)
   const [findingInjector, setFindingInjector] = useState(false)
   const [findingRoles, setFindingRoles] = useState(false)
+  // Access points and cameras can be looked for whatever the plan holds: wanting one is no shortfall.
+  const [findingDevice, setFindingDevice] = useState<DeviceKind | null>(null)
   const [searching, setSearching] = useState(false)
   const replacingLine = !shared && replacing?.plan === mine.activeId ? derivedLines.find((l) => lineKey(l.view.line) === replacing.key) : undefined
   const replacingKinds = replacingLine ? replaceFinders(replacingLine, derivedLines, hosting) : []
@@ -540,6 +543,22 @@ export default function PlanPage() {
     </button>
   )
   const leaveShared = () => void navigate({ to: '/plan', replace: true })
+  const deviceButtons = (['ap', 'camera'] as const)
+    .filter((k) => findingDevice !== k)
+    .map((k) => (
+      <Button key={k} variant="secondary" className="py-1 text-sm" onClick={() => {
+        setReplacing(null)
+        setFindingDevice(k)
+      }}>
+        {k === 'ap' ? 'Find an access point' : 'Find a camera'}
+      </Button>
+    ))
+  const deviceFinder = !shared && findingDevice && (
+    <DeviceFinder key={findingDevice} kind={findingDevice} plan={derivedLines} products={offered} derived={derived ?? []} hosting={hosting} powering={powering} onAdd={(added) => {
+      for (const l of added) mine.add(l)
+      setFindingDevice(null)
+    }} onClose={() => setFindingDevice(null)} />
+  )
 
   return (
     <main className="max-w-4xl px-4 pt-6 pb-12 md:pt-3 xl:max-w-[88rem]">
@@ -652,6 +671,12 @@ export default function PlanPage() {
           , a product page or a comparison.
         </p>
       )}
+      {productData && lines.length === 0 && !shared && (
+        <>
+          <div className="flex flex-wrap gap-2">{deviceButtons}</div>
+          {deviceFinder}
+        </>
+      )}
 
       {productData && lines.length > 0 && (
         // Stacked when narrow; wide, the plan and what it needs go on the left and the checks on the right.
@@ -676,6 +701,7 @@ export default function PlanPage() {
                     setFindingNvr(false)
                     setFindingInjector(false)
                     setFindingRoles(false)
+                    setFindingDevice(null)
                     setReplacing({ plan: mine.activeId, key: lineKey(v.line) })
                   } : undefined} replacement={replacementOf(v.line)} drives={driveChoiceOf(d, v.product, products)} power={powerChoiceOf({ view: v, derived: d }, powering, products, derived ?? [])} linked={(v.product?.linked ?? []).flatMap((l) => {
                     const p = products.get(`${v.product!.region}/${l.slug}`)
@@ -804,7 +830,7 @@ export default function PlanPage() {
                 </section>
               ))}
               <p className="mt-2 text-xs text-muted">Based on published specifications and any corrections/additions. Unknown stats are labeled as such, not guessed.</p>
-              {!shared && ((shortfall && !finding) || (injectorShortfall && !findingInjector) || (nvrShortfall && !findingNvr) || (roleShortfall && !findingRoles)) && (
+              {!shared && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {shortfall && !finding && (
                     <Button variant="secondary" className="py-1 text-sm" onClick={() => {
@@ -838,6 +864,7 @@ export default function PlanPage() {
                       Find {roleLabel}
                     </Button>
                   )}
+                  {deviceButtons}
                 </div>
               )}
             </Card>
@@ -871,6 +898,7 @@ export default function PlanPage() {
             for (const r of replacing) mine.remove(lineKey(r))
             for (const l of added) mine.add(l)
           }} onClose={() => setFindingRoles(false)} />}
+          {deviceFinder}
           {nvrShortfall && !shared && findingNvr && <NvrFinder plan={derivedLines} products={offered} derived={derived ?? []} onAdd={(added, replacing) => {
             for (const r of replacing) mine.remove(lineKey(r))
             for (const l of added) mine.add(l)
