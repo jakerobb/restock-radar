@@ -165,9 +165,9 @@ function PresenceCard({ title, data, withLabel, withoutLabel, notCheckedLabel }:
 
 /**
  * The products the store has been read for that have no usable tech specs (the store published none, or nothing the
- * checks can read), one row for the product in all its regions, with whether none are expected. Those are either
- * products that have none (a cable) or ones whose specs are still to come (newly announced), which is why an editor
- * decides which.
+ * checks can read), one row for the product in all its regions, those marked as having none to expect listed after
+ * the rest. Those are either products that have none (a cable) or ones whose specs are still to come (newly
+ * announced), which is why an editor decides which.
  */
 function NoSpecsCard() {
   const { data } = useSpecsGaps()
@@ -184,41 +184,52 @@ function NoSpecsCard() {
   }
   const list = [...rows.values()]
   if (list.length === 0) return <p className="py-4 text-muted">No products are missing tech specs.</p>
-  const open = list.filter((r) => !r.notExpected).length
+  const open = list.filter((r) => !r.notExpected)
+  const notExpected = list.filter((r) => r.notExpected)
   const error = mark.error ?? unmark.error
+  const item = (r: (typeof list)[number]) => (
+    <li key={r.slug} className="flex items-center justify-between gap-x-3 border-b border-line py-1.5">
+      <span className="min-w-0">
+        <Link to="/p/$region/$slug" params={r.regions[0]!} className="underline underline-offset-2">
+          {r.title}
+        </Link>{' '}
+        <span className="text-sm text-muted">
+          {r.regions.map((x) => regionName(x.region)).join(', ')}
+          {r.published ? ' · specs published, nothing usable' : ' · none published'}
+        </span>
+      </span>
+      {canEdit && (
+        <button
+          type="button"
+          className="shrink-0 cursor-pointer whitespace-nowrap text-sm underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={mark.isPending || unmark.isPending}
+          onClick={() => (r.notExpected ? unmark.mutate(r.slug) : mark.mutate({ slug: r.slug }))}
+        >
+          {r.notExpected ? 'Expect specs again' : 'None expected'}
+        </button>
+      )}
+    </li>
+  )
   return (
     <Card aria-label="Products with no tech specs">
       <h2 className="font-semibold">Products with no usable tech specs</h2>
       <p className="mt-1 text-sm text-muted">
-        {nf.format(open)} of {nf.format(list.length)} {list.length === 1 ? 'product is' : 'products are'} not marked as having none to expect. Plans holding an unmarked one are called unsure.
+        {nf.format(open.length)} of {nf.format(list.length)} {list.length === 1 ? 'product is' : 'products are'} not marked as having none to expect. Plans holding an unmarked one are called unsure.
       </p>
       {error && <p role="alert" className="mt-1 text-sm text-bad">{error.message}</p>}
-      <ul className="mt-2">
-        {list.map((r) => (
-          <li key={r.slug} className="flex items-center justify-between gap-x-3 border-b border-line py-1.5">
-            <span className="min-w-0">
-              <Link to="/p/$region/$slug" params={r.regions[0]!} className="underline underline-offset-2">
-                {r.title}
-              </Link>{' '}
-              <span className="text-sm text-muted">
-                {r.regions.map((x) => regionName(x.region)).join(', ')}
-                {r.published ? ' · specs published, nothing usable' : ' · none published'}
-                {r.notExpected ? ' · none expected' : ''}
-              </span>
-            </span>
-            {canEdit && (
-              <button
-                type="button"
-                className="shrink-0 cursor-pointer whitespace-nowrap text-sm underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={mark.isPending || unmark.isPending}
-                onClick={() => (r.notExpected ? unmark.mutate(r.slug) : mark.mutate({ slug: r.slug }))}
-              >
-                {r.notExpected ? 'Expect specs again' : 'None expected'}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {open.length > 0 && (
+        <ul className="mt-2" aria-label="Specs expected">
+          {open.map(item)}
+        </ul>
+      )}
+      {notExpected.length > 0 && (
+        <>
+          <h3 className="mt-4 font-semibold">None expected</h3>
+          <ul className="mt-1" aria-label="None expected">
+            {notExpected.map(item)}
+          </ul>
+        </>
+      )}
     </Card>
   )
 }

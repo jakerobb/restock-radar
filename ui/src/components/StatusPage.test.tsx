@@ -197,9 +197,13 @@ describe('products with no tech specs', () => {
     expect(within(card).queryByText('Soon')).not.toBeInTheDocument()
     expect(card).toHaveTextContent('2 of 3 products are not marked')
     expect(within(card).getByText(/Panels/).closest('li')).toHaveTextContent('specs published, nothing usable')
-    expect(card).toHaveTextContent('none expected')
+    const expected = within(card).getByRole('list', { name: 'Specs expected' })
+    const none = within(card).getByRole('list', { name: 'None expected' })
+    expect(within(expected).getAllByRole('link').map((a) => a.textContent)).toEqual(['Cable', 'Panels'])
+    expect(within(none).getAllByRole('link').map((a) => a.textContent)).toEqual(['Tie'])
+    expect(expected.compareDocumentPosition(none) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // the marked ones come after
 
-    await userEvent.click(within(within(card).getByText('Cable').closest('li')!).getByRole('button', { name: 'None expected' }))
+    await userEvent.click(within(within(expected).getByText('Cable').closest('li')!).getByRole('button', { name: 'None expected' }))
     expect(calls.some((c) => c.key === 'PUT /v1/specs/not-expected' && c.body === JSON.stringify({ slug: 'cable', reason: '' }))).toBe(true)
   })
 
