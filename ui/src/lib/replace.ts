@@ -4,10 +4,11 @@ import { isInjector } from './injectors'
 import { isNvr } from './nvrChecks'
 import { lineKey } from './plan'
 import { planChecks, type DerivedLine } from './planChecks'
+import { isRack } from './rackFit'
 import { fills, roleCheck, ROLES, type Hosting } from './roles'
 
 /** The finder that can look for something to take a line's place. */
-export type FinderKind = 'switch' | 'injector' | 'role' | 'nvr'
+export type FinderKind = 'switch' | 'injector' | 'role' | 'nvr' | 'rack'
 
 export const lineName = (l: DerivedLine): string => l.view.product?.title ?? l.view.line.ref
 
@@ -31,6 +32,7 @@ export function replaceFinders(old: DerivedLine, plan: DerivedLine[], hosting: H
   const product = old.view.product
   if (!product) return []
   if (isInjector(old.derived)) return ['injector']
+  if (isRack(old)) return ['rack']
   if (product.type === 'Switches') return ['switch']
   const kinds: FinderKind[] = [...(ROLES.some((r) => fills(product, old.derived, r)) ? (['role'] as const) : []), ...(isNvr(old.derived) ? (['nvr'] as const) : [])]
   if (kinds.length < 2) return kinds

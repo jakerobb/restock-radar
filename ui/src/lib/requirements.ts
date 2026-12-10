@@ -25,6 +25,20 @@ export type Requirement =
   | { kind: 'radio'; band: string; minTxDbm?: number; minGainDbi?: number }
   | { kind: 'metric'; name: string; min?: number; max?: number }
   | { kind: 'rack'; maxUnits?: number }
+  /**
+   * A rack that holds the equipment: products by slug (the region is the finder's), and equipment not sold here by its
+   * size. Judging it needs the catalogue, so `judge` is given a way to (see HoldsJudge).
+   */
+  | {
+      kind: 'holds'
+      items?: { slug: string; qty: number }[]
+      /** Rack units of other equipment, with its depth in mm and whether it needs a 4-post rack. */
+      units?: number
+      depthMm?: number
+      needs4?: boolean
+      /** Rack units to leave free. */
+      free?: number
+    }
 
 export type Verdict = 'match' | 'no' | 'unknown'
 
@@ -167,8 +181,13 @@ function matchRack(r: Extract<Requirement, { kind: 'rack' }>, d: Derived): Outco
   return { verdict: 'match', detail: `${d.rack.units}U` }
 }
 
+export type HoldsRequirement = Extract<Requirement, { kind: 'holds' }>
+
+/** Judges a "holds" requirement, which needs the catalogue (the products to hold) and the product itself, not just its specs. */
+export type HoldsJudge = (r: HoldsRequirement) => Outcome
+
 /** Judges one requirement against a product's derived specs. */
-export function evaluate(r: Requirement, d: Derived): Outcome {
+export function evaluate(r: Requirement, d: Derived, holds?: HoldsJudge): Outcome {
   switch (r.kind) {
     case 'port':
       return matchPorts(r, d)
@@ -178,6 +197,8 @@ export function evaluate(r: Requirement, d: Derived): Outcome {
       return matchMetric(r, d)
     case 'rack':
       return matchRack(r, d)
+    case 'holds':
+      return holds ? holds(r) : { verdict: 'unknown', detail: "can't be judged here" }
   }
 }
 
@@ -188,10 +209,10 @@ export interface Judgement {
 }
 
 /** Judges a product against all the requirements. A product with no derived specs can't be judged. */
-export function judge(reqs: Requirement[], d: Derived | null): Judgement {
+export function judge(reqs: Requirement[], d: Derived | null, holds?: HoldsJudge): Judgement {
   if (reqs.length === 0) return { verdict: 'match', outcomes: [] }
-  if (!d) return { verdict: 'unknown', outcomes: reqs.map(() => ({ verdict: 'unknown' as const, detail: 'no specifications yet' })) }
-  const outcomes = reqs.map((r) => evaluate(r, d))
+  // "Holds" is judged from more than the specs: a product with none isn't a rack, which says so.
+  const outcomes = d ? reqs.map((r) => evaluate(r, d, holds)) : reqs.map((r): Outcome => (r.kind === 'holds' && holds ? holds(r) : { verdict: 'unknown', detail: 'no specifications yet' }))
   const verdict = outcomes.some((o) => o.verdict === 'no') ? 'no' : outcomes.some((o) => o.verdict === 'unknown') ? 'unknown' : 'match'
   return { verdict, outcomes }
 }
@@ -233,6 +254,13 @@ export function serializeRequirement(r: Requirement): string {
       break
     case 'rack':
       add('units', r.maxUnits)
+      break
+    case 'holds':
+      add('items', r.items?.map((i) => (i.qty > 1 ? `${i.slug}*${i.qty}` : i.slug)).join(','))
+      add('units', r.units)
+      add('depth', r.depthMm)
+      add('posts', r.needs4 ? 4 : undefined)
+      add('free', r.free)
       break
   }
   return parts.join(';')
@@ -281,6 +309,23 @@ export function parseRequirement(text: string): Requirement | null {
       if (!allowed(['units']) || badNumber('units')) return null
       return { kind, maxUnits: num(kv.get('units')) }
     }
+    case 'holds': {
+      if (!allowed(['items', 'units', 'depth', 'posts', 'free']) || ['units', 'depth', 'free'].some(badNumber)) return null
+      const whole = (k: string) => (kv.has(k) && !Number.isInteger(num(kv.get(k)))) || num(kv.get(k)) === 0
+      if (['units', 'depth', 'free'].some(whole)) return null
+      if (kv.has('posts') && kv.get('posts') !== '4') return null
+      const items: { slug: string; qty: number }[] = []
+      for (const part of kv.get('items')?.split(',') ?? []) {
+        const m = /^([a-z0-9][a-z0-9-]*)(?:\*(\d+))?$/i.exec(part)
+        if (!m || (m[2] !== undefined && Number(m[2]) < 1)) return null
+        items.push({ slug: m[1]!, qty: m[2] === undefined ? 1 : Number(m[2]) })
+      }
+      const units = num(kv.get('units'))
+      // Depth and posts describe the other equipment, so they mean nothing without it; and a rack for nothing at all isn't asked.
+      if (units === undefined && (kv.has('depth') || kv.has('posts'))) return null
+      if (items.length === 0 && units === undefined && !kv.has('free')) return null
+      return { kind, items: items.length > 0 ? items : undefined, units, depthMm: num(kv.get('depth')), needs4: kv.has('posts') || undefined, free: num(kv.get('free')) }
+    }
   }
   return null
 }
@@ -290,8 +335,8 @@ export function parseRequirements(texts: readonly string[] | undefined): Require
   return (texts ?? []).map(parseRequirement).filter((r): r is Requirement => r !== null)
 }
 
-/** A readable phrase for a chip: "10 GbE+ port with PoE+++". */
-export function describeRequirement(r: Requirement): string {
+/** A readable phrase for a chip: "10 GbE+ port with PoE+++". `titleOf` names a product by its slug, for "holds". */
+export function describeRequirement(r: Requirement, titleOf: (slug: string) => string = (s) => s): string {
   switch (r.kind) {
     case 'port': {
       const speed = r.minSpeedMbps !== undefined ? `${formatSpeed(r.minSpeedMbps)}+ ` : ''
@@ -314,5 +359,11 @@ export function describeRequirement(r: Requirement): string {
     }
     case 'rack':
       return r.maxUnits !== undefined ? `Rack-mount, ≤ ${r.maxUnits}U` : 'Rack-mount'
+    case 'holds': {
+      const other = r.units !== undefined && `${r.units}U of other equipment${[r.depthMm !== undefined && `${r.depthMm} mm deep`, r.needs4 && 'on 4 posts'].filter(Boolean).map((s) => ` ${s}`).join(',')}`
+      const what = [...(r.items ?? []).map((i) => `${i.qty > 1 ? `${i.qty} × ` : ''}${titleOf(i.slug)}`), other].filter(Boolean)
+      const free = r.free !== undefined && `${r.free}U free`
+      return what.length > 0 ? `A rack for ${what.join(', ')}${free ? `, with ${free}` : ''}` : `A rack with ${free || 'room'}`
+    }
   }
 }
