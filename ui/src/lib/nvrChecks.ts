@@ -65,6 +65,8 @@ interface Unit {
   mbps: number
   /** The drives in it, in TB, as the plan's drives were dealt to it. */
   drives: number[]
+  /** The rated workload of each of `drives`, in TB a year; null where the drive doesn't state one. */
+  ratings: (number | null)[]
 }
 
 /**
@@ -90,7 +92,7 @@ export function nvrCheck(lines: DerivedLine[]): PlanCheck[] {
   if (cameras === 0) return []
   const s = (n: number) => (n === 1 ? '' : 's')
 
-  const units: Unit[] = lines.filter((l) => isNvr(l.derived)).flatMap((l) => Array.from({ length: l.view.line.qty }, () => ({ line: l, caps: nvrCapacity(l.derived), used: 0, counts: { hd: 0, '2k': 0, '4k': 0 }, mbps: 0, drives: [] })))
+  const units: Unit[] = lines.filter((l) => isNvr(l.derived)).flatMap((l) => Array.from({ length: l.view.line.qty }, () => ({ line: l, caps: nvrCapacity(l.derived), used: 0, counts: { hd: 0, '2k': 0, '4k': 0 }, mbps: 0, drives: [], ratings: [] })))
   if (units.length === 0) {
     return [{ id: 'nvr', label: 'Protect controller (NVR)', verdict: 'warn', nvrShortfall: true, text: `${cameras} camera${s(cameras)} in the plan, and no NVR (Protect controller) to record ${cameras === 1 ? 'it' : 'them'}.` }]
   }
@@ -131,7 +133,7 @@ export function nvrCheck(lines: DerivedLine[]): PlanCheck[] {
   const spilled = units.filter((u) => u.used > 0).length > 1
   const spillNote = " Cameras are spread over several NVRs, which works, but they share no facial recognition data, alarm settings or the like."
   dealDrives(lines, units)
-  const storage = storageCheck(units)
+  const storage = [...storageCheck(units), ...workloadCheck(units)]
   const detail = units.map((u, i) => {
     const mix = CAMERA_CLASSES.filter((c) => u.counts[c] > 0).map((c) => `${u.counts[c]} × ${CLASS_LABEL[c]}`)
     return {
@@ -157,19 +159,22 @@ export function nvrCheck(lines: DerivedLine[]): PlanCheck[] {
  * gateway go the same way, one to a gateway. An NVR with neither has the storage it comes with, if it has any.
  */
 function dealDrives(lines: DerivedLine[], units: Unit[]): void {
-  const pools = { bay: [] as number[], m2: [] as number[] }
+  type Drive = { tb: number; rating: number | null }
+  const pools = { bay: [] as Drive[], m2: [] as Drive[] }
   for (const l of lines) {
     const d = driveOf(l.view.line.sku)
-    if (d) for (let i = 0; i < l.view.line.qty; i++) pools[d.kind].push(d.tb)
+    const rating = metric(l.derived, 'drive_workload_tb_year')
+    if (d) for (let i = 0; i < l.view.line.qty; i++) pools[d.kind].push({ tb: d.tb, rating })
   }
-  const deal = (pool: number[], takers: { u: Unit; cap: number }[]) => {
-    pool.sort((a, b) => b - a)
+  const deal = (pool: Drive[], takers: { u: Unit; cap: number }[]) => {
+    pool.sort((a, b) => b.tb - a.tb)
     let at = 0
-    for (const tb of pool) {
+    for (const drive of pool) {
       for (let tried = 0; tried < takers.length; tried++) {
         const t = takers[at++ % takers.length]!
         if (t.u.drives.length < t.cap) {
-          t.u.drives.push(tb)
+          t.u.drives.push(drive.tb)
+          t.u.ratings.push(drive.rating)
           break
         }
       }
@@ -180,7 +185,10 @@ function dealDrives(lines: DerivedLine[], units: Unit[]): void {
   deal(pools.m2, units.map((u) => ({ u, cap: driveBays(u.line.derived) > 0 ? 0 : slot(u) })).filter((t) => t.cap > 0))
   for (const u of units) {
     const included = INCLUDED_DRIVE_TB[u.line.view.product?.slug ?? '']
-    if (included && u.drives.length === 0) u.drives.push(included)
+    if (included && u.drives.length === 0) {
+      u.drives.push(included)
+      u.ratings.push(null)
+    }
   }
 }
 
@@ -204,6 +212,34 @@ function storageCheck(units: Unit[]): PlanCheck[] {
   }
   const names = [...counts].map(([title, n]) => (n > 1 ? `${n} × ${title}` : title)).join(', ')
   return [{ id: 'nvr-storage', label: 'Recording storage', verdict: 'warn', text: `No storage in the plan for ${names}, so nothing is recorded there.` }]
+}
+
+/** What recording at mbps around the clock writes in a year, in TB (decimal, as drives are rated). */
+export const tbPerYear = (mbps: number): number => (mbps * 86400 * 365) / 8e6
+
+/**
+ * Warns of an NVR whose cameras would write more to each of its drives in a year than the drives are rated for (the
+ * Basic Capacity drives' 180 TB a year is about 46 Mbps around the clock). Each drive takes the footage over the drives'
+ * worth of storage the array leaves (`usable`): all of it on one drive or a mirror, 1/(n-1) in RAID 5 (its share of
+ * the data and of the parity), 2/n in RAID 10. The array is taken to be the one Protect makes by default, the first of
+ * `raidOptions`. Cameras of unknown resolution aren't counted, nor drives that state no rating.
+ */
+function workloadCheck(units: Unit[]): PlanCheck[] {
+  const over: string[] = []
+  for (const u of units) {
+    const bays = driveBays(u.line.derived)
+    const rated = u.ratings.filter((r): r is number => r !== null)
+    if (u.mbps <= 0 || rated.length === 0) continue
+    const usable = bays > 0 ? (raidOptions(u.drives.length, bays)[0]?.usable ?? 1) : 1
+    const level = bays > 0 ? (raidOptions(u.drives.length, bays)[0]?.level ?? '') : ''
+    const perDrive = tbPerYear(u.mbps) / usable
+    const rating = Math.min(...rated)
+    if (perDrive <= rating) continue
+    const title = u.line.view.product?.title ?? u.line.view.line.ref
+    over.push(`${title}: its cameras would write about ${Math.round(perDrive).toLocaleString('en-US')} TB a year to each drive${level ? ` (${level})` : ''}, more than the ${rating.toLocaleString('en-US')} TB a year ${u.drives.length === 1 ? 'its drive is' : 'its drives are'} rated for.`)
+  }
+  if (over.length === 0) return []
+  return [{ id: 'nvr-workload', label: 'Drive workload', verdict: 'warn', text: `${over.join(' ')} Drives worked past their rating wear out sooner; Enterprise drives are rated for 550 TB a year.` }]
 }
 
 const days = (n: number) => (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString('en-US')

@@ -158,9 +158,12 @@ in it, since nothing is recorded there. It is only a warning: the setup is
 allowed. The UNVR Instant Kit counts the drive it comes with.
 
 An NVR with drive bays (a UNVR, an ENVR, a Dream Machine) gets a drive choice on
-its row: a size (1, 4, 16 or 24 TB, what the store sells) and a number up to its
-bays. That puts the drives in the plan with it. For each NVR the check then
-gives:
+its row: a size (1, 4, 10, 16 or 24 TB, what the store sells) and a number up to its
+bays. That puts the drives in the plan with it. The drive line has a size
+choice of its own, since the store sells each size as its own product rather
+than a variant: changing it makes the line that size, in the same place and
+quantity (no longer owned, since drives you have aren't the new size), and the
+NVR's choice follows. For each NVR the check then gives:
 
 - the effective storage for each way the drives can be protected (two are
   mirrored, three or more RAID 5, nine or more can be RAID 6, an even number
@@ -168,6 +171,13 @@ gives:
 - how many days of its cameras' footage that holds, at an assumed bitrate for
   each camera by resolution and number of sensors. This is a guess, to be tuned
   against UniFi's capacity calculator.
+
+It also warns when an NVR's cameras would write more to each drive in a year
+than the drive is rated for (the store's "Workload Rating": 180 TB a year for
+the 1 and 4 TB Basic Capacity drives, 550 for the Enterprise ones). Each drive
+takes the footage over the storage the array leaves: all of it on one drive or
+a mirror, a third of it on each of four drives in RAID 5. 180 TB a year is
+about 46 Mbps around the clock, or four 4K cameras on a mirrored pair.
 
 The same goes for the SSD a gateway is sold with and storage that comes built
 in. Gateways that record too (Cloud Gateways, Dream Machines and Routers) count

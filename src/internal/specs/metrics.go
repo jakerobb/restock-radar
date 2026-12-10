@@ -112,6 +112,7 @@ func deriveMetrics(ix *index, r *Result) {
 	deriveCameras(ix, r)
 	deriveStorage(ix, r)
 	deriveBitrate(ix, r)
+	deriveWorkload(ix, r)
 	deriveApps(ix, r)
 	deriveManaged(ix, r)
 
@@ -578,6 +579,24 @@ func deriveStorage(ix *index, r *Result) {
 				return
 			}
 		}
+	}
+}
+
+// workloadRe reads a drive's rated writes a year: "550 TB/year", "180 TB/yr".
+var workloadRe = regexp.MustCompile(`(?i)` + numRe + `\s*TB\s*/\s*(?:year|yr)\b`)
+
+// deriveWorkload reads how much a hard drive is rated to have written to it a year (drive_workload_tb_year), which
+// the plan compares with what the cameras of an NVR would write to each of its drives.
+func deriveWorkload(ix *index, r *Result) {
+	e, ok := ix.scalar("Workload Rating")
+	if !ok {
+		return
+	}
+	text := strings.Join(Lines(e.Value), " | ")
+	if v, ok := firstNumber(workloadRe, text); ok && v > 0 {
+		r.Metrics = append(r.Metrics, Metric{Name: "drive_workload_tb_year", Value: v, Unit: "TB/year", Raw: text})
+	} else {
+		ix.issue("metrics", e, "no workload in TB/year")
 	}
 }
 

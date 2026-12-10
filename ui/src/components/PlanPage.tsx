@@ -114,14 +114,27 @@ interface PowerChoice {
   sibling: (slug: string) => Product | null
 }
 
+/** A hard drive the plan can put in an NVR's bays, and its size. */
+interface DriveOption {
+  product: Product
+  tb: number
+}
+
 /** The drive bays of an NVR line, and the drives the plan can fill them with. */
 interface DriveChoice {
   bays: number
   /** Drives by size, smallest first. */
-  options: { product: Product; tb: number }[]
+  options: DriveOption[]
 }
 
-function LineRow({ view, editable, replacement, linked, power, drives, onReplace }: { view: LineView; editable: boolean; /** The line as the plan's own region sells it, when this one is from another and there is such a thing. */ replacement: { line: PlanLine; region: string } | null; linked: { product: Product; label?: string }[]; power: PowerChoice | null; drives: DriveChoice | null; /** Looks for something to take this line's place; absent when no finder covers this kind of product. */ onReplace?: () => void }) {
+/** A drive's size in a picker, with its price each and its stock where it isn't in stock. */
+function driveLabel({ product, tb }: DriveOption, suffix: string): string {
+  const v = defaultVariant(product)
+  const cents = v ? totalCents(v) : null
+  return `${tb} TB${suffix}${cents !== null ? ` (+${formatPrice(cents, v!.currency)} each)` : ''}${v && v.status !== 'Available' ? ` — ${statusInfo(v.status).label.toLowerCase()}` : ''}`
+}
+
+function LineRow({ view, editable, replacement, linked, power, drives, driveSizes, onReplace }: { view: LineView; editable: boolean; /** The line as the plan's own region sells it, when this one is from another and there is such a thing. */ replacement: { line: PlanLine; region: string } | null; linked: { product: Product; label?: string }[]; power: PowerChoice | null; drives: DriveChoice | null; /** The sizes this line can be, when it is a drive. */ driveSizes: DriveOption[] | null; /** Looks for something to take this line's place; absent when no finder covers this kind of product. */ onReplace?: () => void }) {
   const { lines, remove, changeQty, changeOwned, switchVariant, addOn, swapProduct, moveLine, power: choosePower } = usePlan()
   const { line, product, variant } = view
   const key = lineKey(line)
@@ -210,17 +223,11 @@ function LineRow({ view, editable, replacement, linked, power, drives, onReplace
                   onChange={(e) => set(drives.options.find((o) => o.product.slug === e.target.value)?.product ?? null, chosen ? count : drives.bays)}
                 >
                   <option value="">No drives</option>
-                  {drives.options.map(({ product: p, tb }) => {
-                    const v = defaultVariant(p)
-                    const cents = v ? totalCents(v) : null
-                    return (
-                      <option key={p.slug} value={p.slug}>
-                        {tb} TB drives
-                        {cents !== null && ` (+${formatPrice(cents, v!.currency)} each)`}
-                        {v && v.status !== 'Available' && ` — ${statusInfo(v.status).label.toLowerCase()}`}
-                      </option>
-                    )
-                  })}
+                  {drives.options.map((o) => (
+                    <option key={o.product.slug} value={o.product.slug}>
+                      {driveLabel(o, ' drives')}
+                    </option>
+                  ))}
                 </Select>
                 {chosen && (
                   <>
@@ -237,6 +244,24 @@ function LineRow({ view, editable, replacement, linked, power, drives, onReplace
               </div>
             )
           })()}
+          {product && editable && driveSizes && (
+            // Another size is another product: the line becomes it, in its place and quantity, and an NVR's drive picker, which reads the plan, follows.
+            <Select
+              className="mt-1 block max-w-64 py-1 text-sm"
+              aria-label={`Size of ${product.title}`}
+              value={product.slug}
+              onChange={(e) => {
+                const to = driveSizes.find((o) => o.product.slug === e.target.value)?.product
+                if (to && to.slug !== product.slug) swapProduct(key, to, line.qty)
+              }}
+            >
+              {driveSizes.map((o) => (
+                <option key={o.product.slug} value={o.product.slug}>
+                  {driveLabel(o, '')}
+                </option>
+              ))}
+            </Select>
+          )}
           {product && editable && linked.length > 0 && (
             <Select
               className="mt-1 block max-w-64 py-1 text-sm"
@@ -343,16 +368,39 @@ function HostedRow({ role, editable }: { role: HostedRole; editable: boolean }) 
   )
 }
 
-/** The drives an NVR with bays can be given: the hard drives of the sizes on offer that the store sells in its region. */
+/** The size of a hard drive for an NVR's bays, from its SKU; null for anything else. */
+function hddSizeOf(sku: string): number | null {
+  const drive = /^(?:UACC-)?HDD-/i.test(sku) ? driveOf(sku) : null
+  return drive?.tb ?? null
+}
+
+/** The hard drives of the sizes on offer that the store sells in a region, smallest first. */
+function drivesIn(region: string, products: Map<string, Product>): DriveOption[] {
+  return [...products.values()]
+    .flatMap((p) => {
+      const tb = p.region === region ? hddSizeOf(defaultVariant(p)?.sku ?? '') : null
+      return tb !== null && DRIVE_SIZES_TB.includes(tb) ? [{ product: p, tb }] : []
+    })
+    .sort((a, b) => a.tb - b.tb)
+}
+
+/** The drives an NVR with bays can be given. */
 function driveChoiceOf(d: Derived | null, product: Product | undefined, products: Map<string, Product>): DriveChoice | null {
   const bays = driveBays(d)
   if (!product || bays === 0) return null
-  const options = [...products.values()].flatMap((p) => {
-    const sku = defaultVariant(p)?.sku ?? ''
-    const drive = p.region === product.region && /^UACC-HDD-/i.test(sku) ? driveOf(sku) : null
-    return drive && DRIVE_SIZES_TB.includes(drive.tb) ? [{ product: p, tb: drive.tb }] : []
-  })
-  return options.length === 0 ? null : { bays, options: options.sort((a, b) => a.tb - b.tb) }
+  const options = drivesIn(product.region, products)
+  return options.length === 0 ? null : { bays, options }
+}
+
+/** The other sizes a drive line can be, itself among them; null when the line isn't a drive or has no other size. */
+function driveSizesOf(view: LineView, products: Map<string, Product>): DriveOption[] | null {
+  const { product, line } = view
+  const tb = product ? hddSizeOf(line.sku) : null
+  if (!product || tb === null) return null
+  const options = drivesIn(product.region, products)
+  // A size the plan doesn't offer (the 8 TB drive) stays choosable on the line that has it.
+  if (!options.some((o) => o.product.slug === product.slug)) options.push({ product, tb })
+  return options.length < 2 ? null : options.sort((a, b) => a.tb - b.tb)
 }
 
 function powerChoiceOf(l: DerivedLine, powering: Powering, products: Map<string, Product>, allDerived: Derived[]): PowerChoice | null {
@@ -707,7 +755,7 @@ export default function PlanPage() {
                     setFindingRoles(false)
                     setFindingDevice(null)
                     setReplacing({ plan: mine.activeId, key: lineKey(v.line) })
-                  } : undefined} replacement={replacementOf(v.line)} drives={driveChoiceOf(d, v.product, products)} power={powerChoiceOf({ view: v, derived: d }, powering, products, derived ?? [])} linked={(v.product?.linked ?? []).flatMap((l) => {
+                  } : undefined} replacement={replacementOf(v.line)} drives={driveChoiceOf(d, v.product, products)} driveSizes={driveSizesOf(v, products)} power={powerChoiceOf({ view: v, derived: d }, powering, products, derived ?? [])} linked={(v.product?.linked ?? []).flatMap((l) => {
                     const p = products.get(`${v.product!.region}/${l.slug}`)
                     return p ? [{ product: p, label: l.label }] : []
                   })} />
