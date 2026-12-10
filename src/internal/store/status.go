@@ -28,6 +28,11 @@ type Status struct {
 	// not one of the ingested ones.
 	Uncategorized int
 
+	// The specs, tech specs and detail counts below cover only watched products:
+	// an unwatched one (an add-on sold with another product, such as a gateway's
+	// SSD option) has no product page, so it is never fetched and would sit in
+	// "not fetched yet" forever.
+
 	// WithSpecs have a stored technical specification. WithoutSpecs split into
 	// those the product endpoint was read for (and gave none) and those not read yet.
 	WithSpecs       int
@@ -138,14 +143,15 @@ func (s *Store) Status(ctx context.Context, now time.Time) (Status, error) {
 
 	err := one(`
 		SELECT COUNT(*),
-		       COALESCE(SUM(has_specs), 0),
-		       COALESCE(SUM(NOT has_specs AND specs_fetched_at IS NOT NULL), 0),
-		       COALESCE(SUM(NOT has_specs AND specs_fetched_at IS NULL), 0),
-		       COALESCE(SUM(techspecs_url != ''), 0),
-		       COALESCE(SUM(techspecs_url = '' AND techspecs_checked_at IS NOT NULL), 0),
-		       COALESCE(SUM(techspecs_url = '' AND techspecs_checked_at IS NULL), 0),
-		       COALESCE(SUM(detailed_at IS NULL), 0)
-		FROM (SELECT *, EXISTS (SELECT 1 FROM product_specs ps WHERE ps.region = p.region AND ps.product_id = p.id) AS has_specs
+		       COALESCE(SUM(watched AND has_specs), 0),
+		       COALESCE(SUM(watched AND NOT has_specs AND specs_fetched_at IS NOT NULL), 0),
+		       COALESCE(SUM(watched AND NOT has_specs AND specs_fetched_at IS NULL), 0),
+		       COALESCE(SUM(watched AND techspecs_url != ''), 0),
+		       COALESCE(SUM(watched AND techspecs_url = '' AND techspecs_checked_at IS NOT NULL), 0),
+		       COALESCE(SUM(watched AND techspecs_url = '' AND techspecs_checked_at IS NULL), 0),
+		       COALESCE(SUM(watched AND detailed_at IS NULL), 0)
+		FROM (SELECT *, EXISTS (SELECT 1 FROM product_specs ps WHERE ps.region = p.region AND ps.product_id = p.id) AS has_specs,
+		             EXISTS (SELECT 1 FROM items i WHERE i.region = p.region AND i.product_id = p.id) AS watched
 		      FROM products p)`, nil,
 		&st.Products, &st.WithSpecs, &st.SpecsEmpty, &st.SpecsNotFetched,
 		&st.WithTechSpecsURL, &st.NoTechSpecsURL, &st.TechSpecsNotChecked, &st.NeverDetailed)

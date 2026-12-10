@@ -25,12 +25,20 @@ func TestStatusCountsEverything(t *testing.T) {
 		return p
 	}
 	checked := now.Add(-time.Hour)
+	// A gateway sold with an SSD option: the SSD is tracked but not watched, so
+	// it never gets a product page read and stays out of the coverage counts.
+	gw := mk("g", "switching", true, wifiSpecs)
+	gw.Linked = []unistore.Product{*mk("ssd", "", false, nil)}
 	for _, p := range []*unistore.Product{
 		mk("a", "switching", true, wifiSpecs),         // has specs
 		mk("b", "switching", true, []unistore.Spec{}), // read, but the store gave none
 		mk("c", "cameras", false, nil),                // never read
 		mk("d", "", false, nil),                       // category unknown
+		gw,
 	} {
+		if _, err := s.AddItem(ctx, "us", p.Slug, SourceConfig, p.ID, checked); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := s.Apply(ctx, "us", p, checked); err != nil {
 			t.Fatal(err)
 		}
@@ -48,15 +56,18 @@ func TestStatusCountsEverything(t *testing.T) {
 	if err := s.SetTechSpecsURL(ctx, "us", "b", "", now); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.SetTechSpecsURL(ctx, "us", "g", "https://techspecs.ui.com/g", now); err != nil {
+		t.Fatal(err)
+	}
 
 	st, err := s.Status(ctx, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Products != 4 || st.Variants != 4 || st.ProductsByRegion["us"] != 4 {
+	if st.Products != 6 || st.Variants != 6 || st.ProductsByRegion["us"] != 6 {
 		t.Errorf("totals: %+v", st)
 	}
-	want := map[string]int{"cameras": 1, "empty-cat": 0, "switching": 2}
+	want := map[string]int{"cameras": 1, "empty-cat": 0, "switching": 3}
 	if len(st.Categories) != len(want) {
 		t.Fatalf("categories: %+v", st.Categories)
 	}
@@ -65,13 +76,13 @@ func TestStatusCountsEverything(t *testing.T) {
 			t.Errorf("category %s: %d, want %d", c.ID, c.Products, want[c.ID])
 		}
 	}
-	if st.Uncategorized != 1 {
-		t.Errorf("uncategorized = %d, want 1", st.Uncategorized)
+	if st.Uncategorized != 2 {
+		t.Errorf("uncategorized = %d, want 2", st.Uncategorized)
 	}
-	if st.WithSpecs != 1 || st.SpecsEmpty != 1 || st.SpecsNotFetched != 2 {
+	if st.WithSpecs != 2 || st.SpecsEmpty != 1 || st.SpecsNotFetched != 2 {
 		t.Errorf("specs: with %d, empty %d, not fetched %d", st.WithSpecs, st.SpecsEmpty, st.SpecsNotFetched)
 	}
-	if st.WithTechSpecsURL != 1 || st.NoTechSpecsURL != 1 || st.TechSpecsNotChecked != 2 {
+	if st.WithTechSpecsURL != 2 || st.NoTechSpecsURL != 1 || st.TechSpecsNotChecked != 2 {
 		t.Errorf("techspecs url: with %d, none %d, unchecked %d", st.WithTechSpecsURL, st.NoTechSpecsURL, st.TechSpecsNotChecked)
 	}
 	if st.NeverDetailed != 2 {
@@ -80,7 +91,7 @@ func TestStatusCountsEverything(t *testing.T) {
 	if st.LastChecked == nil || !st.LastChecked.Equal(now) || st.OldestChecked == nil || !st.OldestChecked.Equal(checked) {
 		t.Errorf("checked: newest %v oldest %v", st.LastChecked, st.OldestChecked)
 	}
-	if st.VariantsByStatus["Available"] != 4 {
+	if st.VariantsByStatus["Available"] != 6 {
 		t.Errorf("variants by status: %v", st.VariantsByStatus)
 	}
 }
