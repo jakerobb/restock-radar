@@ -1,14 +1,15 @@
 import type { Derived } from '../api/types'
 
 /** The drive sizes (TB) the plan offers an NVR's bays: what the store sells, less the 8 TB one. */
-export const DRIVE_SIZES_TB: readonly number[] = [1, 4, 16, 24]
+export const DRIVE_SIZES_TB: readonly number[] = [1, 4, 10, 16, 24]
 
 /**
  * What a storage product is, from its SKU: a drive for the bays of an NVR ("UACC-HDD-E-16TB", the 2.5" SSD), or an
- * M.2 SSD for the slot of a gateway ("UACC-SSD-2TB"); null for anything else.
+ * M.2 SSD for the slot of a gateway ("UACC-SSD-2TB"); null for anything else. Some stores leave off the "UACC-"
+ * (Singapore's and Taiwan's 1 TB drive is "HDD-1TB").
  */
 export function driveOf(sku: string): { kind: 'bay' | 'm2'; tb: number } | null {
-  const m = /^UACC-(HDD|SSD)-(?:[A-Z]-|2\.5-)?(\d+)TB$/i.exec(sku)
+  const m = /^(?:UACC-)?(HDD|SSD)-(?:[A-Z]-|2\.5-)?(\d+)TB$/i.exec(sku)
   if (!m) return null
   return { kind: m[1]!.toUpperCase() === 'HDD' || /2\.5/.test(sku) ? 'bay' : 'm2', tb: Number(m[2]) }
 }

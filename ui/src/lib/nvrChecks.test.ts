@@ -294,3 +294,32 @@ describe('the recording storage check', () => {
     expect(storage([BAYS, cam('mystery', null)], ['unvr', 1], ['mystery', 1])).toMatchObject({ verdict: 'warn' })
   })
 })
+
+describe('the drive workload check', () => {
+  const BAYS = nvr('unvr', 30000, [60, 30, 18], { metrics: [metric('nvr_drive_bays', 4)] })
+  const rated = (slug: string, tbYear?: number): Spec => ({ slug, category: 'accessories', cents: 16500, d: { metrics: tbYear ? [metric('drive_workload_tb_year', tbYear, 'TB/year')] : [] } })
+  const basic = rated('uacc-hdd-s-4tb', 180)
+  const enterprise = rated('uacc-hdd-e-16tb', 550)
+  const workload = (specs: Spec[], ...items: [string, number][]) => planChecks(setup(specs).plan(...items)).find((c) => c.id === 'nvr-workload')
+
+  // Four 4K cameras at 12 Mbps write 48 Mbps, about 189 TB a year.
+  it('warns when each drive would be written more than it is rated for: a mirror takes all of it', () => {
+    expect(workload([BAYS, cam('c4k', 8.3), basic], ['unvr', 1], ['c4k', 4], ['uacc-hdd-s-4tb', 2])).toMatchObject({
+      verdict: 'warn',
+      text: expect.stringContaining('unvr: its cameras would write about 189 TB a year to each drive (RAID 1), more than the 180 TB a year its drives are rated for.'),
+    })
+  })
+
+  it('spreads the writes over the drives of a RAID 5', () => {
+    expect(workload([BAYS, cam('c4k', 8.3), basic], ['unvr', 1], ['c4k', 4], ['uacc-hdd-s-4tb', 4])).toBeUndefined() // 189 / 3 = 63
+  })
+
+  it('says nothing of drives rated for the load, or that state no rating', () => {
+    expect(workload([BAYS, cam('c4k', 8.3), enterprise], ['unvr', 1], ['c4k', 4], ['uacc-hdd-e-16tb', 2])).toBeUndefined()
+    expect(workload([BAYS, cam('c4k', 8.3), rated('uacc-hdd-s-1tb')], ['unvr', 1], ['c4k', 4], ['uacc-hdd-s-1tb', 2])).toBeUndefined()
+  })
+
+  it('judges a mix of drives by the lowest rating', () => {
+    expect(workload([BAYS, cam('c4k', 8.3), basic, enterprise], ['unvr', 1], ['c4k', 4], ['uacc-hdd-e-16tb', 1], ['uacc-hdd-s-4tb', 1])).toMatchObject({ verdict: 'warn' })
+  })
+})

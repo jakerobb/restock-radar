@@ -786,6 +786,27 @@ func TestCameraSensors(t *testing.T) {
 	}
 }
 
+func TestDriveWorkload(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  float64 // 0: none
+	}{
+		{"550 TB/year", 550},
+		{"180 TB/yr", 180},
+		{"Up to 1,000 TB / year", 1000},
+		{"Enterprise class", 0},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			b := &builder{}
+			b.text("Overview", "Workload Rating", tc.value)
+			m := metric(b.derive(), "drive_workload_tb_year")
+			if tc.want == 0 && m != nil || tc.want != 0 && (m == nil || m.Value != tc.want) {
+				t.Errorf("drive_workload_tb_year = %+v, want %v", m, tc.want)
+			}
+		})
+	}
+}
+
 func TestCameraBitrate(t *testing.T) {
 	b := &builder{}
 	b.text("Overview", "Recording Bitrate", "24 Mbps")

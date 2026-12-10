@@ -4,6 +4,7 @@ describe('driveOf', () => {
   it('reads the size of the store’s drives', () => {
     expect(driveOf('UACC-HDD-E-16TB')).toEqual({ kind: 'bay', tb: 16 })
     expect(driveOf('UACC-HDD-S-4TB')).toEqual({ kind: 'bay', tb: 4 })
+    expect(driveOf('HDD-1TB')).toEqual({ kind: 'bay', tb: 1 }) // Singapore's and Taiwan's SKU
     expect(driveOf('UACC-SSD-2.5-1TB')).toEqual({ kind: 'bay', tb: 1 })
     expect(driveOf('UACC-SSD-2TB')).toEqual({ kind: 'm2', tb: 2 })
     expect(driveOf('UACC-SSD-Tray')).toBeNull()

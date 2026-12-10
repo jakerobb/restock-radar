@@ -389,6 +389,33 @@ describe('PlanPage', () => {
     expect(stored('lines')).toEqual(['us/unvr:UNVR:2:29900'])
   })
 
+  it('lets a drive line change size in place, and the NVR\'s drive picker follows', async () => {
+    products = [
+      product({ id: '1', slug: 'unvr', title: 'UNVR', category: 'physical-security-nvr', variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })] }),
+      product({ id: '2', slug: 'uacc-hdd-s-4tb', title: '4 TB drive', variants: [variant({ id: 'b', num: 2, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })] }),
+      product({ id: '3', slug: 'uacc-hdd-e-16tb', title: '16 TB drive', variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-E-16TB', price_cents: 72900 })] }),
+      product({ id: '4', slug: 'uacc-hdd-e-8tb', title: '8 TB drive', variants: [variant({ id: 'd', num: 4, sku: 'UACC-HDD-E-8TB', status: 'SoldOut', price_cents: 37900 })] }),
+    ]
+    const ds = [derived({ slug: 'unvr', known, metrics: [metric('nvr_cameras_4k', 18), metric('nvr_drive_bays', 4)] })]
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
+    setPlan([line({ ref: 'us/unvr', sku: 'UNVR', qty: 1, addedCents: 29900 }), line({ ref: 'us/uacc-hdd-e-8tb', sku: 'UACC-HDD-E-8TB', qty: 2, owned: 1, addedCents: 37900 })])
+    const user = userEvent.setup()
+    renderRoute('/plan')
+    const size = await screen.findByLabelText('Size of 8 TB drive')
+    // The 8 TB drive isn't offered to an NVR, but a line that has it keeps it as a choice.
+    expect(within(size).getAllByRole('option').map((o) => o.textContent)).toEqual(['4 TB (+$165 each)', '8 TB (+$379 each) — sold out', '16 TB (+$729 each)'])
+    expect(size).toHaveValue('uacc-hdd-e-8tb')
+    await user.selectOptions(size, 'uacc-hdd-e-16tb') // same place and quantity; the owned 8 TB drive isn't a 16 TB one
+    expect(stored('lines')).toEqual(['us/unvr:UNVR:1:29900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:2:72900'])
+    expect(await screen.findByLabelText('Size of 16 TB drive')).toHaveValue('uacc-hdd-e-16tb')
+    expect(screen.getByLabelText('Drives for UNVR')).toHaveValue('uacc-hdd-e-16tb')
+    expect(screen.getByLabelText('Number of drives for UNVR')).toHaveValue('2')
+
+    await user.selectOptions(screen.getByLabelText('Drives for UNVR'), 'uacc-hdd-s-4tb') // and the other way
+    expect(await screen.findByLabelText('Size of 4 TB drive')).toHaveValue('uacc-hdd-s-4tb')
+    expect(screen.queryByLabelText('Variant of 4 TB drive')).not.toBeInTheDocument()
+  })
+
   it('lets the way a switch is powered be chosen, and puts the adapter it runs on in the plan', async () => {
     products = [
       product({ id: '1', slug: 'flex', title: 'Flex PoE', type: 'Switches', variants: [variant({ id: 'a', num: 1, sku: 'FLEX', price_cents: 19900 })] }),
