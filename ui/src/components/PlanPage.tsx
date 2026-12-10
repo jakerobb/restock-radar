@@ -35,6 +35,7 @@ import { ConvertPlan } from './ConvertPlan'
 import { ImportUnifi } from './ImportUnifi'
 import { NamePlanDialog } from './NamePlanDialog'
 import { SwitchFinder } from './SwitchFinder'
+import { RackFinder } from './RackFinder'
 import { Badge } from './ui/Badge'
 import { Button } from './ui/Button'
 import { Card } from './ui/Card'
@@ -494,6 +495,7 @@ export default function PlanPage() {
   // The line something is being found to replace, and the plan it is in.
   const [replacing, setReplacing] = useState<{ plan: string; key: string } | null>(null)
   const [findingNvr, setFindingNvr] = useState(false)
+  const [findingRack, setFindingRack] = useState(false)
   const [findingInjector, setFindingInjector] = useState(false)
   const [findingRoles, setFindingRoles] = useState(false)
   // Access points and cameras can be looked for whatever the plan holds: wanting one is no shortfall.
@@ -517,6 +519,8 @@ export default function PlanPage() {
   const shortfall = checks.some((c) => c.shortfall)
   const injectorShortfall = checks.some((c) => c.injectorShortfall)
   const nvrShortfall = checks.some((c) => c.nvrShortfall)
+  // Something goes in a rack, or there is a rack: a rack can be looked for whether or not the plan's fits.
+  const racking = checks.some((c) => c.id === 'rack' || c.id === 'rack-fit')
   const missingRoles = checks.flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []))
   const roleShortfall = missingRoles.length > 0
   const roleLabel = missingRoles.includes('gateway') ? (missingRoles.length > 1 ? 'a gateway or controller' : 'a gateway') : 'a controller'
@@ -857,6 +861,14 @@ export default function PlanPage() {
                       Find an NVR
                     </Button>
                   )}
+                  {racking && !findingRack && (
+                    <Button variant="secondary" className="py-1 text-sm" onClick={() => {
+                      setReplacing(null)
+                      setFindingRack(true)
+                    }}>
+                      Find a rack
+                    </Button>
+                  )}
                   {roleShortfall && !findingRoles && (
                     <Button variant="secondary" className="py-1 text-sm" onClick={() => {
                       setReplacing(null)
@@ -890,6 +902,7 @@ export default function PlanPage() {
                 }
               }} onAdd={takeItsPlace} onClose={stopReplacing} />}
               {replacingKinds.includes('nvr') && <NvrFinder plan={derivedLines} replacing={replacingLine} products={offered} derived={derived ?? []} onAdd={takeItsPlace} onClose={stopReplacing} />}
+              {replacingKinds.includes('rack') && <RackFinder plan={derivedLines} replacing={replacingLine} products={offered} derived={derived ?? []} onAdd={takeItsPlace} onClose={stopReplacing} />}
             </div>
           )}
           {injectorShortfall && !shared && findingInjector && <InjectorFinder plan={derivedLines} products={offered} derived={derived ?? []} powering={powering} onAdd={(added, replacing) => {
@@ -905,6 +918,11 @@ export default function PlanPage() {
             for (const r of replacing) mine.remove(lineKey(r))
             for (const l of added) mine.add(l)
           }} onClose={() => setFindingNvr(false)} />}
+          {racking && !shared && findingRack && <RackFinder plan={derivedLines} products={offered} derived={derived ?? []} onAdd={(added, replacing) => {
+            for (const r of replacing) mine.remove(lineKey(r))
+            for (const l of added) mine.add(l)
+            setFindingRack(false)
+          }} onClose={() => setFindingRack(false)} />}
           </div>
           )
           const topologyCard = topology && <TopologyGraph topology={topology} open={wide} hotCheck={hotCheck} onHot={setHotNode} />

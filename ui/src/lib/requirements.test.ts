@@ -162,6 +162,8 @@ describe('the URL form', () => {
     { kind: 'rack' },
     { kind: 'metric', name: 'coverage_m2', min: 140 },
     { kind: 'metric', name: 'range_m', min: 500 },
+    { kind: 'holds', items: [{ slug: 'udm-pro-max', qty: 1 }, { slug: 'usw-pro-max-24-poe', qty: 2 }], units: 2, depthMm: 600, needs4: true, free: 2 },
+    { kind: 'holds', free: 4 },
   ]
 
   it.each(samples)('round-trips %j', (r) => {
@@ -172,6 +174,7 @@ describe('the URL form', () => {
 
   it('reads the compact form', () => {
     expect(serializeRequirement({ kind: 'port', minSpeedMbps: 10000, poeClass: 'PoE+++' })).toBe('port;speed=10000;poe=PoE+++')
+    expect(serializeRequirement({ kind: 'holds', items: [{ slug: 'gw', qty: 1 }, { slug: 'sw', qty: 2 }], units: 2, depthMm: 600, needs4: true, free: 2 })).toBe('holds;items=gw,sw*2;units=2;depth=600;posts=4;free=2')
   })
 
   it.each([
@@ -195,6 +198,15 @@ describe('the URL form', () => {
     'metric;name=poe_budget_w;min=x',
     'rack;units=-2',
     'rack;depth=1',
+    'holds',
+    'holds;items=',
+    'holds;items=a b',
+    'holds;items=sw*0',
+    'holds;units=1.5',
+    'holds;units=0',
+    'holds;depth=500',
+    'holds;units=2;posts=2',
+    'holds;free=x',
   ])('rejects %j', (text) => {
     expect(parseRequirement(text)).toBeNull()
   })
@@ -214,7 +226,16 @@ describe('describeRequirement', () => {
     [{ kind: 'metric', name: 'power_draw_max_w', max: 30 }, 'Max power draw ≤ 30 W'],
     [{ kind: 'metric', name: 'coverage_sqft', min: 1500 }, 'Coverage area ≥ 1500 ft²'],
     [{ kind: 'rack', maxUnits: 1 }, 'Rack-mount, ≤ 1U'],
+    [{ kind: 'holds', items: [{ slug: 'gw', qty: 1 }, { slug: 'sw', qty: 2 }], units: 2, depthMm: 600, needs4: true, free: 2 }, 'A rack for Gateway, 2 × Switch, 2U of other equipment 600 mm deep, on 4 posts, with 2U free'],
+    [{ kind: 'holds', free: 4 }, 'A rack with 4U free'],
   ])('%j -> %s', (r, text) => {
-    expect(describeRequirement(r)).toBe(text)
+    const titles: Record<string, string> = { gw: 'Gateway', sw: 'Switch' }
+    expect(describeRequirement(r, (s) => titles[s] ?? s)).toBe(text)
+  })
+
+  it('judges "a rack that holds" with what it is given, even for a product with no specs', () => {
+    const holds = { kind: 'holds', free: 1 } as const
+    expect(judge([holds], null, () => ({ verdict: 'no', detail: 'not a rack' })).verdict).toBe('no')
+    expect(judge([holds], null).verdict).toBe('unknown')
   })
 })

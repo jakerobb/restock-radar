@@ -267,6 +267,19 @@ gateway"). It also offers pairs that fill the roles between them (a Gateway Lite
 and a Cloud Key can undercut a console) and self-hosting the Network, Access and
 Talk controllers. A controller that is too small is replaced.
 
+**Find a rack** is offered when anything in the plan goes in a rack, or the plan
+has a rack. It tries every rack we track, in each height it comes in (the
+Vertical Mount Bracket is sold in 3U to 6U), added to the plan, and keeps those
+after which the rack fit check passes; a rack already in the plan still counts.
+It suggests the cheapest in stock and a cheaper one that isn't. Racks that may
+fit, but where a device's depth or height isn't known, are listed apart. A rack
+in the plan that can't be bought now is checked without, and replaced.
+
+- Equipment that isn't sold here (a server, a NAS of another make) can be given
+  by its size: its rack units, its depth, and whether it needs four posts.
+- Rack units can be left free for equipment that isn't in the plan yet.
+- Width isn't checked, so a 10-inch rack isn't told apart.
+
 **Find an access point** and **Find a camera** are always offered, even for
 an empty plan, since wanting one is not a shortfall. Each tries as many of every
 candidate as asked for in the plan and says whether the plan takes them as it is

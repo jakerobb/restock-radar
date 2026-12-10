@@ -8,7 +8,8 @@ import { MAX_COMPARE, productRef } from '../lib/compare'
 import { setCompared } from '../lib/compareStore'
 import { matchesQuery, typeCounts, typeOf } from '../lib/filter'
 import { formatPrice } from '../lib/format'
-import { describeRequirement, judge, parseRequirements, serializeRequirement, type Judgement, type Requirement } from '../lib/requirements'
+import { linesFor, rackGear, rackHolds } from '../lib/rackFinder'
+import { describeRequirement, judge, parseRequirements, serializeRequirement, type HoldsRequirement, type Judgement, type Requirement } from '../lib/requirements'
 import { statusInfo } from '../lib/status'
 import { AddToPlan } from './AddToPlan'
 import { PageTitle } from './PageTitle'
@@ -60,13 +61,14 @@ interface Scored {
   judgement: Judgement
 }
 
-function ResultTable({ rows, columns, sort, dir, onSort, reqs, picked, onPick }: {
+function ResultTable({ rows, columns, sort, dir, onSort, reqs, titleOf, picked, onPick }: {
   rows: Scored[]
   columns: string[]
   sort: string
   dir: 'asc' | 'desc'
   onSort: (key: string) => void
   reqs: Requirement[]
+  titleOf: (slug: string) => string
   picked: string[]
   onPick: (ref: string, on: boolean) => void
 }) {
@@ -119,7 +121,7 @@ function ResultTable({ rows, columns, sort, dir, onSort, reqs, picked, onPick }:
                     <ul className="mt-0.5 text-xs text-muted">
                       {judgement.outcomes.map((o, i) => (
                         <li key={i}>
-                          <span aria-hidden>{o.verdict === 'match' ? '✓' : '?'}</span> {describeRequirement(reqs[i]!)}: {o.detail}
+                          <span aria-hidden>{o.verdict === 'match' ? '✓' : '?'}</span> {describeRequirement(reqs[i]!, titleOf)}: {o.detail}
                         </li>
                       ))}
                     </ul>
@@ -173,7 +175,23 @@ export default function FindPage() {
     () => catalog.filter((r) => (type === '' || typeOf(r.product) === type) && matchesQuery(r.product, search.q ?? '') && (!search.stock || r.price.stock === 'in')),
     [catalog, type, search.q, search.stock],
   )
-  const scored = useMemo(() => scoped.map((row) => ({ row, judgement: judge(reqs, row.derived) })), [scoped, reqs])
+  const gear = useMemo(() => rackGear(catalog), [catalog])
+  const titleOf = useMemo(() => {
+    const bySlug = new Map(catalog.map((r) => [r.product.slug, r.product.title]))
+    return (slug: string) => bySlug.get(slug) ?? slug
+  }, [catalog])
+  // "A rack that holds" is judged by putting the equipment in each rack, so the equipment's plan lines are made once.
+  const held = useMemo(() => new Map(reqs.flatMap((r) => (r.kind === 'holds' ? [[r, linesFor(r.items ?? [], catalog)] as const] : []))), [reqs, catalog])
+  const scored = useMemo(
+    () =>
+      scoped.map((row) => ({
+        row,
+        judgement: judge(reqs, row.derived, (r: HoldsRequirement) =>
+          rackHolds(held.get(r) ?? [], row, { other: r.units ? { units: r.units, depthMm: r.depthMm, needs4: r.needs4 } : undefined, free: r.free }),
+        ),
+      })),
+    [scoped, reqs, held],
+  )
   const sortScored = (list: Scored[]) => {
     const order = sortRows(list.map((s) => s.row), sort, dir)
     const byRow = new Map(list.map((s) => [s.row, s]))
@@ -208,8 +226,8 @@ export default function FindPage() {
           <TypeFilter types={types} selected={type} total={catalog.length} onChange={(t) => update({ type: t || undefined, cols: undefined, sort: undefined, dir: undefined })} />
 
           <Card className="space-y-3" aria-label="Requirements">
-            <RequirementChips reqs={reqs} onRemove={(i) => setReqs(reqs.filter((_, j) => j !== i))} />
-            <RequirementForm onAdd={(r) => setReqs(withRequirement(reqs, r))} />
+            <RequirementChips reqs={reqs} titleOf={titleOf} onRemove={(i) => setReqs(reqs.filter((_, j) => j !== i))} />
+            <RequirementForm rackGear={gear} onAdd={(r) => setReqs(withRequirement(reqs, r))} />
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3">
               <TextInput type="search" className="min-w-0 flex-1 sm:max-w-xs" value={search.q ?? ''} onChange={(e) => update({ q: e.target.value || undefined })} placeholder="Search by name" aria-label="Search by name" />
               <label className="flex cursor-pointer items-center gap-1.5 text-sm">
@@ -257,7 +275,7 @@ export default function FindPage() {
               {reqs.length > 0 ? `Matches (${matches.length})` : `Products (${matches.length})`}
             </h2>
             {matches.length > 0 ? (
-              <ResultTable rows={matches} columns={columns} sort={sort} dir={dir} onSort={onSort} reqs={reqs} picked={picked} onPick={pick} />
+              <ResultTable rows={matches} columns={columns} sort={sort} dir={dir} onSort={onSort} reqs={reqs} titleOf={titleOf} picked={picked} onPick={pick} />
             ) : (
               <p className="py-4 text-muted">{scoped.length === 0 ? 'Nothing here yet.' : 'No product is known to meet all of these.'}</p>
             )}
@@ -268,7 +286,7 @@ export default function FindPage() {
                   Can't tell ({unknown.length}) <span className="font-normal text-muted">— the specifications don't say enough to judge</span>
                 </summary>
                 <div className="mt-2">
-                  <ResultTable rows={unknown} columns={columns} sort={sort} dir={dir} onSort={onSort} reqs={reqs} picked={picked} onPick={pick} />
+                  <ResultTable rows={unknown} columns={columns} sort={sort} dir={dir} onSort={onSort} reqs={reqs} titleOf={titleOf} picked={picked} onPick={pick} />
                 </div>
               </details>
             )}

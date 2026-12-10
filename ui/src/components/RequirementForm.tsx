@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import type { CatalogRow } from '../lib/catalog'
 import { BANDS, describeRequirement, METRICS, PORT_MEDIA, POE_CLASSES, serializeRequirement, type Requirement } from '../lib/requirements'
+import { HoldsFields, type Held } from './HoldsFields'
+import { EMPTY_RACK_FIELDS, readRackFields } from './RackFinder'
 import { Button } from './ui/Button'
 import { Select } from './ui/Select'
 import { TextInput } from './ui/TextInput'
@@ -34,18 +37,19 @@ const KINDS: [Kind, string][] = [
   ['port', 'a port'],
   ['radio', 'a radio'],
   ['metric', 'a number'],
-  ['rack', 'rack mounting'],
+  ['rack', 'to go in a rack'],
+  ['holds', 'a rack that holds'],
 ]
 
 /** The requirements so far, as chips that can each be removed. */
-export function RequirementChips({ reqs, onRemove }: { reqs: Requirement[]; onRemove: (i: number) => void }) {
+export function RequirementChips({ reqs, onRemove, titleOf }: { reqs: Requirement[]; onRemove: (i: number) => void; /** Names a product by its slug, for "a rack that holds". */ titleOf?: (slug: string) => string }) {
   if (reqs.length === 0) return null
   return (
     <ul className="flex flex-wrap gap-2" aria-label="Current requirements">
       {reqs.map((r, i) => (
         <li key={serializeRequirement(r)} className="flex items-center gap-1.5 rounded-full border border-line bg-canvas py-1 pr-1 pl-3 text-sm">
-          {describeRequirement(r)}
-          <button type="button" aria-label={`Remove: ${describeRequirement(r)}`} onClick={() => onRemove(i)} className="cursor-pointer rounded-full px-2 text-muted hover:bg-line hover:text-ink">
+          {describeRequirement(r, titleOf)}
+          <button type="button" aria-label={`Remove: ${describeRequirement(r, titleOf)}`} onClick={() => onRemove(i)} className="cursor-pointer rounded-full px-2 text-muted hover:bg-line hover:text-ink">
             ✕
           </button>
         </li>
@@ -59,9 +63,11 @@ export const withRequirement = (reqs: Requirement[], r: Requirement): Requiremen
 
 /**
  * Builds one requirement at a time; the page keeps the list. `kinds` limits what can be asked for; with only one, there is
- * no choosing, and `lead` (default "I need") labels the line instead, or nothing when it is empty.
+ * no choosing, and `lead` (default "I need") labels the line instead, or nothing when it is empty. "A rack that holds" is
+ * offered only given `rackGear`, the products it can be asked to hold.
  */
-export function RequirementForm({ onAdd, kinds = ['port', 'radio', 'metric', 'rack'], lead = 'I need' }: { onAdd: (r: Requirement) => void; kinds?: Kind[]; lead?: string }) {
+export function RequirementForm({ onAdd, kinds: asked = ['port', 'radio', 'metric', 'rack', 'holds'], lead = 'I need', rackGear }: { onAdd: (r: Requirement) => void; kinds?: Kind[]; lead?: string; rackGear?: CatalogRow[] }) {
+  const kinds = asked.filter((k) => k !== 'holds' || rackGear)
   const [kind, setKind] = useState<Kind>(kinds[0] ?? 'port')
   const [speed, setSpeed] = useState('')
   const [media, setMedia] = useState('')
@@ -75,6 +81,8 @@ export function RequirementForm({ onAdd, kinds = ['port', 'radio', 'metric', 'ra
   const [min, setMin] = useState('')
   const [max, setMax] = useState('')
   const [units, setUnits] = useState('')
+  const [held, setHeld] = useState<Held[]>([])
+  const [rackFields, setRackFields] = useState(EMPTY_RACK_FIELDS)
   const [error, setError] = useState('')
 
   const build = (): Requirement | string => {
@@ -110,6 +118,19 @@ export function RequirementForm({ onAdd, kinds = ['port', 'radio', 'metric', 'ra
         const u = toNumber(units)
         if (units.trim() !== '' && (u === undefined || !Number.isInteger(u) || u < 1)) return 'Rack height must be a whole number of units.'
         return { kind, maxUnits: u }
+      }
+      case 'holds': {
+        const read = readRackFields(rackFields)
+        if (typeof read === 'string') return read
+        if (held.length === 0 && !read.other && !read.free) return 'Pick equipment to go in the rack, give the size of other equipment, or rack units to leave free.'
+        return {
+          kind,
+          items: held.length > 0 ? held : undefined,
+          units: read.other?.units,
+          depthMm: read.other?.depthMm,
+          needs4: read.other?.needs4,
+          free: read.free,
+        }
       }
     }
   }
@@ -227,6 +248,8 @@ export function RequirementForm({ onAdd, kinds = ['port', 'radio', 'metric', 'ra
           <TextInput inputMode="numeric" className="w-24" value={units} onChange={(e) => setUnits(e.target.value)} placeholder="any" />
         </Field>
       )}
+
+      {kind === 'holds' && rackGear && <HoldsFields gear={rackGear} items={held} onItems={setHeld} fields={rackFields} onFields={setRackFields} />}
 
       <Button type="submit" variant="secondary">
         Add

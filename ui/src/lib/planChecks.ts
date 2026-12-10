@@ -3,7 +3,7 @@ import type { LineView } from './plan'
 import { netPortCheck, unitDepths, type NetStats, type PoeHost } from './netPorts'
 import { nvrCheck, type NvrStats } from './nvrChecks'
 import { panelUnits, RACK_MOUNTS, RACK_PANELS, RACK_UNITS, NEEDS_RACK_MOUNT } from './rackMounts'
-import { isRack, rackFitCheck } from './rackFit'
+import { isRack, rackFitCheck, type RackFitOptions, type RackFitStats, type RackItem } from './rackFit'
 import { acSocketsOf } from './acSockets'
 import { budgetOf, poeBudgetAt, powerOptions, type Powering } from './powering'
 import { isGatewayProduct, roleCheck, type Hosting, type Role } from './roles'
@@ -54,6 +54,8 @@ export interface Trace {
   rack?: { line: DerivedLine; units: number | null }[]
   /** Whether the plan has a rack to check what goes in one against. */
   rackFit?: boolean
+  /** What goes in a rack, as the rack fit check takes it: each line, how many of it, and its height. */
+  rackItems?: RackItem[]
   /** The lines that take wall outlets, and how many of their units do: those a PDU or UPS has no socket for. */
   outlets?: { line: DerivedLine; n: number }[]
   /** Devices that got no port. */
@@ -87,6 +89,8 @@ export interface PlanCheck {
   net?: NetStats
   /** On the layout check: how the placement came out, for comparing switches. */
   stats?: PoeStats
+  /** On the rack fit check: how the racks came out. */
+  rackFit?: RackFitStats
   /** On the stock check: the lines that can't be bought now, dearest first, and what that leaves the plan without. */
   stock?: { items: LineView[]; note?: string }
 }
@@ -609,7 +613,13 @@ function rackedUnits(lines: DerivedLine[]): Map<DerivedLine, number> {
   return out
 }
 
-function rackCheck(lines: DerivedLine[], trace?: Trace): PlanCheck[] {
+/**
+ * The rack checks alone (rack space, and rack fit when the plan has a rack), for the rack finders, which also ask for room
+ * for equipment that isn't in the plan and for rack units left free.
+ */
+export const rackChecks = (lines: DerivedLine[], opts: RackFitOptions = {}, trace?: Trace): PlanCheck[] => rackCheck(lines, trace, opts)
+
+function rackCheck(lines: DerivedLine[], trace?: Trace, opts: RackFitOptions = {}): PlanCheck[] {
   const slugOf = (l: DerivedLine) => l.view.product?.slug ?? ''
   const rackable = (l: DerivedLine) => RACKABLE_TYPES.has(l.view.product?.type ?? '') || RACKABLE_CATEGORIES.has(l.view.product?.category ?? '') || NEEDS_RACK_MOUNT.has(slugOf(l))
 
@@ -624,7 +634,8 @@ function rackCheck(lines: DerivedLine[], trace?: Trace): PlanCheck[] {
   const desktop = lines.filter((l) => (rackable(l) && l.derived?.known.rack && !l.derived.rack.mountable && !NEEDS_RACK_MOUNT.has(slugOf(l))) || (loose.get(l) ?? 0) > 0)
   const unsureMounting = lines.filter((l) => rackable(l) && !l.derived?.known.rack && !NEEDS_RACK_MOUNT.has(slugOf(l)))
   if (mounted.length === 0 && stated.length === 0 && mounts.length === 0 && desktop.length === 0 && unsureMounting.length === 0) {
-    return rackFitCheck(lines, [])
+    if (trace) trace.rackItems = []
+    return rackFitCheck(lines, [], opts)
   }
 
   if (trace) trace.rack = [...mounted.filter((l) => l.derived!.rack.units > 0).map((l) => ({ line: l, units: l.derived!.rack.units })), ...stated.map((l) => ({ line: l, units: statedUnits(l)! })), ...desktop.map((l) => ({ line: l, units: null }))]
@@ -658,11 +669,13 @@ function rackCheck(lines: DerivedLine[], trace?: Trace): PlanCheck[] {
   ].filter(Boolean)
   // What the racks have to take: everything counted above, what sits in a rack-mount accessory, and what is of unknown height.
   const held = lines.filter((l) => NEEDS_RACK_MOUNT.has(slugOf(l))).map((l) => ({ line: l, name: name(l), count: l.view.line.qty - (loose.get(l) ?? 0), units: 0 }))
-  const fit = rackFitCheck(lines, [
+  const items: RackItem[] = [
     ...sized.map((x) => ({ line: x.l, name: rackName(x.l), count: x.l.view.line.qty, units: x.u })),
     ...unsureHeight.map((l) => ({ line: l, name: name(l), count: l.view.line.qty, units: null })),
     ...held,
-  ])
+  ]
+  if (trace) trace.rackItems = items
+  const fit = rackFitCheck(lines, items, opts)
   if (trace && lines.some(isRack)) trace.rackFit = true
   return [{ id: 'rack', label: 'Rack space', verdict: unsure ? 'unknown' : 'info', text: flat.join(' '), groups }, ...fit]
 }
