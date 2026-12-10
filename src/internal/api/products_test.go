@@ -347,6 +347,12 @@ func TestHistoryWindowEndsAtTheLatestCheck(t *testing.T) {
 
 func TestStatus(t *testing.T) {
 	srv, _ := newTestServer(t)
+	// The coverage counts are over watched products only.
+	for slug, id := range map[string]string{"alpha": "p1", "zeta": "p2"} {
+		if _, err := srv.store.AddItem(t.Context(), "us", slug, store.SourceUI, id, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	rec := request(srv, "GET", "/v1/status", "", nil)
 	if rec.Code != 200 {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
