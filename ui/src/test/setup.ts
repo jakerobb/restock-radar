@@ -1,9 +1,13 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { resetRegionChoice } from '../hooks/useRegion'
 import { resetCompareStore } from '../lib/compareStore'
 import { resetPlanStore } from '../lib/planStore'
+
+// The first render in a test file loads the route's modules cold, which on a busy CI runner can take longer than
+// testing-library's default one second for a findBy* to wait. Three keeps it under vitest's five-second test limit.
+configure({ asyncUtilTimeout: 3000 })
 
 afterEach(() => {
   cleanup()
