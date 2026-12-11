@@ -14,6 +14,7 @@ import { cn } from '../lib/cn'
 import { formatPrice, totalCents } from '../lib/format'
 import { specsGapOf } from '../lib/specsGaps'
 import { replaceFinders } from '../lib/replace'
+import { groupAttached, listTitles } from '../lib/attached'
 import { decodePlan, DEFAULT_PLAN_NAME, defaultVariant, encodePlan, lineKey, MAX_QTY, planTotals, viewLine, type LineState, type LineView, type PlanLine } from '../lib/plan'
 import { budgetOf, includedScenario, powerOptions, withSiblings, type PowerOption, type Powering } from '../lib/powering'
 import { buildTopology, type TopoNode } from '../lib/topology'
@@ -150,7 +151,7 @@ function driveLabel({ product, tb }: DriveOption, suffix: string): string {
   return `${tb} TB${suffix}${cents !== null ? ` (+${formatPrice(cents, v!.currency)} each)` : ''}${v && v.status !== 'Available' ? ` — ${statusInfo(v.status).label.toLowerCase()}` : ''}`
 }
 
-function LineRow({ view, editable, replacement, linked, power, drives, driveSizes, onReplace }: { view: LineView; editable: boolean; /** The line as the plan's own region sells it, when this one is from another and there is such a thing. */ replacement: { line: PlanLine; region: string } | null; linked: { product: Product; label?: string }[]; power: PowerChoice | null; drives: DriveChoice | null; /** The sizes this line can be, when it is a drive. */ driveSizes: DriveOption[] | null; /** Looks for something to take this line's place; absent when no finder covers this kind of product. */ onReplace?: () => void }) {
+function LineRow({ view, editable, attachedTo = [], replacement, linked, power, drives, driveSizes, onReplace }: { view: LineView; editable: boolean; /** The titles of the lines this one belongs to (an NVR, for its drives), when it is shown under them. */ attachedTo?: string[]; /** The line as the plan's own region sells it, when this one is from another and there is such a thing. */ replacement: { line: PlanLine; region: string } | null; linked: { product: Product; label?: string }[]; power: PowerChoice | null; drives: DriveChoice | null; /** The sizes this line can be, when it is a drive. */ driveSizes: DriveOption[] | null; /** Looks for something to take this line's place; absent when no finder covers this kind of product. */ onReplace?: () => void }) {
   const { lines, remove, changeQty, changeOwned, switchVariant, addOn, swapProduct, moveLine, power: choosePower } = usePlan()
   const { line, product, variant } = view
   const key = lineKey(line)
@@ -161,7 +162,8 @@ function LineRow({ view, editable, replacement, linked, power, drives, driveSize
   return (
     <>
       <tr className={owned ? 'align-top' : 'border-b border-line align-top last:border-0'}>
-        <td rowSpan={span} className="px-2 py-2">
+        <td rowSpan={span} className={cn('px-2 py-2', attachedTo.length > 0 && 'pl-7')}>
+          {attachedTo.length > 0 && <div className="-ml-4 text-xs text-muted">↳ for {listTitles(attachedTo)}</div>}
           {product ? (
             <Link to="/p/$region/$slug" params={{ region: product.region, slug: product.slug }} className="font-medium text-accent underline-offset-2 hover:underline">
               {product.title}
@@ -764,18 +766,27 @@ export default function PlanPage() {
                 </tr>
               </thead>
               <tbody>
-                {derivedLines.map(({ view: v, derived: d }) => (
-                  <LineRow key={lineKey(v.line)} view={v} editable={!shared} onReplace={replaceFinders({ view: v, derived: d }, derivedLines, hosting).length > 0 ? () => {
+                {groupAttached(
+                  derivedLines.map(({ view: v, derived: d }) => {
+                    const drives = driveChoiceOf(d, v.product, products)
+                    const power = powerChoiceOf({ view: v, derived: d }, powering, products, derived ?? [])
+                    const linked = (v.product?.linked ?? []).flatMap((l) => {
+                      const p = products.get(`${v.product!.region}/${l.slug}`)
+                      return p ? [{ product: p, label: l.label }] : []
+                    })
+                    const adapter = power?.chosen?.adapter ? power.adapterProduct(power.chosen.adapter.slug) : null
+                    const adds = [...(drives?.options ?? []).map((o) => productRef(o.product)), ...linked.map((l) => productRef(l.product)), ...(adapter ? [productRef(adapter)] : [])]
+                    return { key: lineKey(v.line), ref: v.line.ref, title: v.product?.title ?? v.line.ref, adds, v, d, drives, power, linked }
+                  }),
+                ).map(({ item: { v, d, drives, power, linked }, for: owners }) => (
+                  <LineRow key={lineKey(v.line)} view={v} editable={!shared} attachedTo={owners} onReplace={replaceFinders({ view: v, derived: d }, derivedLines, hosting).length > 0 ? () => {
                     setFinding(false)
                     setFindingNvr(false)
                     setFindingInjector(false)
                     setFindingRoles(false)
                     setFindingDevice(null)
                     setReplacing({ plan: mine.activeId, key: lineKey(v.line) })
-                  } : undefined} replacement={replacementOf(v.line)} drives={driveChoiceOf(d, v.product, products)} driveSizes={driveSizesOf(v, products)} power={powerChoiceOf({ view: v, derived: d }, powering, products, derived ?? [])} linked={(v.product?.linked ?? []).flatMap((l) => {
-                    const p = products.get(`${v.product!.region}/${l.slug}`)
-                    return p ? [{ product: p, label: l.label }] : []
-                  })} />
+                  } : undefined} replacement={replacementOf(v.line)} drives={drives} driveSizes={driveSizesOf(v, products)} power={power} linked={linked} />
                 ))}
                 {HOSTED_ROLES.filter((r) => hosting[r]).map((role) => (
                   <HostedRow key={role} role={role} editable={!shared} />

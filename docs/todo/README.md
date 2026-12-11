@@ -15,7 +15,6 @@ Features:
 
 Plan page:
 
-- [Keep associated components under their item](plan-attached-components.md)
 
 Needs a plan:
 

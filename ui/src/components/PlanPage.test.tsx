@@ -418,6 +418,23 @@ describe('PlanPage', () => {
     expect(stored('lines')).toEqual(['us/gw:GW:2:27900'])
   })
 
+  it('shows a line sold with another directly under it, without changing the stored order', async () => {
+    products = [
+      product({ id: '1', slug: 'gw', title: 'Gateway', variants: [variant({ id: 'a', num: 1, sku: 'GW', price_cents: 27900 })], linked: [{ slug: 'ssd-1', label: '1 TB' }] }),
+      product({ id: '2', slug: 'ssd-1', title: 'SSD-1TB', variants: [variant({ id: 'b', num: 2, sku: 'SSD-1', price_cents: 39000 })] }),
+      product({ id: '3', slug: 'ap', title: 'Access Point', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] }),
+    ]
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } })
+    setPlan([line({ ref: 'us/gw', sku: 'GW', addedCents: 27900 }), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }), line({ ref: 'us/ssd-1', sku: 'SSD-1', addedCents: 39000 })])
+    renderRoute('/plan')
+    await screen.findByLabelText('Sold with Gateway')
+    const shown = within(screen.getByLabelText('Plan')).getAllByRole('link').map((a) => a.textContent)
+    expect(shown).toEqual(['Gateway', 'SSD-1TB', 'Access Point'])
+    expect(rowFor('SSD-1TB')).toHaveTextContent('for Gateway')
+    expect(rowFor('Access Point')).not.toHaveTextContent('for ')
+    expect(stored('lines')).toEqual(['us/gw:GW:1:27900', 'us/ap:AP-1:1:15000', 'us/ssd-1:SSD-1:1:39000'])
+  })
+
   it('lets the drives of an NVR with bays be chosen by size and number, one drive line for all the NVRs', async () => {
     products = [
       product({ id: '1', slug: 'unvr', title: 'UNVR', category: 'physical-security-nvr', variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })] }),
