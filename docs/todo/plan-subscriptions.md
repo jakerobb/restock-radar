@@ -3,7 +3,7 @@
 Status: needs a plan. Nothing is decided.
 
 What a user can ask to be alerted about. The owner's own alerts are config
-(one ntfy topic for every event, see [notification filters](notification-filters.md));
+(one ntfy topic for every event, a stopgap; see [notifications](plan-notifications.md));
 visitors have no way to subscribe to anything. This doc is about *what* is
 subscribed to; [notifications](plan-notifications.md) is about how alerts are
 delivered, and [stock watch for a plan](plan-stock-watch.md) is the
@@ -27,7 +27,7 @@ whole-plan case.
 - **Managing them.** A list to review, pause and remove; one-click
   unsubscribe from every alert; expiry for subscriptions nobody has touched.
 - **Limits.** How many per user, and grouping when many match at once (see
-  [batching](batch-store-wide-changes.md)).
+  Volume in [notifications](plan-notifications.md)).
 
 ## Static publish
 
