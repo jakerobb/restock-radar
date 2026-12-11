@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
 import { encodePlan, type PlanLine } from '../lib/plan'
-import { setPlan } from '../lib/planStore'
+import { setPlan, subscribePlan } from '../lib/planStore'
 import { derived, port, product, productsResponse, stored, variant } from '../test/fixtures'
 import { renderRoute, stubFetch } from '../test/render'
 
@@ -343,6 +344,31 @@ describe('PlanPage', () => {
     expect(items[0]).toHaveTextContent('$50')
     expect(items[1]).toHaveTextContent('us/vanished')
     expect(items[1]).toHaveTextContent('No longer tracked')
+  })
+
+  it('scrolls by however far a quantity box moved when its change resized what is above it', async () => {
+    catalog()
+    const user = userEvent.setup()
+    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })])
+    renderRoute('/plan')
+    await waitFor(() => rowFor('PoE Switch'))
+    const qty = screen.getByLabelText('Quantity of Access Point')
+    // jsdom has no layout: the box is at 300 until the plan changes, and 420 after, as if the topology grew by 120.
+    let top = 300
+    vi.spyOn(qty, 'getBoundingClientRect').mockImplementation(() => ({ top }) as DOMRect)
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    try {
+      const unsubscribe = subscribePlan(() => (top = 420))
+      await user.clear(qty)
+      await user.type(qty, '3')
+      unsubscribe()
+      expect(scrollBy).toHaveBeenCalledWith({ top: 120, behavior: 'instant' })
+      scrollBy.mockClear()
+      await user.type(qty, '{backspace}') // empty while typing: no change, so no scroll
+      expect(scrollBy).not.toHaveBeenCalled()
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 
   it('changes a quantity and a variant, and removes a line', async () => {

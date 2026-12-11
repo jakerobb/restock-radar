@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useDerived, useProducts, useSpecsGaps } from '../api/queries'
 import type { Derived, Product } from '../api/types'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -85,8 +85,20 @@ function ListTag({ ordered, children }: { ordered?: boolean; children: React.Rea
 
 function QtyInput({ qty, label, onChange }: { qty: number; label: string; onChange: (qty: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null)
+  const box = useRef<HTMLInputElement>(null)
+  // Where the box was on screen before its change. A new quantity can resize the topology above the plan; scrolling by
+  // however far the box moved keeps it under the pointer, so the next click on its arrows lands on it again.
+  const was = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const top = was.current
+    was.current = null
+    if (top === null || !box.current) return
+    const moved = box.current.getBoundingClientRect().top - top
+    if (moved !== 0) window.scrollBy({ top: moved, behavior: 'instant' })
+  }, [qty])
   return (
     <input
+      ref={box}
       type="number"
       min={1}
       max={MAX_QTY}
@@ -96,7 +108,10 @@ function QtyInput({ qty, label, onChange }: { qty: number; label: string; onChan
       onChange={(e) => {
         setDraft(e.target.value)
         const n = Number(e.target.value)
-        if (e.target.value !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_QTY) onChange(n)
+        if (e.target.value !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_QTY && n !== qty) {
+          was.current = e.target.getBoundingClientRect().top
+          onChange(n)
+        }
       }}
       onBlur={() => setDraft(null)}
     />

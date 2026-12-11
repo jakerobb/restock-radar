@@ -15,7 +15,6 @@ Features:
 
 Plan page:
 
-- [Keep the plan steady while quantities change](plan-topology-steady.md)
 - [Keep associated components under their item](plan-attached-components.md)
 
 Needs a plan:
