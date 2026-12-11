@@ -18,7 +18,6 @@ Features:
 Plan page:
 
 - [Keep the plan steady while quantities change](plan-topology-steady.md)
-- [Rearrange the plan's Find buttons](plan-find-buttons.md)
 - [Keep associated components under their item](plan-attached-components.md)
 
 Needs a plan:
