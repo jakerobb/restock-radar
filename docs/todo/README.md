@@ -8,8 +8,6 @@ read static JSON, not this server.
 
 Features:
 
-- [Choose which events notify](notification-filters.md)
-- [Batch store-wide price changes](batch-store-wide-changes.md)
 - [Publish a static snapshot](static-publish.md)
 - [Third-party gateways, switches and racks](third-party-equipment.md)
 - [Describe devices and drops in a plan](plan-devices.md)
