@@ -384,6 +384,10 @@ var migrations = []string{
 	// History reads only the events inside its window, and each variant's
 	// last change before it.
 	`CREATE INDEX events_ts ON events (ts);`,
+	// "Is this product watched?" is an EXISTS on items by product, once per
+	// product in Status, TechSpecsDue, KnownProducts and HotCategories. Without
+	// this, each scans every item in the region.
+	`CREATE INDEX items_product ON items (region, product_id);`,
 }
 
 type Store struct {

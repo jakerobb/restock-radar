@@ -912,6 +912,35 @@ func TestCategoryPriorityAcrossPolls(t *testing.T) {
 	}
 }
 
+// "Is this product watched?" runs once per product (Status, TechSpecsDue,
+// KnownProducts, HotCategories), so it must seek items by product rather than
+// scan every item in the region.
+func TestWatchedSubqueryUsesIndex(t *testing.T) {
+	s := openTest(t)
+	rows, err := s.db.Query(`EXPLAIN QUERY PLAN
+		SELECT EXISTS (SELECT 1 FROM items i WHERE i.region = p.region AND i.product_id = p.id) FROM products p`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var plan []string
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		plan = append(plan, detail)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(plan, "\n")
+	if want := "USING COVERING INDEX items_product (region=? AND product_id=?)"; !strings.Contains(joined, want) {
+		t.Errorf("query plan lacks %q:\n%s", want, joined)
+	}
+}
+
 // The subqueries in eventSelect run once per event, so each must seek an index
 // rather than scan the region; a scan made /v1/products take seconds.
 func TestEventSelectSubqueriesUseIndexes(t *testing.T) {
