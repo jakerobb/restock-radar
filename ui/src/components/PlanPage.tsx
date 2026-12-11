@@ -10,6 +10,7 @@ import { planRegionState, refRegion } from '../lib/regionMismatch'
 import { convertPlan } from '../lib/convertPlan'
 import { productRef } from '../lib/compare'
 import { DRIVE_SIZES_TB, driveBays, driveOf } from '../lib/nvrStorage'
+import { cn } from '../lib/cn'
 import { formatPrice, totalCents } from '../lib/format'
 import { specsGapOf } from '../lib/specsGaps'
 import { replaceFinders } from '../lib/replace'
@@ -594,16 +595,18 @@ export default function PlanPage() {
     </button>
   )
   const leaveShared = () => void navigate({ to: '/plan', replace: true })
-  const deviceButtons = (['ap', 'camera'] as const)
-    .filter((k) => findingDevice !== k)
-    .map((k) => (
-      <Button key={k} variant="secondary" className="py-1 text-sm" onClick={() => {
-        setReplacing(null)
-        setFindingDevice(k)
-      }}>
-        {k === 'ap' ? 'Find an access point' : 'Find a camera'}
-      </Button>
-    ))
+  // A finder's button stays where it is while the finder is open, shown pressed; pressing it again closes the finder.
+  const findButton = (label: string, open: boolean, setOpen: (open: boolean) => void) => (
+    <Button key={label} variant="secondary" aria-pressed={open} className={cn('py-1 text-sm', open && 'border-accent bg-accent/10')} onClick={() => {
+      if (!open) setReplacing(null)
+      setOpen(!open)
+    }}>
+      {label}
+    </Button>
+  )
+  const deviceButtons = (['ap', 'camera'] as const).map((k) =>
+    findButton(k === 'ap' ? 'Find an access point' : 'Find a camera', findingDevice === k, (open) => setFindingDevice(open ? k : null)),
+  )
   const deviceFinder = !shared && findingDevice && (
     <DeviceFinder key={findingDevice} kind={findingDevice} plan={derivedLines} products={offered} derived={derived ?? []} hosting={hosting} powering={powering} onAdd={(added) => {
       for (const l of added) mine.add(l)
@@ -883,48 +886,13 @@ export default function PlanPage() {
               <p className="mt-2 text-xs text-muted">Based on published specifications and any corrections/additions. Unknown stats are labeled as such, not guessed.</p>
               {!shared && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {/* Offered even when nothing is short, to leave ports free for devices not in the plan yet. */}
-                  {!finding && (
-                    <Button variant="secondary" className="py-1 text-sm" onClick={() => {
-                      setReplacing(null)
-                      setFinding(true)
-                    }}>
-                      Find a switch
-                    </Button>
-                  )}
-                  {injectorShortfall && !findingInjector && (
-                    <Button variant="secondary" className="py-1 text-sm" onClick={() => {
-                      setReplacing(null)
-                      setFindingInjector(true)
-                    }}>
-                      Find a PoE injector
-                    </Button>
-                  )}
-                  {nvrShortfall && !findingNvr && (
-                    <Button variant="secondary" className="py-1 text-sm" onClick={() => {
-                      setReplacing(null)
-                      setFindingNvr(true)
-                    }}>
-                      Find an NVR
-                    </Button>
-                  )}
-                  {racking && !findingRack && (
-                    <Button variant="secondary" className="py-1 text-sm" onClick={() => {
-                      setReplacing(null)
-                      setFindingRack(true)
-                    }}>
-                      Find a rack
-                    </Button>
-                  )}
-                  {roleShortfall && !findingRoles && (
-                    <Button variant="secondary" className="py-1 text-sm" onClick={() => {
-                      setReplacing(null)
-                      setFindingRoles(true)
-                    }}>
-                      Find {roleLabel}
-                    </Button>
-                  )}
                   {deviceButtons}
+                  {roleShortfall && findButton(`Find ${roleLabel}`, findingRoles, setFindingRoles)}
+                  {nvrShortfall && findButton('Find an NVR', findingNvr, setFindingNvr)}
+                  {/* Offered even when nothing is short, to leave ports free for devices not in the plan yet. */}
+                  {findButton('Find a switch', finding, setFinding)}
+                  {injectorShortfall && findButton('Find a PoE injector', findingInjector, setFindingInjector)}
+                  {racking && findButton('Find a rack', findingRack, setFindingRack)}
                 </div>
               )}
             </Card>

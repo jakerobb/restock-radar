@@ -97,6 +97,31 @@ describe('Find an NVR', () => {
     await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('4 cameras use 22% of the NVR’s capacity.'))
     expect(screen.queryByRole('button', { name: 'Find an NVR' })).not.toBeInTheDocument()
   })
+
+  it('orders the Find buttons, and shows an open finder\'s button pressed rather than hiding it', async () => {
+    nvrCatalog()
+    const user = userEvent.setup()
+    setPlan([line({ ref: 'us/cam', sku: 'CAM-1', qty: 4, addedCents: 15000 })])
+    renderRoute('/plan')
+    await screen.findByLabelText('Checks')
+    const order = ['Find an access point', 'Find a camera', 'Find a gateway', 'Find a controller', 'Find an NVR', 'Find a switch', 'Find a PoE injector', 'Find a rack']
+    const rank = (name: string) => order.findIndex((o) => name.startsWith(o))
+    const names = () => screen.getAllByRole('button', { name: /^Find / }).map((b) => b.textContent ?? '')
+    const shown = names()
+    expect(shown).toEqual(expect.arrayContaining(['Find an access point', 'Find a camera', 'Find an NVR', 'Find a switch']))
+    expect(shown.map(rank)).toEqual([...shown.map(rank)].sort((a, b) => a - b))
+    expect(shown.map(rank)).not.toContain(-1)
+
+    const nvr = screen.getByRole('button', { name: 'Find an NVR' })
+    expect(nvr).toHaveAttribute('aria-pressed', 'false')
+    await user.click(nvr)
+    expect(await screen.findByLabelText('Find an NVR')).toHaveTextContent('Cheapest that fits')
+    expect(screen.getByRole('button', { name: 'Find an NVR' })).toHaveAttribute('aria-pressed', 'true')
+    expect(names()).toEqual(shown)
+    await user.click(screen.getByRole('button', { name: 'Find an NVR' }))
+    await waitFor(() => expect(screen.queryByText('Cheapest that fits')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Find an NVR' })).toHaveAttribute('aria-pressed', 'false')
+  })
 })
 
 describe('Find an access point or a camera', () => {
