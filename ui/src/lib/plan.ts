@@ -321,9 +321,13 @@ export function changeVariant(plan: PlanLine[], key: string, variant: Variant): 
  */
 export function setAddOn(plan: PlanLine[], options: Product[], chosen: Product | null, qty: number): PlanLine[] {
   const refs = new Set(options.map(productRef))
-  const kept = plan.filter((l) => !refs.has(l.ref) || (chosen !== null && l.ref === productRef(chosen)))
   const line = chosen ? lineFor(chosen, qty) : null
-  return line ? addLine(kept.filter((l) => l.ref !== line.ref), line) : kept
+  if (line) refs.add(line.ref)
+  // The chosen one goes where the first of them was, so changing a drive's size doesn't move it to the end.
+  const at = plan.findIndex((l) => refs.has(l.ref))
+  const kept = plan.filter((l) => !refs.has(l.ref))
+  if (!line) return kept
+  return at < 0 ? addLine(kept, line) : [...kept.slice(0, at), line, ...kept.slice(at)]
 }
 
 /** Replaces a line with another product's, where it was (or into the line already in the plan for that product). */
@@ -334,9 +338,33 @@ export function replaceLine(plan: PlanLine[], key: string, line: PlanLine): Plan
   return plan.map((l) => (l === old ? line : l))
 }
 
-/** Swaps a line for others (a switch for the one, or two, replacing it): the first takes its place and the rest are added. */
+/** Adds a line just after another, or raises the quantity of the one already there. */
+function addLineAfter(plan: PlanLine[], afterKey: string, line: PlanLine): PlanLine[] {
+  const at = plan.findIndex((l) => lineKey(l) === afterKey)
+  if (at < 0 || plan.some((l) => lineKey(l) === lineKey(line))) return addLine(plan, line)
+  return plan.length >= MAX_LINES ? plan : [...plan.slice(0, at + 1), line, ...plan.slice(at + 1)]
+}
+
+/** Swaps a line for others (a switch for the one, or two, replacing it): the first takes its place and the rest follow it. */
 export function substituteLine(plan: PlanLine[], key: string, [first, ...rest]: PlanLine[]): PlanLine[] {
-  return first ? rest.reduce(addLine, replaceLine(plan, key, first)) : plan
+  if (!first) return plan
+  let next = replaceLine(plan, key, first)
+  let after = lineKey(first)
+  for (const line of rest) {
+    next = addLineAfter(next, after, line)
+    after = lineKey(line)
+  }
+  return next
+}
+
+/**
+ * Swaps several lines for others, as a finder proposes: the first of `keys` still in the plan has its place taken
+ * (see substituteLine), the other lines come out, and with none to replace the new lines are added at the end.
+ */
+export function substituteLines(plan: PlanLine[], keys: string[], added: PlanLine[]): PlanLine[] {
+  const [first, ...others] = keys.filter((k) => plan.some((l) => lineKey(l) === k))
+  if (first === undefined || added.length === 0) return added.reduce(addLine, keys.reduce(removeLine, plan))
+  return substituteLine(others.reduce(removeLine, plan), first, added)
 }
 
 /** Makes sure the plan has at least `qty` of a product (one more line, or a bigger quantity on its line), which is what an adapter for each switch needs. */

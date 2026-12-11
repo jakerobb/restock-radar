@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import { addLine, changeVariant, ensureQty, lineFor, lineKey, removeLine, replaceLine, setAddOn, setOwned, setQty, substituteLine, type PlanLine } from '../lib/plan'
+import { addLine, changeVariant, ensureQty, lineFor, lineKey, removeLine, replaceLine, setAddOn, setOwned, setQty, substituteLines, type PlanLine } from '../lib/plan'
 import { createPlan, deletePlan, getActiveId, getHosting, getPlan, getPlanName, getPlans, getPowering, renamePlan, selectPlan, setHosting, setPlan, setPowering, subscribePlan } from '../lib/planStore'
 import type { Powering } from '../lib/powering'
 import type { Hosting, HostedRole, HostedWhere } from '../lib/roles'
@@ -41,8 +41,8 @@ export function usePlan() {
       setPowering(powered)
     }
   }, [])
-  /** Swaps a line for others, which go where it was. */
-  const substitute = useCallback((key: string, to: PlanLine[]) => setPlan(substituteLine(getPlan(), key, to)), [])
+  /** Swaps lines for others, which go where the first of them was (or at the end, with none to replace). */
+  const substitute = useCallback((keys: string[], to: PlanLine[]) => setPlan(substituteLines(getPlan(), keys, to)), [])
   /** Replaces the plan, and where its controllers run (nowhere else, unless said). */
   const replace = useCallback((next: PlanLine[], hosted: Hosting = {}, powered: Powering = {}) => {
     setPlan(next)
