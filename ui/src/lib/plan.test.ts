@@ -1,4 +1,4 @@
-import { setAddOn, variantsByNum, addLine, decodePlan, encodePlan, MAX_SLUG, MAX_NAME, cleanName, changeVariant, defaultVariant, lineFor, lineKey, MAX_LINES, MAX_QTY, parseLine, parsePlan, planTotals, removeLine, serializeLine, setOwned, setQty, viewLine, type PlanLine } from './plan'
+import { setAddOn, substituteLine, substituteLines, variantsByNum, addLine, decodePlan, encodePlan, MAX_SLUG, MAX_NAME, cleanName, changeVariant, defaultVariant, lineFor, lineKey, MAX_LINES, MAX_QTY, parseLine, parsePlan, planTotals, removeLine, serializeLine, setOwned, setQty, viewLine, type PlanLine } from './plan'
 import { product, variant } from '../test/fixtures'
 
 const line = (over: Partial<PlanLine> = {}): PlanLine => ({ ref: 'us/widget', sku: 'SKU-1', qty: 1, addedCents: 10900, ...over })
@@ -171,6 +171,38 @@ describe('products sold with another', () => {
     expect(setAddOn(withA, [a, b], b, 3).map((l) => l.ref)).toEqual(['us/gw', 'us/other', 'us/b'])
     expect(setAddOn(withA, [a, b], null, 3).map((l) => l.ref)).toEqual(['us/gw', 'us/other'])
     expect(gw.slug).toBe('gw')
+  })
+  it("keeps the line's place when another of them is chosen, as changing an NVR's drive size does", () => {
+    const withA = [line({ ref: 'us/nvr', sku: 'NVR' }), ...setAddOn([], [a, b], a, 4), line({ ref: 'us/other', sku: 'O' })]
+    expect(withA.map((l) => l.ref)).toEqual(['us/nvr', 'us/a', 'us/other'])
+    const withB = setAddOn(withA, [a, b], b, 4)
+    expect(withB.map((l) => [l.ref, l.qty])).toEqual([['us/nvr', 1], ['us/b', 4], ['us/other', 1]])
+    expect(withB.findIndex((l) => l.ref === 'us/b')).toBe(withA.findIndex((l) => l.ref === 'us/a'))
+  })
+})
+
+describe('substituting lines', () => {
+  const sw = line({ ref: 'us/sw', sku: 'SW' })
+  const ap = line({ ref: 'us/ap', sku: 'AP' })
+  const cam = line({ ref: 'us/cam', sku: 'CAM' })
+  const x = line({ ref: 'us/x', sku: 'X' })
+  const y = line({ ref: 'us/y', sku: 'Y' })
+  it('puts the first where the line was and the rest right after it', () => {
+    expect(substituteLine([sw, ap, cam], lineKey(sw), [x, y]).map((l) => l.ref)).toEqual(['us/x', 'us/y', 'us/ap', 'us/cam'])
+  })
+  it('merges a substitute already in the plan into its line', () => {
+    const got = substituteLine([sw, ap, cam], lineKey(sw), [x, cam])
+    expect(got.map((l) => [l.ref, l.qty])).toEqual([['us/x', 1], ['us/ap', 1], ['us/cam', 2]])
+  })
+  it('replaces several lines from the place of the first, removing the others', () => {
+    expect(substituteLines([ap, sw, cam, y], [lineKey(sw), lineKey(y)], [x]).map((l) => l.ref)).toEqual(['us/ap', 'us/x', 'us/cam'])
+  })
+  it('skips keys no longer in the plan when choosing the place', () => {
+    expect(substituteLines([ap, sw, cam], ['us/gone:G', lineKey(cam)], [x]).map((l) => l.ref)).toEqual(['us/ap', 'us/sw', 'us/x'])
+  })
+  it('adds at the end when nothing is replaced, and only removes when nothing is added', () => {
+    expect(substituteLines([sw, ap], [], [x, y]).map((l) => l.ref)).toEqual(['us/sw', 'us/ap', 'us/x', 'us/y'])
+    expect(substituteLines([sw, ap], [lineKey(sw)], []).map((l) => l.ref)).toEqual(['us/ap'])
   })
 })
 

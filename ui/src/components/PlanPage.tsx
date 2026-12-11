@@ -559,8 +559,7 @@ export default function PlanPage() {
   }, [replacingKey])
   const takeItsPlace = (added: PlanLine[], alsoReplacing: PlanLine[]) => {
     if (!replacingLine) return
-    for (const r of alsoReplacing) mine.remove(lineKey(r))
-    mine.substitute(lineKey(replacingLine.view.line), added)
+    mine.substitute([lineKey(replacingLine.view.line), ...alsoReplacing.map(lineKey)], added)
     setReplacing(null)
   }
   const stopReplacing = () => setReplacing(null)
@@ -933,8 +932,7 @@ export default function PlanPage() {
           const finders = (
           <div>
           {!shared && finding && <SwitchFinder plan={derivedLines} covered={!shortfall} products={offered} derived={derived ?? []} powering={powering} onAdd={(added, replacing) => {
-            for (const r of replacing) mine.remove(lineKey(r))
-            for (const l of added) mine.add(l)
+            mine.substitute(replacing.map(lineKey), added)
             setFinding(false)
           }} onClose={() => setFinding(false)} />}
           {replacingLine && (
@@ -954,21 +952,17 @@ export default function PlanPage() {
             </div>
           )}
           {injectorShortfall && !shared && findingInjector && <InjectorFinder plan={derivedLines} products={offered} derived={derived ?? []} powering={powering} onAdd={(added, replacing) => {
-            for (const r of replacing) mine.remove(lineKey(r))
-            for (const l of added) mine.add(l)
+            mine.substitute(replacing.map(lineKey), added)
           }} onClose={() => setFindingInjector(false)} />}
           {roleShortfall && !shared && findingRoles && <RoleFinder plan={derivedLines} products={offered} derived={derived ?? []} hosting={hosting} onHost={(role) => mine.host(role, 'self')} onAdd={(added, replacing) => {
-            for (const r of replacing) mine.remove(lineKey(r))
-            for (const l of added) mine.add(l)
+            mine.substitute(replacing.map(lineKey), added)
           }} onClose={() => setFindingRoles(false)} />}
           {deviceFinder}
           {nvrShortfall && !shared && findingNvr && <NvrFinder plan={derivedLines} products={offered} derived={derived ?? []} onAdd={(added, replacing) => {
-            for (const r of replacing) mine.remove(lineKey(r))
-            for (const l of added) mine.add(l)
+            mine.substitute(replacing.map(lineKey), added)
           }} onClose={() => setFindingNvr(false)} />}
           {racking && !shared && findingRack && <RackFinder plan={derivedLines} products={offered} derived={derived ?? []} onAdd={(added, replacing) => {
-            for (const r of replacing) mine.remove(lineKey(r))
-            for (const l of added) mine.add(l)
+            mine.substitute(replacing.map(lineKey), added)
             setFindingRack(false)
           }} onClose={() => setFindingRack(false)} />}
           </div>
