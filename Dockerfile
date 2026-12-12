@@ -13,7 +13,7 @@ RUN npm run build
 
 # Builder runs natively on the build host and cross-compiles for each target
 # platform (no QEMU emulation needed for a CGO-free Go build).
-FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:136941523eae697a27517a6ecc060bdb3638096779dc6159a0760eb4f784a0cd AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS builder
 
 ARG TARGETOS
 ARG TARGETARCH
