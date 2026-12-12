@@ -116,16 +116,18 @@ type Region struct {
 
 // KnownRegions are the storefronts that answer with product data, as the store's
 // own region list gives them. A configured region naming one of these ids may
-// leave base_url and path out. Each has its own host, and its path carries the
-// storefront's default language ("jp/ja"), which is what the store redirects to.
+// leave base_url and path out. Each has its own host. Every path is in English,
+// even where the storefront defaults to another language (jp/ja, br/pt,
+// tw/zh-tw): the English pages carry the same products, stock and local prices,
+// and the specification parsers read English labels and decimal points.
 var KnownRegions = []Region{
 	{ID: "us", BaseURL: "https://store.ui.com", Path: "us/en"},
 	{ID: "ca", BaseURL: "https://ca.store.ui.com", Path: "ca/en"},
 	{ID: "eu", BaseURL: "https://eu.store.ui.com", Path: "eu/en"},
 	{ID: "uk", BaseURL: "https://uk.store.ui.com", Path: "uk/en"},
-	{ID: "jp", BaseURL: "https://jp.store.ui.com", Path: "jp/ja"},
-	{ID: "br", BaseURL: "https://br.store.ui.com", Path: "br/pt"},
-	{ID: "tw", BaseURL: "https://tw.store.ui.com", Path: "tw/zh-tw"},
+	{ID: "jp", BaseURL: "https://jp.store.ui.com", Path: "jp/en"},
+	{ID: "br", BaseURL: "https://br.store.ui.com", Path: "br/en"},
+	{ID: "tw", BaseURL: "https://tw.store.ui.com", Path: "tw/en"},
 	{ID: "sg", BaseURL: "https://sg.store.ui.com", Path: "sg/en"},
 }
 
@@ -369,8 +371,10 @@ func (c *Config) parseItemURL(s string) (Region, string, error) {
 	path := strings.Trim(u.Path, "/")
 	var region *Region
 	for i, r := range c.Regions {
+		// The language after the storefront doesn't matter: a page copied from
+		// jp/ja names the same product as jp/en.
 		base, err := url.Parse(r.BaseURL)
-		if err == nil && strings.EqualFold(base.Host, u.Host) && strings.HasPrefix(path+"/", r.Path+"/") {
+		if err == nil && strings.EqualFold(base.Host, u.Host) && storefront(path) == storefront(r.Path) {
 			region = &c.Regions[i]
 			break
 		}
@@ -390,6 +394,12 @@ func (c *Config) parseItemURL(s string) (Region, string, error) {
 		}
 	}
 	return Region{}, "", errors.New("couldn't find /products/<slug> in that URL")
+}
+
+// storefront is the first segment of a store path: "jp" in "jp/ja/products/x".
+func storefront(path string) string {
+	first, _, _ := strings.Cut(path, "/")
+	return strings.ToLower(first)
 }
 
 // validateAuth checks the auth block and fills in its defaults.

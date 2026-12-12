@@ -177,8 +177,9 @@ the design assumes failure is normal and loud (see Failure handling).
   events are per variant.
 - **Region is part of every key and every API call.** Eight storefronts
   answer with product data and are built in (`us`, `ca`, `eu`, `uk`, `jp`, `br`,
-  `tw`, `sg`; each on its own host, with the store's default language in the
-  path, as in `jp/ja`). The store lists six more (`in`, `me`, `za`, `cn`, `mx`,
+  `tw`, `sg`; each on its own host, and each read in English, as in `jp/en`,
+  even where the store defaults to another language: the English pages have
+  the same products, stock and local prices, and the spec parsers read English). The store lists six more (`in`, `me`, `za`, `cn`, `mx`,
   `ph`) that only redirect, so they aren't built in. Regions are config
   (`id`, `base_url`, `path`), stock does not sync across them (the same product
   can be in stock in one and coming soon in another), and an empty `?region=`
