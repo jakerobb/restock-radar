@@ -15,7 +15,8 @@ import { formatPrice, totalCents } from '../lib/format'
 import { specsGapOf } from '../lib/specsGaps'
 import { replaceFinders } from '../lib/replace'
 import { groupAttached, listTitles } from '../lib/attached'
-import { decodePlan, DEFAULT_PLAN_NAME, defaultVariant, encodePlan, lineKey, MAX_QTY, planTotals, viewLine, type LineState, type LineView, type PlanLine } from '../lib/plan'
+import { shareDrives, type DriveNeed, type DriveShare } from '../lib/drives'
+import { decodePlan, DEFAULT_PLAN_NAME, defaultVariant, encodePlan, lineFor, lineKey, MAX_QTY, planTotals, viewLine, type LineState, type LineView, type PlanLine } from '../lib/plan'
 import { budgetOf, includedScenario, powerOptions, withSiblings, type PowerOption, type Powering } from '../lib/powering'
 import { buildTopology, type TopoNode } from '../lib/topology'
 import { groupChecks, overall, planChecks, type CheckVerdict, type DerivedLine, type TreeNode } from '../lib/planChecks'
@@ -151,8 +152,8 @@ function driveLabel({ product, tb }: DriveOption, suffix: string): string {
   return `${tb} TB${suffix}${cents !== null ? ` (+${formatPrice(cents, v!.currency)} each)` : ''}${v && v.status !== 'Available' ? ` — ${statusInfo(v.status).label.toLowerCase()}` : ''}`
 }
 
-function LineRow({ view, editable, attachedTo = [], replacement, linked, power, drives, driveSizes, onReplace }: { view: LineView; editable: boolean; /** The titles of the lines this one belongs to (an NVR, for its drives), when it is shown under them. */ attachedTo?: string[]; /** The line as the plan's own region sells it, when this one is from another and there is such a thing. */ replacement: { line: PlanLine; region: string } | null; linked: { product: Product; label?: string }[]; power: PowerChoice | null; drives: DriveChoice | null; /** The sizes this line can be, when it is a drive. */ driveSizes: DriveOption[] | null; /** Looks for something to take this line's place; absent when no finder covers this kind of product. */ onReplace?: () => void }) {
-  const { lines, remove, changeQty, changeOwned, switchVariant, addOn, swapProduct, moveLine, power: choosePower } = usePlan()
+function LineRow({ view, editable, attachedTo = [], replacement, linked, power, drives, driveShare = [], driveNeeds = [], adaptersElsewhere = () => 0, driveSizes, onReplace }: { view: LineView; editable: boolean; /** The titles of the lines this one belongs to (an NVR, for its drives), when it is shown under them. */ attachedTo?: string[]; /** The line as the plan's own region sells it, when this one is from another and there is such a thing. */ replacement: { line: PlanLine; region: string } | null; linked: { product: Product; label?: string }[]; power: PowerChoice | null; drives: DriveChoice | null; /** The drives in the plan that are this line's (see shareDrives). */ driveShare?: DriveShare[]; /** Every NVR's drive bays, to share the drives among them. */ driveNeeds?: DriveNeed[]; /** How many of an adapter, by ref, the plan's other lines are powered by. */ adaptersElsewhere?: (ref: string) => number; /** The sizes this line can be, when it is a drive. */ driveSizes: DriveOption[] | null; /** Looks for something to take this line's place; absent when no finder covers this kind of product. */ onReplace?: () => void }) {
+  const { lines, remove, changeQty, changeOwned, switchVariant, addOn, setDrives, swapProduct, moveLine, power: choosePower } = usePlan()
   const { line, product, variant } = view
   const key = lineKey(line)
   const state = STATE[view.state]
@@ -205,7 +206,11 @@ function LineRow({ view, editable, attachedTo = [], replacement, linked, power, 
                 const o = power.options.find((x) => x.code === Number(e.target.value))
                 const to = o?.swapSlug ? power.sibling(o.swapSlug) : null
                 if (o && to) swapProduct(key, to, line.qty)
-                else if (o) choosePower(key, o.code, o.adapter ? power.adapterProduct(o.adapter.slug) : null, line.qty)
+                else if (o) {
+                  // One adapter for each switch it powers: another product's line may already be using the adapter line.
+                  const adapter = o.adapter ? power.adapterProduct(o.adapter.slug) : null
+                  choosePower(key, o.code, adapter, line.qty + (adapter ? adaptersElsewhere(productRef(adapter)) : 0))
+                }
               }}
             >
               {!power.chosen && (
@@ -226,12 +231,13 @@ function LineRow({ view, editable, attachedTo = [], replacement, linked, power, 
             </Select>
           )}
           {product && editable && drives && (() => {
-            const all = drives.options.map((o) => o.product)
-            const inPlan = drives.options.filter((o) => lines.some((x) => x.ref === productRef(o.product)))
-            const chosen = inPlan[0] ?? null
-            const total = chosen ? (lines.find((x) => x.ref === productRef(chosen.product))?.qty ?? 0) : 0
+            // Only this line's share of the drives, so changing them leaves another NVR's alone.
+            const ref = (k: string) => lines.find((x) => lineKey(x) === k)?.ref
+            const firstRef = driveShare[0] ? ref(driveShare[0].key) : undefined
+            const chosen = drives.options.find((o) => productRef(o.product) === firstRef) ?? null
+            const total = driveShare.filter((s) => ref(s.key) === firstRef).reduce((n, s) => n + s.qty, 0)
             const count = Math.min(drives.bays, Math.max(1, Math.ceil(total / line.qty)))
-            const set = (p: Product | null, n: number) => addOn(all, p, n * line.qty)
+            const set = (p: Product | null, n: number) => setDrives(driveNeeds, key, p ? lineFor(p, n * line.qty) : null)
             return (
               <div className="mt-1 flex max-w-64 items-center gap-1">
                 <Select
@@ -766,8 +772,8 @@ export default function PlanPage() {
                 </tr>
               </thead>
               <tbody>
-                {groupAttached(
-                  derivedLines.map(({ view: v, derived: d }) => {
+                {(() => {
+                  const rows = derivedLines.map(({ view: v, derived: d }) => {
                     const drives = driveChoiceOf(d, v.product, products)
                     const power = powerChoiceOf({ view: v, derived: d }, powering, products, derived ?? [])
                     const linked = (v.product?.linked ?? []).flatMap((l) => {
@@ -775,10 +781,24 @@ export default function PlanPage() {
                       return p ? [{ product: p, label: l.label }] : []
                     })
                     const adapter = power?.chosen?.adapter ? power.adapterProduct(power.chosen.adapter.slug) : null
-                    const adds = [...(drives?.options ?? []).map((o) => productRef(o.product)), ...linked.map((l) => productRef(l.product)), ...(adapter ? [productRef(adapter)] : [])]
-                    return { key: lineKey(v.line), ref: v.line.ref, title: v.product?.title ?? v.line.ref, adds, v, d, drives, power, linked }
-                  }),
-                ).map(({ item: { v, d, drives, power, linked }, for: owners }) => (
+                    return { key: lineKey(v.line), ref: v.line.ref, title: v.product?.title ?? v.line.ref, v, d, drives, power, linked, adapter }
+                  })
+                  // Lines don't say which NVR their drives are for, or which switch an adapter powers, so both are worked out from the plan.
+                  const needs: DriveNeed[] = rows.flatMap((r) => (r.drives ? [{ key: r.key, qty: r.v.line.qty, bays: r.drives.bays, refs: r.drives.options.map((o) => productRef(o.product)) }] : []))
+                  const shares = shareDrives(derivedLines.map((l) => l.view.line), needs)
+                  const adapterUse = new Map<string, number>()
+                  for (const r of rows) if (r.adapter) adapterUse.set(productRef(r.adapter), (adapterUse.get(productRef(r.adapter)) ?? 0) + r.v.line.qty)
+                  const refOf = new Map(derivedLines.map((l) => [lineKey(l.view.line), l.view.line.ref]))
+                  return groupAttached(
+                    rows.map((r) => {
+                      const share = shares.get(r.key) ?? []
+                      const adds = [...share.map((s) => refOf.get(s.key)!), ...r.linked.map((l) => productRef(l.product)), ...(r.adapter ? [productRef(r.adapter)] : [])]
+                      const own = r.adapter ? productRef(r.adapter) : null
+                      const elsewhere = (ref: string) => (adapterUse.get(ref) ?? 0) - (own === ref ? r.v.line.qty : 0)
+                      return { ...r, adds, share, elsewhere, needs }
+                    }),
+                  )
+                })().map(({ item: { v, d, drives, power, linked, share, elsewhere, needs }, for: owners }) => (
                   <LineRow key={lineKey(v.line)} view={v} editable={!shared} attachedTo={owners} onReplace={replaceFinders({ view: v, derived: d }, derivedLines, hosting).length > 0 ? () => {
                     setFinding(false)
                     setFindingNvr(false)
@@ -786,7 +806,7 @@ export default function PlanPage() {
                     setFindingRoles(false)
                     setFindingDevice(null)
                     setReplacing({ plan: mine.activeId, key: lineKey(v.line) })
-                  } : undefined} replacement={replacementOf(v.line)} drives={drives} driveSizes={driveSizesOf(v, products)} power={power} linked={linked} />
+                  } : undefined} replacement={replacementOf(v.line)} drives={drives} driveShare={share} driveNeeds={needs} adaptersElsewhere={elsewhere} driveSizes={driveSizesOf(v, products)} power={power} linked={linked} />
                 ))}
                 {HOSTED_ROLES.filter((r) => hosting[r]).map((role) => (
                   <HostedRow key={role} role={role} editable={!shared} />
