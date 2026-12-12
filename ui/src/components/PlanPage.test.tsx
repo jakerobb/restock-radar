@@ -418,6 +418,23 @@ describe('PlanPage', () => {
     expect(stored('lines')).toEqual(['us/gw:GW:2:27900'])
   })
 
+  it('shows a line sold with another directly under it, without changing the stored order', async () => {
+    products = [
+      product({ id: '1', slug: 'gw', title: 'Gateway', variants: [variant({ id: 'a', num: 1, sku: 'GW', price_cents: 27900 })], linked: [{ slug: 'ssd-1', label: '1 TB' }] }),
+      product({ id: '2', slug: 'ssd-1', title: 'SSD-1TB', variants: [variant({ id: 'b', num: 2, sku: 'SSD-1', price_cents: 39000 })] }),
+      product({ id: '3', slug: 'ap', title: 'Access Point', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] }),
+    ]
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } })
+    setPlan([line({ ref: 'us/gw', sku: 'GW', addedCents: 27900 }), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }), line({ ref: 'us/ssd-1', sku: 'SSD-1', addedCents: 39000 })])
+    renderRoute('/plan')
+    await screen.findByLabelText('Sold with Gateway')
+    const shown = within(screen.getByLabelText('Plan')).getAllByRole('link').map((a) => a.textContent)
+    expect(shown).toEqual(['Gateway', 'SSD-1TB', 'Access Point'])
+    expect(rowFor('SSD-1TB')).toHaveTextContent('for Gateway')
+    expect(rowFor('Access Point')).not.toHaveTextContent('for ')
+    expect(stored('lines')).toEqual(['us/gw:GW:1:27900', 'us/ap:AP-1:1:15000', 'us/ssd-1:SSD-1:1:39000'])
+  })
+
   it('lets the drives of an NVR with bays be chosen by size and number, one drive line for all the NVRs', async () => {
     products = [
       product({ id: '1', slug: 'unvr', title: 'UNVR', category: 'physical-security-nvr', variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })] }),
@@ -438,6 +455,38 @@ describe('PlanPage', () => {
     expect(stored('lines')).toEqual(['us/unvr:UNVR:2:29900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:6:72900'])
     await user.selectOptions(size, '')
     expect(stored('lines')).toEqual(['us/unvr:UNVR:2:29900'])
+  })
+
+  it('keeps the drives of two NVRs apart, so choosing one\'s leaves the other\'s', async () => {
+    products = [
+      product({ id: '1', slug: 'unvr', title: 'UNVR', category: 'physical-security-nvr', variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })] }),
+      product({ id: '2', slug: 'unvr-pro', title: 'UNVR Pro', category: 'physical-security-nvr', variants: [variant({ id: 'b', num: 2, sku: 'UNVR-PRO', price_cents: 49900 })] }),
+      product({ id: '3', slug: 'uacc-hdd-s-4tb', title: '4 TB drive', variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })] }),
+      product({ id: '4', slug: 'uacc-hdd-e-16tb', title: '16 TB drive', variants: [variant({ id: 'd', num: 4, sku: 'UACC-HDD-E-16TB', price_cents: 72900 })] }),
+    ]
+    const ds = [
+      derived({ slug: 'unvr', known, metrics: [metric('nvr_cameras_4k', 18), metric('nvr_drive_bays', 4)] }),
+      derived({ slug: 'unvr-pro', known, metrics: [metric('nvr_cameras_4k', 30), metric('nvr_drive_bays', 7)] }),
+    ]
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
+    setPlan([line({ ref: 'us/unvr', sku: 'UNVR', addedCents: 29900 }), line({ ref: 'us/unvr-pro', sku: 'UNVR-PRO', addedCents: 49900 })])
+    const user = userEvent.setup()
+    renderRoute('/plan')
+    await user.selectOptions(await screen.findByLabelText('Drives for UNVR'), 'uacc-hdd-s-4tb')
+    await user.selectOptions(screen.getByLabelText('Drives for UNVR Pro'), 'uacc-hdd-s-4tb') // one line for both
+    expect(stored('lines')).toEqual(['us/unvr:UNVR:1:29900', 'us/uacc-hdd-s-4tb:UACC-HDD-S-4TB:11:16500', 'us/unvr-pro:UNVR-PRO:1:49900']) // stored after the first NVR
+    expect(screen.getByLabelText('Number of drives for UNVR')).toHaveValue('4')
+    expect(screen.getByLabelText('Number of drives for UNVR Pro')).toHaveValue('7')
+    expect(rowFor('4 TB drive')).toHaveTextContent('for UNVR and UNVR Pro')
+
+    await user.selectOptions(screen.getByLabelText('Drives for UNVR Pro'), 'uacc-hdd-e-16tb') // the UNVR keeps its four
+    expect(stored('lines')).toEqual(['us/unvr:UNVR:1:29900', 'us/uacc-hdd-s-4tb:UACC-HDD-S-4TB:4:16500', 'us/unvr-pro:UNVR-PRO:1:49900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:7:72900'])
+    expect(screen.getByLabelText('Drives for UNVR')).toHaveValue('uacc-hdd-s-4tb')
+    expect(rowFor('4 TB drive')).toHaveTextContent('for UNVR')
+    expect(rowFor('4 TB drive')).not.toHaveTextContent('UNVR Pro')
+
+    await user.selectOptions(screen.getByLabelText('Drives for UNVR'), '')
+    expect(stored('lines')).toEqual(['us/unvr:UNVR:1:29900', 'us/unvr-pro:UNVR-PRO:1:49900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:7:72900'])
   })
 
   it('lets a drive line change size in place, and the NVR\'s drive picker follows', async () => {
@@ -482,6 +531,27 @@ describe('PlanPage', () => {
     await user.selectOptions(choice, screen.getByRole('option', { name: /210W AC adapter: 196 W/ }))
     expect(stored('lines')).toEqual(['us/flex:FLEX:2:19900', 'us/uacc-adapter-ac-210w:ADAPTER:2:7900'])
     expect(stored('powering')).toEqual({ 'us/flex:FLEX': expect.any(Number) })
+  })
+
+  it('adds an adapter for each switch that runs on one, when two products use the same adapter', async () => {
+    const budget = [{ name: 'PoE+ input', watts: 16, selected: false }, { name: '210W AC adapter input', watts: 196, selected: true }]
+    const ports = [port({ count: 8, poe_class: 'PoE++', poe_direction: 'out' })]
+    const power = [{ kind: 'ac' as const, poe_class: '', detail: '(1) AC/DC adapter (Excluded)' }]
+    products = [
+      product({ id: '1', slug: 'flex', title: 'Flex PoE', type: 'Switches', variants: [variant({ id: 'a', num: 1, sku: 'FLEX', price_cents: 19900 })] }),
+      product({ id: '2', slug: 'flex-xg', title: 'Flex XG', type: 'Switches', variants: [variant({ id: 'b', num: 2, sku: 'FLEX-XG', price_cents: 29900 })] }),
+      product({ id: '3', slug: 'uacc-adapter-ac-210w', title: 'AC Adapter 210W', type: 'Accessories', variants: [variant({ id: 'c', num: 3, sku: 'ADAPTER', price_cents: 7900 })] }),
+    ]
+    const ds = [derived({ slug: 'flex', known, ports, poe_budget: budget, power }), derived({ slug: 'flex-xg', known, ports, poe_budget: budget, power })]
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
+    setPlan([line({ ref: 'us/flex', sku: 'FLEX', qty: 2, addedCents: 19900 }), line({ ref: 'us/flex-xg', sku: 'FLEX-XG', addedCents: 29900 })])
+    const user = userEvent.setup()
+    renderRoute('/plan')
+    await user.selectOptions(await screen.findByLabelText('Power for Flex PoE'), screen.getAllByRole('option', { name: /210W AC adapter/ })[0]!)
+    await user.selectOptions(screen.getByLabelText('Power for Flex XG'), within(screen.getByLabelText('Power for Flex XG')).getByRole('option', { name: /210W AC adapter/ }))
+    expect(stored('lines')).toEqual(['us/flex:FLEX:2:19900', 'us/flex-xg:FLEX-XG:1:29900', 'us/uacc-adapter-ac-210w:ADAPTER:3:7900'])
+    await user.selectOptions(screen.getByLabelText('Power for Flex XG'), within(screen.getByLabelText('Power for Flex XG')).getByRole('option', { name: /210W AC adapter/ })) // again: no more
+    expect(stored('lines')).toEqual(['us/flex:FLEX:2:19900', 'us/flex-xg:FLEX-XG:1:29900', 'us/uacc-adapter-ac-210w:ADAPTER:3:7900'])
   })
 
   it('makes a switch with a 60 W or 210 W adapter in the box a matter of which product it is, in place', async () => {

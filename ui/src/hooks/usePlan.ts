@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { addLine, changeVariant, ensureQty, lineFor, lineKey, removeLine, replaceLine, setAddOn, setOwned, setQty, substituteLines, type PlanLine } from '../lib/plan'
+import { setDrives as giveDrives, type DriveNeed } from '../lib/drives'
 import { createPlan, deletePlan, getActiveId, getHosting, getPlan, getPlanName, getPlans, getPowering, renamePlan, selectPlan, setHosting, setPlan, setPowering, subscribePlan } from '../lib/planStore'
 import type { Powering } from '../lib/powering'
 import type { Hosting, HostedRole, HostedWhere } from '../lib/roles'
@@ -20,7 +21,9 @@ export function usePlan() {
   const switchVariant = useCallback((key: string, v: Variant) => setPlan(changeVariant(getPlan(), key, v)), [])
   /** Picks which of a product's linked products sits in the plan with it (none, with null). */
   const addOn = useCallback((options: Product[], chosen: Product | null, qty: number) => setPlan(setAddOn(getPlan(), options, chosen, qty)), [])
-  /** Sets how a line's switch is powered; for an adapter the store sells separately, the plan gets one for each. */
+  /** Swaps one NVR's share of the drives (`key`, among the plan's `needs`; see shareDrives) for others, or none with null. */
+  const setDrives = useCallback((needs: DriveNeed[], key: string, to: PlanLine | null) => setPlan(giveDrives(getPlan(), needs, key, to)), [])
+  /** Sets how a line's switch is powered; for an adapter the store sells separately, the plan gets at least `qty` (one for each switch using it). */
   const power = useCallback((key: string, code: number, adapter: Product | null, qty: number) => {
     setPowering({ ...getPowering(), [key]: code })
     if (adapter) setPlan(ensureQty(getPlan(), adapter, qty))
@@ -56,5 +59,5 @@ export function usePlan() {
     else delete next[role]
     setHosting(next)
   }, [])
-  return { name, plans, activeId, rename: renamePlan, select: selectPlan, create: createPlan, destroy: deletePlan, lines, hosting, powering, power, swapProduct, moveLine, substitute, add, remove, changeQty, changeOwned, switchVariant, addOn, replace, host }
+  return { name, plans, activeId, rename: renamePlan, select: selectPlan, create: createPlan, destroy: deletePlan, lines, hosting, powering, power, swapProduct, moveLine, substitute, add, remove, changeQty, changeOwned, switchVariant, addOn, setDrives, replace, host }
 }
