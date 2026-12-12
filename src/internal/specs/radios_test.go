@@ -87,6 +87,16 @@ func TestRadioTechnologies(t *testing.T) {
 	}
 }
 
+func TestRadioBandAcceptsDecimalComma(t *testing.T) {
+	r := radiosOf(map[string][]string{"MIMO": {"5 GHz", "2 x 2", "2,4 GHz", "2 x 2 (DL/UL MU-MIMO)"}})
+	if len(r.Issues) != 0 {
+		t.Errorf("issues = %+v", r.Issues)
+	}
+	if two := radio(r, "2.4 GHz"); two == nil || two.Tech != "wifi" {
+		t.Errorf("2,4 GHz not read as 2.4 GHz: %+v", r.Radios)
+	}
+}
+
 func TestRadioBandLabelsAreNormalized(t *testing.T) {
 	r := radiosOf(map[string][]string{"Antenna Gain": {"2.4GHz", "4 dBi", "5 ghz", "6 dBi", " 6 GHz ", "5 dBi", "BLE", "3 dBi"}})
 	got := map[string]bool{}

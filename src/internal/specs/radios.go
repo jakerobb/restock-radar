@@ -44,13 +44,14 @@ var bandTech = map[string]string{
 	"Bluetooth": "bluetooth", "SuperLink": "superlink",
 }
 
-var bandLabelRe = regexp.MustCompile(`(?i)^(2\.4|5|6|60)\s*GHz$`)
+// Some regional stores write a decimal comma ("2,4 GHz" in Brazil).
+var bandLabelRe = regexp.MustCompile(`(?i)^(2[.,]4|5|6|60)\s*GHz$`)
 
-// canonicalBand names a band the way the store labels it, or "".
+// canonicalBand names a band the way the US store labels it, or "".
 func canonicalBand(label string) string {
 	l := strings.TrimSpace(oneLine(label))
 	if m := bandLabelRe.FindStringSubmatch(l); m != nil {
-		return m[1] + " GHz"
+		return strings.Replace(m[1], ",", ".", 1) + " GHz"
 	}
 	switch strings.ToLower(l) {
 	case "bluetooth", "ble":
