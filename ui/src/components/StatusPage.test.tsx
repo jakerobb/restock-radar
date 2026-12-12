@@ -207,6 +207,34 @@ describe('products with no tech specs', () => {
     expect(calls.some((c) => c.key === 'PUT /v1/specs/not-expected' && c.body === JSON.stringify({ slug: 'cable', reason: '' }))).toBe(true)
   })
 
+  it('narrows the list to one region, and back to all of them', async () => {
+    stubFetch({
+      'GET /v1/status': { body: status() },
+      'GET /v1/specs/gaps': {
+        body: {
+          products: [gap({}), gap({ region: 'eu', id: 'p2', slug: 'cable-eu', published: true }), gap({ id: 'p3', slug: 'tie', title: 'Tie' })],
+          not_expected: [],
+        },
+      },
+    })
+    renderRoute('/status')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Products without tech specs' }))
+    const card = await screen.findByRole('region', { name: 'Products with no tech specs' })
+    const filter = within(card).getByRole('group', { name: 'Region' })
+    expect(within(filter).getAllByRole('button').map((b) => b.textContent)).toEqual(['All regions 2', 'Europe 1', 'United States 2'])
+    expect(within(filter).getByRole('button', { name: /All regions/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(card).getByText('Cable').closest('li')).toHaveTextContent('United States, Europe · none published')
+
+    await userEvent.click(within(filter).getByRole('button', { name: /Europe/ }))
+    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['Cable'])
+    expect(within(card).getByText('Cable').closest('li')).toHaveTextContent(/^Cable specs published, nothing usable/) // that region's own, with no list of regions
+    expect(within(card).getByRole('link', { name: 'Cable' })).toHaveAttribute('href', '/p/eu/cable-eu')
+    expect(card).toHaveTextContent('In Europe, 1 of 1 product is not marked')
+
+    await userEvent.click(within(filter).getByRole('button', { name: /All regions/ }))
+    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['Cable', 'Tie'])
+  })
+
   it('lists the products whose specs the parsers had trouble with, and what the trouble was', async () => {
     stubFetch({
       'GET /v1/status': { body: status() },
