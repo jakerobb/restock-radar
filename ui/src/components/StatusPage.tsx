@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { useCan, useDerived, useSetSpecsNotExpected, useSpecsGaps, useStatus } from '../api/queries'
 import type { Presence, StatusRegion, StatusResponse } from '../api/types'
 import { baseSlug } from '../lib/convertPlan'
+import { cn } from '../lib/cn'
 import { formatExact } from '../lib/format'
 import { regionName } from '../lib/region'
 import { statusInfo } from '../lib/status'
@@ -163,27 +164,62 @@ function PresenceCard({ title, data, withLabel, withoutLabel, notCheckedLabel }:
   )
 }
 
+/** A row of toggle buttons choosing which region's products a list shows, or all of them. */
+function RegionFilter({ regions, total, region, onChange }: { regions: { id: string; count: number }[]; total: number; region: string | null; onChange: (region: string | null) => void }) {
+  const options = [{ id: null, label: 'All regions', count: total }, ...regions.map((r) => ({ id: r.id, label: regionName(r.id), count: r.count }))]
+  return (
+    <div role="group" aria-label="Region" className="mt-3 flex items-center gap-2 text-sm">
+      <span className="text-muted">Region:</span>
+      <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-line">
+        {options.map((o) => (
+          <button
+            key={o.id ?? 'all'}
+            type="button"
+            aria-pressed={o.id === region}
+            onClick={() => onChange(o.id)}
+            className={cn(
+              'shrink-0 cursor-pointer whitespace-nowrap border-l border-line px-3 py-1 first:border-l-0',
+              'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+              o.id === region ? 'bg-accent font-medium text-on-accent' : 'bg-surface text-ink hover:bg-canvas',
+            )}
+          >
+            {o.label} <span className={o.id === region ? '' : 'text-muted'}>{nf.format(o.count)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /**
  * The products the store has been read for that have no usable tech specs (the store published none, or nothing the
- * checks can read), one row for the product in all its regions, those marked as having none to expect listed after
- * the rest. Those are either products that have none (a cable) or ones whose specs are still to come (newly
- * announced), which is why an editor decides which.
+ * checks can read), those marked as having none to expect listed after the rest. Across all regions a product is one
+ * row naming its regions; a region picked shows only what that region's store has. Those are either products that
+ * have none (a cable) or ones whose specs are still to come (newly announced), which is why an editor decides which.
+ * Marking one marks it in every region.
  */
 function NoSpecsCard() {
   const { data } = useSpecsGaps()
   const canEdit = useCan('overrides:write')
   const { mark, unmark } = useSetSpecsNotExpected()
+  const [picked, setPicked] = useState<string | null>(null)
   if (!data) return null
+  const read = data.products.filter((g) => g.fetched_at !== null)
+  const perRegion = new Map<string, number>()
+  for (const g of read) perRegion.set(g.region, (perRegion.get(g.region) ?? 0) + 1)
+  const regions = [...perRegion].map(([id, count]) => ({ id, count })).sort((a, b) => regionName(a.id).localeCompare(regionName(b.id)))
+  // A region that has dropped out of the list falls back to all of them.
+  const region = picked !== null && perRegion.has(picked) ? picked : null
   const rows = new Map<string, { slug: string; title: string; regions: { region: string; slug: string }[]; notExpected: boolean; published: boolean }>()
-  for (const g of data.products) {
-    if (g.fetched_at === null) continue
+  for (const g of read) {
+    if (region !== null && g.region !== region) continue
     const key = baseSlug(g.slug)
     const row = rows.get(key) ?? { slug: key, title: g.title, regions: [], notExpected: g.not_expected, published: g.published }
     row.regions.push({ region: g.region, slug: g.slug })
     rows.set(key, row)
   }
   const list = [...rows.values()]
-  if (list.length === 0) return <p className="py-4 text-muted">No products are missing tech specs.</p>
+  if (read.length === 0) return <p className="py-4 text-muted">No products are missing tech specs.</p>
   const open = list.filter((r) => !r.notExpected)
   const notExpected = list.filter((r) => r.notExpected)
   const error = mark.error ?? unmark.error
@@ -194,8 +230,8 @@ function NoSpecsCard() {
           {r.title}
         </Link>{' '}
         <span className="text-sm text-muted">
-          {r.regions.map((x) => regionName(x.region)).join(', ')}
-          {r.published ? ' · specs published, nothing usable' : ' · none published'}
+          {region === null && `${r.regions.map((x) => regionName(x.region)).join(', ')} · `}
+          {r.published ? 'specs published, nothing usable' : 'none published'}
         </span>
       </span>
       {canEdit && (
@@ -213,7 +249,9 @@ function NoSpecsCard() {
   return (
     <Card aria-label="Products with no tech specs">
       <h2 className="font-semibold">Products with no usable tech specs</h2>
-      <p className="mt-1 text-sm text-muted">
+      {regions.length > 1 && <RegionFilter regions={regions} total={new Set(read.map((g) => baseSlug(g.slug))).size} region={region} onChange={setPicked} />}
+      <p className="mt-2 text-sm text-muted">
+        {region !== null && `In ${regionName(region)}, `}
         {nf.format(open.length)} of {nf.format(list.length)} {list.length === 1 ? 'product is' : 'products are'} not marked as having none to expect. Plans holding an unmarked one are called unsure.
       </p>
       {error && <p role="alert" className="mt-1 text-sm text-bad">{error.message}</p>}
@@ -293,7 +331,7 @@ function StatusContent({ s }: { s: StatusResponse }) {
   }
   return (
     <>
-      <div role="tablist" aria-label="Status sections" className="mt-4 flex gap-1 overflow-x-auto border-b border-line">
+      <div role="tablist" aria-label="Status sections" className="mt-4 flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-line)]">
         {TABS.map((t, i) => (
           <button
             key={t.id}
@@ -305,7 +343,7 @@ function StatusContent({ s }: { s: StatusResponse }) {
             tabIndex={tab === t.id ? 0 : -1}
             onClick={() => setTab(t.id)}
             onKeyDown={(e) => move(e, i)}
-            className={`-mb-px shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 py-2 ${tab === t.id ? 'border-current font-semibold' : 'border-transparent text-muted'}`}
+            className={`shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 py-2 ${tab === t.id ? 'border-current font-semibold' : 'border-transparent text-muted'}`}
           >
             {t.label}
           </button>
