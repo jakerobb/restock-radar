@@ -70,6 +70,7 @@ regions:
 		{"https://store.ui.com/us/en/products/UCG-Fiber?variant=x", "", "us", "ucg-fiber"},
 		{"store.ui.com/us/en/products/ucg-fiber/", "", "us", "ucg-fiber"},
 		{"https://uk.example/gb/en/products/foo", "us", "gb", "foo"},
+		{"https://store.ui.com/us/es/products/ucg-fiber", "", "us", "ucg-fiber"},
 	}
 	for _, c := range ok {
 		r, slug, err := cfg.ParseItem(c.in, c.region)
@@ -203,7 +204,7 @@ items:
 	}
 	want := map[string][2]string{
 		"us": {"https://store.ui.com", "us/en"},
-		"jp": {"https://jp.store.ui.com", "jp/ja"},
+		"jp": {"https://jp.store.ui.com", "jp/en"},
 		"eu": {"https://eu.store.ui.com", "eu/de"},
 		"x":  {"https://x.example", "x/en"},
 	}
@@ -212,9 +213,10 @@ items:
 			t.Errorf("%s = %v, want %v", r.ID, got, want[r.ID])
 		}
 	}
-	r, _, err := cfg.ParseItem("https://jp.store.ui.com/jp/ja/products/unas-2", "")
-	if err != nil || r.ID != "jp" {
-		t.Errorf("a JP store URL should pick jp: %v %v", r, err)
+	for _, in := range []string{"https://jp.store.ui.com/jp/ja/products/unas-2", "https://jp.store.ui.com/jp/en/products/unas-2"} {
+		if r, _, err := cfg.ParseItem(in, ""); err != nil || r.ID != "jp" {
+			t.Errorf("%s should pick jp: %v %v", in, r, err)
+		}
 	}
 }
 

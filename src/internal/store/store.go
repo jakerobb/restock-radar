@@ -388,6 +388,12 @@ var migrations = []string{
 	// product in Status, TechSpecsDue, KnownProducts and HotCategories. Without
 	// this, each scans every item in the region.
 	`CREATE INDEX items_product ON items (region, product_id);`,
+	// The jp, br and tw storefronts moved from their default language to
+	// English, so their specifications were stored translated and the parsers
+	// could read almost none of them. Re-reading them puts them first in the
+	// details queue, where the English version replaces each one and it is
+	// derived again.
+	`UPDATE products SET specs_fetched_at = NULL WHERE region IN ('jp', 'br', 'tw');`,
 }
 
 type Store struct {

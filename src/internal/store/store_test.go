@@ -972,3 +972,27 @@ func TestEventSelectSubqueriesUseIndexes(t *testing.T) {
 		}
 	}
 }
+
+func TestEnglishPathsRereadTranslatedSpecs(t *testing.T) {
+	var ins []string
+	for _, r := range []string{"us", "jp", "br", "tw", "sg"} {
+		ins = append(ins, fmt.Sprintf(`INSERT INTO products (region, id, slug, name, title, specs_fetched_at) VALUES ('%s', 'p', 's', 'n', 't', '2026-12-01T00:00:00Z')`, r))
+	}
+	s := openBeforeMigration(t, "specs_fetched_at = NULL WHERE region IN", ins...)
+	rows, err := s.db.Query(`SELECT region FROM products WHERE specs_fetched_at IS NULL ORDER BY region`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var got []string
+	for rows.Next() {
+		var r string
+		if err := rows.Scan(&r); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, r)
+	}
+	if want := []string{"br", "jp", "tw"}; !slices.Equal(got, want) {
+		t.Errorf("due a re-read: %v, want %v", got, want)
+	}
+}
