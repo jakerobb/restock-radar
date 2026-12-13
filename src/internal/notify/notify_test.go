@@ -37,8 +37,8 @@ func TestFromEventStatusBody(t *testing.T) {
 			e.OldStatus, e.NewStatus = "SoldOut", "Available"
 			e.PreviousStateSince = now.Add(-time.Hour)
 			e.OldPriceCents, e.NewPriceCents = p(12900), p(12900)
-			e.Context = "Back in stock 3 times in the last 24 hours. It usually stays in stock for about 20 minutes."
-		}, "Was sold out for 1 hour. Still $129.00. Back in stock 3 times in the last 24 hours. It usually stays in stock for about 20 minutes."},
+			e.Context = "Back in stock 3 times in the last 24 hours. 2 of its last 5 restocks sold out within 30 minutes."
+		}, "Was sold out for 1 hour. Still $129.00. Back in stock 3 times in the last 24 hours. 2 of its last 5 restocks sold out within 30 minutes."},
 		{"price dropped, first seen baseline", func(e *store.Event) {
 			e.OldStatus, e.NewStatus = "SoldOut", "Available"
 			e.PreviousStateSince, e.PreviousStateSinceFirstSeen = now.Add(-5*time.Minute), true

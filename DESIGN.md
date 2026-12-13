@@ -150,11 +150,17 @@ the design assumes failure is normal and loud (see Failure handling).
   change their priority. A restock says how often the variant came back lately
   ("Back in stock 3 times in the last 24 hours", "4 times in the last 30
   days", or "First restock in 30 days" for one tracked that long) and how long
-  it usually stays in stock: the median of its restocks that ended in the last
-  90 days, given at least 3, or else the median of the region's in the last 30
-  days ("Restocks in this region usually last about 2 hours"). In the 30 days
-  to December 3, 2026, 18% of restocks were gone within 30 minutes and 42%
-  within 2 hours. A price change compares the base price, without surcharges,
+  soon it's likely to sell out, from its last 10 restocks that ended in the
+  last 90 days, given at least 3, or else the region's in the last 30 days.
+  Restock lengths split in two (a small batch is gone in minutes, a real
+  shipment lasts hours or days), so a median lands between them and describes
+  neither. When at least a third sold out within 30 minutes, it says how many
+  ("7 of its last 10 restocks sold out within 30 minutes", "Its last 3
+  restocks all sold out within 30 minutes", "In this region, 40% of restocks
+  in the last 30 days sold out within 30 minutes"); otherwise it gives the
+  median ("It usually stays in stock for about 5 hours", "Restocks in this
+  region usually last about 2 hours"). In the 30 days to December 3, 2026, 18%
+  of restocks were gone within 30 minutes and 42% within 2 hours. A price change compares the base price, without surcharges,
   because totals were only recorded from November 2026 and a surcharge would
   read as a new high: how far below the regular price a sale is, how long a sale
   that ended lasted, and, for a variant tracked at least 30 days, whether the
