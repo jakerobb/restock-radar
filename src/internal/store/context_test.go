@@ -51,7 +51,7 @@ func TestRestockContext(t *testing.T) {
 		want      string
 	}{
 		{"its own restocks", concat(restocked("v", ago(20*day), 20*time.Minute), restocked("v", ago(10*day), 15*time.Minute), restocked("v", ago(5*time.Hour), 25*time.Minute)), region, ago(100 * day),
-			"Back in stock 2 times in the last 24 hours. It usually stays in stock for about 20 minutes."},
+			"Back in stock 2 times in the last 24 hours. Its last 3 restocks all sold out within 30 minutes."},
 		{"too few of its own", concat(restocked("v", ago(20*day), 20*time.Minute), restocked("v", ago(10*day), 15*time.Minute)), region, ago(100 * day),
 			"Back in stock 3 times in the last 30 days. Restocks in this region usually last about 2 hours."},
 		{"only older restocks count", concat(restocked("v", ago(40*day), 20*time.Minute)), nil, ago(100 * day),
@@ -60,8 +60,28 @@ func TestRestockContext(t *testing.T) {
 		{"too few in the region", nil, region[:4], ago(10 * day), ""},
 		{"a restock that hasn't ended doesn't count", nil, concat(region, []eventFacts{status(ago(day), "d", "SoldOut", "Available")}), ago(10 * day),
 			"Restocks in this region usually last about 2 hours."},
-		{"a few minutes", concat(restocked("v", ago(3*day), 3*time.Minute), restocked("v", ago(2*day), 4*time.Minute), restocked("v", ago(26*time.Hour), 2*time.Minute)), nil, ago(10 * day),
-			"Back in stock 4 times in the last 30 days. It usually stays in stock for a few minutes."},
+		{"long restocks", concat(restocked("v", ago(20*day), 2*day), restocked("v", ago(10*day), 3*time.Hour), restocked("v", ago(5*day), 5*time.Hour)), nil, ago(100 * day),
+			"Back in stock 4 times in the last 30 days. It usually stays in stock for about 5 hours."},
+		// Some sell out in minutes and some last days: the median (55 minutes)
+		// would describe none of them.
+		{"quick and long restocks", concat(
+			restocked("v", ago(20*day), 3*day), restocked("v", ago(15*day), 2*day), restocked("v", ago(12*day), 60*time.Minute),
+			restocked("v", ago(10*day), 4*time.Minute), restocked("v", ago(9*day), 2*day), restocked("v", ago(5*day), 10*time.Minute),
+			restocked("v", ago(4*day), 20*time.Minute)), nil, ago(100 * day),
+			"Back in stock 8 times in the last 30 days. 3 of its last 7 restocks sold out within 30 minutes."},
+		{"one quick one isn't enough", concat(
+			restocked("v", ago(20*day), 3*day), restocked("v", ago(15*day), 2*day), restocked("v", ago(10*day), 5*time.Minute),
+			restocked("v", ago(5*day), 4*time.Hour)), nil, ago(100 * day),
+			"Back in stock 5 times in the last 30 days. It usually stays in stock for about 26 hours."},
+		{"only its last 10 count", concat(
+			restocked("v", ago(80*day), time.Minute), restocked("v", ago(79*day), time.Minute), restocked("v", ago(78*day), time.Minute),
+			restocked("v", ago(70*day), 2*day), restocked("v", ago(65*day), 2*day), restocked("v", ago(60*day), 2*day),
+			restocked("v", ago(55*day), 2*day), restocked("v", ago(50*day), 2*day), restocked("v", ago(45*day), 2*day),
+			restocked("v", ago(40*day), 2*day), restocked("v", ago(35*day), 2*day), restocked("v", ago(20*day), 5*time.Minute),
+			restocked("v", ago(10*day), 2*day)), nil, ago(100 * day),
+			"Back in stock 3 times in the last 30 days. It usually stays in stock for about 2 days."},
+		{"quick in the region", nil, concat(region, restocked("d", ago(7*day), 5*time.Minute), restocked("e", ago(6*day), 25*time.Minute)), ago(10 * day),
+			"In this region, 40% of restocks in the last 30 days sold out within 30 minutes."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := eventContext(restock, tc.variant, tc.region, tc.firstSeen); got != tc.want {
@@ -167,7 +187,7 @@ func TestEventContextIsStoredAndFilledIn(t *testing.T) {
 		stored[e.ID] = e.Context
 	}
 	restock, sale := events[len(events)-2], events[len(events)-1]
-	if want := "Back in stock 4 times in the last 30 days. It usually stays in stock for about 20 minutes."; restock.Context != want {
+	if want := "Back in stock 4 times in the last 30 days. Its last 3 restocks all sold out within 30 minutes."; restock.Context != want {
 		t.Errorf("restock: %q, want %q", restock.Context, want)
 	}
 	if want := "20% off the regular price. Lowest price since tracking began in October 2026."; sale.Context != want {

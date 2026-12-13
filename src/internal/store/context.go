@@ -14,10 +14,14 @@ import (
 // out from the history recorded before it, and stored with it so that a retried
 // notification, the API and the UI all say the same thing.
 //
-// A restock says how often the variant has come back lately, and how long it
-// usually stays in stock (or, with too few of its own restocks to go on, how
-// long the region's restocks last). In the 30 days to December 3, 2026, 18% of
-// restocks were gone within 30 minutes and 42% within 2 hours.
+// A restock says how often the variant has come back lately, and how soon it is
+// likely to sell out, from its own recent restocks (or, with too few of those to
+// go on, the region's). Restock lengths split in two: a small batch is gone in
+// minutes, a real shipment lasts hours or days. A median lands between the two
+// and describes neither, so when enough recent restocks sold out quickly it says
+// how many did; only otherwise does it give the median. In the 30 days to
+// December 3, 2026, 18% of restocks were gone within 30 minutes and 42% within
+// 2 hours.
 //
 // A price change compares the base price, without surcharges: totals were only
 // recorded from November 2026, and a surcharge would make a price look like a
@@ -32,6 +36,11 @@ const (
 	variantRestockLookback = 90 * 24 * time.Hour
 	regionRestockLookback  = 30 * 24 * time.Hour
 	minRestocks            = 3
+	// recentRestocks is how many of a variant's latest restocks that ended
+	// are looked at; a restock that ended within quickSellout sold out
+	// quickly, and when at least a third of them did, that's what is said.
+	recentRestocks = 10
+	quickSellout   = 30 * time.Minute
 	// minTracked is how long a variant must have been tracked before its price
 	// is called the lowest or highest yet, and lowPriceLookback the window of
 	// "lowest in 90 days" (which also needs that long tracked).
@@ -102,12 +111,43 @@ func restockContext(e eventFacts, variant, region []eventFacts, firstSeen time.T
 		parts = append(parts, "First restock in 30 days.")
 	}
 	if d := restockDurations(variant, e.at.Add(-variantRestockLookback)); len(d) >= minRestocks {
-		parts = append(parts, "It usually stays in stock for "+about(median(d))+".")
+		d = d[max(0, len(d)-recentRestocks):]
+		switch quick := quickSellouts(d); {
+		case quick == len(d):
+			parts = append(parts, fmt.Sprintf("Its last %d restocks all sold out within %s.", len(d), within))
+		case oftenQuick(quick, len(d)):
+			parts = append(parts, fmt.Sprintf("%d of its last %d restocks sold out within %s.", quick, len(d), within))
+		default:
+			parts = append(parts, "It usually stays in stock for "+about(median(d))+".")
+		}
 	} else if d := restockDurations(region, e.at.Add(-regionRestockLookback)); len(d) >= minRestocks {
-		parts = append(parts, "Restocks in this region usually last "+about(median(d))+".")
+		if quick := quickSellouts(d); oftenQuick(quick, len(d)) {
+			pct := int(math.Round(100 * float64(quick) / float64(len(d))))
+			parts = append(parts, fmt.Sprintf("In this region, %d%% of restocks in the last 30 days sold out within %s.", pct, within))
+		} else {
+			parts = append(parts, "Restocks in this region usually last "+about(median(d))+".")
+		}
 	}
 	return strings.Join(parts, " ")
 }
+
+// within is quickSellout in words.
+var within = strings.TrimPrefix(about(quickSellout), "about ")
+
+// quickSellouts is how many of d are within quickSellout.
+func quickSellouts(d []time.Duration) int {
+	n := 0
+	for _, x := range d {
+		if x <= quickSellout {
+			n++
+		}
+	}
+	return n
+}
+
+// oftenQuick reports whether quick of n restocks selling out quickly is
+// enough to say so rather than give the median: at least a third.
+func oftenQuick(quick, n int) bool { return quick > 0 && 3*quick >= n }
 
 // restockDurations is how long each restock that began at or after since lasted,
 // of those that have ended, from status events of any number of variants,
