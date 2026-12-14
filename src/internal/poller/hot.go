@@ -130,15 +130,23 @@ func (p *Poller) hotPass(ctx context.Context) (retryAfter time.Duration, blocked
 				p.hotRecorded[c] = r
 			}
 		case errors.As(err, &he) && he.Blocked():
-			p.diag.hotPassDone(time.Now(), read, changed)
+			p.hotPassDone(read, changed)
 			return he.RetryAfter, true
 		}
 	}
-	p.diag.hotPassDone(time.Now(), read, changed)
+	p.hotPassDone(read, changed)
 	if len(read) > 0 {
 		slog.Debug("hot pass", "read", len(read), "changed", changed)
 	}
 	return 0, false
+}
+
+// hotPassDone records a hot pass, and says the data changed if a page it read had.
+func (p *Poller) hotPassDone(read, changed []string) {
+	p.diag.hotPassDone(time.Now(), read, changed)
+	if len(changed) > 0 {
+		p.changed("hot pass")
+	}
 }
 
 // requestGap is a pause between two requests: RequestDelay, give or take half.

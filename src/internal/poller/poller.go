@@ -117,6 +117,10 @@ type Poller struct {
 	// diag is what /v1/debug/poller reports. failures and alerted are written
 	// under its lock too, so a snapshot sees them whole.
 	diag diagState
+
+	// onChange, when set, is told when the stored data may have changed (see
+	// SetOnChange).
+	onChange func(reason string)
 }
 
 func New(cfg *config.Config, f Fetcher, s *store.Store, n notify.Notifier) *Poller {
@@ -144,6 +148,19 @@ func New(cfg *config.Config, f Fetcher, s *store.Store, n notify.Notifier) *Poll
 
 // SetTechSpecs turns on checking products for tech specs pages.
 func (p *Poller) SetTechSpecs(t TechSpecs) { p.techSpecs = t }
+
+// SetOnChange has f told, with a reason, whenever the stored data may have
+// changed: after each cycle, after a hot pass that read a changed page, and
+// after a product is added or refreshed. f is called from the poll loop and
+// from API requests, so it must be safe for concurrent use and must not block.
+// Call it before Run.
+func (p *Poller) SetOnChange(f func(reason string)) { p.onChange = f }
+
+func (p *Poller) changed(reason string) {
+	if p.onChange != nil {
+		p.onChange(reason)
+	}
+}
 
 // Metrics returns the counters this poller maintains.
 func (p *Poller) Metrics() *metrics.Metrics { return p.metrics }
@@ -176,6 +193,7 @@ func (p *Poller) Run(ctx context.Context) {
 		}
 		p.lastCycle.Store(time.Now().Unix())
 		p.metrics.CycleDone(time.Now())
+		p.changed("poll cycle")
 
 		wait := nextWait(p.cfg.PollInterval, backoff, jitter(p.cfg.PollJitter), p.retryAfter)
 		if p.retryAfter > 0 {
@@ -890,6 +908,7 @@ func (p *Poller) Add(ctx context.Context, input, regionID string) (*AddResult, e
 		return nil, err
 	}
 	slog.Info("item added", "item", region.ID+"/"+prod.Slug, "variants", len(prod.Variants))
+	p.changed("product added")
 	return res, nil
 }
 
@@ -982,6 +1001,7 @@ func (p *Poller) Refresh(ctx context.Context, regionID, slug string) (*RefreshRe
 		return nil, err
 	}
 	slog.Info("product refreshed on request", "item", key, "spec_entries", len(prod.Specs), "specs_changed", before != after)
+	p.changed("product refreshed")
 	return &RefreshResult{
 		Region: region.ID, Slug: prod.Slug, Title: prod.Title, Variants: len(prod.Variants),
 		SpecEntries: len(prod.Specs), SpecsChanged: before != after, Events: len(events),

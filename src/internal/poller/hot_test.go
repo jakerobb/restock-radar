@@ -243,3 +243,34 @@ func TestCycleSkipsPagesAHotPassRecorded(t *testing.T) {
 		})
 	}
 }
+
+// The poller says when the data may have changed: after a hot pass that read a
+// changed page, and after a cycle, but not after a hot pass that found nothing.
+func TestOnChange(t *testing.T) {
+	p, f, _ := hotSetup(t)
+	var reasons []string
+	p.SetOnChange(func(r string) { reasons = append(reasons, r) })
+	ctx := context.Background()
+
+	f.unchanged["cameras"] = true
+	p.hotPass(ctx)
+	if len(reasons) != 0 {
+		t.Fatalf("an unchanged hot pass reported %v", reasons)
+	}
+	f.unchanged["cameras"] = false
+	p.lastPolled["cat:us/cameras"] = time.Time{}
+	p.hotPass(ctx)
+	if !slices.Equal(reasons, []string{"hot pass"}) {
+		t.Fatalf("reasons %v after a changed hot pass", reasons)
+	}
+
+	reasons = nil
+	p.cfg.PollInterval = time.Hour
+	p.hotEvery = 0
+	ctx, cancel := context.WithCancel(ctx)
+	p.SetOnChange(func(r string) { reasons = append(reasons, r); cancel() })
+	p.Run(ctx) // one cycle, then the wait ends with ctx
+	if !slices.Equal(reasons, []string{"poll cycle"}) {
+		t.Errorf("reasons %v after a cycle", reasons)
+	}
+}

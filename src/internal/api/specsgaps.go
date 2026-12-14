@@ -71,6 +71,7 @@ func (srv *Server) handleMarkSpecsNotExpected(w http.ResponseWriter, r *http.Req
 	case err != nil:
 		serverError(w, "failed to store the entry", err)
 	default:
+		srv.changed("specs not expected")
 		writeJSON(w, http.StatusOK, e)
 	}
 }
@@ -87,6 +88,7 @@ func (srv *Server) handleUnmarkSpecsNotExpected(w http.ResponseWriter, r *http.R
 	case !ok:
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not on the list"})
 	default:
+		srv.changed("specs not expected")
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -370,5 +371,37 @@ func TestSpecsGapsListsProductsWithoutSpecsAndLetsAnEditorMarkThemNotExpected(t 
 	}
 	if rec := request(srv, "DELETE", "/v1/specs/not-expected/plain-cover", "", nil); rec.Code != 404 {
 		t.Errorf("unmark again = %d", rec.Code)
+	}
+}
+
+// Each change to what the read API serves is reported; a refused or failed one isn't.
+func TestChangesAreReported(t *testing.T) {
+	srv, _ := newSpecsServer(t)
+	var changes []string
+	srv.SetOnChange(func(r string) { changes = append(changes, r) })
+
+	if rec := putOverride(srv, `{"region":"us","slug":"nope","action":"set","section":"Overview","label":"X","value":"1"}`); rec.Code != 404 {
+		t.Fatalf("status %d", rec.Code)
+	}
+	rec := putOverride(srv, idsBody)
+	if rec.Code != 200 {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	id := int(decode[map[string]any](t, rec)["id"].(float64))
+	if rec := request(srv, "DELETE", "/v1/overrides/"+strconv.Itoa(id), "", nil); rec.Code != 204 {
+		t.Fatalf("delete: status %d", rec.Code)
+	}
+	if rec := request(srv, "DELETE", "/v1/overrides/"+strconv.Itoa(id), "", nil); rec.Code != 404 {
+		t.Fatalf("second delete: status %d", rec.Code)
+	}
+	if rec := request(srv, "PUT", "/v1/specs/not-expected", `{"slug":"plain-cover"}`, jsonHeader); rec.Code != 200 {
+		t.Fatalf("mark: status %d", rec.Code)
+	}
+	if rec := request(srv, "DELETE", "/v1/specs/not-expected/plain-cover", "", nil); rec.Code != 204 {
+		t.Fatalf("unmark: status %d", rec.Code)
+	}
+	want := []string{"override", "override", "specs not expected", "specs not expected"}
+	if !slices.Equal(changes, want) {
+		t.Errorf("changes %v, want %v", changes, want)
 	}
 }

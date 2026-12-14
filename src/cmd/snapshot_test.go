@@ -69,6 +69,7 @@ func TestRunSnapshot(t *testing.T) {
 func TestRunSnapshotUsage(t *testing.T) {
 	for name, args := range map[string][]string{
 		"no out":   {},
+		"both":     {"--out", t.TempDir(), "--to-bucket"},
 		"extra":    {"--out", t.TempDir(), "extra"},
 		"bad flag": {"--nope"},
 	} {
@@ -94,5 +95,11 @@ func TestRunSnapshotUsage(t *testing.T) {
 	}
 	if _, err := os.Stat(db); !os.IsNotExist(err) {
 		t.Errorf("a database was created: %v", err)
+	}
+
+	// --to-bucket needs a usable publish section, enabled or not.
+	e.Reset()
+	if code := runSnapshot([]string{"--to-bucket", "--config", cfg}, &o, &e); code != 1 || !strings.Contains(e.String(), "publish.endpoint") {
+		t.Errorf("to-bucket with no publish section: exit %d, %s", code, e.String())
 	}
 }

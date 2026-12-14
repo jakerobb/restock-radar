@@ -1,5 +1,6 @@
 # Copy to /etc/restock-radar/config.yaml (or point CONFIG_PATH at it).
-# ${VAR} references are replaced with environment variables in the ntfy block.
+# ${VAR} references are replaced with environment variables in the ntfy and
+# publish blocks.
 
 poll_interval: 20m   # time between full passes over every item
 poll_jitter: 1m      # each wait is poll_interval +/- this, so we don't poll on a metronome
@@ -32,6 +33,21 @@ db_path: /data/restock-radar.db
 #   roles:                       # proxy groups that hold each role
 #     admin: [admins]            # everything an editor may do, plus adding products
 #     editor: [editors]          # correct specs, refresh a product
+
+# Public snapshot: after each poll cycle, and after edits, the read API's public
+# data is published as static files to an S3-compatible bucket (Cloudflare R2),
+# where the public site is served from. Off unless enabled. Give the keys as
+# ${VAR} references to a token that can write only this bucket.
+# publish:
+#   enabled: true
+#   endpoint: https://<account-id>.r2.cloudflarestorage.com   # the S3 API, without the bucket
+#   bucket: restock-radar
+#   # region: auto              # R2's; set it for another service
+#   # prefix: ""                # a folder in the bucket; empty for its root
+#   # keep_snapshots: 10
+#   # public_base_url: https://restock-radar.dev
+#   access_key_id: ${R2_ACCESS_KEY_ID}
+#   secret_access_key: ${R2_SECRET_ACCESS_KEY}
 
 ntfy:
   url: https://ntfy.example.com

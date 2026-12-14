@@ -15,6 +15,7 @@ import (
 	"github.com/jakerobb/restock-radar/internal/dbcopy"
 	"github.com/jakerobb/restock-radar/internal/notify"
 	"github.com/jakerobb/restock-radar/internal/poller"
+	"github.com/jakerobb/restock-radar/internal/publish"
 	"github.com/jakerobb/restock-radar/internal/store"
 	"github.com/jakerobb/restock-radar/internal/techspecs"
 	"github.com/jakerobb/restock-radar/internal/unistore"
@@ -55,6 +56,10 @@ func main() {
 		"items", len(cfg.Items),
 		"max_items", cfg.MaxItems,
 		"backup_dir", cfg.BackupDir,
+		"publish", cfg.Publish.Enabled,
+		"publish_endpoint", cfg.Publish.Endpoint,
+		"publish_bucket", cfg.Publish.Bucket,
+		"publish_prefix", cfg.Publish.Prefix,
 	)
 
 	st, err := store.Open(cfg.DBPath)
@@ -103,13 +108,37 @@ func main() {
 	)
 	p.SetCategoryLister(client)
 	p.SetTechSpecs(techspecs.New(cfg.UserAgent))
+	srv := api.New(st, p, cfg)
+
+	// The public snapshot is published whenever the poller or an edit changes
+	// the data. Hooks go in before the poller starts.
+	if cfg.Publish.Enabled {
+		bucket, err := newBucket(cfg.Publish)
+		if err != nil {
+			slog.Error("failed to set up publishing", "err", err)
+			os.Exit(1)
+		}
+		runner := publish.NewRunner(publish.New(publish.Options{
+			Handler:  srv.Anonymous().Handler(),
+			Catalog:  st,
+			Storage:  bucket,
+			Keep:     cfg.Publish.KeepSnapshots,
+			LastPoll: p.LastCycle,
+		}), publish.RunnerOptions{
+			StaleAfter: cfg.PollInterval,
+			Ready:      func() bool { return !p.LastCycle().IsZero() },
+			PublicURL:  cfg.Publish.PublicBaseURL,
+		})
+		p.SetOnChange(runner.Trigger)
+		srv.SetOnChange(runner.Trigger)
+		go runner.Run(ctx)
+	}
+
 	go p.Run(ctx)
 
 	if cfg.BackupDir != "" {
 		go dbcopy.Run(ctx, st, cfg.BackupDir, cfg.BackupInterval, cfg.BackupKeep, p.Metrics())
 	}
-
-	srv := api.New(st, p, cfg)
 	slog.Info("HTTP server starting", "port", cfg.HTTPPort)
 	if err := srv.Serve(ctx); err != nil {
 		slog.Error("HTTP server failed", "err", err)

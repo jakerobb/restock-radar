@@ -50,6 +50,8 @@ type Server struct {
 	auth auth.Authenticator
 	// devices is Ubiquiti's public list of devices, for matching the codes a console reports to products.
 	devices DeviceSource
+	// onChange, when set, is told when a request changed what the read API serves (see SetOnChange).
+	onChange func(reason string)
 }
 
 // DeviceSource gives Ubiquiti's device list.
@@ -77,6 +79,18 @@ func (srv *Server) Anonymous() *Server {
 	c := *srv
 	c.auth = auth.Anonymous()
 	return &c
+}
+
+// SetOnChange has f told, with a reason, whenever a request changes what the
+// read API serves: an override, or the list of products with no specs to
+// expect. Adding and refreshing products go through the poller, which says so
+// itself. f must be safe for concurrent use and must not block.
+func (srv *Server) SetOnChange(f func(reason string)) { srv.onChange = f }
+
+func (srv *Server) changed(reason string) {
+	if srv.onChange != nil {
+		srv.onChange(reason)
+	}
 }
 
 // SetDevices replaces where Ubiquiti's device list comes from.
