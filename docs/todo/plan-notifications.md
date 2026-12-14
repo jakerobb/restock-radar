@@ -43,9 +43,9 @@ leaves delivery as an open question.
   [the owner's alerts](plan-subscriptions.md#the-owners-alerts)).
 - **Limits and fairness.** Restocks sell out in minutes, so delivery latency
   matters; rate limits and batching per user; unsubscribe from every message.
-- **Where registration runs.** Registering a device needs a public endpoint,
-  from which the home server pulls the targets; see "Where it runs" in
-  [accounts](plan-accounts.md).
+- **Where registration runs.** Decided: a Cloudflare Worker with D1 on
+  `restock-radar.dev/api/`, from which the home server pulls the targets; see
+  [where it runs](plan-accounts.md#where-it-runs-a-cloudflare-worker-with-d1).
 
 ## Direction: push to phones
 

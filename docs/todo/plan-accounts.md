@@ -1,7 +1,8 @@
 # Plan: accounts without identity
 
-Status: needs a plan. The shape is chosen (an anonymous subscriber ID, below);
-where it runs and how it is protected from abuse are open.
+Status: needs a plan. The shape (an anonymous subscriber ID) and where it
+runs (a Cloudflare Worker with D1) are chosen, below; abuse controls and a few
+smaller questions are open.
 
 Today identity comes only from the proxy: the server trusts Authelia's
 identity headers on the LAN (DESIGN.md, Access control), and principals hold
@@ -97,18 +98,91 @@ An alert goes to all of them.
 A subscriber ID is another principal source, with a member role and no
 permissions beyond its own subscriptions (ui-roadmap.md, Access control). The
 owner's admin permissions stay with Authelia on the LAN and are never
-reachable from a subscriber ID. Whether the owner's own alerts become a
-subscriber ID like anyone's is a question in
-[notifications](plan-notifications.md), under "Choosing what notifies".
+reachable from a subscriber ID. The owner's own alerts become a subscriber
+ID like anyone's ([subscriptions](plan-subscriptions.md#the-owners-alerts)).
+
+## Where it runs: a Cloudflare Worker with D1
+
+The subscriber service is a Cloudflare Worker with a D1 database, beside the
+static site on R2 ([static publish plan](../static-publish-plan.md)). It holds
+what is listed under [What the server stores per ID](#what-the-server-stores-per-id)
+and nothing else. It never sends a push (the home server does, see "Who
+sends" in [notifications](plan-notifications.md)) and never reaches the home
+LAN.
+
+### Domain and routes
+
+- **`restock-radar.dev`**, already registered with Cloudflare, serves the
+  public site from R2, and the Worker on `restock-radar.dev/api/*`.
+- One origin for the web app, so it needs no CORS. The store apps load their
+  bundled UI from their own origin (`capacitor://localhost` on iOS,
+  `https://localhost` on Android), so the Worker allows those origins and no
+  others.
+
+### What it does
+
+- **For devices:** register an ID; add and remove delivery targets; read,
+  add, change and remove subscriptions; delete the ID. Every call carries the
+  ID, which the Worker hashes to find its rows.
+- **For the home server:** serve changes since a sequence number, and accept
+  reports of dead targets and last-used times. A bearer secret, kept in the
+  cluster's secrets and as a Worker secret, guards these routes; nothing else
+  can reach them.
+- **Expiry:** a daily Cron Trigger deletes IDs that meet the expiry rule
+  ([Expiry and deletion](#expiry-and-deletion)).
+
+### Sync with the home server
+
+- Every change in D1 gets a sequence number, deletions included.
+- The home server asks for changes since the last one it has, every 15
+  seconds: about 5,800 requests a day. A new subscription reaches it well
+  within a poll cycle, so its first restock isn't missed.
+- It posts back dead targets (as the push services report them) and
+  last-used times over the same authenticated connection, outbound only.
+- **D1 is the source of truth.** The home server's copy can be rebuilt by
+  asking for changes since zero.
+
+### Keys
+
+The push keys (the VAPID private key, the APNs `.p8` key, the FCM service
+account) stay on the home server, which sends. Only the VAPID public key is
+public, in the web app. The Worker holds the home server's bearer secret and,
+for abuse controls, the Turnstile secret.
+
+### Deployment
+
+- The Worker's code lives in this repo under `worker/` (TypeScript), with its
+  D1 migrations, and a GitHub Actions workflow deploys it with `wrangler` on
+  merge to main.
+- The D1 database, the route on `restock-radar.dev` and the Worker's secrets
+  are in the homelab Cloudflare Terraform (`terraform/cloudflare`), with the
+  rest of the Cloudflare setup.
+
+### Plan and limits
+
+Start on the Workers Free plan. From Cloudflare's docs, checked December 2026;
+recheck before launch:
+
+| | Free | Paid ($5 a month) |
+| --- | --- | --- |
+| Requests | 100,000 a day | 10M a month, then $0.30 per million |
+| CPU per request | 10 ms | 30 s default, up to 5 min |
+| D1 rows read | 5M a day | 25B a month, then $0.001 per million |
+| D1 rows written | 100,000 a day | 50M a month, then $1.00 per million |
+| D1 storage | 5 GB | 5 GB, then $0.75 per GB-month |
+| D1 database size | 500 MB | 10 GB |
+| D1 point-in-time recovery | 7 days | 30 days |
+| Queries per request | 50 | 1,000 |
+| Cron Triggers | 5 | 1,000 |
+
+On Free, going over a daily limit makes requests fail until the next UTC
+day; on Paid, it is billed. Polling from home uses about 6% of the Free
+requests. The 10 ms CPU limit is the one to watch: checking an App Attest or
+Play Integrity result may not fit, which would be a reason to move to Paid.
+Moving is a setting, not a redesign.
 
 ## What the plan must still answer
 
-- **Where it runs.** The public site is planned as static files
-  ([static publish plan](../static-publish-plan.md)). Registering IDs and
-  targets needs a small stateful service beside it, which must not reach the
-  home LAN. A Cloudflare Worker with D1 or KV, a separate small server, or
-  something hosted. Which side sends alerts, and so how subscriptions and
-  events meet, is "Who sends" in [notifications](plan-notifications.md).
 - **Abuse.** With no sign-up, nothing stops a script making IDs. Options:
   rate limits per IP; a limit on subscriptions and targets per ID; App Attest
   (iOS) and Play Integrity (Android) so only the real apps can register;
@@ -122,4 +196,5 @@ subscriber ID like anyone's is a question in
 ## Static publish
 
 The subscriber service is outside the static tier by definition; the static
-site and the apps call it directly.
+site and the apps call it directly. Both are on `restock-radar.dev`: the site
+from R2, the service under `/api/`.
