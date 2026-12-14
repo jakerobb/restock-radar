@@ -1,8 +1,7 @@
 # Plan: alert subscriptions
 
 Status: needs a plan. What can be subscribed to, the events, matching and
-limits are chosen (below); saved searches' details and the sync between the
-public service and the home server are open.
+limits are chosen (below); saved searches' details and the cap are open.
 
 What a user can ask to be alerted about. Today the owner's alerts are config
 (one ntfy topic for every event; see [notifications](plan-notifications.md)),
@@ -63,8 +62,10 @@ retried outbox, so restocks go out with no wait for a publish. The
 subscriptions, IDs' hashes and delivery targets are registered with the public
 service, and the home server pulls them from it: its connections stay
 outbound only, and the LAN stays closed. The cost is a copy of that data on
-the home server. This settles "Who sends" in
-[notifications](plan-notifications.md): the home server sends.
+the home server. How the pull works is under
+[sync with the home server](plan-accounts.md#sync-with-the-home-server).
+This settles "Who sends" in [notifications](plan-notifications.md): the home
+server sends.
 
 Matching a saved search needs the derived specs, which the home server has.
 
@@ -106,9 +107,6 @@ it goes is a separate decision.
 - **Saved searches.** What a saved search holds (the finders' requirements,
   a category, limits), how it is stored so it keeps working as the derived
   specs change, and how it is matched against each event cheaply.
-- **Syncing to the home server.** How often the home server pulls, whether
-  it pulls only changes, and how a new subscription reaches it quickly
-  enough that its first restock isn't missed.
 - **The cap.** Whether about 100 is right, and what a subscriber sees on
   reaching it.
 

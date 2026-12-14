@@ -5,7 +5,9 @@ Status: draft. Nothing here is built.
 ## Decisions
 
 - **Hosting: Cloudflare R2**, S3 API, with Cloudflare serving it on a custom
-  domain.
+  domain: `restock-radar.dev`, registered with Cloudflare. The subscriber
+  service shares it under `/api/` (see
+  [accounts](todo/plan-accounts.md#where-it-runs-a-cloudflare-worker-with-d1)).
 - **Excluded from the public snapshot:** override notes, source URLs and
   reasons, `created_by`/`updated_by`, and override history. Effective values
   (the published value beside an overridden one) are public.
