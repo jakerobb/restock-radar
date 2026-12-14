@@ -10,7 +10,7 @@ import { fills, roleCheck, ROLES, type Hosting } from './roles'
 /** The finder that can look for something to take a line's place. */
 export type FinderKind = 'switch' | 'injector' | 'role' | 'nvr' | 'rack'
 
-export const lineName = (l: DerivedLine): string => l.view.product?.title ?? l.view.line.ref
+export const lineName = (l: DerivedLine): string => l.label ?? l.view.product?.title ?? l.view.line.ref
 
 /** The plan as if the line being replaced weren't in it. */
 export const planWithout = (plan: DerivedLine[], old?: DerivedLine): DerivedLine[] => (old ? plan.filter((l) => lineKey(l.view.line) !== lineKey(old.view.line)) : plan)

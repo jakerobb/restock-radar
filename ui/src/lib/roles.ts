@@ -1,5 +1,6 @@
 import type { Derived, Product } from '../api/types'
 import type { DerivedLine, PlanCheck } from './planChecks'
+import { isDescribed } from './devices'
 
 /**
  * The roles a plan needs filled by something that runs them, besides the NVR check's Protect: a gateway
@@ -78,12 +79,16 @@ const TALK_CATEGORIES = new Set(['managed-voip'])
 
 const onNetwork = (l: DerivedLine): boolean => !!l.derived?.known.ports && l.derived.ports.some((p) => p.role === 'data' && (p.media === 'rj45' || p.media.startsWith('sfp')))
 
-/** The lines that need the role filled. A gateway and a Network controller are needed by anything on the network. */
+/**
+ * The lines that need the role filled. A gateway is needed by anything on the network; a Network controller by anything on it
+ * but the devices described in the plan (a desktop, a NAS), which UniFi doesn't manage.
+ */
 export function needers(lines: DerivedLine[], role: Role): DerivedLine[] {
   switch (role) {
     case 'gateway':
-    case 'network':
       return lines.filter(onNetwork)
+    case 'network':
+      return lines.filter((l) => onNetwork(l) && !isDescribed(l))
     case 'access':
       return lines.filter((l) => ACCESS_CATEGORIES.has(l.view.product?.category ?? ''))
     case 'talk':
@@ -91,7 +96,7 @@ export function needers(lines: DerivedLine[], role: Role): DerivedLine[] {
   }
 }
 
-const name = (l: DerivedLine) => l.view.product?.title ?? l.view.line.ref
+const name = (l: DerivedLine) => l.label ?? l.view.product?.title ?? l.view.line.ref
 const count = (ls: DerivedLine[]) => ls.reduce((n, l) => n + l.view.line.qty, 0)
 
 const MISSING: Record<Role, (users: DerivedLine[]) => string> = {

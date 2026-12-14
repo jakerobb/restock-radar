@@ -23,7 +23,7 @@ function Box({ node, hot, onHot }: { node: TopoNode; hot: boolean; onHot: (n: To
   const near = poe !== undefined && poe.budgetW !== null && poe.usedW >= 0.9 * poe.budgetW
   return (
     <div className={`rounded-lg border bg-surface px-3 py-1.5 text-center text-sm ${tone} ${hot ? 'ring-2 ring-accent' : ''}`} onMouseEnter={() => onHot(node)} onMouseLeave={() => onHot(null)}>
-      {node.title}
+      {node.described ? <span className="italic" title="Described in the plan: not a store product, so no price or stock">{node.title}</span> : node.title}
       {node.qty > 1 && <span className="text-muted"> × {node.qty}</span>}
       <Row left={node.uplink && `Uplink: ${node.uplink.label}`} leftClass={node.uplink?.slow ? 'text-warn' : 'text-muted'} right={node.spare !== undefined ? `${plural(node.spare, 'spare port', 'spare ports')}` : undefined} />
       {poe && <Row left={`PoE: ${watts(poe.usedW)}${poe.budgetW !== null ? ` / ${poe.budgetW}` : ''} W`} leftClass={near ? 'text-warn' : 'text-muted'} right={plural(poe.sparePorts, 'spare PoE port', 'spare PoE ports')} />}

@@ -1148,3 +1148,73 @@ describe('replacing other kinds of product', () => {
     await waitFor(() => expect(refs()).toEqual(['us/sw', 'us/ap', 'us/inj-b']))
   })
 })
+
+describe('Devices and drops', () => {
+  const setup = () => {
+    const sw = product({ id: 's', slug: 'sw', title: 'Small Switch', type: 'Switches', variants: [variant({ id: 's', num: 1, sku: 'SW-5', price_cents: 5000 })] })
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ products: [sw] }) },
+      'GET /v1/derived': { body: [derived({ slug: 'sw', known, ports: [port({ count: 5, max_speed_mbps: 1000 })], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] })] },
+    })
+    setPlan([line({ ref: 'us/sw', sku: 'SW-5', qty: 1, addedCents: 5000 })])
+    return sw
+  }
+
+  it('adds one from a preset, counts its ports in the checks, and can change and remove it', async () => {
+    setup()
+    const user = userEvent.setup()
+    renderRoute('/plan')
+    await user.click(await screen.findByRole('button', { name: 'Add device or drop' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add a device or drop' })
+    await user.click(within(dialog).getByRole('button', { name: 'Wall drop' }))
+    const count = within(dialog).getByLabelText('How many')
+    await user.clear(count)
+    await user.type(count, '8')
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+
+    const plan = screen.getByLabelText('Plan')
+    expect(plan).toHaveTextContent('Wall drops')
+    expect(plan).toHaveTextContent('RJ45 1 GbE; your own, not a store product')
+    // Five ports, one of them the switch's uplink, can't take eight drops.
+    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent(/4 of 9 ports needed can't be had \(Wall drops\)/))
+    expect(stored('devices')).toEqual([expect.objectContaining({ name: 'Wall drops', media: 'rj45', speedMbps: 1000, count: 8 })])
+
+    await user.click(screen.getByRole('button', { name: 'Change Wall drops' }))
+    const edit = screen.getByRole('dialog', { name: 'Change device' })
+    await user.clear(within(edit).getByLabelText('How many'))
+    await user.type(within(edit).getByLabelText('How many'), '2')
+    await user.click(within(edit).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('2 devices (Wall drops) and 1 switch uplink need a port'))
+
+    await user.click(screen.getByRole('button', { name: 'Remove Wall drops from the plan' }))
+    await waitFor(() => expect(screen.getByLabelText('Plan')).not.toHaveTextContent('Wall drops'))
+    expect(stored('devices')).toBeUndefined()
+  })
+
+  it('asks for the draw only of a PoE device, and no more than its class allows', async () => {
+    setup()
+    const user = userEvent.setup()
+    renderRoute('/plan')
+    await user.click(await screen.findByRole('button', { name: 'Add device or drop' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add a device or drop' })
+    expect(within(dialog).queryByLabelText(/Draw, watts/)).not.toBeInTheDocument()
+    await user.selectOptions(within(dialog).getByLabelText('Powered by PoE'), 'PoE')
+    await user.type(within(dialog).getByLabelText(/Draw, watts/), '20')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('A PoE device draws at most 12.95 W.')
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled()
+    // A cage takes no PoE.
+    await user.selectOptions(within(dialog).getByLabelText('Port'), 'sfp+')
+    expect(within(dialog).queryByLabelText('Powered by PoE')).not.toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Speed')).toBeDisabled()
+  })
+
+  it('travels in a share link, shown but not editable there', async () => {
+    const sw = setup()
+    const slug = encodePlan([line({ ref: 'us/sw', sku: 'SW-5', qty: 1, addedCents: null })], [sw], {}, {}, '', [{ id: 'x', name: 'NAS', media: 'rj45', speedMbps: 10000, poe: '', count: 1 }])
+    renderRoute(`/plan/${slug}`)
+    expect(await screen.findByLabelText('Plan')).toHaveTextContent('NAS')
+    expect(screen.getByLabelText('Checks')).toHaveTextContent('NAS (runs at 1 GbE)')
+    expect(screen.queryByRole('button', { name: /Remove NAS/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add device or drop' })).not.toBeInTheDocument()
+  })
+})

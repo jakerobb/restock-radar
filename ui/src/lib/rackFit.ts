@@ -97,7 +97,7 @@ const bump = (m: Map<string, number>, key: string, n = 1) => m.set(key, (m.get(k
 function racksOf(lines: DerivedLine[]): Rack[] {
   return lines.filter(isRack).flatMap((l) => {
     const slug = baseSlug(l.view.product?.slug ?? '')
-    const title = l.view.product?.title ?? l.view.line.ref
+    const title = l.label ?? l.view.product?.title ?? l.view.line.ref
     const open = metric(l, 'rack_open_frame') !== null
     // A rack sold in several heights says which by its variant.
     const capacity = metric(l, 'rack_capacity_u') ?? panelUnits(l.view.line.sku)

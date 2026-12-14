@@ -1,4 +1,5 @@
 import { cleanName, DEFAULT_PLAN_NAME, MAX_NAME, parsePlan, serializeLine, type PlanLine } from './plan'
+import { parseDevices, type PlanDevice } from './devices'
 import type { Powering } from './powering'
 import { HOSTED_ROLES, type Hosting } from './roles'
 
@@ -7,13 +8,14 @@ const KEY = 'restock-radar.plans'
 /** More plans than anyone keeps; a bound so the list stays a list. */
 export const MAX_PLANS = 20
 
-/** A plan, with its name and how its controllers run and its switches are powered. */
+/** A plan, with its name, how its controllers run and its switches are powered, and the devices described in it that aren't store products. */
 export interface NamedPlan {
   id: string
   name: string
   lines: PlanLine[]
   hosting: Hosting
   powering: Powering
+  devices: PlanDevice[]
 }
 
 interface State {
@@ -27,7 +29,7 @@ const listeners = new Set<() => void>()
 
 const newId = (): string => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 
-const blank = (name = DEFAULT_PLAN_NAME): NamedPlan => ({ id: newId(), name, lines: [], hosting: {}, powering: {} })
+const blank = (name = DEFAULT_PLAN_NAME): NamedPlan => ({ id: newId(), name, lines: [], hosting: {}, powering: {}, devices: [] })
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
 
@@ -65,7 +67,7 @@ function parsePlans(raw: unknown): State | null {
   for (const p of plans as Record<string, unknown>[]) {
     if (!p || typeof p !== 'object' || typeof p.id !== 'string' || p.id === '' || ids.has(p.id)) continue
     ids.add(p.id)
-    out.push({ id: p.id, name: uniqueName(out, cleanName(p.name) || DEFAULT_PLAN_NAME), lines: parsePlan(p.lines), hosting: parseHosting(p.hosting), powering: parsePowering(p.powering) })
+    out.push({ id: p.id, name: uniqueName(out, cleanName(p.name) || DEFAULT_PLAN_NAME), lines: parsePlan(p.lines), hosting: parseHosting(p.hosting), powering: parsePowering(p.powering), devices: parseDevices(p.devices) })
     if (out.length >= MAX_PLANS) break
   }
   const first = out[0]
@@ -95,7 +97,7 @@ function commit(next: State): void {
   try {
     localStorage.setItem(
       KEY,
-      JSON.stringify({ active: next.active, plans: next.plans.map((p) => ({ id: p.id, name: p.name, lines: p.lines.map(serializeLine), hosting: p.hosting, powering: p.powering })) }),
+      JSON.stringify({ active: next.active, plans: next.plans.map((p) => ({ id: p.id, name: p.name, lines: p.lines.map(serializeLine), hosting: p.hosting, powering: p.powering, ...(p.devices.length > 0 ? { devices: p.devices } : {}) })) }),
     )
   } catch {
     // The plans last until the tab closes.
@@ -103,7 +105,7 @@ function commit(next: State): void {
   listeners.forEach((l) => l())
 }
 
-function updateActive(change: Partial<Pick<NamedPlan, 'name' | 'lines' | 'hosting' | 'powering'>>): void {
+function updateActive(change: Partial<Pick<NamedPlan, 'name' | 'lines' | 'hosting' | 'powering' | 'devices'>>): void {
   const s = read()
   commit({ ...s, plans: s.plans.map((p) => (p.id === s.active ? { ...p, ...change } : p)) })
 }
@@ -122,6 +124,11 @@ export const setHosting = (next: Hosting): void => updateActive({ hosting: next 
 export const getPowering = (): Powering => activePlan(read()).powering
 
 export const setPowering = (next: Powering): void => updateActive({ powering: next })
+
+/** The devices described in the plan (not store products). The same array is returned until it changes. */
+export const getDevices = (): PlanDevice[] => activePlan(read()).devices
+
+export const setDevices = (next: PlanDevice[]): void => updateActive({ devices: next })
 
 /** The name of the plan being edited. */
 export const getPlanName = (): string => activePlan(read()).name
@@ -146,11 +153,11 @@ export function selectPlan(id: string): void {
 }
 
 /** Adds a plan and switches to it; null when there are already as many as there can be, or another has the name. */
-export function createPlan(name: string, lines: PlanLine[] = [], hosting: Hosting = {}, powering: Powering = {}): string | null {
+export function createPlan(name: string, lines: PlanLine[] = [], hosting: Hosting = {}, powering: Powering = {}, devices: PlanDevice[] = []): string | null {
   const s = read()
   const clean = cleanName(name) || DEFAULT_PLAN_NAME
   if (s.plans.length >= MAX_PLANS || nameTaken(s.plans, clean)) return null
-  const plan: NamedPlan = { ...blank(clean), lines, hosting, powering }
+  const plan: NamedPlan = { ...blank(clean), lines, hosting, powering, devices }
   commit({ plans: [...s.plans, plan], active: plan.id })
   return plan.id
 }
@@ -159,7 +166,7 @@ export function createPlan(name: string, lines: PlanLine[] = [], hosting: Hostin
 export function deletePlan(): void {
   const s = read()
   if (s.plans.length <= 1) {
-    updateActive({ lines: [], hosting: {}, powering: {}, name: DEFAULT_PLAN_NAME })
+    updateActive({ lines: [], hosting: {}, powering: {}, devices: [], name: DEFAULT_PLAN_NAME })
     return
   }
   const at = s.plans.findIndex((p) => p.id === s.active)

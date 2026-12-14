@@ -34,8 +34,9 @@ Related pieces that already exist:
   third-party gateway could be a richer form of it.
 - **Owned** counts mark store products already owned; a third-party item is
   in effect always owned.
-- **[Devices and drops](plan-devices.md)** describe port demand the same way
-  (type and speed); the two could share a port model.
+- **Devices and drops** (`ui/src/lib/devices.ts`) describe port demand the
+  same way (port type, speed, PoE), and stand in for products in the checks as
+  lines with a made-up specification; a third-party item could do the same.
 
 ## Open questions
 

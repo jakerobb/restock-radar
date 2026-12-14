@@ -3,6 +3,7 @@ import type { Product } from '../api/types'
 import { convertPlan } from '../lib/convertPlan'
 import { encodePlan, type PlanLine } from '../lib/plan'
 import { regionName } from '../lib/region'
+import type { PlanDevice } from '../lib/devices'
 import type { Powering } from '../lib/powering'
 import type { Hosting } from '../lib/roles'
 import { Dialog } from './Dialog'
@@ -25,6 +26,8 @@ interface ConvertPlanProps {
   lines: PlanLine[]
   hosting: Hosting
   powering: Powering
+  /** The devices described in the plan, which go with it unchanged: they belong to no store. */
+  devices?: readonly PlanDevice[]
   /** Every tracked product, in every region. */
   products: Product[]
   regions: string[]
@@ -35,12 +38,12 @@ interface ConvertPlanProps {
 }
 
 /** Offers to make the plan again from another store's products, opened as a new plan (in a new tab) so the two can be compared. */
-export function ConvertPlan({ name, lines, hosting, powering, products, regions, suggested, cta = false }: ConvertPlanProps) {
+export function ConvertPlan({ name, lines, hosting, powering, devices = [], products, regions, suggested, cta = false }: ConvertPlanProps) {
   const [open, setOpen] = useState(false)
   const [target, setTarget] = useState(suggested)
   const conversion = useMemo(() => (open ? convertPlan(lines, powering, products, target) : null), [open, lines, powering, products, target])
   if (regions.length < 2 || lines.length === 0) return null
-  const slug = conversion && conversion.lines.length > 0 ? encodePlan(conversion.lines, products, hosting, conversion.powering, name) : ''
+  const slug = conversion && conversion.lines.length > 0 ? encodePlan(conversion.lines, products, hosting, conversion.powering, name, devices) : ''
   const counterparts = conversion?.outcomes.filter((o) => o.result === 'counterpart') ?? []
   const left = conversion?.outcomes.filter((o) => o.result === 'left') ?? []
   return (

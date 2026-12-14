@@ -106,6 +106,8 @@ export interface PoeStats {
   crawling: number
   /** The slowest speed any device ends up at, and the speed that device could do; null when none is slowed. */
   slowestMbps: number | null
+  /** What to call it, for a line that isn't a store product (a described device); otherwise the product's title is used. */
+  label?: string
   slowedFromMbps: number | null
   /** Watts of budget left over; null when a switch's budget isn't known. */
   spareWatts: number | null
@@ -128,9 +130,11 @@ export interface DerivedLine {
   derived: Derived | null
   /** What is known of why the product has no specs; undefined when it isn't known. */
   gap?: SpecsGap
+  /** What to call it when it isn't a store product (a described device; see devices.ts); otherwise the product's title is. */
+  label?: string
 }
 
-const name = (l: DerivedLine) => l.view.product?.title ?? l.view.line.ref
+const name = (l: DerivedLine) => l.label ?? l.view.product?.title ?? l.view.line.ref
 const metric = (d: Derived | null, n: string): number | null => {
   const v = d?.metrics.find((m) => m.name === n)?.value
   return typeof v === 'number' && v > 0 ? v : null

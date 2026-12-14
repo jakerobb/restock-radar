@@ -1,4 +1,5 @@
 import { lineKey } from './plan'
+import { isDescribed } from './devices'
 import { planChecks, type DerivedLine, type Link, type Trace, type UnitRef } from './planChecks'
 import type { Hosting } from './roles'
 import { isGatewayProduct } from './roles'
@@ -12,6 +13,8 @@ export interface TopoNode {
   kind: 'gateway' | 'switch' | 'device'
   /** How many identical devices the box stands for. */
   qty: number
+  /** Set for a device described in the plan rather than a store product: it has no price or stock. */
+  described?: true
   /** How it is plugged in, as "10GbE SFP+"; absent for a gateway, and for what has no port to be on. */
   uplink?: { label: string; /** Just the speed, "10GbE"; empty when unknown. */ speed: string; /** True when the link runs slower than the device could. */ slow: boolean }
   /** Ports left free on a switch. */
@@ -37,7 +40,7 @@ export interface Topology {
   roots: TopoNode[]
 }
 
-const name = (l: DerivedLine) => l.view.product?.title ?? l.view.line.ref
+const name = (l: DerivedLine) => l.label ?? l.view.product?.title ?? l.view.line.ref
 const unitKey = (u: UnitRef) => `${lineKey(u.line.view.line)}#${u.n}`
 /** A speed as "10GbE", "2.5GbE" or "100Mbps"; empty when the store doesn't say. */
 const speedText = (mbps: number) => (!Number.isFinite(mbps) ? '' : mbps >= 1000 ? `${mbps / 1000}GbE` : `${mbps}Mbps`)
@@ -101,7 +104,7 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
   const deviceBoxes = new Map<string, { node: TopoNode; n: number }[]>()
   for (const [key, g] of devices) {
     const { checks, ...rest } = extras(g.line, g.n)
-    const node: TopoNode = { key, title: name(g.line), kind: 'device', qty: g.n, uplink: g.uplink, ...rest, checks: [...(g.poe ? POE_CHECKS : ['net-ports']), ...checks], children: [] }
+    const node: TopoNode = { key, title: name(g.line), kind: 'device', qty: g.n, uplink: g.uplink, ...(isDescribed(g.line) ? { described: true as const } : {}), ...rest, checks: [...(g.poe ? POE_CHECKS : ['net-ports']), ...checks], children: [] }
     add(g.host, node)
     const lk = lineKey(g.line.view.line)
     deviceBoxes.set(lk, [...(deviceBoxes.get(lk) ?? []), { node, n: g.n }])
@@ -161,7 +164,7 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
         prev.outlets = e.outlets
       } else {
         const { checks: more, ...rest } = extras(l, 1)
-        lost.set(k, { key: `lost:${k}`, title: name(l), kind: 'device', qty: 1, ...rest, problem, checks: [...checks, ...more], children: [] })
+        lost.set(k, { key: `lost:${k}`, title: name(l), kind: 'device', qty: 1, ...(isDescribed(l) ? { described: true as const } : {}), ...rest, problem, checks: [...checks, ...more], children: [] })
       }
     }
   }
