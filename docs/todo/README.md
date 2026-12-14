@@ -13,7 +13,7 @@ Features:
 
 Needs a plan:
 
-- [Accounts and login](plan-accounts.md)
+- [Accounts without identity](plan-accounts.md)
 - [Alert subscriptions](plan-subscriptions.md)
 - [Stock watch for a full plan](plan-stock-watch.md)
 - [Notifications for users](plan-notifications.md)
