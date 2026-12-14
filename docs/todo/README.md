@@ -11,13 +11,34 @@ Features:
 - [Publish a static snapshot](static-publish.md)
 - [Third-party equipment: what's left](third-party-equipment.md)
 
-Needs a plan:
+Planned, for public alerts:
 
 - [Accounts without identity](plan-accounts.md)
 - [Alert subscriptions](plan-subscriptions.md)
-- [Stock watch for a full plan](plan-stock-watch.md)
 - [Notifications for users](plan-notifications.md)
 
 Later, lower priority:
 
 - [Saved-search alerts](plan-saved-searches.md)
+- [Stock watch for a full plan](plan-stock-watch.md)
+
+## Build order for public alerts
+
+1. **Static publish**, steps 1 to 6 of its
+   [plan](../static-publish-plan.md#implementation-order): the site goes live
+   on `restock-radar.dev`, read-only. Step 5 also tests a Worker route on
+   `/api/*`, which settles the subscriber service's address.
+2. **Subscriber service:** the Worker and D1, with registration, abuse
+   controls and the change feed
+   ([accounts](plan-accounts.md#where-it-runs-a-cloudflare-worker-with-d1)).
+3. **Push sender on the home server:** web push with VAPID keys, an outbox per
+   delivery target, expiry, collapsing and pruning
+   ([notifications](plan-notifications.md#robustness)), and the sync with the
+   Worker ([accounts](plan-accounts.md#sync-with-the-home-server)).
+4. **Installable web app and subscribe controls:** step 7 of the static
+   publish plan.
+5. **The owner's alerts as a subscriber ID:** the watch list becomes product
+   subscriptions, with ntfy kept alongside
+   ([subscriptions](plan-subscriptions.md#the-owners-alerts)).
+6. **Store apps**, only if phase 1 falls short
+   ([notifications](plan-notifications.md#phase-2-store-apps-if-phase-1-falls-short)).
