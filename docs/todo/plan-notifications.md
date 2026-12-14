@@ -1,7 +1,7 @@
 # Plan: notifications for users
 
-Status: needs a plan. The channel is chosen (push to phones, below); the
-rest is open.
+Status: needs a plan. The channel (push to phones, below), who sends and the
+owner's alerts are chosen; the rest is open.
 
 Notifications today go to the owner only: every event goes to one ntfy topic.
 That topic is a stopgap until this is designed, so it isn't being refined
@@ -17,10 +17,12 @@ leaves delivery as an open question.
   services. See [Direction: push to phones](#direction-push-to-phones).
 - **What can be subscribed to** is its own question: see
   [alert subscriptions](plan-subscriptions.md).
-- **Who sends.** The home server already has a durable, retried outbox for
-  ntfy. Sending to users from it keeps one sender but means user data on the
-  home server; sending from the public side keeps the LAN private but needs
-  the events published to it.
+- **Who sends.** Decided: the home server. It sees every event first and
+  already has a durable, retried outbox, so restocks go out with no wait for
+  a publish. It pulls subscriptions and delivery targets from the public
+  service over outbound connections, so the LAN stays closed; the cost is a
+  copy of that data at home. See
+  [where they are matched](plan-subscriptions.md#where-they-are-matched).
 - **Identity.** Whether a subscription needs an [account](plan-accounts.md)
   or can be anonymous (a web push subscription or an ntfy topic is enough to
   deliver to).
@@ -35,14 +37,15 @@ leaves delivery as an open question.
 - **Choosing what notifies.** The owner's alerts need the same choices a
   user's do: by event kind (new, restock, price), by source (watch list or
   discovered), by region and category, price drops only above a minimum
-  percentage, and perhaps different destinations for different kinds. Whether
-  the owner's alerts become subscriptions like everyone else's or stay config
-  is part of this.
+  percentage, and perhaps different destinations for different kinds.
+  Decided: the owner becomes a subscriber like anyone else, with the ntfy
+  topic kept alongside for now as a sanity check (see
+  [the owner's alerts](plan-subscriptions.md#the-owners-alerts)).
 - **Limits and fairness.** Restocks sell out in minutes, so delivery latency
   matters; rate limits and batching per user; unsubscribe from every message.
-- **Where registration runs.** Registering a device needs a public endpoint.
-  Sending from the home server is outbound only, but the targets have to
-  reach it; see "Where it runs" in [accounts](plan-accounts.md).
+- **Where registration runs.** Registering a device needs a public endpoint,
+  from which the home server pulls the targets; see "Where it runs" in
+  [accounts](plan-accounts.md).
 
 ## Direction: push to phones
 
