@@ -9,7 +9,7 @@ read static JSON, not this server.
 Features:
 
 - [Publish a static snapshot](static-publish.md)
-- [Third-party gateways, switches and racks](third-party-equipment.md)
+- [Third-party equipment: what's left](third-party-equipment.md)
 
 Needs a plan:
 

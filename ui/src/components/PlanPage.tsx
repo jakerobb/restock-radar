@@ -5,7 +5,7 @@ import type { Derived, Product } from '../api/types'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { usePlan } from '../hooks/usePlan'
 import { deviceLines, MAX_DEVICES, type PlanDevice } from '../lib/devices'
-import { DeviceDialog, DeviceRow } from './PlanDevices'
+import { DeviceDialog, DeviceRow, GearDialog } from './PlanDevices'
 import { useRegion } from '../hooks/useRegion'
 import { inRegion, regionName } from '../lib/region'
 import { planRegionState, refRegion } from '../lib/regionMismatch'
@@ -561,7 +561,7 @@ export default function PlanPage() {
   // What the checks, the topology and the finders see: the products, and the devices described in the plan, which take ports and PoE too.
   const checkLines = useMemo(() => [...derivedLines, ...deviceLines(devices)], [derivedLines, devices])
   const empty = lines.length === 0 && devices.length === 0
-  const [editingDevice, setEditingDevice] = useState<PlanDevice | 'new' | null>(null)
+  const [editingDevice, setEditingDevice] = useState<PlanDevice | 'new-device' | 'new-gear' | null>(null)
   const checks = useMemo(() => planChecks(checkLines, hosting, powering), [checkLines, hosting, powering])
   const answer = useMemo(() => overall(checks), [checks])
   const shareSlug = encodePlan(lines, productData?.products ?? [], hosting, powering, shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name, devices)
@@ -662,8 +662,13 @@ export default function PlanPage() {
             </Button>
           )}
           {!shared && (
-            <Button variant="secondary" className="py-1 text-sm" onClick={() => setEditingDevice('new')} disabled={mine.devices.length >= MAX_DEVICES}>
+            <Button variant="secondary" className="py-1 text-sm" onClick={() => setEditingDevice('new-device')} disabled={mine.devices.length >= MAX_DEVICES}>
               Add device or drop
+            </Button>
+          )}
+          {!shared && (
+            <Button variant="secondary" className="py-1 text-sm" onClick={() => setEditingDevice('new-gear')} disabled={mine.devices.length >= MAX_DEVICES}>
+              Add third-party gear
             </Button>
           )}
           {!shared && <ImportUnifi products={offered} region={region} />}
@@ -709,16 +714,16 @@ export default function PlanPage() {
             : `This plan mixes stores: ${regionState.counts.map((c) => `${c.count} ${c.count === 1 ? 'line' : 'lines'} from ${regionName(c.region)}`).join(', ')}. Each store has its own prices, currency and cart.`}
         </RegionBanner>
       )}
-      {editingDevice && !shared && (
-        <DeviceDialog
-          initial={editingDevice === 'new' ? undefined : editingDevice}
-          onSave={(d) => {
-            mine.putDevice(d)
-            setEditingDevice(null)
-          }}
-          onClose={() => setEditingDevice(null)}
-        />
-      )}
+      {editingDevice && !shared && (() => {
+        const save = (d: PlanDevice) => {
+          mine.putDevice(d)
+          setEditingDevice(null)
+        }
+        const close = () => setEditingDevice(null)
+        if (editingDevice === 'new-device') return <DeviceDialog onSave={save} onClose={close} />
+        if (editingDevice === 'new-gear') return <GearDialog onSave={save} onClose={close} />
+        return editingDevice.kind === 'device' ? <DeviceDialog initial={editingDevice} onSave={save} onClose={close} /> : <GearDialog initial={editingDevice} onSave={save} onClose={close} />
+      })()}
       {searching && productData && (
         <PlanSearch products={offered} refs={lines.map((l) => l.ref)} inPlan={(ref) => mine.lines.filter((l) => l.ref === ref).reduce((n, l) => n + l.qty, 0)} onAdd={mine.add} onClose={() => setSearching(false)} />
       )}

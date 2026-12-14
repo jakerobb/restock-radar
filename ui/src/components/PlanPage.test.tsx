@@ -1210,11 +1210,61 @@ describe('Devices and drops', () => {
 
   it('travels in a share link, shown but not editable there', async () => {
     const sw = setup()
-    const slug = encodePlan([line({ ref: 'us/sw', sku: 'SW-5', qty: 1, addedCents: null })], [sw], {}, {}, '', [{ id: 'x', name: 'NAS', media: 'rj45', speedMbps: 10000, poe: '', count: 1 }])
+    const slug = encodePlan([line({ ref: 'us/sw', sku: 'SW-5', qty: 1, addedCents: null })], [sw], {}, {}, '', [{ kind: 'device', id: 'x', name: 'NAS', media: 'rj45', speedMbps: 10000, poe: '', count: 1 }])
     renderRoute(`/plan/${slug}`)
     expect(await screen.findByLabelText('Plan')).toHaveTextContent('NAS')
     expect(screen.getByLabelText('Checks')).toHaveTextContent('NAS (runs at 1 GbE)')
     expect(screen.queryByRole('button', { name: /Remove NAS/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add device or drop' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Third-party gear', () => {
+  it('adds a switch with PoE ports, counts it in the checks, and changes it', async () => {
+    const ap = product({ id: 'a', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })] })
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ products: [ap] }) },
+      'GET /v1/derived': { body: [derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] })] },
+    })
+    setPlan([line({ ref: 'us/ap', sku: 'AP-1', qty: 3, addedCents: 15000 })])
+    const user = userEvent.setup()
+    renderRoute('/plan')
+    await user.click(await screen.findByRole('button', { name: 'Add third-party gear' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add third-party gear' })
+    await user.type(within(dialog).getByLabelText(/^Name/), 'MikroTik')
+    const first = within(dialog).getByRole('group', { name: 'Ports 1' })
+    await user.selectOptions(within(first).getByLabelText('PoE out'), 'PoE+')
+    await user.type(within(dialog).getByLabelText('PoE budget, watts'), '50')
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+
+    expect(screen.getByLabelText('Plan')).toHaveTextContent('Third-party switch: 8 × RJ45 1 GbE PoE+, 2 × SFP+ 10 GbE; 50 W PoE budget; 1U rack-mount')
+    // Three 20 W access points on a 50 W budget.
+    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('Devices can draw up to 60 W, over the 50 W the plan supplies.'))
+    expect(stored('devices')).toEqual([expect.objectContaining({ kind: 'switch', name: 'MikroTik', budgetW: 50 })])
+
+    await user.click(screen.getByRole('button', { name: 'Change MikroTik' }))
+    const edit = screen.getByRole('dialog', { name: 'Change switch' })
+    expect(within(edit).queryByLabelText('What it is')).not.toBeInTheDocument()
+    await user.clear(within(edit).getByLabelText('PoE budget, watts'))
+    await user.type(within(edit).getByLabelText('PoE budget, watts'), '90')
+    await user.click(within(edit).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('Devices draw up to 60 W of the 90 W supplied.'))
+  })
+
+  it('adds a rack, which asks for its height, posts and depth instead of ports', async () => {
+    catalog()
+    setPlan([line({})])
+    const user = userEvent.setup()
+    renderRoute('/plan')
+    await user.click(await screen.findByRole('button', { name: 'Add third-party gear' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add third-party gear' })
+    await user.selectOptions(within(dialog).getByLabelText('What it is'), 'rack')
+    expect(within(dialog).queryByRole('group', { name: 'Ports 1' })).not.toBeInTheDocument()
+    await user.clear(within(dialog).getByLabelText('Height, U'))
+    await user.type(within(dialog).getByLabelText('Height, U'), '9')
+    await user.type(within(dialog).getByLabelText('Mounting depth, mm'), '450')
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+    expect(screen.getByLabelText('Plan')).toHaveTextContent('Third-party rack: 9U, 4-post, up to 450 mm deep')
+    expect(stored('devices')).toEqual([expect.objectContaining({ kind: 'rack', units: 9, posts: 4, depthMm: 450 })])
   })
 })

@@ -2,7 +2,7 @@ import { lineKey } from './plan'
 import { isDescribed } from './devices'
 import { planChecks, type DerivedLine, type Link, type Trace, type UnitRef } from './planChecks'
 import type { Hosting } from './roles'
-import { isGatewayProduct } from './roles'
+import { isGatewayLine, isSwitchLine } from './roles'
 import type { Powering } from './powering'
 
 /** A box in the plan drawn as a graph: a gateway, a switch, or devices of one product plugged into the same one. */
@@ -13,7 +13,7 @@ export interface TopoNode {
   kind: 'gateway' | 'switch' | 'device'
   /** How many identical devices the box stands for. */
   qty: number
-  /** Set for a device described in the plan rather than a store product: it has no price or stock. */
+  /** Set for a device or piece of equipment described in the plan rather than a store product: it has no price or stock. */
   described?: true
   /** How it is plugged in, as "10GbE SFP+"; absent for a gateway, and for what has no port to be on. */
   uplink?: { label: string; /** Just the speed, "10GbE"; empty when unknown. */ speed: string; /** True when the link runs slower than the device could. */ slow: boolean }
@@ -45,7 +45,7 @@ const unitKey = (u: UnitRef) => `${lineKey(u.line.view.line)}#${u.n}`
 /** A speed as "10GbE", "2.5GbE" or "100Mbps"; empty when the store doesn't say. */
 const speedText = (mbps: number) => (!Number.isFinite(mbps) ? '' : mbps >= 1000 ? `${mbps / 1000}GbE` : `${mbps}Mbps`)
 const uplinkOf = (l: Link): NonNullable<TopoNode['uplink']> => ({ label: [speedText(l.speed), l.media].filter(Boolean).join(' '), speed: speedText(l.speed), slow: Number.isFinite(l.speed) && Number.isFinite(l.capable) && l.speed < l.capable })
-const isSwitch = (l: DerivedLine) => l.view.product?.type === 'Switches'
+const isSwitch = isSwitchLine
 
 /**
  * The plan as a tree for drawing: the gateway at the top, the switches under what they uplink to, and the devices under
@@ -57,7 +57,7 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
   const trace: Trace = {}
   planChecks(lines, hosting, powering, trace)
   const units: { ref: UnitRef; kind: 'gateway' | 'switch' }[] = lines.flatMap((l) => {
-    const kind = isGatewayProduct(l.view.product, l.derived) ? 'gateway' : isSwitch(l) ? 'switch' : null
+    const kind = isGatewayLine(l) ? 'gateway' : isSwitch(l) ? 'switch' : null
     return kind ? Array.from({ length: l.view.line.qty }, (_, n) => ({ ref: { line: l, n }, kind })) : []
   })
   if (units.length === 0) return null
@@ -119,6 +119,7 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
       title: title(u.ref),
       kind: u.kind,
       qty: 1,
+      ...(isDescribed(u.ref.line) ? { described: true as const } : {}),
       ...(u.kind === 'switch' ? { uplink: linkOf.get(k), spare: spareOf.get(k) } : {}),
       ...(poe ? { poe } : {}),
       ...rest,
