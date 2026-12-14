@@ -10,10 +10,6 @@ Features:
 
 - [Publish a static snapshot](static-publish.md)
 - [Third-party gateways, switches and racks](third-party-equipment.md)
-- [Link to GitHub on the About page](about-github-link.md)
-
-Plan page:
-
 
 Needs a plan:
 
