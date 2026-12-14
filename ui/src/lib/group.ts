@@ -66,7 +66,7 @@ function merge(first: Product, members: Product[], prefix: string): Product {
     tags: [...new Set(members.flatMap((m) => m.tags))].sort(),
     variants: rows.map(({ m, v }, i) => {
       const l = labels[i]!
-      return { ...v, tags: m.tags, title: (counts.get(l) ?? 0) > 1 ? `${l} (${v.sku})` : l }
+      return { ...v, tags: m.tags, slug: m.slug, title: (counts.get(l) ?? 0) > 1 ? `${l} (${v.sku})` : l }
     }),
   }
 }

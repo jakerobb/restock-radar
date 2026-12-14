@@ -9,18 +9,26 @@ interface VariantRowProps {
   variant: Variant
   /** Whether the table has a column for the variant's name. */
   named?: boolean
+  /** The page the variant's name links to. */
+  href?: string
   /** Shown in a full-width row directly beneath this one. */
   chart?: ReactNode
 }
 
-export function VariantRow({ variant, chart, named = true }: VariantRowProps) {
+export function VariantRow({ variant, chart, href, named = true }: VariantRowProps) {
   const { title, sku } = variantName(variant)
   return (
     <>
       <tr className="border-t border-line align-baseline">
         {named && (
           <td className="py-1.5 pr-2">
-            {title}
+            {href ? (
+              <a className="text-accent underline-offset-2 hover:underline" href={href}>
+                {title}
+              </a>
+            ) : (
+              title
+            )}
             {sku && <div className="text-xs text-muted">{sku}</div>}
           </td>
         )}

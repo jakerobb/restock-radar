@@ -15,6 +15,7 @@ describe('groupProducts', () => {
       ['v-pro', 'Pro', 'USP-PDU-Pro'],
       ['v-hd', 'Hi-Density', 'USP-PDU-HD'],
     ])
+    expect(group.variants.map((v) => v.slug)).toEqual(['usp-pdu-pro', 'usp-pdu-hd'])
     expect(group.tags).toEqual(['a', 'b', 'shared'])
     expect(group.url).toBe(pro.url)
   })
