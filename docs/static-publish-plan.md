@@ -2,11 +2,11 @@
 
 Status: draft, refreshed December 2026 against the code and against the
 [accounts](todo/plan-accounts.md), [subscriptions](todo/plan-subscriptions.md)
-and [notifications](todo/plan-notifications.md) plans. Steps 1 to 3 of the
+and [notifications](todo/plan-notifications.md) plans. Steps 1 to 4 of the
 [implementation order](#implementation-order) are built
 (`src/internal/publish`, the `publish:` config section, publishing from the
-server, and `restock-radar snapshot` for a local preview or a one-off publish
-to a bucket); the rest is not. Nothing is published until a deployment sets
+server, its metrics and alert, and `restock-radar snapshot` for a local
+preview or a one-off publish to a bucket); the rest is not. Nothing is published until a deployment sets
 `publish.enabled`.
 
 ## Decisions
@@ -330,9 +330,22 @@ Cloudflare R2, public through `restock-radar.dev`.
 
 ### 8. Observability
 
-Metrics: `publish_last_success_timestamp_seconds`, `publish_total{result}`,
-`publish_objects_uploaded`, `publish_duration_seconds`. Alert on "no
-successful publish for an hour", mirroring the existing fetch alert.
+Built (step 4). Metrics, only while publishing is enabled, like the backup
+ones: `restock_radar_last_publish_timestamp_seconds` (process start time until
+the first success, so a publisher that never succeeds still ages),
+`restock_radar_publishes_total{result}` (`ok`, `error`),
+`restock_radar_publish_uploaded_objects_total` and `_bytes_total` (failed
+publishes included, since their writes still count against R2's Class A
+operations), and `restock_radar_publish_duration_seconds` as a summary
+(`_sum`, `_count`). They are kept by the Runner's `OnDone` hook.
+
+The alert, "Restock Radar publish stale", fires after an hour with no
+successful publish: `publish_stale` in the homelab repo's
+`terraform/signoz/alert-restock-radar.tf`, beside the fetch and backup rules.
+Like the backup rule it doesn't fire on absent data, since the metric exists
+only with publishing on. After a restart nothing publishes until a poll cycle
+finishes, so a poller that can't reach the store trips this as well as
+"Restock Radar stalled".
 
 ## Implementation order
 

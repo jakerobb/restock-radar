@@ -13,6 +13,7 @@ import (
 	"github.com/jakerobb/restock-radar/internal/api"
 	"github.com/jakerobb/restock-radar/internal/config"
 	"github.com/jakerobb/restock-radar/internal/dbcopy"
+	"github.com/jakerobb/restock-radar/internal/metrics"
 	"github.com/jakerobb/restock-radar/internal/notify"
 	"github.com/jakerobb/restock-radar/internal/poller"
 	"github.com/jakerobb/restock-radar/internal/publish"
@@ -128,6 +129,7 @@ func main() {
 			StaleAfter: cfg.PollInterval,
 			Ready:      func() bool { return !p.LastCycle().IsZero() },
 			PublicURL:  cfg.Publish.PublicBaseURL,
+			OnDone:     recordPublish(p.Metrics()),
 		})
 		p.SetOnChange(runner.Trigger)
 		srv.SetOnChange(runner.Trigger)
@@ -156,4 +158,17 @@ func redactURL(raw string) string {
 		return "(unparseable URL)"
 	}
 	return u.Redacted()
+}
+
+// recordPublish enables the publish metrics on m and returns the Runner hook
+// that keeps them.
+func recordPublish(m *metrics.Metrics) func(publish.Result, error, time.Duration) {
+	m.EnablePublish(time.Now())
+	return func(res publish.Result, err error, took time.Duration) {
+		result := metrics.PublishOK
+		if err != nil {
+			result = metrics.PublishError
+		}
+		m.Publish(result, res.Uploaded, res.UploadedBytes, took, time.Now())
+	}
 }
