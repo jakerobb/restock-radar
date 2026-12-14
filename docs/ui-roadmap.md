@@ -42,6 +42,9 @@ keep theirs in the browser. Per-user subscriptions are out of scope in
 DESIGN.md until this is built, together with per-user ntfy topics or another
 delivery channel.
 
+A draft design, lower priority than alerts on specific products, is in
+[saved-search alerts](todo/plan-saved-searches.md).
+
 ## Alternatives
 
 On the product page: cheaper or in-stock products with similar derived specs.
