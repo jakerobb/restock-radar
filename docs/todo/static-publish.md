@@ -10,9 +10,10 @@ The design is in the [static publish plan](../static-publish-plan.md): a
 handler-driven snapshot builder in `internal/publish`, a public-field
 allowlist with a leak test, versioned prefixes behind a `latest.json` pointer,
 Cloudflare R2 on `restock-radar.dev`, and a public UI build that is an
-installable web app with subscribe controls. Nothing of it is built yet. Its
-implementation order starts with steps 1 and 2 (filesystem storage, snapshot
-builder, allowlist), which give a local static preview on their own.
+installable web app with subscribe controls. Steps 1 and 2 of its
+implementation order are built (filesystem storage, snapshot builder,
+allowlist), with `restock-radar snapshot --out DIR` for a local static
+preview; step 3 (S3 storage, config, wiring into the server) is next.
 
 The plan was rechecked in December 2026 against the endpoints the UI reads,
 the file sizes and R2's pricing, and against the accounts, subscriptions and

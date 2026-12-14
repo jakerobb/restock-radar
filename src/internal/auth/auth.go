@@ -148,6 +148,10 @@ func (open) Authenticate(*http.Request) Principal {
 }
 func (open) Mode() string { return config.AuthModeOpen }
 
+// Anonymous returns an Authenticator that treats every request as nobody's,
+// whatever the config says: what the public snapshot is built with.
+func Anonymous() Authenticator { return closed{} }
+
 // closed treats every request as nobody's.
 type closed struct{}
 

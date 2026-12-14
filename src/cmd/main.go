@@ -26,6 +26,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "query" {
 		os.Exit(runQuery(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "snapshot" {
+		os.Exit(runSnapshot(os.Args[2:], os.Stdout, os.Stderr))
+	}
 
 	logLevel := slog.LevelInfo
 	if strings.ToLower(os.Getenv("LOG_LEVEL")) == "debug" {
