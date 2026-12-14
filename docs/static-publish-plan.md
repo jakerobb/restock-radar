@@ -273,6 +273,20 @@ Cloudflare R2, public through `restock-radar.dev`.
   `https://<account-id>.r2.cloudflarestorage.com`, region `auto`, path-style
   where the SDK needs it. Use an R2 API token scoped to this one bucket with
   object read/write.
+- **Deployment** (in the homelab repo):
+  - Keep the R2 token in 1Password, and add an `ExternalSecret` on the
+    `onepassword` store in `manifests/external-secrets-config/` that makes a
+    Secret in the `restock-radar` namespace.
+  - Set `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` from that Secret in
+    `manifests/restock-radar/deployment.yaml`.
+  - Add a `publish:` block to `manifests/restock-radar/config.yaml`: the
+    endpoint with the account id, the bucket, and the keys as
+    `${R2_ACCESS_KEY_ID}` and `${R2_SECRET_ACCESS_KEY}`.
+  - The network policy needs no change: the pod may already reach public
+    addresses on 443.
+  - To try a preview bucket, point the block at it with `enabled: false` and
+    run `restock-radar snapshot --to-bucket` in the pod. When the end-to-end
+    check passes, point it at the real bucket and set `enabled: true`.
 - **Serving:** attach `restock-radar.dev` to the bucket as a custom domain
   (not the `r2.dev` URL, which is for development, rate limited and never
   cached).
@@ -330,6 +344,7 @@ successful publish for an hour", mirroring the existing fetch alert.
    `cmd/main.go` after poll cycles, hot passes and override changes.
 4. Metrics and alert rule.
 5. Hosting: bucket, custom domain, Cache Rule, headers, compression, CORS;
+   the token, environment and `publish:` block in the deployment;
    end-to-end check with a preview bucket before pointing real DNS at it.
    Test a Worker route on `/api/*` in front of the R2 custom domain here, so
    the subscriber service knows its address before it is built.
