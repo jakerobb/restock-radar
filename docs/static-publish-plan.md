@@ -2,7 +2,10 @@
 
 Status: draft, refreshed December 2026 against the code and against the
 [accounts](todo/plan-accounts.md), [subscriptions](todo/plan-subscriptions.md)
-and [notifications](todo/plan-notifications.md) plans. Nothing here is built.
+and [notifications](todo/plan-notifications.md) plans. Steps 1 and 2 of the
+[implementation order](#implementation-order) are built
+(`src/internal/publish`, and `restock-radar snapshot` for a local preview);
+the rest is not.
 
 ## Decisions
 
@@ -81,6 +84,10 @@ SPA needs no new response shapes.
 
 `specs/gaps.json` leaves out `created_by` for anonymous requests already.
 
+`unifi-devices.json` comes from Ubiquiti's device list, which the server
+fetches. When that fetch fails, the snapshot keeps the previous snapshot's
+copy (or leaves the file out if there is none) rather than failing.
+
 The history windows are fixed: the UI's picker offers only 7, 30, 90 and 365
 days (`HISTORY_RANGES`), so each is one file and nothing needs mapping.
 
@@ -109,11 +116,24 @@ The per-product spec files come to about 13 MB in all.
 
 Single-object PUTs are atomic; sets of objects aren't. So:
 
-1. Write all data files under `snap/<snapshot-id>/v1/...` (id = UTC timestamp).
-2. Write `latest.json` (`{"snapshot":"<id>","generated_at":...}`) last.
-3. The public UI reads `latest.json` first (short TTL, `max-age=30`) and then
-   fetches everything from `snap/<id>/...` (`immutable`, long TTL).
-4. Prune snapshots older than the newest N after a successful publish.
+1. Write the snapshot's manifest to `manifests/<snapshot-id>.json` (id = UTC
+   timestamp to the millisecond, e.g. `20261214T153012.345Z`).
+2. Write the data files it lists that aren't stored already, under
+   `snap/<snapshot-id>/v1/...`, and the snapshot's index,
+   `snap/<snapshot-id>/index.json`, which says which snapshot holds each file
+   (`{"files":{"<holder-id>":["v1/products.json",...],...}}`).
+3. Write `latest.json`
+   (`{"schema":1,"snapshot":"<id>","generated_at":...,"index":"snap/<id>/index.json"}`)
+   last.
+4. The public UI reads `latest.json` first (short TTL, `max-age=30`), then the
+   index it names, then each file from `snap/<holder-id>/<path>`
+   (`immutable`, long TTL).
+5. Prune snapshots older than the newest N after a successful publish.
+
+The manifest goes first so that a publish that fails part way is still found
+and pruned later: nothing it uploaded is left without a manifest listing it.
+Readers get the index rather than the manifest because the manifest's two
+hashes per product file would make it about 1 MB, new on every publish.
 
 A reader mid-publish sees either the old pointer or the new one, never a mix.
 Fallback if this proves heavy: overwrite fixed names with a short TTL and
@@ -121,11 +141,18 @@ accept brief skew between `products` and `derived`.
 
 Hash-skip: keep the previous manifest (path to content hash). Files whose hash
 is unchanged are not re-uploaded; the new snapshot's manifest lists them under
-their existing keys. Per-product spec files use `products.specs_hash` as the
-change signal. This keeps most publishes down to a handful of small objects.
+their existing keys. Per-product spec files use a signature as the change
+signal, so an unchanged product's file isn't even made: `products.specs_hash`,
+plus the product's title and category, its overrides (by content, since
+`updated_at` has one-second resolution) and its derived row's version and
+`derived_at`, which `specs_hash` alone doesn't cover. A change to the
+allowlist's specs shape or to `publish.SchemaVersion` makes every file again.
+This keeps most publishes down to a handful of small objects.
 
 Because a manifest can point at objects an older snapshot uploaded, pruning
-deletes only the keys that no kept manifest lists.
+deletes only the keys that no kept manifest lists. It lists only the small
+`manifests/` prefix, never the whole bucket, and deletes a dropped manifest
+last, so a prune that fails part way is finished by the next one.
 
 ### 3. Public-field allowlist (the real security work)
 
@@ -139,12 +166,23 @@ redacting the private view.
   beside the overridden one) are public.
 - A test asserts that no snapshot contains email addresses, actor names, or
   keys outside the allowlist, so adding a field to a handler can't leak it.
+  Another fails when a handler returns a field that is neither on the
+  allowlist nor named private, so each new field is a decision.
+- An effective spec entry's `note` stays public: it is the footnote shown with
+  the entry, and an override's note replaces the store's footnote there. Only
+  the override record's own `note` is left out.
+- The publisher also asks `/v1/me` first and refuses to publish if the handler
+  grants any permission, so a handler built in `open` mode can't be published
+  by mistake (`api.Server.Anonymous()` gives the right one).
 
 ### 4. Publisher package: `internal/publish`
 
-- `Publisher` with `Publish(ctx)`: build snapshot into a temp dir, diff against
-  the last manifest, upload changed objects, write the pointer, prune.
-- Storage behind a small interface (`Put`, `Delete`, `List`) with an
+- `Publisher` with `Publish(ctx)`: build the snapshot in memory (only changed
+  files are held), diff against the last manifest, upload changed objects,
+  write the pointer, prune. It returns counts (files, uploaded, reused, specs
+  made, pruned) for the metrics of step 4.
+- Storage behind a small interface (`Put`, `Get`, `Delete`, `List`; `Get`
+  reads the pointer and previous manifests) with an
   S3-compatible implementation (minio-go or the AWS SDK; use the latest stable
   release) and a filesystem implementation for tests and local preview.
 - Triggers: after a completed poll cycle; after a hot pass that changed
@@ -171,7 +209,8 @@ refuses `enabled: true` with missing fields.
 ### 6. Public UI build
 
 - Build-time flag (`VITE_PUBLIC=1`) producing a second build that reads
-  `latest.json`, then fetches from the snapshot prefix.
+  `latest.json`, then the index it names, and fetches each file from the
+  snapshot the index says holds it.
 - Hide every owner control: add item, refresh, the override editor and its
   history, "no specs expected", and the status page's Spec overrides tab.
   Skip `getMe`. Show "data as of <generated_at>" from `meta.json`.

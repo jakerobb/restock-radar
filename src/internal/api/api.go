@@ -69,6 +69,19 @@ func New(s *store.Store, p Poller, cfg *config.Config) *Server {
 	return &Server{store: s, poller: p, cfg: cfg, adds: newWindowLimiter(addsPerWindow, addsWindow), overrides: newWindowLimiter(overridesPerWindow, overridesWindow), refreshes: newWindowLimiter(refreshesPerWindow, refreshesWindow), auth: auth.New(cfg.Auth), devices: unifidevices.New(cfg.UserAgent)}
 }
 
+// Anonymous returns a copy of the server that treats every request as from
+// somebody who isn't signed in, whatever the config's auth mode, for building
+// the public snapshot (internal/publish). It shares the original's store,
+// poller and rate limits.
+func (srv *Server) Anonymous() *Server {
+	c := *srv
+	c.auth = auth.Anonymous()
+	return &c
+}
+
+// SetDevices replaces where Ubiquiti's device list comes from.
+func (srv *Server) SetDevices(d DeviceSource) { srv.devices = d }
+
 func (srv *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/products", revalidate(srv.handleProducts))
