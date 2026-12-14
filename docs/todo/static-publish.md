@@ -9,14 +9,14 @@ LAN or the Go server.
 The design is in the [static publish plan](../static-publish-plan.md): a
 handler-driven snapshot builder in `internal/publish`, a public-field
 allowlist with a leak test, versioned prefixes behind a `latest.json` pointer,
-Cloudflare R2 behind a custom domain, and a read-only UI build. Nothing of it
-is built yet. Its implementation order starts with steps 1 and 2 (filesystem
-storage, snapshot builder, allowlist), which give a local static preview on
-their own.
+Cloudflare R2 on `restock-radar.dev`, and a public UI build that is an
+installable web app with subscribe controls. Nothing of it is built yet. Its
+implementation order starts with steps 1 and 2 (filesystem storage, snapshot
+builder, allowlist), which give a local static preview on their own.
 
-Before starting, recheck the plan against what has changed since it was
-written: new endpoints the UI now reads, the file sizes in its Hosting
-section, and R2's pricing.
+The plan was rechecked in December 2026 against the endpoints the UI reads,
+the file sizes and R2's pricing, and against the accounts, subscriptions and
+notifications plans.
 
 ## Static publish
 

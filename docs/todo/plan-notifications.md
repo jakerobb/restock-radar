@@ -109,7 +109,7 @@ target is enough to deliver to, so subscriptions could start without
 
 ## Static publish
 
-Delivery is outside the static tier. The published snapshot's event feed
-(`events-recent.json`) could drive it from the public side. The installable
+Delivery is outside the static tier: the home server sends, and the
+snapshot carries nothing for it. The installable
 web app (phase 1) and the bundled app UI (phase 2) are both the static UI
 build.
