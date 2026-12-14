@@ -252,3 +252,76 @@ regions:
 		}
 	}
 }
+
+func TestPublishOffByDefault(t *testing.T) {
+	cfg, err := load(t, `ntfy: {url: "https://n", topic: t}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := cfg.Publish; p.Enabled || p.Region != "auto" || p.KeepSnapshots != DefaultPublishKeep {
+		t.Errorf("publish defaults: %+v", p)
+	}
+	// Disabled, a partial section is fine: it is only checked once enabled.
+	if _, err := load(t, "ntfy: {url: \"https://n\", topic: t}\npublish: {bucket: b}\n"); err != nil {
+		t.Errorf("disabled partial section refused: %v", err)
+	}
+}
+
+func TestPublishEnabled(t *testing.T) {
+	t.Setenv("R2_KEY", "key-id")
+	t.Setenv("R2_SECRET", "secret")
+	cfg, err := load(t, `
+ntfy: {url: "https://n", topic: t}
+publish:
+  enabled: true
+  endpoint: https://acct.r2.cloudflarestorage.com
+  bucket: restock-radar
+  prefix: /site/
+  keep_snapshots: 4
+  public_base_url: https://restock-radar.dev/
+  access_key_id: ${R2_KEY}
+  secret_access_key: ${R2_SECRET}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := cfg.Publish
+	if p.AccessKeyID != "key-id" || p.SecretAccessKey != "secret" || p.Prefix != "site/" || p.KeepSnapshots != 4 ||
+		p.Region != "auto" || p.PublicBaseURL != "https://restock-radar.dev" {
+		t.Errorf("publish: %+v", p)
+	}
+}
+
+func TestPublishValidationErrors(t *testing.T) {
+	t.Setenv("R2_SECRET", "secret")
+	base := "ntfy: {url: \"https://n\", topic: t}\npublish:\n  enabled: true\n"
+	good := map[string]string{
+		"endpoint": "https://acct.r2.cloudflarestorage.com", "bucket": "b",
+		"access_key_id": "k", "secret_access_key": "${R2_SECRET}",
+	}
+	for name, tc := range map[string]struct{ key, value, want string }{
+		"no endpoint":     {"endpoint", "", "publish.endpoint"},
+		"endpoint path":   {"endpoint", "https://acct.r2.cloudflarestorage.com/b", "publish.endpoint"},
+		"endpoint scheme": {"endpoint", "acct.r2.cloudflarestorage.com", "publish.endpoint"},
+		"no bucket":       {"bucket", "", "publish.bucket"},
+		"no key":          {"access_key_id", "", "publish.access_key_id"},
+		"unset secret":    {"secret_access_key", "${R2_UNSET}", "publish.secret_access_key"},
+		"bad keep":        {"keep_snapshots", "-1", "publish.keep_snapshots"},
+		"bad prefix":      {"prefix", "a/../b", "publish.prefix"},
+		"bad public url":  {"public_base_url", "restock-radar.dev", "publish.public_base_url"},
+	} {
+		var b strings.Builder
+		b.WriteString(base)
+		for k, v := range good {
+			if k != tc.key {
+				b.WriteString("  " + k + ": " + v + "\n")
+			}
+		}
+		if tc.value != "" {
+			b.WriteString("  " + tc.key + ": " + tc.value + "\n")
+		}
+		if _, err := load(t, b.String()); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: error %v, want one naming %s", name, err, tc.want)
+		}
+	}
+}

@@ -230,6 +230,8 @@ func TestAdd(t *testing.T) {
 	ctx := context.Background()
 	p, f, n := setup(t)
 	f.status = "SoldOut"
+	var changes []string
+	p.SetOnChange(func(r string) { changes = append(changes, r) })
 
 	if _, err := p.Add(ctx, "bad slug", ""); err == nil {
 		t.Fatal("invalid input should fail")
@@ -262,6 +264,10 @@ func TestAdd(t *testing.T) {
 	res, err = p.Add(ctx, "widget", "")
 	if err != nil || !res.AlreadyTracked {
 		t.Fatalf("second add should report already tracked: %+v err=%v", res, err)
+	}
+	// Only the add that stored something says the data changed.
+	if !slices.Equal(changes, []string{"product added"}) {
+		t.Errorf("changes %v", changes)
 	}
 
 	// The baseline is silent, and a later restock alerts normally.
@@ -923,9 +929,14 @@ func TestRefreshFetchesNowAndStoresNewSpecs(t *testing.T) {
 
 	f.specs = spec("680 g")
 	calls := f.productCalls
+	var changes []string
+	p.SetOnChange(func(r string) { changes = append(changes, r) })
 	res, err := p.Refresh(ctx, "us", "widget")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !slices.Equal(changes, []string{"product refreshed"}) {
+		t.Errorf("changes %v", changes)
 	}
 	if f.productCalls != calls+1 {
 		t.Errorf("product fetches = %d, want %d", f.productCalls, calls+1)

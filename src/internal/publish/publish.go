@@ -220,15 +220,8 @@ func (p *Publisher) Publish(ctx context.Context) (Result, error) {
 		return res, fmt.Errorf("writing manifest: %w", err)
 	}
 	p.manifests[id] = b.m
-	for _, u := range b.uploads {
-		if err := ctx.Err(); err != nil {
-			return res, err
-		}
-		if err := p.put(ctx, u.key, u.body, cacheImmutable); err != nil {
-			return res, fmt.Errorf("uploading %s: %w", u.key, err)
-		}
-		res.Uploaded++
-		res.UploadedBytes += int64(len(u.body))
+	if err := p.upload(ctx, b.uploads, &res); err != nil {
+		return res, err
 	}
 
 	ptr, err := marshalDoc(pointer{Schema: SchemaVersion, Snapshot: id, GeneratedAt: now, Index: fileKey(id, indexPath)}, pointerDoc)
@@ -245,6 +238,53 @@ func (p *Publisher) Publish(ctx context.Context) (Result, error) {
 		slog.Warn("publish: pruning old snapshots failed", "snapshot", id, "err", err)
 	}
 	return res, nil
+}
+
+// uploadWorkers is how many objects are uploaded at once. The first publish
+// to a bucket writes a few thousand.
+const uploadWorkers = 8
+
+// upload writes the objects, several at a time, stopping at the first failure.
+func (p *Publisher) upload(ctx context.Context, uploads []upload, res *Result) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	jobs := make(chan upload)
+	var (
+		wg       sync.WaitGroup
+		mu       sync.Mutex
+		firstErr error
+	)
+	for range min(uploadWorkers, len(uploads)) {
+		wg.Go(func() {
+			for u := range jobs {
+				err := p.put(ctx, u.key, u.body, cacheImmutable)
+				mu.Lock()
+				if err != nil && firstErr == nil {
+					firstErr = fmt.Errorf("uploading %s: %w", u.key, err)
+					cancel()
+				}
+				if err == nil {
+					res.Uploaded++
+					res.UploadedBytes += int64(len(u.body))
+				}
+				mu.Unlock()
+			}
+		})
+	}
+feed:
+	for _, u := range uploads {
+		select {
+		case jobs <- u:
+		case <-ctx.Done():
+			break feed
+		}
+	}
+	close(jobs)
+	wg.Wait()
+	if firstErr != nil {
+		return firstErr
+	}
+	return ctx.Err()
 }
 
 func (p *Publisher) put(ctx context.Context, key string, body []byte, cache string) error {

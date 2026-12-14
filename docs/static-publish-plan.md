@@ -2,10 +2,12 @@
 
 Status: draft, refreshed December 2026 against the code and against the
 [accounts](todo/plan-accounts.md), [subscriptions](todo/plan-subscriptions.md)
-and [notifications](todo/plan-notifications.md) plans. Steps 1 and 2 of the
+and [notifications](todo/plan-notifications.md) plans. Steps 1 to 3 of the
 [implementation order](#implementation-order) are built
-(`src/internal/publish`, and `restock-radar snapshot` for a local preview);
-the rest is not.
+(`src/internal/publish`, the `publish:` config section, publishing from the
+server, and `restock-radar snapshot` for a local preview or a one-off publish
+to a bucket); the rest is not. Nothing is published until a deployment sets
+`publish.enabled`.
 
 ## Decisions
 
@@ -183,15 +185,25 @@ redacting the private view.
   made, pruned) for the metrics of step 4.
 - Storage behind a small interface (`Put`, `Get`, `Delete`, `List`; `Get`
   reads the pointer and previous manifests) with an
-  S3-compatible implementation (minio-go or the AWS SDK; use the latest stable
-  release) and a filesystem implementation for tests and local preview.
-- Triggers: after a completed poll cycle; after a hot pass that changed
-  something; after an override create, update or delete (debounced a few
-  seconds); at startup if the last publish is older than the interval.
-  Coalesce overlapping triggers into one pending publish, at most one a
-  minute.
-- Failure handling follows `dbcopy`: log, retry on a backoff, never block the
-  poller. A failed publish leaves the old snapshot serving.
+  S3-compatible implementation (minio-go, path-style addressing, single-part
+  uploads) and a filesystem implementation for tests and local preview.
+  Changed objects are uploaded eight at a time; the manifest still goes first
+  and the pointer after every object.
+- Triggers (`publish.Runner`): after a completed poll cycle; after a hot pass
+  that read a changed page; after a product is added or refreshed; after an
+  override is set or removed, or a product is marked or unmarked as having no
+  specs to expect. Every trigger waits 5 seconds for more (a burst of override
+  edits is one publish), triggers that come meanwhile or during a publish are
+  coalesced into one more, and publishes start at most once a minute. At
+  startup, a publish is due if the last one (`latest.json`'s `generated_at`)
+  is older than the poll interval. Nothing is published until the poller has
+  finished a cycle since the server started, since before then `status.json`
+  would say it has never polled; the cycle's own trigger does the startup
+  publish.
+- Failure handling follows `dbcopy`: log, retry after 1 minute, doubling to
+  15, never block the poller (triggers don't wait). A failed publish leaves
+  the old snapshot serving. One publish may take 10 minutes before it is
+  abandoned.
 - Credentials come from env interpolation like the existing config; use a
   bucket-scoped key with write access only to that bucket.
 
@@ -202,9 +214,20 @@ spec file, about 3,500 objects, once.
 
 ### 5. Config
 
-New `publish:` section: `enabled`, `endpoint`, `region`, `bucket`, `prefix`,
-`keep_snapshots`, `public_base_url`, credentials via `${ENV}`. Validation
-refuses `enabled: true` with missing fields.
+New `publish:` section: `enabled`, `endpoint` (the S3 API's URL without the
+bucket), `region` (default `auto`, R2's), `bucket`, `prefix` (a folder in the
+bucket, empty for its root), `keep_snapshots` (default 10),
+`public_base_url` (only logged for now), and `access_key_id` and
+`secret_access_key`, given as `${ENV}` references. `endpoint`, `bucket`,
+`public_base_url` and the keys are interpolated. Validation refuses
+`enabled: true` with anything missing, so a publish that can't work stops the
+service at start rather than failing on every poll; a disabled section isn't
+checked.
+
+`restock-radar snapshot --to-bucket` publishes once to the configured bucket,
+enabled or not, for trying a preview bucket in step 5. It must not share a
+bucket and prefix with a running server: each would prune the other's
+snapshots.
 
 ### 6. Public UI build
 

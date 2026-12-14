@@ -21,6 +21,7 @@ import (
 )
 
 const snapshotUsage = `usage: restock-radar snapshot --out DIR [flags]
+       restock-radar snapshot --to-bucket [flags]
 
 Writes the public snapshot of the read API to a directory, laid out as the
 public site serves it, for a local static preview: latest.json, which names
@@ -33,6 +34,11 @@ config (CONFIG_PATH, or --config) supplies the regions. Running it again into
 the same directory publishes only what changed, and prunes old snapshots.
 
 To look at it: python3 -m http.server -d DIR, then open /latest.json.
+
+--to-bucket publishes once to the bucket in the config's publish section
+instead (whether or not it is enabled), to try a bucket before the server
+publishes to it. Don't point it at a bucket a running server publishes to:
+the two would prune each other's snapshots.
 `
 
 // runSnapshot is the "snapshot" subcommand. It returns the process exit code.
@@ -40,10 +46,11 @@ func runSnapshot(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("snapshot", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() { _, _ = fmt.Fprint(stderr, snapshotUsage); fs.PrintDefaults() }
-	out := fs.String("out", "", "directory to write the snapshot to (required)")
+	out := fs.String("out", "", "directory to write the snapshot to")
+	toBucket := fs.Bool("to-bucket", false, "publish to the bucket in the config's publish section instead of a directory")
 	dbPath := fs.String("db", "", "database file (default: db_path from the config)")
 	cfgPath := fs.String("config", "", "config file (default: CONFIG_PATH, else "+config.DefaultPaths[0]+")")
-	keep := fs.Int("keep", publish.DefaultKeep, "how many snapshots to keep in the directory")
+	keep := fs.Int("keep", 0, "how many snapshots to keep (default: publish.keep_snapshots from the config)")
 	noDevices := fs.Bool("no-devices", false, "don't fetch Ubiquiti's device list (unifi-devices.json is left out)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -51,7 +58,7 @@ func runSnapshot(args []string, stdout, stderr io.Writer) int {
 		}
 		return 2
 	}
-	if *out == "" || fs.NArg() > 0 {
+	if (*out == "") == !*toBucket || fs.NArg() > 0 {
 		fs.Usage()
 		return 2
 	}
@@ -68,6 +75,15 @@ func runSnapshot(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "can't load the config (pass --config, or set CONFIG_PATH):", err)
 		return 1
+	}
+	if *toBucket {
+		if err := cfg.Publish.Check(); err != nil {
+			_, _ = fmt.Fprintln(stderr, "can't publish to the bucket:", err)
+			return 1
+		}
+	}
+	if *keep <= 0 {
+		*keep = cfg.Publish.KeepSnapshots
 	}
 	path := cfg.DBPath
 	if *dbPath != "" {
@@ -87,7 +103,18 @@ func runSnapshot(args []string, stdout, stderr io.Writer) int {
 	}
 	defer util.CloseCleanly(st)
 
-	dir, err := publish.NewFileStorage(*out)
+	var storage publish.Storage
+	where := ""
+	if *toBucket {
+		storage, err = newBucket(cfg.Publish)
+		where = "bucket " + cfg.Publish.Bucket
+	} else {
+		var dir *publish.FileStorage
+		dir, err = publish.NewFileStorage(*out)
+		if dir != nil {
+			storage, where = dir, dir.Root()
+		}
+	}
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 1
@@ -100,7 +127,7 @@ func runSnapshot(args []string, stdout, stderr io.Writer) int {
 	res, err := publish.New(publish.Options{
 		Handler: srv.Anonymous().Handler(),
 		Catalog: st,
-		Storage: dir,
+		Storage: storage,
 		Keep:    *keep,
 	}).Publish(context.Background())
 	if err != nil {
@@ -108,11 +135,19 @@ func runSnapshot(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "snapshot %s in %s: %d files, %d written (%d bytes), %d kept from earlier snapshots, %d product specs made, %d snapshots pruned\n",
-		res.Snapshot, dir.Root(), res.Files, res.Uploaded, res.UploadedBytes, res.Reused, res.Rendered, res.Pruned)
+		res.Snapshot, where, res.Files, res.Uploaded, res.UploadedBytes, res.Reused, res.Rendered, res.Pruned)
 	if res.Skipped > 0 {
 		_, _ = fmt.Fprintf(stdout, "%d products left out: their region or slug can't be a path\n", res.Skipped)
 	}
 	return 0
+}
+
+// newBucket is the storage a config's publish section names.
+func newBucket(p config.Publish) (*publish.S3Storage, error) {
+	return publish.NewS3Storage(publish.S3Options{
+		Endpoint: p.Endpoint, Region: p.Region, Bucket: p.Bucket, Prefix: p.Prefix,
+		AccessKeyID: p.AccessKeyID, SecretAccessKey: p.SecretAccessKey,
+	})
 }
 
 // idlePoller stands in for the poller, which doesn't run here: status.json's

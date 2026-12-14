@@ -29,6 +29,8 @@ const (
 	DefaultMaxItems       = 200
 	DefaultBackupInterval = 24 * time.Hour
 	DefaultBackupKeep     = 14
+	DefaultPublishKeep    = 10
+	DefaultPublishRegion  = "auto"
 )
 
 // DefaultPaths are the config locations tried, in order, when CONFIG_PATH isn't set.
@@ -56,6 +58,7 @@ type Config struct {
 	BackupKeep           int           `yaml:"backup_keep"`
 	Ntfy                 Ntfy          `yaml:"ntfy"`
 	Auth                 Auth          `yaml:"auth"`
+	Publish              Publish       `yaml:"publish"`
 	Regions              []Region      `yaml:"regions"`
 	Items                []Item        `yaml:"items"`
 }
@@ -93,6 +96,31 @@ const (
 
 // AuthRoles are the roles Auth.Roles may name.
 var AuthRoles = []string{"editor", "admin"}
+
+// Publish is where the public snapshot of the read API goes: an S3-compatible
+// bucket (Cloudflare R2), served to the public from there, so nobody reaches this
+// server (see docs/static-publish-plan.md). Off unless Enabled.
+type Publish struct {
+	Enabled bool `yaml:"enabled"`
+	// Endpoint is the S3 API's URL, without the bucket:
+	// https://<account-id>.r2.cloudflarestorage.com for R2.
+	Endpoint string `yaml:"endpoint"`
+	// Region is the bucket's; "auto" (the default) for R2.
+	Region string `yaml:"region"`
+	Bucket string `yaml:"bucket"`
+	// Prefix puts the site in a folder of the bucket ("site/"); empty for the
+	// bucket's root. Normalized to end in a slash.
+	Prefix string `yaml:"prefix"`
+	// KeepSnapshots is how many snapshots are kept; older ones are pruned.
+	KeepSnapshots int `yaml:"keep_snapshots"`
+	// PublicBaseURL is where the site is served (https://restock-radar.dev).
+	// Optional; it is only logged for now.
+	PublicBaseURL string `yaml:"public_base_url"`
+	// AccessKeyID and SecretAccessKey are an API token that can write only
+	// this bucket. Give them as ${VAR} references, not in the file.
+	AccessKeyID     string `yaml:"access_key_id"`
+	SecretAccessKey string `yaml:"secret_access_key"`
+}
 
 type Ntfy struct {
 	URL   string `yaml:"url"`
@@ -186,6 +214,9 @@ func LoadFromPath(path string) (*Config, error) {
 	cfg.Ntfy.URL = interpolate(cfg.Ntfy.URL)
 	cfg.Ntfy.Topic = interpolate(cfg.Ntfy.Topic)
 	cfg.Ntfy.Token = interpolate(cfg.Ntfy.Token)
+	for _, f := range []*string{&cfg.Publish.Endpoint, &cfg.Publish.Bucket, &cfg.Publish.PublicBaseURL, &cfg.Publish.AccessKeyID, &cfg.Publish.SecretAccessKey} {
+		*f = interpolate(*f)
+	}
 
 	if err := validate(&cfg); err != nil {
 		return nil, fmt.Errorf("invalid config from path %s: %w", path, err)
@@ -260,6 +291,9 @@ func validate(cfg *Config) error {
 	if err := validateAuth(&cfg.Auth); err != nil {
 		return err
 	}
+	if err := validatePublish(&cfg.Publish); err != nil {
+		return err
+	}
 
 	if cfg.Ntfy.URL == "" {
 		return fmt.Errorf("ntfy.url is required")
@@ -325,6 +359,54 @@ func validate(cfg *Config) error {
 		}
 		seen[key] = true
 		cfg.Items[i] = it
+	}
+	return nil
+}
+
+// validatePublish fills in the publish section's defaults and, when it is
+// enabled, refuses it with anything missing: a publish that can't work should
+// stop the service at start, not fail quietly on every poll.
+func validatePublish(p *Publish) error {
+	if p.Region == "" {
+		p.Region = DefaultPublishRegion
+	}
+	if p.KeepSnapshots == 0 {
+		p.KeepSnapshots = DefaultPublishKeep
+	}
+	if p.Prefix = strings.Trim(p.Prefix, "/"); p.Prefix != "" {
+		for _, seg := range strings.Split(p.Prefix, "/") {
+			if seg == "" || seg == "." || seg == ".." || strings.Contains(seg, `\`) {
+				return fmt.Errorf("publish.prefix %q isn't a plain folder path", p.Prefix)
+			}
+		}
+		p.Prefix += "/"
+	}
+	p.PublicBaseURL = strings.TrimRight(p.PublicBaseURL, "/")
+	if !p.Enabled {
+		return nil
+	}
+	return p.Check()
+}
+
+// Check reports what the section lacks to publish anywhere. Loading the config
+// checks an enabled section; a one-off publish checks it whether enabled or not.
+func (p *Publish) Check() error {
+	if p.KeepSnapshots < 0 {
+		return fmt.Errorf("publish.keep_snapshots must be positive, got %d", p.KeepSnapshots)
+	}
+	if u, err := url.Parse(p.Endpoint); p.Endpoint == "" || err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || strings.Trim(u.Path, "/") != "" {
+		return fmt.Errorf("publish.endpoint must be the S3 API's http(s) URL without the bucket, got %q", p.Endpoint)
+	}
+	if p.Bucket == "" {
+		return errors.New("publish.bucket is required")
+	}
+	if p.AccessKeyID == "" || p.SecretAccessKey == "" {
+		return errors.New("publish.access_key_id and publish.secret_access_key are required (is the environment variable they name set?)")
+	}
+	if p.PublicBaseURL != "" {
+		if u, err := url.Parse(p.PublicBaseURL); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+			return fmt.Errorf("publish.public_base_url must be an http(s) URL, got %q", p.PublicBaseURL)
+		}
 	}
 	return nil
 }

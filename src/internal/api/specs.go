@@ -194,6 +194,7 @@ func (srv *Server) handlePutOverride(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		serverError(w, "failed to store override", err)
 	default:
+		srv.changed("override")
 		writeJSON(w, http.StatusOK, st)
 	}
 }
@@ -215,6 +216,7 @@ func (srv *Server) handleDeleteOverride(w http.ResponseWriter, r *http.Request) 
 	case !ok:
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such override"})
 	default:
+		srv.changed("override")
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

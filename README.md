@@ -69,6 +69,7 @@ by that user (in Kubernetes, `fsGroup: 65532`). Run a single replica.
 | `backup_dir` | | where to copy the database; empty turns backups off |
 | `backup_interval`, `backup_keep` | `24h`, `14` | how often, and how many copies to keep |
 | `ntfy.url`, `ntfy.topic`, `ntfy.token` | | `${ENV_VAR}` is expanded |
+| `publish.*` | off | publish a public snapshot of the read API to an S3-compatible bucket; see [`config.example.yaml`](config.example.yaml) and the [static publish plan](docs/static-publish-plan.md) |
 | `regions[]` | US | `id`, optional `poll_every` (see below), and for a region the store doesn't list, `base_url` and `path` (e.g. `us/en`). Built in: `us`, `ca`, `eu`, `uk`, `jp`, `br`, `tw`, `sg`; a bare `{id: eu}` is enough |
 | `items[]` | | `slug`, optional `region`; may be empty if you add products in the UI |
 
