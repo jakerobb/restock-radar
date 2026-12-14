@@ -1,6 +1,8 @@
-# Public read-only site via static snapshots: implementation plan
+# Public site via static snapshots: implementation plan
 
-Status: draft. Nothing here is built.
+Status: draft, refreshed December 2026 against the code and against the
+[accounts](todo/plan-accounts.md), [subscriptions](todo/plan-subscriptions.md)
+and [notifications](todo/plan-notifications.md) plans. Nothing here is built.
 
 ## Decisions
 
@@ -14,6 +16,12 @@ Status: draft. Nothing here is built.
 - **Public redistribution is not a concern.** The site shows no Ubiquiti
   imagery, earns nothing, and helps customers buy the right products. This is
   settled; if it ever becomes commercial, revisit.
+- **The public UI is an installable web app**, not only a read-only one: the
+  catalogue is read from the snapshots, and subscribing goes to the
+  subscriber service. It is phase 1 of
+  [notifications](todo/plan-notifications.md#phase-1-installable-web-app-with-web-push).
+- **Alerts don't go through the snapshot.** The home server matches events
+  and sends pushes itself, so the snapshot carries nothing for delivery.
 
 ## Goal
 
@@ -21,7 +29,9 @@ Serve restock-radar to the public without exposing the home LAN and without
 moving the database off it. The database and poller stay at home. After each
 poll cycle (and after an override change) the server publishes a snapshot of
 the read-only API as static JSON, plus the web UI, to S3-compatible object
-storage behind a CDN. Public visitors never reach the LAN or the Go server.
+storage behind a CDN. Public visitors never reach the LAN or the Go server;
+what they subscribe to is stored by the subscriber service, which the home
+server pulls from.
 
 This keeps the DESIGN.md rule that the server is the single poller: public
 traffic scales with the CDN, never with requests to the UniFi store.
@@ -35,15 +45,18 @@ traffic scales with the CDN, never with requests to the UniFi store.
 
 ## Scope
 
-In: read-only public site, snapshot generation, upload, UI read-only mode,
-public-field allowlist, config, metrics, tests.
+In: snapshot generation, upload, the public UI build (an installable web app
+with subscribe controls), public-field allowlist, config, metrics, tests, and
+hosting, including how `/api/` reaches the subscriber service.
 
-Out (stays private, LAN only): `POST /v1/items`, `PUT`/`DELETE /v1/overrides`, `PUT`/`DELETE /v1/specs/not-expected`,
-`GET /v1/overrides/history`, `POST .../refresh`, `/metrics`, `/health`,
-`/v1/me`. Per-user wish lists and saved-search alerts (see
-[ui-roadmap.md](ui-roadmap.md)) need accounts and writes and can't be static;
-if they ship publicly they need a small stateful service alongside the static
-data.
+Out (stays private, LAN only): `POST /v1/items`, `PUT`/`DELETE
+/v1/overrides`, `GET /v1/overrides` (its notes and sources are private),
+`GET /v1/overrides/history`, `PUT`/`DELETE /v1/specs/not-expected`,
+`POST .../refresh`, `GET /v1/debug/poller`, `/metrics`, `/health`, `/v1/me`.
+
+Planned elsewhere: the subscriber service ([accounts](todo/plan-accounts.md)),
+what can be subscribed to ([subscriptions](todo/plan-subscriptions.md)) and
+sending ([notifications](todo/plan-notifications.md)).
 
 ## Design
 
@@ -55,20 +68,42 @@ anonymous request, so the static output can't drift from the live API and the
 SPA needs no new response shapes.
 
 | File | Source | Notes |
-|------|--------|-------|
+| --- | --- | --- |
 | `v1/products.json` | `GET /v1/products` | |
 | `v1/derived.json` | `GET /v1/derived` | |
-| `v1/specs/gaps.json` | `GET /v1/specs/gaps` | the plan page reads it to know which products have no specs to expect; `created_by` is already left out for anonymous requests |
+| `v1/specs/gaps.json` | `GET /v1/specs/gaps` | the plan page reads it |
 | `v1/status.json` | `GET /v1/status` | |
-| `v1/variants.json`, `v1/variants/{region}.json` | `GET /v1/variants` | one per configured region |
-| `v1/history-30.json`, `-90`, `-365` | `GET /v1/history?days=` | fixed windows only |
-| `v1/events-recent.json` | `GET /v1/events?limit=N` | recent N; the `since` cursor feed isn't public |
-| `v1/products/{region}/{slug}/specs.json` | `GET .../specs` | one per product |
-| `v1/meta.json` | new | `generated_at`, `last_poll`, snapshot id, schema version |
+| `v1/unifi-devices.json` | `GET /v1/unifi-devices` | the plan's UniFi import |
+| `v1/history-{7,30,90,365}.json` | `GET /v1/history?days=` | the UI's windows |
+| `v1/products/{region}/{slug}/specs.json` | `GET .../specs` | per product |
+| `v1/meta.json` | new | `generated_at`, `last_poll`, snapshot id, schema |
 | UI assets | `ui/dist` | content-hashed names, published once per release |
 
-Open point: the UI calls `/v1/history?days=N` with a user-chosen N. Either the
-public build maps N to the nearest fixed window, or offers only those windows.
+`specs/gaps.json` leaves out `created_by` for anonymous requests already.
+
+The history windows are fixed: the UI's picker offers only 7, 30, 90 and 365
+days (`HISTORY_RANGES`), so each is one file and nothing needs mapping.
+
+**Left out**, since nothing in the UI reads them: `/v1/variants` (the
+largest response, 5.6 MB) and `/v1/events`. Either can be added if something
+comes to need it.
+
+Sizes on December 14, 2026 (3,479 products across the regions):
+
+| File | Size | Gzipped |
+| --- | --- | --- |
+| `products.json` | 4.3 MB | 350 KB |
+| `derived.json` | 3.6 MB | 97 KB |
+| `history-7.json` | 297 KB | 29 KB |
+| `history-30.json` | 680 KB | 61 KB |
+| `history-90.json` | 730 KB | 65 KB |
+| `history-365.json` | 785 KB | 69 KB |
+| `unifi-devices.json` | 120 KB | 20 KB |
+| `specs/gaps.json` | 83 KB | 7 KB |
+| `status.json` | 24 KB | 3 KB |
+| one product's `specs.json` | about 4 KB | about 1 KB |
+
+The per-product spec files come to about 13 MB in all.
 
 ### 2. Atomicity: versioned prefix and a pointer
 
@@ -88,6 +123,9 @@ Hash-skip: keep the previous manifest (path to content hash). Files whose hash
 is unchanged are not re-uploaded; the new snapshot's manifest lists them under
 their existing keys. Per-product spec files use `products.specs_hash` as the
 change signal. This keeps most publishes down to a handful of small objects.
+
+Because a manifest can point at objects an older snapshot uploaded, pruning
+deletes only the keys that no kept manifest lists.
 
 ### 3. Public-field allowlist (the real security work)
 
@@ -109,13 +147,20 @@ redacting the private view.
 - Storage behind a small interface (`Put`, `Delete`, `List`) with an
   S3-compatible implementation (minio-go or the AWS SDK; use the latest stable
   release) and a filesystem implementation for tests and local preview.
-- Triggers: after a completed poll cycle; after an override create, update or
-  delete (debounced a few seconds); at startup if the last publish is older
-  than the interval. Coalesce overlapping triggers into one pending publish.
+- Triggers: after a completed poll cycle; after a hot pass that changed
+  something; after an override create, update or delete (debounced a few
+  seconds); at startup if the last publish is older than the interval.
+  Coalesce overlapping triggers into one pending publish, at most one a
+  minute.
 - Failure handling follows `dbcopy`: log, retry on a backoff, never block the
   poller. A failed publish leaves the old snapshot serving.
 - Credentials come from env interpolation like the existing config; use a
   bucket-scoped key with write access only to that bucket.
+
+The deployment polls every 5 minutes, so about 300 publishes a day, more with
+hot passes. At about ten changed objects each, that is roughly 3,000 writes a
+day, 90,000 a month, inside R2's free million. The first publish writes every
+spec file, about 3,500 objects, once.
 
 ### 5. Config
 
@@ -123,56 +168,89 @@ New `publish:` section: `enabled`, `endpoint`, `region`, `bucket`, `prefix`,
 `keep_snapshots`, `public_base_url`, credentials via `${ENV}`. Validation
 refuses `enabled: true` with missing fields.
 
-### 6. UI read-only mode
+### 6. Public UI build
 
-- Build-time flag (`VITE_PUBLIC=1`) producing a second build whose API base is
-  the CDN: read `latest.json`, then fetch from the snapshot prefix.
-- Hide every write control (add item, override editor, refresh) and skip
-  `getMe`. Show "data as of <generated_at>" from `meta.json`.
+- Build-time flag (`VITE_PUBLIC=1`) producing a second build that reads
+  `latest.json`, then fetches from the snapshot prefix.
+- Hide every owner control: add item, refresh, the override editor and its
+  history, "no specs expected", and the status page's Spec overrides tab.
+  Skip `getMe`. Show "data as of <generated_at>" from `meta.json`.
+- **Installable:** a web app manifest and icons, and a service worker at
+  `/sw.js` that shows pushes and opens an alert's link when tapped. Offline
+  use isn't a goal: the data is large and changes every few minutes.
+- **On iOS** web push works only once the site is added to the home screen,
+  so before subscribing, Safari on iOS shows how to add it.
+- **Subscribing:** controls on the product page for the product or a variant,
+  a list of subscriptions in settings, the recovery link or QR code, and
+  "delete everything", all calling `/api/` with the subscriber ID
+  ([accounts](todo/plan-accounts.md)). The VAPID public key is built in.
+- **The store apps** (notifications phase 2) bundle this same build. There
+  the data comes from `https://restock-radar.dev` by absolute URL, not the
+  page's own origin.
 - The LAN build is unchanged and keeps the full API.
-- Dockerfile gets a second UI build stage (or a script) producing the public
-  bundle; publish it with the data on release.
+- The Dockerfile gets a second UI build stage (or a script) producing the
+  public bundle; publish it with the data on release.
 
 ### 7. Hosting
 
-Cloudflare R2, public through a custom domain.
+Cloudflare R2, public through `restock-radar.dev`.
 
-- **Cost** (from Cloudflare's pricing docs, checked November 2026; recheck
-  before launch): internet egress is free. The monthly free tier is 10 GB of
-  storage, 1M Class A (writes, lists) and 10M Class B (reads) operations;
-  beyond it, $0.015/GB-month, $4.50 per million Class A, $0.36 per million
-  Class B. Deletes are free. This workload should stay inside the free tier:
-  hash-skip keeps a publish to a handful of PUTs, and reads are served from
+- **Cost** (from Cloudflare's pricing docs, checked December 2026; recheck
+  before launch): the monthly free tier is 10 GB-month of storage, 1M Class A
+  operations (writes, lists) and 10M Class B (reads). Beyond it, Class A is
+  $4.50 per million and Class B $0.36. Storage is $0.015 per GB-month, rising
+  to $0.0185: new pay-as-you-go subscriptions from January 1, 2027 pay the new
+  price from the start, existing ones from March 15, 2027. Egress is free, and
+  so are deletes. This workload stays inside the free tier: a full snapshot is
+  about 25 MB, a publish adds about 7 MB (products, histories, status), so
+  keeping ten snapshots is well under 1 GB; and reads are served from
   Cloudflare's cache.
-- **Avoid `ListObjects`** (Class A): track objects with the manifest instead of
-  listing the bucket, and use deletes (free) for pruning.
-- **S3 client config:** endpoint `https://<account-id>.r2.cloudflarestorage.com`,
-  region `auto`, path-style where the SDK needs it. Use an R2 API token scoped
-  to this one bucket with object read/write.
-- **Serving:** attach a custom domain to the bucket (not the `r2.dev` URL,
-  which is for development and is rate limited). The domain's DNS must be on
-  Cloudflare. Confirm in the R2 docs how custom-domain requests interact with
-  the cache; I haven't verified it.
-- **Caching:** `Cache-Control: public, max-age=30` on `latest.json`, and
-  `public, max-age=31536000, immutable` on everything under `snap/<id>/` and
-  on hashed UI assets. If the pointer needs to be fresher than its TTL, purge
-  that one URL after publishing.
+- **Avoid `ListObjects`** (Class A): track objects with the manifest instead
+  of listing the bucket, and use deletes (free) for pruning.
+- **S3 client config:** endpoint
+  `https://<account-id>.r2.cloudflarestorage.com`, region `auto`, path-style
+  where the SDK needs it. Use an R2 API token scoped to this one bucket with
+  object read/write.
+- **Serving:** attach `restock-radar.dev` to the bucket as a custom domain
+  (not the `r2.dev` URL, which is for development, rate limited and never
+  cached).
+- **Caching needs a Cache Rule.** Cloudflare caches by file extension and
+  doesn't cache JSON or HTML by default. A Cache Rule makes everything on the
+  hostname except `/api/*` eligible, honouring each object's own
+  `Cache-Control`:
+  - `latest.json`: `public, max-age=30`. If the pointer needs to be fresher
+    than that, purge that one URL after publishing.
+  - Everything under `snap/<id>/`, and hashed UI assets:
+    `public, max-age=31536000, immutable`.
+  - `index.html`, `sw.js` and the manifest: `no-cache`, so a release reaches
+    people at once.
+- **`/api/` goes to the Worker** through a Worker route on
+  `restock-radar.dev/api/*`. Cloudflare documents routes taking precedence
+  over a Worker's own custom domain on the same hostname, but says nothing of
+  an R2 custom domain, so test it on a preview hostname first. If the route
+  doesn't run in front of R2, the Worker gets its own custom domain,
+  `api.restock-radar.dev`, and allows the site's origin by CORS. Don't serve
+  the whole site through the Worker: every page and data file would count
+  against its 100,000 requests a day on the Free plan.
 - **Headers:** the live server sets CSP and the other security headers in
-  `securityHeaders`; there's no Go middleware in front of static files, so set
-  equivalent response headers with a Cloudflare Transform Rule (or Worker) on
-  the domain.
-- **Compression is required.** The data files are large and compress well
-  (in December 2026, `products.json` was 4.0 MB, 340 KB gzipped; `derived.json`
-  3.0 MB, 105 KB; `history-30.json` 1.7 MB, 186 KB, and 435 KB, 41 KB once it carried only the
-  variants that changed). R2 and S3 serve stored
-  bytes as they are and compress nothing themselves. Either confirm that
-  Cloudflare compresses `application/json` from the R2 custom domain (and
-  check a response's `Content-Encoding` end to end), or have the publisher
-  upload gzipped objects with `Content-Encoding: gzip`, which works on any
-  host. The Go server's own gzip (`internal/api/encoding.go`) applies only to
-  the LAN UI and doesn't reach the snapshot, which is built from uncompressed
+  `securityHeaders`; there's no Go middleware in front of static files, so
+  set equivalent response headers with a Transform Rule on the domain. The
+  CSP adds `worker-src 'self'` and `manifest-src 'self'` for the web app,
+  and the API's origin under `connect-src` if it ends up on its own
+  subdomain.
+- **Compression:** the data files compress well (see the sizes above), and
+  R2 stores bytes as they are. Cloudflare compresses `application/json` on
+  the way to visitors, by `Accept-Encoding` (Zstandard by default on the Free
+  plan, also Brotli and gzip), so nothing should need doing: check a
+  response's `Content-Encoding` end to end. Cloudflare's docs don't say
+  whether R2 serves an object stored with `Content-Encoding: gzip` correctly,
+  so uploading pre-compressed objects is a fallback to test, not the plan.
+  The Go server's own gzip (`internal/api/encoding.go`) applies only to the
+  LAN UI and doesn't reach the snapshot, which is built from uncompressed
   handler output.
-- CORS isn't needed if the UI and data share an origin.
+- **CORS:** the web app shares its origin with the data and needs none. The
+  store apps fetch the data from their own origins (`capacitor://localhost`,
+  `https://localhost`), so the bucket's CORS policy allows `GET` from those.
 
 ### 8. Observability
 
@@ -184,18 +262,23 @@ successful publish for an hour", mirroring the existing fetch alert.
 
 1. `internal/publish`: filesystem storage, handler-driven snapshot builder,
    manifest and hash-skip. Tests: output equals live handler output; unchanged
-   data uploads nothing; pointer written last.
+   data uploads nothing; pointer written last; pruning keeps shared objects.
 2. Allowlist export step and the leak test.
 3. S3 storage implementation; config section and validation; wire into
-   `cmd/main.go` after poll cycles and override changes.
+   `cmd/main.go` after poll cycles, hot passes and override changes.
 4. Metrics and alert rule.
-5. UI public build and read-only mode; `meta.json` freshness display.
-6. Hosting: bucket, CDN, domain, headers, compression; end-to-end check with a preview
-   bucket before pointing real DNS at it.
-7. Docs: DESIGN.md section and update README/ops notes.
+5. Hosting: bucket, custom domain, Cache Rule, headers, compression, CORS;
+   end-to-end check with a preview bucket before pointing real DNS at it.
+   Test a Worker route on `/api/*` in front of the R2 custom domain here, so
+   the subscriber service knows its address before it is built.
+6. Public UI build: data from the snapshot, owner controls hidden, `meta.json`
+   freshness. The site can go live read-only at this point.
+7. Installable web app and subscribe controls, once the subscriber service
+   and the home server's push sender exist.
+8. Docs: DESIGN.md section and update README/ops notes.
 
-Steps 1-2 are independently useful (they give a local static preview) and can
-land first.
+Steps 1 and 2 are independently useful (they give a local static preview) and
+can land first.
 
 ## Risks and open questions
 
@@ -203,14 +286,17 @@ land first.
   tier doesn't worsen it: only the one poller ever calls the store, however
   many people visit.
 - **Freshness.** Visitors see data up to poll interval + publish time + CDN
-  TTL old. Keep the pointer TTL short and show the timestamp.
-- **Object count.** Per-product spec files may mean thousands of small objects;
-  hash-skip keeps writes low but lists and prunes need paging.
+  TTL old. Keep the pointer TTL short and show the timestamp. Alerts don't
+  wait for it: the home server sends them as it finds the change.
+- **A Worker route in front of an R2 custom domain** is undocumented; the
+  fallback is the API on its own subdomain (see Hosting).
+- **Object count.** About 3,500 per-product spec files; hash-skip keeps
+  writes low after the first publish, but pruning must page through
+  manifests, not list the bucket.
 - **History file size.** The history files carry only the variants that
   changed in their window (the UI draws the rest from `products.json`, which
-  comes from the same snapshot, so the two always agree), but a 365-day
-  history still grows with events; it must be served compressed (see Hosting).
-  They change on every publish, since each variant carries its last check.
-- **Dynamic features.** Anything needing per-user state is out of reach for the
-  static tier (see Scope).
-- **UI `history?days=`.** Fixed windows change the public UX slightly.
+  comes from the same snapshot, so the two always agree). They are small
+  today, but they change on every publish, since each variant carries its
+  last check, and the 365-day one grows with events.
+- **R2's storage price** rises in 2027 (see Hosting); at this size it stays
+  inside the free tier either way.
