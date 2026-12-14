@@ -1,4 +1,4 @@
-import type { Product } from '../api/types'
+import type { Product, Variant } from '../api/types'
 import type { HistoryIndex } from '../lib/history'
 import { summarizeVariants } from '../lib/status'
 import { AddToPlan } from './AddToPlan'
@@ -21,8 +21,12 @@ interface ProductCardProps {
 /** One product: its name and overall stock, with every variant beneath it. */
 export function ProductCard({ product, showRegion, history, onPage = false }: ProductCardProps) {
   const { label, tone } = summarizeVariants(product.variants)
-  // A merged group has no page of its own: each member has its own specification.
-  const detailsHref = !onPage && !product.id.startsWith('collection:') ? `/p/${encodeURIComponent(product.region)}/${encodeURIComponent(product.slug)}` : undefined
+  const pageOf = (slug: string) => `/p/${encodeURIComponent(product.region)}/${encodeURIComponent(slug)}`
+  // A merged group has no page of its own: each member has its own specification,
+  // so its variants link to their member's page instead of the title.
+  const merged = product.id.startsWith('collection:')
+  const detailsHref = !onPage && !merged ? pageOf(product.slug) : undefined
+  const variantHref = !onPage && merged ? (v: Variant) => (v.slug ? pageOf(v.slug) : undefined) : undefined
   return (
     <Card aria-label={product.title}>
       <div className="mb-2 flex items-baseline justify-between gap-3">
@@ -60,6 +64,7 @@ export function ProductCard({ product, showRegion, history, onPage = false }: Pr
       )}
       <VariantTable
         variants={product.variants}
+        hrefFor={variantHref}
         chartFor={history && ((variant) => <VariantHistoryChart product={product} variant={variant} history={history} />)}
       />
     </Card>

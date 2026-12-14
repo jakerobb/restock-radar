@@ -39,6 +39,20 @@ describe('ProductCard', () => {
     expect(screen.queryByRole('link', { name: 'UPS 2U' })).not.toBeInTheDocument()
   })
 
+  it('links each variant of a merged group to its member page instead of the title', () => {
+    const group = product({
+      id: 'collection:gw:Gateways',
+      title: 'SuperLink Gateway',
+      variants: [variant({ id: 'a', title: 'Standard', slug: 'superlink-gateway' }), variant({ id: 'b', title: 'HA', slug: 'superlink-gateway-ha' })],
+    })
+    const { rerender } = render(<ProductCard product={group} showRegion={false} />)
+    expect(screen.queryByRole('link', { name: 'SuperLink Gateway' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Standard' })).toHaveAttribute('href', `/p/${group.region}/superlink-gateway`)
+    expect(screen.getByRole('link', { name: 'HA' })).toHaveAttribute('href', `/p/${group.region}/superlink-gateway-ha`)
+    rerender(<ProductCard product={group} showRegion={false} onPage />)
+    expect(screen.queryByRole('link', { name: 'HA' })).not.toBeInTheDocument()
+  })
+
   it('links to the tech specs page, when there is one', () => {
     const { rerender } = render(<ProductCard product={multi} showRegion={false} />)
     expect(screen.getByRole('link', { name: 'Tech specs' })).toHaveAttribute('href', multi.techspecs_url)

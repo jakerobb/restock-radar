@@ -28,6 +28,8 @@ export interface Variant {
   first_seen: string
   /** Client-side only: the tags of the member product this variant came from, set when products are grouped by collection. */
   tags?: string[]
+  /** Client-side only: the slug of the member product this variant came from, set when products are grouped by collection. */
+  slug?: string
 }
 
 export interface Product {

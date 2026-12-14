@@ -9,9 +9,11 @@ interface VariantTableProps {
   variants: Variant[]
   /** Optionally supplies the chart shown beneath a variant's row. */
   chartFor?: (variant: Variant) => ReactNode
+  /** Optionally supplies the page a variant's name links to. */
+  hrefFor?: (variant: Variant) => string | undefined
 }
 
-export function VariantTable({ variants, chartFor }: VariantTableProps) {
+export function VariantTable({ variants, chartFor, hrefFor }: VariantTableProps) {
   // A column of nothing but SKUs, or of the same word, tells the reader nothing, so it is left out.
   const named = !variants.every(nameIsSku)
   return (
@@ -26,7 +28,7 @@ export function VariantTable({ variants, chartFor }: VariantTableProps) {
       </thead>
       <tbody>
         {variants.map((variant) => (
-          <VariantRow key={variant.id} variant={variant} named={named} chart={chartFor?.(variant)} />
+          <VariantRow key={variant.id} variant={variant} named={named} href={hrefFor?.(variant)} chart={chartFor?.(variant)} />
         ))}
       </tbody>
     </table>
