@@ -41,6 +41,13 @@ export default function AboutPage() {
             </p>
           </Card>
 
+          <Card aria-label="Is it open source?">
+            <h2 className="font-semibold">Is it open source?</h2>
+            <p className="mt-2">
+              It sure is! Check it out here: <a href="https://github.com/jakerobb/restock-radar">https://github.com/jakerobb/restock-radar</a>
+            </p>
+          </Card>
+
           <Card aria-label="Does Ubiquiti know or care?">
             <h2 className="font-semibold">Does Ubiquiti know or care?</h2>
             <p className="mt-2">
