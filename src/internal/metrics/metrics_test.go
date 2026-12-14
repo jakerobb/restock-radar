@@ -87,3 +87,33 @@ func TestBackupMetricsOnlyWhenEnabled(t *testing.T) {
 		t.Errorf("a successful backup should move the timestamp:\n%s", buf.String())
 	}
 }
+
+func TestPublishMetricsOnlyWhenEnabled(t *testing.T) {
+	m := New(time.Unix(1_000, 0))
+	var buf bytes.Buffer
+	m.Render(&buf, Gauges{})
+	if strings.Contains(buf.String(), "publish") {
+		t.Fatalf("publish metrics must be absent when publishing is off:\n%s", buf.String())
+	}
+
+	m.EnablePublish(time.Unix(2_000, 0))
+	m.Publish(PublishError, 40, 4_000, 90*time.Second, time.Unix(3_000, 0))
+	m.Publish(PublishOK, 3_500, 25_000_000, 2500*time.Millisecond, time.Unix(4_000, 0))
+	m.Publish(PublishError, 0, 0, 500*time.Millisecond, time.Unix(5_000, 0))
+	buf.Reset()
+	m.Render(&buf, Gauges{})
+	for _, want := range []string{
+		"restock_radar_last_publish_timestamp_seconds 4000\n",
+		`restock_radar_publishes_total{result="error"} 2` + "\n",
+		`restock_radar_publishes_total{result="ok"} 1` + "\n",
+		"restock_radar_publish_uploaded_objects_total 3540\n",
+		"restock_radar_publish_uploaded_bytes_total 25004000\n",
+		"# TYPE restock_radar_publish_duration_seconds summary\n",
+		"restock_radar_publish_duration_seconds_sum 93.000\n",
+		"restock_radar_publish_duration_seconds_count 3\n",
+	} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("missing %q:\n%s", want, buf.String())
+		}
+	}
+}

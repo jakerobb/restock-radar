@@ -229,10 +229,16 @@ To restore: stop the service, copy the backup over `db_path` (delete any
 | `variants{status}` | gauge | tracked variants by store status |
 | `last_backup_timestamp_seconds` | gauge | last successful backup (only when backups are on) |
 | `backups_total{result}` | counter | `ok`, `error` (only when backups are on) |
+| `last_publish_timestamp_seconds` | gauge | last successful publish of the public snapshot; starts at process start time (only when publishing is on, as are the four below) |
+| `publishes_total{result}` | counter | `ok`, `error` |
+| `publish_uploaded_objects_total`, `publish_uploaded_bytes_total` | counter | objects and bytes written to the bucket, failed publishes included |
+| `publish_duration_seconds` | summary | `_sum` and `_count` of how long each publish took, failed ones included |
 
 To alert on a stalled poller: `time() - restock_radar_last_success_timestamp_seconds > 3600`.
 To alert on stuck notifications: `restock_radar_pending_events > 0` for longer than a poll
 interval, or any increase in `notifications_total{result="dropped"}`.
+To alert on a stale public site: `time() - restock_radar_last_publish_timestamp_seconds > 3600`
+(it publishes after every poll cycle).
 
 ## Development
 

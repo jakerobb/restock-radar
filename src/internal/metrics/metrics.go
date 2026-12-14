@@ -35,6 +35,12 @@ const (
 	BackupError = "error"
 )
 
+// Publish results, as the `result` label of restock_radar_publishes_total.
+const (
+	PublishOK    = "ok"
+	PublishError = "error"
+)
+
 type counterVec struct {
 	mu     sync.Mutex
 	values map[string]uint64
@@ -73,6 +79,7 @@ type Metrics struct {
 	backups       *counterVec
 	backupEnabled atomic.Bool
 	lastBackup    atomic.Int64 // unix seconds
+	publish       publishStats
 	lastSuccess   atomic.Int64 // unix seconds
 	lastCycle     atomic.Int64 // unix seconds
 	itemsFailing  atomic.Int64
@@ -87,6 +94,7 @@ func New(now time.Time) *Metrics {
 		notifications: newCounterVec(NotifySent, NotifyFailed, NotifyDropped),
 		backups:       newCounterVec(BackupOK, BackupError),
 	}
+	m.publish.results = newCounterVec(PublishOK, PublishError)
 	m.lastSuccess.Store(now.Unix())
 	return m
 }
@@ -113,6 +121,42 @@ func (m *Metrics) Backup(result string, now time.Time) {
 	if result == BackupOK {
 		m.lastBackup.Store(now.Unix())
 	}
+}
+
+// publishStats are the public snapshot's metrics, rendered once enabled.
+type publishStats struct {
+	enabled atomic.Bool
+	last    atomic.Int64 // unix seconds of the last successful publish
+	results *counterVec
+
+	mu       sync.Mutex
+	objects  uint64
+	bytes    uint64
+	duration time.Duration // summed over every publish
+	count    uint64
+}
+
+// EnablePublish turns on the publish metrics. The last-publish time starts at
+// now, so a publisher that never succeeds looks stale from the moment it starts.
+func (m *Metrics) EnablePublish(now time.Time) {
+	m.publish.last.Store(now.Unix())
+	m.publish.enabled.Store(true)
+}
+
+// Publish records one publish of the public snapshot: its result, the objects
+// and bytes it wrote (a failed one may have written some), and how long it took.
+func (m *Metrics) Publish(result string, objects int, bytes int64, took time.Duration, now time.Time) {
+	p := &m.publish
+	p.results.inc(result)
+	if result == PublishOK {
+		p.last.Store(now.Unix())
+	}
+	p.mu.Lock()
+	p.objects += uint64(max(objects, 0))
+	p.bytes += uint64(max(bytes, 0))
+	p.duration += took
+	p.count++
+	p.mu.Unlock()
 }
 
 func (m *Metrics) Event(kind string)          { m.events.inc(kind) }
@@ -168,6 +212,23 @@ func (m *Metrics) Render(w io.Writer, g Gauges) {
 		_, _ = fmt.Fprintf(w, "restock_radar_last_backup_timestamp_seconds %d\n", m.lastBackup.Load())
 		writeFamily(w, "restock_radar_backups_total", "counter", "Database backup attempts, by result.")
 		writeLabeled(w, "restock_radar_backups_total", "result", m.backups.snapshot())
+	}
+
+	if p := &m.publish; p.enabled.Load() {
+		writeFamily(w, "restock_radar_last_publish_timestamp_seconds", "gauge",
+			"Unix time of the last successful publish of the public snapshot (process start time until the first one).")
+		_, _ = fmt.Fprintf(w, "restock_radar_last_publish_timestamp_seconds %d\n", p.last.Load())
+		writeFamily(w, "restock_radar_publishes_total", "counter", "Publishes of the public snapshot, by result.")
+		writeLabeled(w, "restock_radar_publishes_total", "result", p.results.snapshot())
+		p.mu.Lock()
+		objects, bytes, duration, count := p.objects, p.bytes, p.duration, p.count
+		p.mu.Unlock()
+		writeFamily(w, "restock_radar_publish_uploaded_objects_total", "counter", "Objects written to the bucket by publishes, failed ones included.")
+		_, _ = fmt.Fprintf(w, "restock_radar_publish_uploaded_objects_total %d\n", objects)
+		writeFamily(w, "restock_radar_publish_uploaded_bytes_total", "counter", "Bytes written to the bucket by publishes, failed ones included.")
+		_, _ = fmt.Fprintf(w, "restock_radar_publish_uploaded_bytes_total %d\n", bytes)
+		writeFamily(w, "restock_radar_publish_duration_seconds", "summary", "Time each publish took, failed ones included.")
+		_, _ = fmt.Fprintf(w, "restock_radar_publish_duration_seconds_sum %.3f\nrestock_radar_publish_duration_seconds_count %d\n", duration.Seconds(), count)
 	}
 
 	writeFamily(w, "restock_radar_items_failing", "gauge", "Watched items whose last fetch failed.")
