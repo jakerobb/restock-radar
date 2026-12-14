@@ -1,6 +1,10 @@
 # Plan: stock watch for a full plan
 
-Status: needs a plan. Nothing is decided.
+Status: needs a plan, **lower priority**: whole-plan watches come after the
+first version of [alert subscriptions](plan-subscriptions.md), which alerts
+on specific products and variants. The other plans settle where a watch
+lives, where it is evaluated and how it is delivered (below); what triggers
+an alert and substitutes are open.
 
 The radar watches products; a user's question is usually about a whole plan:
 "tell me when everything in this build is in stock", or "when the whole build
@@ -15,21 +19,20 @@ only while the page is open.
 - **Substitutes.** If one switch is out but an equivalent is in stock, does
   that count? The finders can tell what would fit, so "the plan can be built
   now" could allow swaps, labelled as such.
-- **Where the plan lives.** Plans are in the browser. Watching one needs it
-  stored server-side (needs [accounts](plan-accounts.md)), or encoded in the
-  watch itself: the share link already encodes a plan compactly
-  (`encodePlan`), so a watch could be a share link plus a delivery target,
-  with no account.
-- **Where it is evaluated.** The poller knows every change as it happens, but
-  stays at home and private. Either the home server evaluates watches and
-  sends alerts (it already sends ntfy), or the public side evaluates them
-  against each published snapshot.
+- **Where the plan lives.** Settled: in the subscription, as the encoded
+  plan the share link already uses (`encodePlan`), under the subscriber ID
+  ([accounts](plan-accounts.md#what-the-server-stores-per-id)). Saved plans
+  stay on the device.
+- **Where it is evaluated.** Settled: on the home server, which matches every
+  subscription as events arrive
+  ([subscriptions](plan-subscriptions.md#where-they-are-matched)).
 - **What a plan watch costs to run.** Evaluating each watch on every event is
   cheap at small scale; check how it grows.
-- **How it is delivered.** See [notifications](plan-notifications.md).
+- **How it is delivered.** Settled: as any alert, by push
+  ([notifications](plan-notifications.md)).
 
-This generalises the saved searches in [ui-roadmap.md](../ui-roadmap.md#saved-searches-and-alerts):
-a saved search is a requirement set, a plan watch is a set of products.
+It sits beside [saved-search alerts](plan-saved-searches.md): a saved search
+is a requirement set, a plan watch is a set of products.
 
 ## Static publish
 

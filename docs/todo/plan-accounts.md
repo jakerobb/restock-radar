@@ -1,8 +1,8 @@
 # Plan: accounts without identity
 
-Status: needs a plan. The shape (an anonymous subscriber ID) and where it
-runs (a Cloudflare Worker with D1) are chosen, below; abuse controls and a few
-smaller questions are open.
+Status: planned; nothing is built. The shape (an anonymous subscriber ID),
+where it runs (a Cloudflare Worker with D1) and the abuse controls are chosen,
+below. The privacy note's wording is the owner's, before launch.
 
 Today identity comes only from the proxy: the server trusts Authelia's
 identity headers on the LAN (DESIGN.md, Access control), and principals hold
@@ -77,6 +77,14 @@ place a user handles the ID, and the server never learns it was moved. A link
 puts the ID in a URL, so it goes in the fragment (`#...`), which browsers
 don't send to the server.
 
+### Rotating a leaked ID
+
+Settings offers "Make a new recovery link", for a link shared by mistake. The
+Worker issues a new ID and moves the old one's subscriptions and delivery
+targets to it in one transaction, deleting the old hash, so the old link
+stops working at once. Through [sync](#sync-with-the-home-server) the home
+server sees the old ID's rows go and the new one's arrive.
+
 ### Several devices, one ID
 
 One ID can have several delivery targets: an iPhone and an iPad sharing an
@@ -122,8 +130,8 @@ LAN.
 ### What it does
 
 - **For devices:** register an ID; add and remove delivery targets; read,
-  add, change and remove subscriptions; delete the ID. Every call carries the
-  ID, which the Worker hashes to find its rows.
+  add, change and remove subscriptions; rotate the ID; delete it. Every call
+  carries the ID, which the Worker hashes to find its rows.
 - **For the home server:** serve changes since a sequence number, and accept
   reports of dead targets and last-used times. A bearer secret, kept in the
   cluster's secrets and as a Worker secret, guards these routes; nothing else
@@ -181,17 +189,36 @@ requests. The 10 ms CPU limit is the one to watch: checking an App Attest or
 Play Integrity result may not fit, which would be a reason to move to Paid.
 Moving is a setting, not a redesign.
 
-## What the plan must still answer
+## Abuse controls
 
-- **Abuse.** With no sign-up, nothing stops a script making IDs. Options:
-  rate limits per IP; a limit on subscriptions and targets per ID; App Attest
-  (iOS) and Play Integrity (Android) so only the real apps can register;
-  Cloudflare Turnstile for the web app. An ID that can't deliver anywhere
-  costs little, so limits may be enough.
+With no sign-up, nothing but these stops a script making IDs. For phase 1
+(the web app only):
+
+- **Turnstile when an ID is registered.** The web app gets a token from
+  Cloudflare Turnstile (free, and usually no visible challenge), and the
+  Worker checks it before creating the ID. Only registering needs it; later
+  calls carry the ID.
+- **A rate limit per IP on registering**, a handful an hour: a Cloudflare
+  rate-limiting rule on the route, or counted in the Worker if the plan
+  doesn't include one.
+- **Caps per ID:** about 100 subscriptions
+  ([subscriptions](plan-subscriptions.md#limits)) and about 10 delivery
+  targets. The Worker refuses beyond them.
+
+With the store apps, App Attest (iOS) and Play Integrity (Android) take
+Turnstile's place there, so only the real apps can register. Checking them
+may not fit in the Free plan's 10 ms of CPU (see
+[plan and limits](#plan-and-limits)).
+
+That is enough because an ID costs a few rows, and a delivery target must be
+a real push subscription or token: the home server prunes any the push
+service rejects.
+
+## Before launch
+
 - **Privacy note.** A short page saying what is stored (above), that Apple
-  and Google see the delivery of each push, and how to delete.
-- **Rotating a leaked ID.** Whether settings offers "new ID, same
-  subscriptions" for a recovery link that was shared by mistake.
+  and Google see the delivery of each push, and how to delete. The wording
+  is the owner's.
 
 ## Static publish
 

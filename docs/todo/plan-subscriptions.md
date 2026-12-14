@@ -1,8 +1,7 @@
 # Plan: alert subscriptions
 
-Status: needs a plan. The first version is alerts on specific products and
-variants; their events, matching and limits are chosen (below), and the cap
-is open.
+Status: planned; nothing is built. The first version is alerts on specific
+products and variants; their events, matching and limits are chosen below.
 
 What a user can ask to be alerted about. Today the owner's alerts are config
 (one ntfy topic for every event; see [notifications](plan-notifications.md)),
@@ -96,7 +95,10 @@ change reaches each of them as one alert about what they follow.
 
 ### Limits
 
-About 100 subscriptions per ID.
+About 100 subscriptions per ID, and about 10 delivery targets
+([abuse controls](plan-accounts.md#abuse-controls)). At the cap, the
+subscribe button says so and links to the subscription list, to remove some
+first.
 
 ### The owner's alerts
 
@@ -105,11 +107,6 @@ product subscriptions under the owner's ID. Alerts for every new product wait
 for new-product subscriptions (later); until then the ntfy topic carries
 them. It stays alongside for now as a sanity check anyway, sending what it
 sends today; when it goes is a separate decision.
-
-## What the plan must still answer
-
-- **The cap.** Whether about 100 is right, and what a subscriber sees on
-  reaching it.
 
 ## Static publish
 

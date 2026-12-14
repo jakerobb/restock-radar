@@ -1,7 +1,8 @@
 # Plan: notifications for users
 
-Status: needs a plan. The channel (push to phones, below), who sends and the
-owner's alerts are chosen; the rest is open.
+Status: planned; nothing is built. The channel (push to phones, below), who
+sends, grouping and the owner's alerts are chosen. The store apps are phase 2,
+only if phase 1 falls short.
 
 Notifications today go to the owner only: every event goes to one ntfy topic.
 That topic is a stopgap until this is designed, so it isn't being refined
@@ -11,7 +12,7 @@ public site would want their own alerts for products, saved searches and
 tokens and APNs/FCM as out of scope until this is designed, and ui-roadmap.md
 leaves delivery as an open question.
 
-## What the plan must answer
+## Decisions
 
 - **Channels.** Decided: push to phones, through Apple's and Google's push
   services. See [Direction: push to phones](#direction-push-to-phones).
@@ -23,26 +24,28 @@ leaves delivery as an open question.
   service over outbound connections, so the LAN stays closed; the cost is a
   copy of that data at home. See
   [where they are matched](plan-subscriptions.md#where-they-are-matched).
-- **Identity.** Whether a subscription needs an [account](plan-accounts.md)
-  or can be anonymous (a web push subscription or an ntfy topic is enough to
-  deliver to).
+- **Identity.** Decided: no account. An anonymous subscriber ID holds the
+  delivery targets and subscriptions ([accounts](plan-accounts.md)).
 - **Volume.** Store-wide changes come in bursts. When Black Friday ended
   (November 30 and December 1, 2026), 233 variants went back to the regular
   price across 5 regions, and a memory surcharge was added to 163 more across
   8: 398 price notifications in two days, most saying much the same thing.
   The store rolls such a change out over several cycles, so a burst can
-  span hours. Decide whether alerts like these are grouped ("Sale ended on
-  104 products in the US"), and how, for each recipient's own subscriptions
-  rather than for everything. Restocks must never wait for a group to form.
-- **Choosing what notifies.** The owner's alerts need the same choices a
-  user's do: by event kind (new, restock, price), by source (watch list or
-  discovered), by region and category, price drops only above a minimum
-  percentage, and perhaps different destinations for different kinds.
-  Decided: the owner becomes a subscriber like anyone else, with the ntfy
-  topic kept alongside for now as a sanity check (see
-  [the owner's alerts](plan-subscriptions.md#the-owners-alerts)).
-- **Limits and fairness.** Restocks sell out in minutes, so delivery latency
-  matters; rate limits and batching per user; unsubscribe from every message.
+  span hours. Decided: price alerts are grouped for each subscriber over
+  their own subscriptions, in a window of about 10 minutes ("Sale ended on
+  14 of your products"), and restocks never wait for a group
+  ([grouping](plan-subscriptions.md#grouping)).
+- **Choosing what notifies.** Decided: each subscription chooses its
+  events, with a minimum for price drops
+  ([events](plan-subscriptions.md#events)), and a region or any. The owner
+  becomes a subscriber like anyone else, with the ntfy topic kept alongside
+  for now as a sanity check
+  ([the owner's alerts](plan-subscriptions.md#the-owners-alerts)).
+- **Limits and fairness.** Decided: restocks go out at once, with a short
+  expiry so a late one is dropped ([robustness](#robustness)); caps per ID
+  ([limits](plan-subscriptions.md#limits)); and every alert links to its
+  subscription, to change or remove it
+  ([managing them](plan-subscriptions.md#managing-them)).
 - **Where registration runs.** Decided: a Cloudflare Worker with D1 on
   `restock-radar.dev/api/`, from which the home server pulls the targets; see
   [where it runs](plan-accounts.md#where-it-runs-a-cloudflare-worker-with-d1).
