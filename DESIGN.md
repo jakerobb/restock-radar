@@ -28,6 +28,18 @@ Requests ask for gzip or deflate (`Accept-Encoding`), which shrinks the JSON abo
   lists the whole family of sibling categories, each with `products[]` carrying
   the same variant fields as the product endpoint. It is unpaginated, so one
   request (~0.4-0.7 MB uncompressed) covers every product in the family.
+- **Collection endpoint.** `/_next/data/{buildId}/us/en/collections/{slug}.json`
+  is a collection's page: the page of its first product, whose
+  `collection.products` lists every product in it with the same fields as a
+  category page. Most collections are filed in a category
+  (`pageProps.category.currentCategory`, or a redirect to a page under one), whose
+  page already lists them. Some aren't: apparel is in no category, and its
+  products' own pages redirect to `/collections/apparel/products/{slug}`. A
+  collection filed in no category is read as a category of its own, under the id
+  `collection:{slug}` (in `products.category`, `categories` and everywhere else a
+  category id goes); one filed in a category counts as having no page of its own.
+  Its product type is what a rule in `internal/category` names
+  (`collection:apparel` is Apparel), and any category outranks it.
 - **Redirects.** Old slugs answer HTTP 200 with `pageProps.__N_REDIRECT`
   rather than a 3xx. We follow it, if it targets a product page, up to three hops.
 - **Unknown slug.** 404 with `{"notFound":true}`.
@@ -53,12 +65,18 @@ the design assumes failure is normal and loud (see Failure handling).
 - **Category discovery.** Once a day (hourly after a failure) each region's
   home page is read for category links, and the `_app-*.js` bundle it loads for
   the category enum. Neither is an official list: an empty one raises an alert.
-  Pages are read for ids we have never read or hold no product of; a page covers
-  its whole family. The first pass that reads everything sets the region's
-  baseline (`category_baselines`). After it, categories new to the region are
-  announced (a family with none seen before as a new category, else each as a
-  new subcategory), as are their products. Announcements wait in
-  `categories.notice` until sent.
+  The home page's collection links are read too, with every collection any region
+  has recorded, since a home page doesn't link all its region sells (Taiwan's sells
+  apparel without a link). Pages are read for ids we have never read or hold no
+  product of; a page covers its whole family. The first pass that reads
+  everything sets the region's baselines, one for categories
+  (`category_baselines`) and one for collections (`collection_baselines`):
+  collections were first read long after every region's categories had a
+  baseline, and the first look at them should be silent too. After it,
+  categories new to the region are announced (a family with none seen before as
+  a new category, else each as a new subcategory, and a collection as a new
+  collection), as are their products. Announcements wait in `categories.notice`
+  until sent.
 - **Regions.** Category ids are the same in every region, but each sells a
   different range (Japan has a handful of products in a category the US has 37 in).
   Each cycle, every region gets a group for every category any region's products

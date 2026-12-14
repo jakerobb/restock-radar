@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jakerobb/restock-radar/internal/category"
 	"github.com/jakerobb/restock-radar/internal/config"
 	"github.com/jakerobb/restock-radar/internal/metrics"
 	"github.com/jakerobb/restock-radar/internal/notify"
@@ -31,10 +32,10 @@ type CategoryLister interface {
 // SetCategoryLister turns on looking for categories we don't watch.
 func (p *Poller) SetCategoryLister(l CategoryLister) { p.categories = l }
 
-// discoverCategories reads, for each region due, the pages of the categories the
-// store mentions that we have never read or hold no product of. What is on them
-// is tracked from then on like any category page's. It reports whether the store
-// blocked us.
+// discoverCategories reads, for each region due, the pages of the categories and
+// collections the store mentions that we have never read or hold no product of.
+// What is on them is tracked from then on like any category page's. It reports
+// whether the store blocked us.
 func (p *Poller) discoverCategories(ctx context.Context, items []store.Item, covered, coveredCats map[string]bool,
 	pace func() bool, blockedBy func(string, error) bool) (blocked bool) {
 	if p.categories == nil {
@@ -70,7 +71,17 @@ func (p *Poller) discoverCategories(ctx context.Context, items []store.Item, cov
 			slog.Error("failed to load seen categories", "err", err)
 			continue
 		}
-		all := slices.Concat(ids.Listed, ids.Linked)
+		// A home page doesn't link every collection its region sells (Taiwan's
+		// sells apparel without a link to it), so those other regions have read
+		// are asked about too. Reading them before the region's collections have
+		// a baseline adopts them silently, where finding them later would
+		// announce them as new.
+		elsewhere, err := p.store.SeenCollections(ctx)
+		if err != nil {
+			slog.Error("failed to load seen collections", "err", err)
+			continue
+		}
+		all := slices.Concat(ids.Listed, ids.Linked, ids.Collections, elsewhere)
 		// Parents ("all-...") go last: reading a leaf covers its whole family.
 		slices.SortFunc(all, func(a, b string) int {
 			if x, y := strings.HasPrefix(a, "all-"), strings.HasPrefix(b, "all-"); x != y {
@@ -106,6 +117,10 @@ func (p *Poller) discoverCategories(ctx context.Context, items []store.Item, cov
 		}
 		if err := p.store.SetCategoryBaseline(ctx, region.ID, time.Now()); err != nil {
 			slog.Error("failed to record category baseline", "region", region.ID, "err", err)
+			continue
+		}
+		if err := p.store.SetCollectionBaseline(ctx, region.ID, time.Now()); err != nil {
+			slog.Error("failed to record collection baseline", "region", region.ID, "err", err)
 			continue
 		}
 		p.discoverAt[region.ID] = time.Now().Add(categoryDiscoveryEvery)
@@ -149,7 +164,7 @@ func (p *Poller) flushCategories(ctx context.Context) bool {
 	}
 	for _, n := range notices {
 		if region, ok := p.cfg.RegionByID(n.Region); ok {
-			link := fmt.Sprintf("%s/%s/category/%s", region.BaseURL, region.Path, n.IDs[0])
+			link := fmt.Sprintf("%s/%s/%s", region.BaseURL, region.Path, category.PagePath(n.IDs[0]))
 			err := p.notifier.Send(ctx, notify.FromCategory(n, link))
 			var rejected *notify.PermanentError
 			switch {
@@ -170,4 +185,14 @@ func (p *Poller) flushCategories(ctx context.Context) bool {
 		}
 	}
 	return true
+}
+
+// baselined reports whether the region's pages of id's kind have all been
+// recorded once, so that one we haven't seen since is new to the store.
+// Categories and collections have a baseline each.
+func (p *Poller) baselined(ctx context.Context, region, id string) (bool, error) {
+	if _, ok := category.CollectionSlug(id); ok {
+		return p.store.CollectionBaselined(ctx, region)
+	}
+	return p.store.CategoryBaselined(ctx, region)
 }

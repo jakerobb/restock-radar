@@ -1,9 +1,34 @@
 // Package category knows what the store's category ids mean: which product type
-// each belongs to, and which type wins when the store lists one product in
-// categories of several types.
+// each belongs to, which type wins when the store lists one product in
+// categories of several types, and which ids stand for collections.
 package category
 
-import "strings"
+import (
+	"net/url"
+	"strings"
+)
+
+// CollectionPrefix starts the id of a collection that is read like a category.
+// The store sells some products only as a collection (/collections/apparel),
+// filed in no category, and a collection's page lists every product in it, so
+// such a collection is tracked as a category of its own, "collection:apparel".
+const CollectionPrefix = "collection:"
+
+// Collection is the id the store collection with this slug is tracked under.
+func Collection(slug string) string { return CollectionPrefix + slug }
+
+// CollectionSlug returns the slug of the collection an id stands for, and
+// whether it stands for one.
+func CollectionSlug(id string) (string, bool) { return strings.CutPrefix(id, CollectionPrefix) }
+
+// PagePath is where the page for an id is, under a region's path:
+// "category/wifi-flagship", or "collections/apparel" for a collection.
+func PagePath(id string) string {
+	if slug, ok := CollectionSlug(id); ok {
+		return "collections/" + url.PathEscape(slug)
+	}
+	return "category/" + url.PathEscape(id)
+}
 
 // Type labels, as the UI filters by them.
 const (
@@ -18,6 +43,7 @@ const (
 	PremiumIoT   = "Premium IoT"
 	Integrations = "Integrations"
 	Accessories  = "Accessories"
+	Apparel      = "Apparel"
 )
 
 // priority lists the types from the one that wins to the one that loses. The
@@ -26,6 +52,8 @@ const (
 // Gateways and WiFi; camera mounts under both Cameras & Security and
 // Accessories), and a product has only one type, so the earliest type here wins.
 // Specific types come before the catch-alls (Integrations, then Accessories).
+// Apparel comes only from a collection, which is read only while the store files
+// it in no category, so it goes last: a category found later wins.
 var priority = []string{
 	Gateways,
 	Switches,
@@ -38,10 +66,11 @@ var priority = []string{
 	PremiumIoT,
 	Integrations,
 	Accessories,
+	Apparel,
 }
 
 // rules map the prefix of a store category id (e.g. "switching-enterprise",
-// "wifi-outdoor") to its product type. First match wins.
+// "wifi-outdoor", "collection:apparel") to its product type. First match wins.
 var rules = []struct{ prefix, label string }{
 	{"cloud-gateways", Gateways},
 	{"all-cloud-gateways", Gateways},
@@ -60,6 +89,7 @@ var rules = []struct{ prefix, label string }{
 	{"integrations", Integrations},
 	{"all-integrations", Integrations},
 	{"accessories", Accessories},
+	{CollectionPrefix + "apparel", Apparel},
 }
 
 // Type names the product type of a store category id, or "" when it is unknown.

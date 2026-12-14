@@ -282,6 +282,71 @@ func TestFetchCategoryErrors(t *testing.T) {
 	}
 }
 
+// collectionJSON is the shape of a collection's page, trimmed from the US
+// store's apparel: the page of its first product, filed in no category.
+const collectionJSON = `{"pageProps":{"currentProductId":"hoodie","category":{"currentCategory":null,"breadcrumbs":[]},
+	"collection":{"slug":"apparel","products":[
+		{"id":"hoodie","slug":"ui-hoodie","name":"UA-HD23-BLK","title":"UI Hoodie","shortTitle":"UI Hoodie","proCollectionSlug":"apparel",
+		 "options":[{"id":"size","title":"Size","values":[{"id":"s","title":"S"},{"id":"m","title":"M"}]}],
+		 "variants":[
+			{"id":"hs","sku":"UA-HD23-BLK-S","title":"S","status":"Available","optionValueIds":["s"],"displayPrice":{"amount":4000,"currency":"USD"}},
+			{"id":"hm","sku":"UA-HD23-BLK-M","title":"M","status":"SoldOut","optionValueIds":["m"],"displayPrice":{"amount":4000,"currency":"USD"}}]},
+		{"id":"beanie","slug":"ui-beanie","name":"UA-B23-BLK","title":"UI Beanie","proCollectionSlug":"apparel","variants":[
+			{"id":"b","sku":"UA-B23-BLK","title":"Default","status":"SoldOut","optionValueIds":[],"displayPrice":{"amount":1500,"currency":"USD"}}]},
+		{"id":"empty","slug":"empty","name":"Empty","title":"Empty","variants":[]}]}}}`
+
+func TestFetchCollection(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/us/en", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`..."buildId":"b1"...`))
+	})
+	pages := map[string]string{
+		"apparel.json": collectionJSON,
+		// Most collections are filed in a category, whose page lists them.
+		"usw-industrial.json": `{"pageProps":{"category":{"currentCategory":{"id":"switching-utility"}},
+			"collection":{"products":[{"id":"x","slug":"usw-industrial-din-8","variants":[{"id":"v","status":"Available"}]}]}}}`,
+		// Some send the browser to their category's page.
+		"cloud-gateway-max.json": `{"pageProps":{"__N_REDIRECT":"/us/en/category/cloud-gateways-compact/collections/cloud-gateway-max/products/ucg-max"}}`,
+	}
+	mux.HandleFunc("/_next/data/b1/us/en/collections/{file}", func(w http.ResponseWriter, r *http.Request) {
+		body, ok := pages[r.PathValue("file")]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"notFound":true}`))
+			return
+		}
+		_, _ = w.Write([]byte(body))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	region := config.Region{ID: "us", BaseURL: srv.URL, Path: "us/en"}
+	c := New("test")
+
+	cat, err := c.FetchCategory(context.Background(), region, "collection:apparel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(cat.Subcategories, []string{"collection:apparel"}) || len(cat.Products) != 2 || cat.Skipped != 1 {
+		t.Fatalf("want the collection's 2 products and 1 skipped, got %+v", cat)
+	}
+	hoodie := cat.Products[0]
+	if hoodie.Slug != "ui-hoodie" || hoodie.Category != "collection:apparel" || hoodie.Collection != "apparel" || hoodie.Detailed {
+		t.Errorf("unexpected hoodie: %+v", hoodie)
+	}
+	if v := hoodie.Variants; len(v) != 2 || v[0].Title != "S" || v[1].Status != "SoldOut" || v[0].Price.Amount != 4000 {
+		t.Errorf("unexpected hoodie variants: %+v", v)
+	}
+	if p := cat.Products[1]; p.Slug != "ui-beanie" || p.Category != "collection:apparel" {
+		t.Errorf("every product takes the collection's id: %+v", p)
+	}
+
+	for _, id := range []string{"collection:usw-industrial", "collection:cloud-gateway-max", "collection:gone"} {
+		if _, err := c.FetchCategory(context.Background(), region, id); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s: want ErrNotFound, got %v", id, err)
+		}
+	}
+}
+
 func TestRejectsUnknownContentEncoding(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Encoding", "br")

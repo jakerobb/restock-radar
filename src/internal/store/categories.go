@@ -2,8 +2,12 @@ package store
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/jakerobb/restock-radar/internal/category"
 )
 
 // How a category that appeared in a region is to be announced.
@@ -107,4 +111,29 @@ func (s *Store) SetCategoryBaseline(ctx context.Context, region string, now time
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO category_baselines (region, at) VALUES (?, ?) ON CONFLICT DO NOTHING`, region, ts(now))
 	return err
+}
+
+// CollectionBaselined is CategoryBaselined for collections, which have a
+// baseline of their own: they were first read long after categories were.
+func (s *Store) CollectionBaselined(ctx context.Context, region string) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM collection_baselines WHERE region = ?`, region).Scan(&n)
+	return n > 0, err
+}
+
+// SetCollectionBaseline records that the region's collections have all been recorded.
+func (s *Store) SetCollectionBaseline(ctx context.Context, region string, now time.Time) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO collection_baselines (region, at) VALUES (?, ?) ON CONFLICT DO NOTHING`, region, ts(now))
+	return err
+}
+
+// SeenCollections returns the ids of the collections whose product lists have
+// been ingested in any region, sorted.
+func (s *Store) SeenCollections(ctx context.Context) ([]string, error) {
+	ids, err := s.idSet(ctx, `SELECT id FROM categories WHERE substr(id, 1, ?) = ?`, len(category.CollectionPrefix), category.CollectionPrefix)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Sorted(maps.Keys(ids)), nil
 }

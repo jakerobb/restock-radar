@@ -388,6 +388,45 @@ func TestSeenCategories(t *testing.T) {
 	}
 }
 
+func TestCollectionsHaveTheirOwnBaseline(t *testing.T) {
+	ctx := context.Background()
+	s := openTest(t)
+	if err := s.SetCategoryBaseline(ctx, "us", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := s.CollectionBaselined(ctx, "us"); ok {
+		t.Fatal("a category baseline is not a collection baseline")
+	}
+	for range 2 { // idempotent
+		if err := s.SetCollectionBaseline(ctx, "us", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	us, _ := s.CollectionBaselined(ctx, "us")
+	tw, _ := s.CollectionBaselined(ctx, "tw")
+	if !us || tw {
+		t.Fatalf("baselined: us=%v tw=%v", us, tw)
+	}
+}
+
+func TestSeenCollections(t *testing.T) {
+	ctx := context.Background()
+	s := openTest(t)
+	if err := s.RecordCategories(ctx, "us", []string{"wifi-a", "collection:apparel"}, false, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RecordCategories(ctx, "tw", []string{"collection:apparel", "collection:drinkware"}, false, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.SeenCollections(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, []string{"collection:apparel", "collection:drinkware"}) {
+		t.Fatalf("got %v", got)
+	}
+}
+
 func TestProductTags(t *testing.T) {
 	ctx := context.Background()
 	s := openTest(t)

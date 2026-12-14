@@ -16,6 +16,8 @@ func TestType(t *testing.T) {
 		"premium-iot":                   PremiumIoT,
 		"integrations-power-tech":       Integrations,
 		"accessories-storage":           Accessories,
+		"collection:apparel":            Apparel,
+		"collection:something-new":      "",
 		"":                              "",
 		"something-new":                 "",
 	}
@@ -52,6 +54,7 @@ func TestBeats(t *testing.T) {
 		{"managed-voip", "integrations-power-tech"},                // specific over Integrations
 		{"physical-security-dome-turret", "door-access-readers"},   // Cameras & Security over Door Access
 		{"door-access-readers", "something-new"},                   // a known category over an unknown one
+		{"accessories-camera", "collection:apparel"},               // a category over a collection
 	}
 	for _, c := range cases {
 		if !Beats(c.winner, c.loser) {
@@ -77,5 +80,23 @@ func TestBeatsWithNoCategory(t *testing.T) {
 	}
 	if Beats("", "wifi-outdoor") {
 		t.Error("an empty observation must not replace a stored category")
+	}
+}
+
+func TestCollections(t *testing.T) {
+	id := Collection("apparel")
+	if slug, ok := CollectionSlug(id); id != "collection:apparel" || !ok || slug != "apparel" {
+		t.Errorf("Collection(apparel) = %q, slug %q, %v", id, slug, ok)
+	}
+	if _, ok := CollectionSlug("accessories-camera"); ok {
+		t.Error("a category is not a collection")
+	}
+	for id, want := range map[string]string{
+		"wifi-flagship":      "category/wifi-flagship",
+		"collection:apparel": "collections/apparel",
+	} {
+		if got := PagePath(id); got != want {
+			t.Errorf("PagePath(%q) = %q, want %q", id, got, want)
+		}
 	}
 }
