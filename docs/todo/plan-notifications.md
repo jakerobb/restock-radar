@@ -1,6 +1,7 @@
 # Plan: notifications for users
 
-Status: needs a plan. Nothing is decided.
+Status: needs a plan. The channel is chosen (push to phones, below); the
+rest is open.
 
 Notifications today go to the owner only: every event goes to one ntfy topic.
 That topic is a stopgap until this is designed, so it isn't being refined
@@ -12,11 +13,8 @@ leaves delivery as an open question.
 
 ## What the plan must answer
 
-- **Channels.** Per-user ntfy topics (free, no account needed, but the topic
-  name is the only secret); web push from the site (needs a service worker
-  and a push service, works without an app); email (needs a sender and
-  deliverability work); Discord or Slack webhooks; SMS (costs per message).
-  Pick one to start.
+- **Channels.** Decided: push to phones, through Apple's and Google's push
+  services. See [Direction: push to phones](#direction-push-to-phones).
 - **What can be subscribed to** is its own question: see
   [alert subscriptions](plan-subscriptions.md).
 - **Who sends.** The home server already has a durable, retried outbox for
@@ -42,10 +40,73 @@ leaves delivery as an open question.
   is part of this.
 - **Limits and fairness.** Restocks sell out in minutes, so delivery latency
   matters; rate limits and batching per user; unsubscribe from every message.
-- **Cost.** Which channels are free to run (ntfy, web push) and which cost
-  per message (SMS, some email providers).
+- **Where registration runs.** Registering a device needs a public endpoint.
+  Sending from the home server is outbound only, but the targets have to
+  reach it; see "Where it runs" in [accounts](plan-accounts.md).
+
+## Direction: push to phones
+
+Alerts reach users as push notifications on their phones, through Apple's
+push service (APNs) and Google's (FCM). Both deliver a high-priority push in
+a second or two, which is fast enough for restocks; most of the delay is the
+radar's own, from the poll interval and event processing.
+
+### Phase 1: installable web app with web push
+
+The site becomes an installable web app with a service worker and web push.
+No app store, review or fees. Android browsers support it directly; iOS has
+since 16.4, once the site is added to the home screen. On iOS, web push goes
+through APNs, so delivery is as fast as an app's. What it can't do there is
+mark an alert time-sensitive, so Focus modes hold it. Sending uses VAPID keys.
+
+### Phase 2: store apps, if phase 1 falls short
+
+Store apps come only if the home-screen step on iOS turns out to be what
+keeps people from subscribing, or time-sensitive alerts are needed.
+
+- **Capacitor wrappers** for iOS and Android, with its push plugins, rather
+  than hand-written web views.
+- **The UI is bundled in the app**, not loaded from the live site: the React
+  build only, the same static files the
+  [static publish](../static-publish-plan.md) produces. Product data is still
+  fetched at run time. Apple rejects apps that only show a website
+  (guideline 4.2, minimum functionality); a bundled app with native
+  notifications is much less likely to be.
+- **Sending** goes to APNs directly (token auth with a `.p8` key) and to FCM
+  (HTTP v1). FCM can reach iOS too, but going direct keeps iPhones off
+  Google's service.
+- **Send settings:** `apns-priority: 10` with the time-sensitive interruption
+  level (needs the entitlement) on iOS; high priority on FCM, since normal
+  priority can wait out Doze for minutes.
+- **Cost and friction:** Apple's developer program is $99 a year; Google's is
+  $25 once, but a new personal account must run a closed test (about 12
+  testers for 14 days) before publishing. Two release pipelines, and review
+  on every release.
+
+### Delivery targets
+
+The backend keeps a list of delivery targets per subscriber: a web push
+subscription, an APNs token, an FCM token, or an ntfy topic. An alert goes to
+each of them, so phase 2 adds target kinds and changes nothing upstream. A
+target is enough to deliver to, so subscriptions could start without
+[accounts](plan-accounts.md), each target carrying its own list.
+
+### Robustness
+
+- **Durable outbox** per target, retried, as the ntfy sender already has.
+- **Expiry.** Set `apns-expiration`, FCM `ttl` and web push `TTL` to a few
+  minutes. A restock alert that arrives after the item sold out is worse
+  than none, so a phone that was offline shouldn't get it later.
+- **Collapsing.** `apns-collapse-id`, FCM collapse keys and the web push
+  `Topic` header per product, so repeated changes replace each other instead
+  of piling up. This also helps with the bursts under Volume.
+- **Pruning.** Drop a target when the service says it's gone (APNs 410, FCM
+  `UNREGISTERED`, web push 404 or 410), or the list fills with dead ones.
+- **Deep links** to the product page or the store's buy link.
 
 ## Static publish
 
 Delivery is outside the static tier. The published snapshot's event feed
-(`events-recent.json`) could drive it from the public side.
+(`events-recent.json`) could drive it from the public side. The installable
+web app (phase 1) and the bundled app UI (phase 2) are both the static UI
+build.
