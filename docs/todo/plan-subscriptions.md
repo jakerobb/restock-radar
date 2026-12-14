@@ -25,9 +25,8 @@ stock, their price or both:
   color they won't buy is noise.
 Later, each its own design:
 
-- **Saved searches**: requirements plus optional limits, as in
-  [ui-roadmap.md](../ui-roadmap.md#saved-searches-and-alerts), alerting on
-  any product that fits a need rather than a named one.
+- **[Saved searches](plan-saved-searches.md)**: requirements plus optional
+  limits, alerting on any product that fits a need rather than a named one.
 - **New products** in a category or region.
 - **[A whole plan](plan-stock-watch.md).**
 

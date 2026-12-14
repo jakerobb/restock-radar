@@ -17,3 +17,7 @@ Needs a plan:
 - [Alert subscriptions](plan-subscriptions.md)
 - [Stock watch for a full plan](plan-stock-watch.md)
 - [Notifications for users](plan-notifications.md)
+
+Later, lower priority:
+
+- [Saved-search alerts](plan-saved-searches.md)
