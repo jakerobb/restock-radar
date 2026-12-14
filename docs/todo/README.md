@@ -11,9 +11,6 @@ Features:
 - [Publish a static snapshot](static-publish.md)
 - [Third-party gateways, switches and racks](third-party-equipment.md)
 
-Plan page:
-
-
 Needs a plan:
 
 - [Accounts and login](plan-accounts.md)
