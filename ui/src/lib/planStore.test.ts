@@ -1,4 +1,4 @@
-import { createPlan, deletePlan, nameTaken, uniqueName, getActiveId, getPlan, getPlanName, getPlans, renamePlan, resetPlanStore, selectPlan, setPlan, subscribePlan } from './planStore'
+import { createPlan, deletePlan, getDevices, setDevices, nameTaken, uniqueName, getActiveId, getPlan, getPlanName, getPlans, renamePlan, resetPlanStore, selectPlan, setPlan, subscribePlan } from './planStore'
 import { serializeLine } from './plan'
 
 const KEY = 'restock-radar.plans'
@@ -119,5 +119,31 @@ describe('planStore', () => {
   it('numbers duplicates it finds in storage', () => {
     localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'Same', lines: [] }, { id: 'b', name: 'same', lines: [] }] }))
     expect(getPlans().map((p) => p.name)).toEqual(['Same', 'same (2)'])
+  })
+})
+
+describe('described devices in the store', () => {
+  const d = { id: 'nas1', name: 'NAS', media: 'rj45' as const, speedMbps: 10000, poe: '' as const, count: 1 }
+
+  it('keeps them with their plan across a reload, and only that plan', () => {
+    setDevices([d])
+    resetPlanStore()
+    expect(getDevices()).toEqual([d])
+    createPlan('Other')
+    expect(getDevices()).toEqual([])
+  })
+
+  it('reads a plan stored before devices existed as having none, and drops a damaged one', () => {
+    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [] }] }))
+    expect(getDevices()).toEqual([])
+    resetPlanStore()
+    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [], devices: [d, { media: 'coax' }] }] }))
+    expect(getDevices()).toEqual([d])
+  })
+
+  it('empties them with the last plan when it is deleted', () => {
+    setDevices([d])
+    deletePlan()
+    expect(getDevices()).toEqual([])
   })
 })

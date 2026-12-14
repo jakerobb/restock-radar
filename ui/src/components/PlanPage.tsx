@@ -4,6 +4,8 @@ import { useDerived, useProducts, useSpecsGaps } from '../api/queries'
 import type { Derived, Product } from '../api/types'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { usePlan } from '../hooks/usePlan'
+import { deviceLines, MAX_DEVICES, type PlanDevice } from '../lib/devices'
+import { DeviceDialog, DeviceRow } from './PlanDevices'
 import { useRegion } from '../hooks/useRegion'
 import { inRegion, regionName } from '../lib/region'
 import { planRegionState, refRegion } from '../lib/regionMismatch'
@@ -555,10 +557,15 @@ export default function PlanPage() {
   }, [views, derived, gaps])
   const hosting: Hosting = useMemo(() => (shared ? (decoded?.hosting ?? {}) : mine.hosting), [shared, decoded, mine.hosting])
   const powering = useMemo(() => (shared ? (decoded?.powering ?? {}) : mine.powering), [shared, decoded, mine.powering])
-  const checks = useMemo(() => planChecks(derivedLines, hosting, powering), [derivedLines, hosting, powering])
+  const devices = useMemo(() => (shared ? (decoded?.devices ?? []) : mine.devices), [shared, decoded, mine.devices])
+  // What the checks, the topology and the finders see: the products, and the devices described in the plan, which take ports and PoE too.
+  const checkLines = useMemo(() => [...derivedLines, ...deviceLines(devices)], [derivedLines, devices])
+  const empty = lines.length === 0 && devices.length === 0
+  const [editingDevice, setEditingDevice] = useState<PlanDevice | 'new' | null>(null)
+  const checks = useMemo(() => planChecks(checkLines, hosting, powering), [checkLines, hosting, powering])
   const answer = useMemo(() => overall(checks), [checks])
-  const shareSlug = encodePlan(lines, productData?.products ?? [], hosting, powering, shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name)
-  const topology = useMemo(() => buildTopology(derivedLines, hosting, powering), [derivedLines, hosting, powering])
+  const shareSlug = encodePlan(lines, productData?.products ?? [], hosting, powering, shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name, devices)
+  const topology = useMemo(() => buildTopology(checkLines, hosting, powering), [checkLines, hosting, powering])
   // Pointing at a check outlines the boxes it is about, and pointing at a box outlines its checks.
   const [hotCheck, setHotCheck] = useState<string | null>(null)
   const [hotNode, setHotNode] = useState<TopoNode | null>(null)
@@ -631,7 +638,7 @@ export default function PlanPage() {
     findButton(k === 'ap' ? 'Find an access point' : 'Find a camera', findingDevice === k, (open) => setFindingDevice(open ? k : null)),
   )
   const deviceFinder = !shared && findingDevice && (
-    <DeviceFinder key={findingDevice} kind={findingDevice} plan={derivedLines} products={offered} derived={derived ?? []} hosting={hosting} powering={powering} onAdd={(added) => {
+    <DeviceFinder key={findingDevice} kind={findingDevice} plan={checkLines} products={offered} derived={derived ?? []} hosting={hosting} powering={powering} onAdd={(added) => {
       for (const l of added) mine.add(l)
       setFindingDevice(null)
     }} onClose={() => setFindingDevice(null)} />
@@ -654,12 +661,18 @@ export default function PlanPage() {
               Add product
             </Button>
           )}
+          {!shared && (
+            <Button variant="secondary" className="py-1 text-sm" onClick={() => setEditingDevice('new')} disabled={mine.devices.length >= MAX_DEVICES}>
+              Add device or drop
+            </Button>
+          )}
           {!shared && <ImportUnifi products={offered} region={region} />}
           <ConvertPlan
             name={shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name}
             lines={lines}
             hosting={hosting}
             powering={powering}
+            devices={devices}
             products={productData.products}
             regions={productData.regions}
             suggested={lines.some((l) => !l.ref.startsWith(`${region}/`)) ? region : (productData.regions.find((r) => r !== region) ?? region)}
@@ -683,6 +696,7 @@ export default function PlanPage() {
                 lines={lines}
                 hosting={hosting}
                 powering={powering}
+                devices={devices}
                 products={productData.products}
                 regions={productData.regions}
                 suggested={region}
@@ -694,6 +708,16 @@ export default function PlanPage() {
             ? `This plan is made of ${regionName(regionState.region)} store products, but your region is set to ${regionName(region)}.`
             : `This plan mixes stores: ${regionState.counts.map((c) => `${c.count} ${c.count === 1 ? 'line' : 'lines'} from ${regionName(c.region)}`).join(', ')}. Each store has its own prices, currency and cart.`}
         </RegionBanner>
+      )}
+      {editingDevice && !shared && (
+        <DeviceDialog
+          initial={editingDevice === 'new' ? undefined : editingDevice}
+          onSave={(d) => {
+            mine.putDevice(d)
+            setEditingDevice(null)
+          }}
+          onClose={() => setEditingDevice(null)}
+        />
       )}
       {searching && productData && (
         <PlanSearch products={offered} refs={lines.map((l) => l.ref)} inPlan={(ref) => mine.lines.filter((l) => l.ref === ref).reduce((n, l) => n + l.qty, 0)} onAdd={mine.add} onClose={() => setSearching(false)} />
@@ -729,7 +753,7 @@ export default function PlanPage() {
           submit="Save"
           taken={(n) => nameTaken(mine.plans, n)}
           onSubmit={(n) => {
-            mine.create(n, views.map((v) => ({ ...v.line, addedCents: v.unitCents })), decoded.hosting, decoded.powering)
+            mine.create(n, views.map((v) => ({ ...v.line, addedCents: v.unitCents })), decoded.hosting, decoded.powering, decoded.devices)
             setSaving(false)
             leaveShared()
           }}
@@ -739,7 +763,7 @@ export default function PlanPage() {
       {isPending && <p className="py-8 text-center text-muted">Loading…</p>}
       {isError && <Notice tone="bad" className="mt-4">Couldn't load the catalogue.</Notice>}
 
-      {productData && lines.length === 0 && (
+      {productData && empty && (
         <p className="py-8 text-muted">
           Nothing in the plan yet. Add products from the{' '}
           <Link to="/find" className="underline">
@@ -748,14 +772,14 @@ export default function PlanPage() {
           , a product page or a comparison.
         </p>
       )}
-      {productData && lines.length === 0 && !shared && (
+      {productData && empty && !shared && (
         <>
           <div className="flex flex-wrap gap-2">{deviceButtons}</div>
           {deviceFinder}
         </>
       )}
 
-      {productData && lines.length > 0 && (
+      {productData && !empty && (
         // Stacked when narrow; wide, the plan and what it needs go on the left and the checks on the right.
         (() => {
           const planCard = (
@@ -810,6 +834,9 @@ export default function PlanPage() {
                 ))}
                 {HOSTED_ROLES.filter((r) => hosting[r]).map((role) => (
                   <HostedRow key={role} role={role} editable={!shared} />
+                ))}
+                {devices.map((d) => (
+                  <DeviceRow key={d.id} device={d} editable={!shared} onEdit={() => setEditingDevice(d)} onRemove={() => mine.removeDevice(d.id)} />
                 ))}
               </tbody>
             </table>
@@ -945,15 +972,15 @@ export default function PlanPage() {
           )
           const finders = (
           <div>
-          {!shared && finding && <SwitchFinder plan={derivedLines} covered={!shortfall} products={offered} derived={derived ?? []} powering={powering} onAdd={(added, replacing) => {
+          {!shared && finding && <SwitchFinder plan={checkLines} covered={!shortfall} products={offered} derived={derived ?? []} powering={powering} onAdd={(added, replacing) => {
             mine.substitute(replacing.map(lineKey), added)
             setFinding(false)
           }} onClose={() => setFinding(false)} />}
           {replacingLine && (
             <div ref={replaceArea} key={replacing!.key} className="scroll-mt-16">
-              {replacingKinds.includes('switch') && <SwitchFinder plan={derivedLines} replacing={replacingLine} products={offered} derived={derived ?? []} powering={powering} onAdd={takeItsPlace} onClose={stopReplacing} />}
-              {replacingKinds.includes('injector') && <InjectorFinder plan={derivedLines} replacing={replacingLine} products={offered} derived={derived ?? []} powering={powering} onAdd={takeItsPlace} onClose={stopReplacing} />}
-              {replacingKinds.includes('role') && <RoleFinder plan={derivedLines} replacing={replacingLine} products={offered} derived={derived ?? []} hosting={hosting} onHost={(role, only) => {
+              {replacingKinds.includes('switch') && <SwitchFinder plan={checkLines} replacing={replacingLine} products={offered} derived={derived ?? []} powering={powering} onAdd={takeItsPlace} onClose={stopReplacing} />}
+              {replacingKinds.includes('injector') && <InjectorFinder plan={checkLines} replacing={replacingLine} products={offered} derived={derived ?? []} powering={powering} onAdd={takeItsPlace} onClose={stopReplacing} />}
+              {replacingKinds.includes('role') && <RoleFinder plan={checkLines} replacing={replacingLine} products={offered} derived={derived ?? []} hosting={hosting} onHost={(role, only) => {
                 mine.host(role, 'self')
                 // Running the one thing it was wanted for yourself leaves nothing to buy in its place.
                 if (only) {
@@ -961,21 +988,21 @@ export default function PlanPage() {
                   setReplacing(null)
                 }
               }} onAdd={takeItsPlace} onClose={stopReplacing} />}
-              {replacingKinds.includes('nvr') && <NvrFinder plan={derivedLines} replacing={replacingLine} products={offered} derived={derived ?? []} onAdd={takeItsPlace} onClose={stopReplacing} />}
-              {replacingKinds.includes('rack') && <RackFinder plan={derivedLines} replacing={replacingLine} products={offered} derived={derived ?? []} onAdd={takeItsPlace} onClose={stopReplacing} />}
+              {replacingKinds.includes('nvr') && <NvrFinder plan={checkLines} replacing={replacingLine} products={offered} derived={derived ?? []} onAdd={takeItsPlace} onClose={stopReplacing} />}
+              {replacingKinds.includes('rack') && <RackFinder plan={checkLines} replacing={replacingLine} products={offered} derived={derived ?? []} onAdd={takeItsPlace} onClose={stopReplacing} />}
             </div>
           )}
-          {injectorShortfall && !shared && findingInjector && <InjectorFinder plan={derivedLines} products={offered} derived={derived ?? []} powering={powering} onAdd={(added, replacing) => {
+          {injectorShortfall && !shared && findingInjector && <InjectorFinder plan={checkLines} products={offered} derived={derived ?? []} powering={powering} onAdd={(added, replacing) => {
             mine.substitute(replacing.map(lineKey), added)
           }} onClose={() => setFindingInjector(false)} />}
-          {roleShortfall && !shared && findingRoles && <RoleFinder plan={derivedLines} products={offered} derived={derived ?? []} hosting={hosting} onHost={(role) => mine.host(role, 'self')} onAdd={(added, replacing) => {
+          {roleShortfall && !shared && findingRoles && <RoleFinder plan={checkLines} products={offered} derived={derived ?? []} hosting={hosting} onHost={(role) => mine.host(role, 'self')} onAdd={(added, replacing) => {
             mine.substitute(replacing.map(lineKey), added)
           }} onClose={() => setFindingRoles(false)} />}
           {deviceFinder}
-          {nvrShortfall && !shared && findingNvr && <NvrFinder plan={derivedLines} products={offered} derived={derived ?? []} onAdd={(added, replacing) => {
+          {nvrShortfall && !shared && findingNvr && <NvrFinder plan={checkLines} products={offered} derived={derived ?? []} onAdd={(added, replacing) => {
             mine.substitute(replacing.map(lineKey), added)
           }} onClose={() => setFindingNvr(false)} />}
-          {racking && !shared && findingRack && <RackFinder plan={derivedLines} products={offered} derived={derived ?? []} onAdd={(added, replacing) => {
+          {racking && !shared && findingRack && <RackFinder plan={checkLines} products={offered} derived={derived ?? []} onAdd={(added, replacing) => {
             mine.substitute(replacing.map(lineKey), added)
             setFindingRack(false)
           }} onClose={() => setFindingRack(false)} />}

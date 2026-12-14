@@ -36,7 +36,7 @@ describe('plan slugs', () => {
   it('round-trips, in order, without the price, and is URL-safe', () => {
     const slug = encodePlan(lines, catalogue)
     expect(slug).toMatch(/^[A-Za-z0-9_-]+$/)
-    expect(decodePlan(slug, catalogue)).toEqual({ lines: lines.map((l) => ({ ...l, addedCents: null })), unknown: 0, hosting: {}, powering: {}, name: 'My Plan' })
+    expect(decodePlan(slug, catalogue)).toEqual({ lines: lines.map((l) => ({ ...l, addedCents: null })), unknown: 0, hosting: {}, powering: {}, devices: [], name: 'My Plan' })
   })
 
   it('takes two bytes a line while numbers are small', () => {
@@ -48,7 +48,7 @@ describe('plan slugs', () => {
   it('leaves out lines that are not in the catalogue, and counts the ones it cannot place', () => {
     const slug = encodePlan([...lines, { ref: 'us/gone', sku: 'G', qty: 1, addedCents: null }], catalogue)
     expect(decodePlan(slug, catalogue)!.lines).toHaveLength(3)
-    expect(decodePlan(slug, catalogue.slice(0, 2))).toEqual({ lines: lines.slice(0, 2).map((l) => ({ ...l, addedCents: null })), unknown: 1, hosting: {}, powering: {}, name: 'My Plan' })
+    expect(decodePlan(slug, catalogue.slice(0, 2))).toEqual({ lines: lines.slice(0, 2).map((l) => ({ ...l, addedCents: null })), unknown: 1, hosting: {}, powering: {}, devices: [], name: 'My Plan' })
   })
 
   it('merges a repeated variant and holds an empty plan', () => {

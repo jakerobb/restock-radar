@@ -3,6 +3,8 @@ import { totalCents } from './format'
 import type { Powering } from './powering'
 import { HOSTED_ROLES, type HostedRole, type Hosting } from './roles'
 import { cleanRefs, productRef } from './compare'
+import { cleanDevice, DEVICE_MEDIA, MAX_DEVICE_COUNT, MAX_DEVICE_NAME, MAX_DEVICES, POE_CLASS_WATTS, type PlanDevice } from './devices'
+import { POE_CLASSES } from './requirements'
 
 /** One line of the build plan: a variant of a product, and how many. */
 export interface PlanLine {
@@ -83,11 +85,11 @@ export function parsePlan(list: unknown): PlanLine[] {
 // ---- Share links ----
 //
 // A shared plan is a slug: its name (UTF-8, after a number that says how long it is), then, for each line, the variant's permanent number (which says which product, in
-// which region, and which variant) and the quantity, each as a variable-length integer, in base64url.
-// Prices don't travel; whoever opens the link sees today's.
+// which region, and which variant) and the quantity, each as a variable-length integer, in base64url; then the devices
+// described in it. Prices don't travel; whoever opens the link sees today's.
 
-/** Longest slug we'll read; MAX_LINES lines and a name of MAX_NAME characters need well under this. */
-export const MAX_SLUG = 900
+/** Longest slug we'll read; MAX_LINES lines, MAX_DEVICES devices and a name of MAX_NAME characters need well under this. */
+export const MAX_SLUG = 8000
 
 export const toBase64Url = (b: number[]): string => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 
@@ -119,11 +121,16 @@ export function readVarint(bytes: number[], at: number): { value: number; next: 
  *   - POWER_BASE + a variant's number, followed by the code of how that switch is powered;
  *   - OWNED_BASE + a variant's number, followed by how many of the line are already owned;
  *   - HOSTING_BASE + a role's position in HOSTED_ROLES, followed by 1, for each controller run on your own machine;
+ *   - DEVICE_BASE + how many, for each device described in the plan, followed by its port's kind (its position in DEVICE_MEDIA),
+ *     its speed in Mbps, its PoE class (0 for none, else its position in POE_CLASSES plus one), its draw in tenths of a watt
+ *     (0 for the class's maximum), and the length in bytes of its name followed by those bytes of UTF-8;
  *   - NAME_BASE + the length in bytes of the plan's name, first, followed by those bytes of UTF-8 (MAX_NAME characters of up to four bytes each at most).
  */
 const POWER_BASE = 2 ** 29
 const OWNED_BASE = POWER_BASE + 2 ** 28
 const HOSTING_BASE = 2 ** 30
+const DEVICE_BASE = HOSTING_BASE + 2 ** 29
+const MAX_DEVICE_NAME_BYTES = MAX_DEVICE_NAME * 4
 const NAME_BASE = 2 ** 31
 const MAX_NAME_BYTES = MAX_NAME * 4
 const hostingNumber = (role: HostedRole) => HOSTING_BASE + HOSTED_ROLES.indexOf(role)
@@ -145,7 +152,7 @@ export function variantsByNum(products: Iterable<Product>): Map<number, { ref: s
  * A plan as a short URL-safe slug. Lines whose variant isn't in the catalogue have no number and
  * are left out, so there may be nothing to share (an empty slug).
  */
-export function encodePlan(lines: PlanLine[], products: Iterable<Product>, hosting: Hosting = {}, powering: Powering = {}, name = ''): string {
+export function encodePlan(lines: PlanLine[], products: Iterable<Product>, hosting: Hosting = {}, powering: Powering = {}, name = '', devices: readonly PlanDevice[] = []): string {
   const numByKey = new Map<string, number>()
   for (const [num, { ref, sku }] of variantsByNum(products)) numByKey.set(lineKey({ ref, sku }), num)
   const bytes: number[] = []
@@ -180,6 +187,16 @@ export function encodePlan(lines: PlanLine[], products: Iterable<Product>, hosti
     writeVarint(bytes, hostingNumber(role))
     writeVarint(bytes, 1)
   }
+  for (const d of devices.slice(0, MAX_DEVICES)) {
+    writeVarint(bytes, DEVICE_BASE + Math.min(MAX_DEVICE_COUNT, Math.max(1, d.count)))
+    writeVarint(bytes, DEVICE_MEDIA.indexOf(d.media))
+    writeVarint(bytes, d.speedMbps)
+    writeVarint(bytes, d.poe ? POE_CLASSES.indexOf(d.poe) + 1 : 0)
+    writeVarint(bytes, d.poe && d.watts !== undefined ? Math.round(d.watts * 10) : 0)
+    const nb = [...new TextEncoder().encode(d.name)]
+    writeVarint(bytes, nb.length)
+    bytes.push(...nb)
+  }
   // A name with nothing to go with it isn't worth a link.
   if (bytes.length === namePart) return ''
   return toBase64Url(bytes)
@@ -195,6 +212,8 @@ export interface DecodedPlan {
   hosting: Hosting
   /** How its switches are powered, by line key. */
   powering: Powering
+  /** The devices described in it, which aren't store products. */
+  devices: PlanDevice[]
 }
 
 /** The inverse. Null when the slug isn't one we made. */
@@ -212,6 +231,7 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
   const hosting: Hosting = {}
   const powerEntries: [number, number][] = []
   const ownedEntries: [number, number][] = []
+  const devices: PlanDevice[] = []
   let unknown = 0
   let name = ''
   for (let at = 0; at < bytes.length; ) {
@@ -225,6 +245,34 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
         return null
       }
       at = num.next + len
+      continue
+    }
+    if (num && num.value >= DEVICE_BASE && num.value < NAME_BASE) {
+      // A described device: how many, then its port, its PoE, and its name.
+      const count = num.value - DEVICE_BASE
+      const fields: number[] = []
+      let next = num.next
+      for (let i = 0; i < 5; i++) {
+        const f = readVarint(bytes, next)
+        if (!f) return null
+        fields.push(f.value)
+        next = f.next
+      }
+      const [media, speed, poe, deciwatts, len] = fields as [number, number, number, number, number]
+      if (count < 1 || count > MAX_DEVICE_COUNT || media >= DEVICE_MEDIA.length || poe > POE_CLASSES.length || len > MAX_DEVICE_NAME_BYTES || next + len > bytes.length) return null
+      const cls = poe === 0 ? '' : POE_CLASSES[poe - 1]!
+      if (cls && deciwatts > Math.round(POE_CLASS_WATTS[cls] * 10)) return null
+      let deviceName: string
+      try {
+        deviceName = new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes.slice(next, next + len)))
+      } catch {
+        return null
+      }
+      const d = cleanDevice({ name: deviceName, media: DEVICE_MEDIA[media], speedMbps: speed, poe: cls, ...(deciwatts > 0 ? { watts: deciwatts / 10 } : {}), count })
+      // A speed its kind of port can't have isn't one we wrote.
+      if (!d || d.speedMbps !== speed) return null
+      if (devices.length < MAX_DEVICES) devices.push(d)
+      at = next + len
       continue
     }
     const qty = num && readVarint(bytes, num.next)
@@ -249,6 +297,8 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
       hosting[host] = 'self'
       continue
     }
+    // Lines past the most a plan holds are skipped, not the end of the slug: the devices come after them.
+    if (lines.length + unknown >= MAX_LINES) continue
     const target = byNum.get(num.value)
     if (!target) {
       unknown++
@@ -258,7 +308,6 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
     if (seen.has(lineKey(line))) continue
     seen.add(lineKey(line))
     lines.push(line)
-    if (lines.length + unknown >= MAX_LINES) break
   }
   const powering: Powering = {}
   for (const [vnum, code] of powerEntries) {
@@ -270,7 +319,7 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
     const i = target ? lines.findIndex((l) => lineKey(l) === lineKey(target)) : -1
     if (i >= 0) lines[i] = { ...lines[i]!, owned: Math.min(count, lines[i]!.qty) }
   }
-  return { name: name || DEFAULT_PLAN_NAME, lines, unknown, hosting, powering }
+  return { name: name || DEFAULT_PLAN_NAME, lines, unknown, hosting, powering, devices }
 }
 
 /** Adds a line, or raises the quantity of the one already there. */

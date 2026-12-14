@@ -104,7 +104,7 @@ export function nvrCheck(lines: DerivedLine[]): PlanCheck[] {
     label: 'NVR stock',
     verdict: 'warn',
     nvrShortfall: true,
-    text: `${unavailable.map((l) => l.view.product?.title ?? l.view.line.ref).join(', ')} ${unavailable.length === 1 && unavailable[0]!.view.line.qty === 1 ? "isn't" : "aren't"} in stock, so the camera capacity ${unavailable.length === 1 ? 'it gives' : 'they give'} can't be had now.`,
+    text: `${unavailable.map((l) => l.label ?? l.view.product?.title ?? l.view.line.ref).join(', ')} ${unavailable.length === 1 && unavailable[0]!.view.line.qty === 1 ? "isn't" : "aren't"} in stock, so the camera capacity ${unavailable.length === 1 ? 'it gives' : 'they give'} can't be had now.`,
   }]
 
   // Cameras go on the biggest NVR until it is full, and only then on the next: separate Protect controllers
@@ -137,7 +137,7 @@ export function nvrCheck(lines: DerivedLine[]): PlanCheck[] {
   const detail = units.map((u, i) => {
     const mix = CAMERA_CLASSES.filter((c) => u.counts[c] > 0).map((c) => `${u.counts[c]} × ${CLASS_LABEL[c]}`)
     return {
-      title: `${u.line.view.product?.title ?? u.line.view.line.ref}${many ? ` (${i + 1} of ${units.length})` : ''}`,
+      title: `${u.line.label ?? u.line.view.product?.title ?? u.line.view.line.ref}${many ? ` (${i + 1} of ${units.length})` : ''}`,
       rows: [mix.length > 0 ? `${mix.join(', ')}: ${pct(u.used)} of its camera capacity used, ${pct(Math.max(0, 1 - u.used))} left` : 'No cameras on it', ...storageRows(u, unknown > 0)],
     }
   })
@@ -207,7 +207,7 @@ function storageCheck(units: Unit[]): PlanCheck[] {
   if (lacking.length === 0) return []
   const counts = new Map<string, number>()
   for (const u of lacking) {
-    const title = u.line.view.product?.title ?? u.line.view.line.ref
+    const title = u.line.label ?? u.line.view.product?.title ?? u.line.view.line.ref
     counts.set(title, (counts.get(title) ?? 0) + 1)
   }
   const names = [...counts].map(([title, n]) => (n > 1 ? `${n} × ${title}` : title)).join(', ')
@@ -235,7 +235,7 @@ function workloadCheck(units: Unit[]): PlanCheck[] {
     const perDrive = tbPerYear(u.mbps) / usable
     const rating = Math.min(...rated)
     if (perDrive <= rating) continue
-    const title = u.line.view.product?.title ?? u.line.view.line.ref
+    const title = u.line.label ?? u.line.view.product?.title ?? u.line.view.line.ref
     over.push(`${title}: its cameras would write about ${Math.round(perDrive).toLocaleString('en-US')} TB a year to each drive${level ? ` (${level})` : ''}, more than the ${rating.toLocaleString('en-US')} TB a year ${u.drives.length === 1 ? 'its drive is' : 'its drives are'} rated for.`)
   }
   if (over.length === 0) return []

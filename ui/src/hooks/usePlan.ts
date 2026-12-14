@@ -1,7 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { addLine, changeVariant, ensureQty, lineFor, lineKey, removeLine, replaceLine, setAddOn, setOwned, setQty, substituteLines, type PlanLine } from '../lib/plan'
 import { setDrives as giveDrives, type DriveNeed } from '../lib/drives'
-import { createPlan, deletePlan, getActiveId, getHosting, getPlan, getPlanName, getPlans, getPowering, renamePlan, selectPlan, setHosting, setPlan, setPowering, subscribePlan } from '../lib/planStore'
+import { createPlan, deletePlan, getActiveId, getDevices, getHosting, getPlan, getPlanName, getPlans, getPowering, renamePlan, selectPlan, setDevices, setHosting, setPlan, setPowering, subscribePlan } from '../lib/planStore'
+import { MAX_DEVICES, type PlanDevice } from '../lib/devices'
 import type { Powering } from '../lib/powering'
 import type { Hosting, HostedRole, HostedWhere } from '../lib/roles'
 import type { Product, Variant } from '../api/types'
@@ -11,6 +12,7 @@ export function usePlan() {
   const lines = useSyncExternalStore(subscribePlan, getPlan)
   const hosting = useSyncExternalStore(subscribePlan, getHosting)
   const powering = useSyncExternalStore(subscribePlan, getPowering)
+  const devices = useSyncExternalStore(subscribePlan, getDevices)
   const name = useSyncExternalStore(subscribePlan, getPlanName)
   const plans = useSyncExternalStore(subscribePlan, getPlans)
   const activeId = useSyncExternalStore(subscribePlan, getActiveId)
@@ -46,12 +48,20 @@ export function usePlan() {
   }, [])
   /** Swaps lines for others, which go where the first of them was (or at the end, with none to replace). */
   const substitute = useCallback((keys: string[], to: PlanLine[]) => setPlan(substituteLines(getPlan(), keys, to)), [])
-  /** Replaces the plan, and where its controllers run (nowhere else, unless said). */
-  const replace = useCallback((next: PlanLine[], hosted: Hosting = {}, powered: Powering = {}) => {
+  /** Replaces the plan, where its controllers run (nowhere else, unless said) and the devices described in it (none, unless said). */
+  const replace = useCallback((next: PlanLine[], hosted: Hosting = {}, powered: Powering = {}, described: PlanDevice[] = []) => {
     setPlan(next)
     setHosting(hosted)
     setPowering(powered)
+    setDevices(described)
   }, [])
+  /** Adds a described device, or changes the one with its id. */
+  const putDevice = useCallback((d: PlanDevice) => {
+    const now = getDevices()
+    if (now.some((x) => x.id === d.id)) setDevices(now.map((x) => (x.id === d.id ? d : x)))
+    else if (now.length < MAX_DEVICES) setDevices([...now, d])
+  }, [])
+  const removeDevice = useCallback((id: string) => setDevices(getDevices().filter((x) => x.id !== id)), [])
   /** Runs a controller on your own machine instead of on a product; null to undo. */
   const host = useCallback((role: HostedRole, where: HostedWhere | null) => {
     const next = { ...getHosting() }
@@ -59,5 +69,5 @@ export function usePlan() {
     else delete next[role]
     setHosting(next)
   }, [])
-  return { name, plans, activeId, rename: renamePlan, select: selectPlan, create: createPlan, destroy: deletePlan, lines, hosting, powering, power, swapProduct, moveLine, substitute, add, remove, changeQty, changeOwned, switchVariant, addOn, setDrives, replace, host }
+  return { name, plans, activeId, rename: renamePlan, select: selectPlan, create: createPlan, destroy: deletePlan, lines, hosting, powering, devices, putDevice, removeDevice, power, swapProduct, moveLine, substitute, add, remove, changeQty, changeOwned, switchVariant, addOn, setDrives, replace, host }
 }

@@ -73,7 +73,7 @@ const isNetwork = (p: Port) => p.role === 'data' && (p.media === 'rj45' || isSfp
 const speedOf = (p: Port) => (p.max_speed_mbps > 0 ? p.max_speed_mbps : Infinity)
 /** An unknown speed ranks below every known one when ports are compared. */
 const rankSpeed = (s: number) => (s === Infinity ? 1 : s)
-const name = (l: DerivedLine) => l.view.product?.title ?? l.view.line.ref
+const name = (l: DerivedLine) => l.label ?? l.view.product?.title ?? l.view.line.ref
 const unitName = (u: Unit) => `${name(u.line)}${u.line.view.line.qty > 1 ? ` #${u.n + 1}` : ''}`
 const portsLabel = (n: number) => `${n} ${n === 1 ? 'port' : 'ports'}`
 const mediaLabel = (m: string) => (m === 'rj45' ? 'RJ45' : m.toUpperCase())
