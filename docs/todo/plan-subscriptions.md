@@ -39,7 +39,7 @@ new subscription:
 | Sold out (status leaves Available) | off |
 | Other status changes (Coming Soon and the like) | off |
 | Price increase, a surcharge added included | off |
-| New product (for a saved search, a new product that matches) | on, for saved searches |
+| New product matching a saved search | on |
 
 A price event carries its reason (sale started or ended, surcharge added or
 removed) where the radar knows one, as it does today.
