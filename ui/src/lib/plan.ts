@@ -3,7 +3,7 @@ import { totalCents } from './format'
 import type { Powering } from './powering'
 import { HOSTED_ROLES, type HostedRole, type Hosting } from './roles'
 import { cleanRefs, productRef } from './compare'
-import { cleanDevice, DEVICE_MEDIA, MAX_DEVICE_COUNT, MAX_DEVICE_NAME, MAX_DEVICES, POE_CLASS_WATTS, type PlanDevice } from './devices'
+import { cleanDevice, DEVICE_MEDIA, GEAR_KINDS, MAX_BUDGET_W, MAX_DEPTH_MM, MAX_DEVICE_COUNT, MAX_DEVICE_NAME, MAX_DEVICES, MAX_GROUP_PORTS, MAX_PORT_GROUPS, MAX_RACK_UNITS, POE_CLASS_WATTS, type DeviceMedia, type DevicePoe, type PlanDevice, type PortGroup } from './devices'
 import { POE_CLASSES } from './requirements'
 
 /** One line of the build plan: a variant of a product, and how many. */
@@ -89,7 +89,7 @@ export function parsePlan(list: unknown): PlanLine[] {
 // described in it. Prices don't travel; whoever opens the link sees today's.
 
 /** Longest slug we'll read; MAX_LINES lines, MAX_DEVICES devices and a name of MAX_NAME characters need well under this. */
-export const MAX_SLUG = 8000
+export const MAX_SLUG = 10000
 
 export const toBase64Url = (b: number[]): string => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 
@@ -124,12 +124,17 @@ export function readVarint(bytes: number[], at: number): { value: number; next: 
  *   - DEVICE_BASE + how many, for each device described in the plan, followed by its port's kind (its position in DEVICE_MEDIA),
  *     its speed in Mbps, its PoE class (0 for none, else its position in POE_CLASSES plus one), its draw in tenths of a watt
  *     (0 for the class's maximum), and the length in bytes of its name followed by those bytes of UTF-8;
+ *   - GEAR_BASE + 128 × its kind's position in GEAR_KINDS + how many, for each third-party switch, gateway or rack, followed
+ *     for a switch or gateway by its PoE budget in watts (0 for none given), its rack units, its depth in mm (0 for none given),
+ *     how many runs of ports it has and, for each, how many ports, their kind, speed in Mbps and PoE class given out; for a rack
+ *     by its rack units, its posts and its depth in mm (0 for none given); then its name as a device's is;
  *   - NAME_BASE + the length in bytes of the plan's name, first, followed by those bytes of UTF-8 (MAX_NAME characters of up to four bytes each at most).
  */
 const POWER_BASE = 2 ** 29
 const OWNED_BASE = POWER_BASE + 2 ** 28
 const HOSTING_BASE = 2 ** 30
 const DEVICE_BASE = HOSTING_BASE + 2 ** 29
+const GEAR_BASE = DEVICE_BASE + 2 ** 16
 const MAX_DEVICE_NAME_BYTES = MAX_DEVICE_NAME * 4
 const NAME_BASE = 2 ** 31
 const MAX_NAME_BYTES = MAX_NAME * 4
@@ -187,19 +192,118 @@ export function encodePlan(lines: PlanLine[], products: Iterable<Product>, hosti
     writeVarint(bytes, hostingNumber(role))
     writeVarint(bytes, 1)
   }
-  for (const d of devices.slice(0, MAX_DEVICES)) {
-    writeVarint(bytes, DEVICE_BASE + Math.min(MAX_DEVICE_COUNT, Math.max(1, d.count)))
-    writeVarint(bytes, DEVICE_MEDIA.indexOf(d.media))
-    writeVarint(bytes, d.speedMbps)
-    writeVarint(bytes, d.poe ? POE_CLASSES.indexOf(d.poe) + 1 : 0)
-    writeVarint(bytes, d.poe && d.watts !== undefined ? Math.round(d.watts * 10) : 0)
-    const nb = [...new TextEncoder().encode(d.name)]
-    writeVarint(bytes, nb.length)
-    bytes.push(...nb)
-  }
+  for (const d of devices.slice(0, MAX_DEVICES)) writeDescribed(bytes, d)
   // A name with nothing to go with it isn't worth a link.
   if (bytes.length === namePart) return ''
   return toBase64Url(bytes)
+}
+
+const poeCode = (c: DevicePoe): number => (c ? POE_CLASSES.indexOf(c) + 1 : 0)
+
+/** Something described in the plan, as integers (see the ranges above). */
+function writeDescribed(out: number[], d: PlanDevice): void {
+  const count = Math.min(MAX_DEVICE_COUNT, Math.max(1, d.count))
+  const w = (n: number) => writeVarint(out, n)
+  switch (d.kind) {
+    case 'device':
+      w(DEVICE_BASE + count)
+      w(DEVICE_MEDIA.indexOf(d.media))
+      w(d.speedMbps)
+      w(poeCode(d.poe))
+      w(d.poe && d.watts !== undefined ? Math.round(d.watts * 10) : 0)
+      break
+    case 'switch':
+    case 'gateway':
+      w(GEAR_BASE + 128 * GEAR_KINDS.indexOf(d.kind) + count)
+      w(d.budgetW ?? 0)
+      w(d.rackUnits)
+      w(d.depthMm ?? 0)
+      w(d.ports.length)
+      for (const g of d.ports) {
+        w(g.count)
+        w(DEVICE_MEDIA.indexOf(g.media))
+        w(g.speedMbps)
+        w(poeCode(g.poe))
+      }
+      break
+    case 'rack':
+      w(GEAR_BASE + 128 * GEAR_KINDS.indexOf(d.kind) + count)
+      w(d.units)
+      w(d.posts)
+      w(d.depthMm ?? 0)
+      break
+  }
+  const nb = [...new TextEncoder().encode(d.name)]
+  w(nb.length)
+  out.push(...nb)
+}
+
+/**
+ * Reads something described starting at bytes[at] (whose first integer is in the device or gear range); null for anything we
+ * wouldn't have written: a number out of range, or a speed a port of that kind can't have.
+ */
+function readDescribed(bytes: number[], at: number): { device: PlanDevice; next: number } | null {
+  let next = at
+  const r = (): number => {
+    const f = readVarint(bytes, next)
+    if (!f) throw new RangeError('cut short')
+    next = f.next
+    return f.value
+  }
+  const media = (i: number): DeviceMedia => {
+    const m = DEVICE_MEDIA[i]
+    if (!m) throw new RangeError('media')
+    return m
+  }
+  const poe = (i: number): DevicePoe => {
+    if (i > POE_CLASSES.length) throw new RangeError('poe')
+    return i === 0 ? '' : POE_CLASSES[i - 1]!
+  }
+  const within = (n: number, lo: number, hi: number): number => {
+    if (n < lo || n > hi) throw new RangeError('range')
+    return n
+  }
+  try {
+    const head = r()
+    let raw: Record<string, unknown>
+    if (head < GEAR_BASE) {
+      const count = within(head - DEVICE_BASE, 1, MAX_DEVICE_COUNT)
+      const m = media(r())
+      const speedMbps = r()
+      const cls = poe(r())
+      const deciwatts = r()
+      if (cls && deciwatts > Math.round(POE_CLASS_WATTS[cls] * 10)) return null
+      raw = { kind: 'device', count, media: m, speedMbps, poe: cls, ...(deciwatts > 0 ? { watts: deciwatts / 10 } : {}) }
+    } else {
+      const kind = GEAR_KINDS[Math.floor((head - GEAR_BASE) / 128)]
+      const count = within((head - GEAR_BASE) % 128, 1, MAX_DEVICE_COUNT)
+      if (!kind) return null
+      if (kind === 'rack') {
+        raw = { kind, count, units: within(r(), 1, MAX_RACK_UNITS), posts: within(r(), 2, 4), depthMm: within(r(), 0, MAX_DEPTH_MM) || undefined }
+        if (raw.posts === 3) return null
+      } else {
+        const budgetW = within(r(), 0, MAX_BUDGET_W)
+        const rackUnits = within(r(), 0, MAX_RACK_UNITS)
+        const depthMm = within(r(), 0, MAX_DEPTH_MM)
+        const n = within(r(), 1, MAX_PORT_GROUPS)
+        const ports: PortGroup[] = []
+        for (let i = 0; i < n; i++) ports.push({ count: within(r(), 1, MAX_GROUP_PORTS), media: media(r()), speedMbps: r(), poe: poe(r()) })
+        raw = { kind, count, ports, ...(budgetW > 0 ? { budgetW } : {}), rackUnits, ...(depthMm > 0 ? { depthMm } : {}) }
+      }
+    }
+    const len = within(r(), 0, MAX_DEVICE_NAME_BYTES)
+    if (next + len > bytes.length) return null
+    const name = new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes.slice(next, next + len)))
+    const device = cleanDevice({ ...raw, name })
+    if (!device) return null
+    // A speed or PoE class a port of its kind can't have isn't one we wrote.
+    const asRead = raw.kind === 'device' ? [raw as { speedMbps: number; poe: DevicePoe }] : ((raw.ports as PortGroup[] | undefined) ?? [])
+    const kept = device.kind === 'device' ? [device] : device.kind === 'rack' ? [] : device.ports
+    if (asRead.some((g, i) => g.speedMbps !== kept[i]?.speedMbps || g.poe !== kept[i]?.poe)) return null
+    return { device, next: next + len }
+  } catch {
+    return null
+  }
 }
 
 /** What a slug holds: its lines, and how many of them name a variant the catalogue doesn't have. */
@@ -248,31 +352,11 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
       continue
     }
     if (num && num.value >= DEVICE_BASE && num.value < NAME_BASE) {
-      // A described device: how many, then its port, its PoE, and its name.
-      const count = num.value - DEVICE_BASE
-      const fields: number[] = []
-      let next = num.next
-      for (let i = 0; i < 5; i++) {
-        const f = readVarint(bytes, next)
-        if (!f) return null
-        fields.push(f.value)
-        next = f.next
-      }
-      const [media, speed, poe, deciwatts, len] = fields as [number, number, number, number, number]
-      if (count < 1 || count > MAX_DEVICE_COUNT || media >= DEVICE_MEDIA.length || poe > POE_CLASSES.length || len > MAX_DEVICE_NAME_BYTES || next + len > bytes.length) return null
-      const cls = poe === 0 ? '' : POE_CLASSES[poe - 1]!
-      if (cls && deciwatts > Math.round(POE_CLASS_WATTS[cls] * 10)) return null
-      let deviceName: string
-      try {
-        deviceName = new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes.slice(next, next + len)))
-      } catch {
-        return null
-      }
-      const d = cleanDevice({ name: deviceName, media: DEVICE_MEDIA[media], speedMbps: speed, poe: cls, ...(deciwatts > 0 ? { watts: deciwatts / 10 } : {}), count })
-      // A speed its kind of port can't have isn't one we wrote.
-      if (!d || d.speedMbps !== speed) return null
-      if (devices.length < MAX_DEVICES) devices.push(d)
-      at = next + len
+      // Something described in the plan: a device, or a third-party switch, gateway or rack.
+      const got = readDescribed(bytes, at)
+      if (!got) return null
+      if (devices.length < MAX_DEVICES) devices.push(got.device)
+      at = got.next
       continue
     }
     const qty = num && readVarint(bytes, num.next)

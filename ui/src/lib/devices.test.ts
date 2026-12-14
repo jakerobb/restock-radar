@@ -1,5 +1,5 @@
 import { derived, port, product, variant } from '../test/fixtures'
-import { cleanDevice, deviceLine, deviceLines, parseDevices, portSummary, MAX_DEVICES, type PlanDevice } from './devices'
+import { cleanDevice, deviceLine, deviceLines, deviceSummary, deviceTitle, parseDevices, portSummary, MAX_DEVICES, type EndDevice, type NetGear, type PlanDevice, type RackGear } from './devices'
 import { decodePlan, encodePlan, MAX_SLUG, viewLine, type PlanLine } from './plan'
 import { planChecks, type DerivedLine } from './planChecks'
 import { findSwitches } from './switchFinder'
@@ -8,7 +8,7 @@ import type { CatalogRow } from './catalog'
 
 const known = { ports: true, poe: true, radios: true, rack: true, dims: true }
 const metric = (name: string, value: number) => ({ name, value, unit: 'W', at_least: false, raw: '' })
-const dev = (over: Partial<PlanDevice> = {}): PlanDevice => ({ id: 'a1', name: 'Office drops', media: 'rj45', speedMbps: 1000, poe: '', count: 1, ...over })
+const dev = (over: Partial<EndDevice> = {}): EndDevice => ({ kind: 'device', id: 'a1', name: 'Office drops', media: 'rj45', speedMbps: 1000, poe: '', count: 1, ...over })
 const item = (slug: string, qty: number, type: string, d: Parameters<typeof derived>[0]): DerivedLine => {
   const l: PlanLine = { ref: `us/${slug}`, sku: 'SKU-1', qty, addedCents: null }
   return { view: viewLine(l, new Map([[l.ref, product({ slug, title: slug.toUpperCase(), type })]])), derived: derived({ slug, known, ...d }) }
@@ -27,8 +27,8 @@ describe('cleanDevice', () => {
     expect(cleanDevice(dev({ media: 'sfp+', speedMbps: 1000, poe: 'PoE' }))).toMatchObject({ speedMbps: 10000, poe: '' })
     expect(cleanDevice(dev({ count: 500 }))!.count).toBe(99)
     expect(cleanDevice(dev({ count: 0 }))!.count).toBe(1)
-    expect(cleanDevice(dev({ poe: 'PoE', watts: 40 }))!.watts).toBe(12.95)
-    expect(cleanDevice(dev({ watts: 5 }))!.watts).toBeUndefined()
+    expect((cleanDevice(dev({ poe: 'PoE', watts: 40 })) as EndDevice).watts).toBe(12.95)
+    expect((cleanDevice(dev({ watts: 5 })) as EndDevice).watts).toBeUndefined()
   })
 
   it('reads a list, skipping junk and giving a repeated id a new one', () => {
@@ -126,5 +126,71 @@ describe('described devices in a share link', () => {
     // A speed an SFP28 port can't have.
     const bytes = [0x80 | 1, 0x80, 0x80, 0x80, 6, 3, 0xe8, 0x07, 0, 0, 0] // DEVICE_BASE + 1, sfp28, 1000 Mbps, no PoE, no draw, no name
     expect(decodePlan(btoa(String.fromCharCode(...bytes)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_'), [p])).toBeNull()
+  })
+})
+
+describe('third-party equipment', () => {
+  const sw = (over: Partial<NetGear> = {}): NetGear => ({ kind: 'switch', id: 's1', name: 'MikroTik', count: 1, ports: [{ count: 8, media: 'rj45', speedMbps: 1000, poe: '' }], rackUnits: 1, ...over })
+  const gw = (over: Partial<NetGear> = {}): NetGear => ({ kind: 'gateway', id: 'g1', name: 'OPNsense', count: 1, ports: [{ count: 4, media: 'rj45', speedMbps: 2500, poe: '' }], rackUnits: 0, ...over })
+  const rack = (over: Partial<RackGear> = {}): RackGear => ({ kind: 'rack', id: 'r1', name: 'Wall rack', count: 1, units: 6, posts: 2, ...over })
+  const ap = (qty = 1) => item('ap', qty, 'WiFi', { ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] })
+  const check = (lines: DerivedLine[], id: string) => planChecks(lines).find((c) => c.id === id)
+
+  it('cleans what it is given, and needs ports for a switch or gateway', () => {
+    expect(cleanDevice({ ...sw(), ports: [] })).toBeNull()
+    expect(cleanDevice({ ...sw(), ports: [{ count: 500, media: 'sfp+', speedMbps: 1000, poe: 'PoE' }], budgetW: 60 })).toMatchObject({ ports: [{ count: 64, media: 'sfp+', speedMbps: 10000, poe: '' }] })
+    // A budget means nothing without PoE ports.
+    expect(cleanDevice(sw({ budgetW: 60 }))).not.toHaveProperty('budgetW')
+    expect(cleanDevice({ ...rack(), posts: 3, units: 0 })).toMatchObject({ posts: 4, units: 1 })
+    expect(deviceSummary(sw({ ports: [{ count: 8, media: 'rj45', speedMbps: 1000, poe: 'PoE+' }], budgetW: 120 }))).toBe('8 × RJ45 1 GbE PoE+; 120 W PoE budget; 1U rack-mount')
+    expect(deviceSummary(gw())).toBe('LAN 4 × RJ45 2.5 GbE; desktop')
+    expect(deviceSummary(rack({ depthMm: 450 }))).toBe('6U, 2-post, up to 450 mm deep')
+    expect(deviceTitle(sw({ name: '' }))).toBe('8-port switch')
+  })
+
+  it('a gateway fills the gateway role, but runs no UniFi Network and isn’t a UniFi device to manage', () => {
+    const checks = planChecks([deviceLine(gw()), ap()])
+    expect(checks.find((c) => c.id === 'role-gateway')).toMatchObject({ verdict: 'ok', text: 'OPNsense is the gateway.' })
+    expect(checks.find((c) => c.id === 'role-network')?.verdict).toBe('warn')
+  })
+
+  it('a switch gives ports and, with a budget, PoE; without one the PoE check can’t tell', () => {
+    const poe = { count: 8, media: 'rj45' as const, speedMbps: 1000, poe: 'PoE+' as const }
+    expect(check([deviceLine(sw({ ports: [poe], budgetW: 60 })), ap(2)], 'poe-power')).toMatchObject({ verdict: 'ok', text: 'Devices draw up to 40 W of the 60 W supplied.' })
+    expect(check([deviceLine(sw({ ports: [poe], budgetW: 30 })), ap(2)], 'poe-power')?.verdict).toBe('bad')
+    expect(check([deviceLine(sw({ ports: [poe] })), ap(2)], 'poe-power')?.verdict).toBe('unknown')
+    expect(check([deviceLine(sw()), ...deviceLines([dev({ count: 8 })])], 'net-ports')?.verdict).toBe('bad') // one port goes to its uplink
+    expect(check([deviceLine(sw()), ...deviceLines([dev({ count: 7 })])], 'net-ports')?.verdict).toBe('ok')
+  })
+
+  it('uplinks a switch to a gateway, and draws both in the topology, marked as described', () => {
+    const t = buildTopology([deviceLine(gw()), deviceLine(sw()), deviceLine(dev({ name: 'NAS' }))])!
+    expect(t.roots).toHaveLength(1)
+    expect(t.roots[0]).toMatchObject({ title: 'OPNsense', kind: 'gateway', described: true })
+    expect(t.roots[0]!.children[0]).toMatchObject({ title: 'MikroTik', kind: 'switch', described: true, children: [{ title: 'NAS' }] })
+  })
+
+  it('takes rack space, and a rack holds what goes in it by height, posts and depth', () => {
+    expect(check([deviceLine(sw({ rackUnits: 2 })), deviceLine(gw())], 'rack')).toMatchObject({ text: expect.stringContaining('2U of rack space') })
+    expect(check([deviceLine(gw())], 'rack')?.text).toContain('Not rack-mount, so it needs a shelf or desk space: OPNsense')
+    expect(check([deviceLine(sw({ rackUnits: 2, count: 4 })), deviceLine(rack())], 'rack-fit')).toMatchObject({ verdict: 'bad', text: expect.stringContaining('the equipment needs 8U and the rack has 6U') })
+    expect(check([deviceLine(sw({ rackUnits: 2, count: 2 })), deviceLine(rack())], 'rack-fit')?.verdict).toBe('unknown') // neither depth is given
+    expect(check([deviceLine(sw({ rackUnits: 2, count: 2, depthMm: 300 })), deviceLine(rack({ depthMm: 450 }))], 'rack-fit')?.verdict).toBe('ok')
+    expect(check([deviceLine(sw({ depthMm: 500 })), deviceLine(rack({ depthMm: 450 }))], 'rack-fit')?.verdict).toBe('bad')
+  })
+
+  it('is never named as a stock or specs problem', () => {
+    const checks = planChecks(deviceLines([sw(), gw(), rack()]))
+    expect(checks.find((c) => c.id === 'stock')?.verdict).toBe('info')
+    expect(checks.some((c) => c.id === 'specs')).toBe(false)
+  })
+
+  it('travels in a share link with devices, and refuses a record out of range', () => {
+    const p = product({ variants: [variant({ sku: 'SKU-1', num: 9 })] })
+    const all: PlanDevice[] = [dev(), sw({ ports: [{ count: 24, media: 'rj45', speedMbps: 1000, poe: 'PoE+' }, { count: 4, media: 'sfp28', speedMbps: 25000, poe: '' }], budgetW: 400, depthMm: 250 }), gw({ name: 'Café 🙂' }), rack({ depthMm: 600, posts: 4, count: 2 })]
+    const strip = (ds: PlanDevice[]) => ds.map((d) => ({ ...d, id: undefined }))
+    const slug = encodePlan([], [p], {}, {}, '', all)
+    expect(strip(decodePlan(slug, [p])!.devices)).toEqual(strip(all))
+    expect(decodePlan(slug.slice(0, -3), [p])).toBeNull()
   })
 })

@@ -6,7 +6,7 @@ import { panelUnits, RACK_MOUNTS, RACK_PANELS, RACK_UNITS, NEEDS_RACK_MOUNT } fr
 import { isRack, rackFitCheck, type RackFitOptions, type RackFitStats, type RackItem } from './rackFit'
 import { acSocketsOf } from './acSockets'
 import { budgetOf, poeBudgetAt, powerOptions, type Powering } from './powering'
-import { isGatewayProduct, roleCheck, type Hosting, type Role } from './roles'
+import { isGatewayLine, isSwitchLine, roleCheck, type Hosting, type Role } from './roles'
 import { formatSpeed, POE_CLASSES } from './requirements'
 import { isInjector } from './injectors'
 
@@ -132,6 +132,8 @@ export interface DerivedLine {
   gap?: SpecsGap
   /** What to call it when it isn't a store product (a described device; see devices.ts); otherwise the product's title is. */
   label?: string
+  /** For third-party equipment described in the plan: the part of the network it is, which a product's type says otherwise. */
+  stands?: 'switch' | 'gateway'
 }
 
 const name = (l: DerivedLine) => l.label ?? l.view.product?.title ?? l.view.line.ref
@@ -406,7 +408,7 @@ function poeCheck(lines: DerivedLine[], powering: Powering, trace?: Trace, outco
   const socketList: Socket[] = units.flatMap((u, unit) =>
     poePortsOut(u.line.derived!).flatMap((p) => {
       const group = groups.push({ unit, label: `${p.max_speed_mbps > 0 ? `${formatSpeed(p.max_speed_mbps)} ` : ''}${p.poe_class}`, count: p.count, rank: rank(p.poe_class), speed: p.max_speed_mbps > 0 ? p.max_speed_mbps : Infinity, poeClass: p.poe_class }) - 1
-      return Array.from({ length: p.count }, () => ({ rank: rank(p.poe_class), speed: p.max_speed_mbps > 0 ? p.max_speed_mbps : Infinity, unit, group, gateway: isGatewayProduct(u.line.view.product, u.line.derived), depth: depths.get(u.line)?.[u.n] ?? Infinity }))
+      return Array.from({ length: p.count }, () => ({ rank: rank(p.poe_class), speed: p.max_speed_mbps > 0 ? p.max_speed_mbps : Infinity, unit, group, gateway: isGatewayLine(u.line), depth: depths.get(u.line)?.[u.n] ?? Infinity }))
     }),
   )
   placing.forEach((d) => {
@@ -497,7 +499,7 @@ function poeCheck(lines: DerivedLine[], powering: Powering, trace?: Trace, outco
   const stranded = placing.filter((_, i) => placed[i] === null)
   if (outcome) {
     // Cameras on an NVR's PoE ports take none of a switch's or gateway's, so only a switch or gateway counts as a host.
-    const onNetwork = (k: number) => units[k]!.line.view.product?.type === 'Switches' || isGatewayProduct(units[k]!.line.view.product, units[k]!.line.derived)
+    const onNetwork = (k: number) => isSwitchLine(units[k]!.line) || isGatewayLine(units[k]!.line)
     outcome.onSwitches = placed.filter((at) => at !== null && !injectorUnit[at.unit] && onNetwork(at.unit)).length
     outcome.hosted = placed.flatMap((at) => (at !== null && !injectorUnit[at.unit] && onNetwork(at.unit) ? [{ line: units[at.unit]!.line, n: units[at.unit]!.n, speed: groups[at.group]!.speed, poeClass: groups[at.group]!.poeClass }] : []))
     outcome.stranded = stranded.length
@@ -625,7 +627,7 @@ export const rackChecks = (lines: DerivedLine[], opts: RackFitOptions = {}, trac
 
 function rackCheck(lines: DerivedLine[], trace?: Trace, opts: RackFitOptions = {}): PlanCheck[] {
   const slugOf = (l: DerivedLine) => l.view.product?.slug ?? ''
-  const rackable = (l: DerivedLine) => RACKABLE_TYPES.has(l.view.product?.type ?? '') || RACKABLE_CATEGORIES.has(l.view.product?.category ?? '') || NEEDS_RACK_MOUNT.has(slugOf(l))
+  const rackable = (l: DerivedLine) => !!l.stands || RACKABLE_TYPES.has(l.view.product?.type ?? '') || RACKABLE_CATEGORIES.has(l.view.product?.category ?? '') || NEEDS_RACK_MOUNT.has(slugOf(l))
 
   const { mounts, loose } = rackMounting(lines)
 

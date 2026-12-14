@@ -123,7 +123,7 @@ describe('planStore', () => {
 })
 
 describe('described devices in the store', () => {
-  const d = { id: 'nas1', name: 'NAS', media: 'rj45' as const, speedMbps: 10000, poe: '' as const, count: 1 }
+  const d = { kind: 'device' as const, id: 'nas1', name: 'NAS', media: 'rj45' as const, speedMbps: 10000, poe: '' as const, count: 1 }
 
   it('keeps them with their plan across a reload, and only that plan', () => {
     setDevices([d])
@@ -138,6 +138,13 @@ describe('described devices in the store', () => {
     expect(getDevices()).toEqual([])
     resetPlanStore()
     localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [], devices: [d, { media: 'coax' }] }] }))
+    expect(getDevices()).toEqual([d])
+  })
+
+  it('reads a device stored before kinds existed as a device', () => {
+    const { kind: _kind, ...old } = d
+    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [], devices: [old] }] }))
+    expect(_kind).toBe('device')
     expect(getDevices()).toEqual([d])
   })
 

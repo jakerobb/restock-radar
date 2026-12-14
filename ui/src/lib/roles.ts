@@ -53,6 +53,15 @@ export function gatewayLabel(d: Derived | null): string {
 /** A gateway: a product of that type, or any that states what it can inspect (the UXG gateways are filed as accessories). */
 export const isGatewayProduct = (p: ProductInfo | undefined, d: Derived | null): boolean => p?.type === 'Gateways' || metric(d, 'ids_ips_throughput_mbps') > 0
 
+/** Whether a line of the plan is a gateway: a gateway product, or a third-party gateway described in the plan. */
+export const isGatewayLine = (l: DerivedLine): boolean => l.stands === 'gateway' || (!l.stands && isGatewayProduct(l.view.product, l.derived))
+
+/** Whether a line of the plan is a switch: a switch product, or a third-party switch described in the plan. */
+export const isSwitchLine = (l: DerivedLine): boolean => l.stands === 'switch' || (!l.stands && l.view.product?.type === 'Switches')
+
+/** Whether a line fills a role: a third-party gateway fills the gateway role only, and runs no UniFi application. */
+export const fillsLine = (l: DerivedLine, role: Role): boolean => (l.stands ? role === 'gateway' && l.stands === 'gateway' : fills(l.view.product, l.derived, role))
+
 /** Whether a product fills a role: a gateway, or a controller that says it runs the application (or is a hosted controller). */
 export function fills(p: ProductInfo | undefined, d: Derived | null, role: Role): boolean {
   if (role === 'gateway') return isGatewayProduct(p, d)
@@ -119,7 +128,7 @@ const qtyOf = (ls: DerivedLine[]) => ls.reduce((n, l) => n + l.view.line.qty, 0)
 /** What a controller manages, and which lines in the plan count against it. */
 const CAPACITY: Partial<Record<Role, { metric: string; noun: string; counted: (lines: DerivedLine[]) => DerivedLine[] }>> = {
   // The devices UniFi Network manages: gateways, switches, access points and the like (cameras and door hubs have their own applications).
-  network: { metric: 'managed_devices', noun: 'UniFi devices', counted: (ls) => ls.filter((l) => NETWORK_TYPES.has(l.view.product?.type ?? '') || isGatewayProduct(l.view.product, l.derived) || l.view.product?.category === 'internet-solutions') },
+  network: { metric: 'managed_devices', noun: 'UniFi devices', counted: (ls) => ls.filter((l) => !isDescribed(l) && (NETWORK_TYPES.has(l.view.product?.type ?? '') || isGatewayProduct(l.view.product, l.derived) || l.view.product?.category === 'internet-solutions')) },
   // A starter kit includes a hub, and an intercom is one.
   access: { metric: 'managed_access_hubs', noun: 'access hubs', counted: (ls) => ls.filter((l) => HUB_CATEGORIES.has(l.view.product?.category ?? '')) },
 }
@@ -161,7 +170,7 @@ export function roleCheck(lines: DerivedLine[], hosting: Hosting = {}): PlanChec
   for (const role of ROLES) {
     if (role === 'network') {
       // A site has one Network controller. Two probably means one belongs to another site (or a mistake).
-      const runners = lines.filter((l) => fills(l.view.product, l.derived, 'network'))
+      const runners = lines.filter((l) => fillsLine(l, 'network'))
       const count = qtyOf(runners) + (hosting.network ? 1 : 0)
       if (count > 1) {
         const names = [...runners.map((l) => `${l.view.line.qty > 1 ? `${l.view.line.qty} × ` : ''}${name(l)}`), ...(hosting.network ? ['a self-hosted controller'] : [])]
@@ -176,7 +185,7 @@ export function roleCheck(lines: DerivedLine[], hosting: Hosting = {}): PlanChec
       out.push({ id: `role-${role}`, label: ROLE_LABEL[role], verdict: 'ok', hosted: role, text })
       continue
     }
-    const by = lines.filter((l) => fills(l.view.product, l.derived, role))
+    const by = lines.filter((l) => fillsLine(l, role))
     const live = by.filter((l) => l.view.state === 'in')
     const base = { id: `role-${role}`, label: ROLE_LABEL[role] }
     if (by.length === 0) out.push({ ...base, verdict: 'warn', roleShortfall: role, text: MISSING[role](needers(lines, role)) })

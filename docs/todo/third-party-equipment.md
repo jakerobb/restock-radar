@@ -1,52 +1,18 @@
-# Third-party gateways, switches and racks
+# Third-party equipment: what's left
 
-Real networks are often mixed: a MikroTik switch, an OPNsense or pfSense
-router, a rack bought anywhere, with UniFi access points and cameras. A plan
-can hold only products from the UniFi store, so such a setup can't be planned:
-the role and port checks in [`planChecks`](../../ui/src/lib/planChecks.ts)
-see a missing gateway or too few ports, and the finders suggest UniFi products
-to fill the gap.
+Third-party switches, gateways and racks can be described in a plan (see the
+paragraph on them in [DESIGN.md](../../DESIGN.md), after devices and drops):
+the switch, gateway and rack checks count them, with no price or stock. What
+the first version leaves out:
 
-## Goal
-
-Leave room for heterogeneous setups. No pricing and no stock for third-party
-items: they are there so the rest of the plan's checks are right.
-
-## Ideas
-
-Not decided. One shape: a plan line the user describes, with only the facts
-the checks need:
-
-- **Gateway:** WAN and LAN ports (count, type, speed, PoE out if any). It
-  fills the gateway role only; UniFi Network then needs a controller from
-  elsewhere (self-hosted, a Cloud Key, UniFi hosting).
-- **Switch:** ports by type and speed, PoE ports and budget, uplinks.
-- **Rack:** width (19" or 10"), height in U, depth.
-
-Checks run on what was given and say what they can't check (Unknown is not
-false, as in [ui-roadmap.md](../ui-roadmap.md#principles)): no adoption into
-UniFi, no power draw unless given. A described line has no price, isn't in
-the totals or store cart, and is never offered by a finder.
-
-Related pieces that already exist:
-
-- **Hosting** (`hosting`, running a role yourself) is the nearest thing: a
-  third-party gateway could be a richer form of it.
-- **Owned** counts mark store products already owned; a third-party item is
-  in effect always owned.
-- **Devices and drops** (`ui/src/lib/devices.ts`) describe port demand the
-  same way (port type, speed, PoE), and stand in for products in the checks as
-  lines with a made-up specification; a third-party item could do the same.
-
-## Open questions
-
-- How much does a third-party item need to say for the checks to be useful,
-  and what is the least the user can enter?
-- Does a third-party switch appear in the topology, and how are UniFi
-  devices placed behind it?
-- The share link encodes store variants by number; described items need a
-  new record type in `encodePlan`.
-- Which other roles are worth the same later (NVR, access points)?
+- **Rack width.** A rack is taken to fit whatever goes in it, 19" or 10". No
+  check knows a product's width yet, so asking a rack's would check nothing.
+- **Other roles.** Access points, an NVR or a controller of another make. A
+  self-hosted Network controller is already covered by Hosting.
+- **Power draw.** A third-party switch or gateway takes an outlet, but its own
+  draw isn't asked, and a switch powered over PoE isn't offered.
+- **Placing devices behind a third-party switch** on purpose: the topology
+  places them where the checks find a port, as for any switch.
 
 ## Static publish
 

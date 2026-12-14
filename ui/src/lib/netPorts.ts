@@ -2,7 +2,7 @@ import type { Port } from '../api/types'
 import type { DerivedLine, Link, PlanCheck, Trace } from './planChecks'
 import { formatSpeed } from './requirements'
 import { isInjector } from './injectors'
-import { isGatewayProduct } from './roles'
+import { isGatewayLine, isSwitchLine } from './roles'
 
 export interface NetStats {
   /** Devices and switch uplinks that got no port. */
@@ -81,8 +81,8 @@ const speedLabel = (s: number) => (s === Infinity ? '' : `${formatSpeed(s)} `)
 const unique = (xs: string[]) => [...new Set(xs)].join(', ')
 
 /** The product types that are the network itself: switches (which each need an uplink) and gateways (the top, which need none). */
-const isSwitch = (l: DerivedLine) => l.view.product?.type === 'Switches'
-const isGateway = (l: DerivedLine) => isGatewayProduct(l.view.product, l.derived)
+const isSwitch = isSwitchLine
+const isGateway = isGatewayLine
 
 /** The ports of a switch (or gateway) that something can plug into, grouped, with combo pairs counted once; a switch's PoE-in port is kept apart as its own way of uplinking. */
 function groupsOf(unit: Unit): Group[] {

@@ -3,7 +3,7 @@ import type { CatalogRow } from './catalog'
 import { acceptsRow, mountsFor, NO_FILTERS, withMounts, type FinderFilters, type Mount } from './finderFilters'
 import { lineFor, viewLine } from './plan'
 import { planChecks, type DerivedLine } from './planChecks'
-import { appsRun, fills, isGatewayProduct, HOSTED_ROLES, needers, ROLES, roleCheck, undersized, type HostedRole, type Hosting, type Role } from './roles'
+import { appsRun, fills, fillsLine, isGatewayProduct, HOSTED_ROLES, needers, ROLES, roleCheck, undersized, type HostedRole, type Hosting, type Role } from './roles'
 
 /** One or two products that, added to the plan, fill the roles nothing in it does. */
 export interface RoleOption {
@@ -53,7 +53,7 @@ const refOf = (r: CatalogRow) => `${r.product.region}/${r.product.slug}`
  * else (see `hostable`), which isn't a product. Adding a product mustn't leave the switch ports short.
  */
 export function findRoles(fullPlan: DerivedLine[], rows: CatalogRow[], products: Map<string, Product>, hosting: Hosting = {}, filters: FinderFilters = NO_FILTERS): RoleSuggestions {
-  const filling = (l: DerivedLine) => ROLES.some((r) => needers(fullPlan, r).length > 0 && fills(l.view.product, l.derived, r))
+  const filling = (l: DerivedLine) => ROLES.some((r) => needers(fullPlan, r).length > 0 && fillsLine(l, r))
   const small = undersized(fullPlan, hosting)
   const replaces = [...new Set([...fullPlan.filter((l) => l.view.state !== 'in' && filling(l)), ...small])]
   const plan = fullPlan.filter((l) => !replaces.includes(l))
