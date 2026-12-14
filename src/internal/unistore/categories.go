@@ -7,12 +7,14 @@ import (
 	"regexp"
 	"slices"
 
+	"github.com/jakerobb/restock-radar/internal/category"
 	"github.com/jakerobb/restock-radar/internal/config"
 )
 
-// CategoryIDs are the category ids a region's store mentions, from two places.
-// Neither is an official list, so each is reported separately: an empty one
-// means the store changed shape and that source needs another look.
+// CategoryIDs are the category ids a region's store mentions, from two places,
+// and the collections its home page links to. Neither place is an official list,
+// so each is reported separately: an empty one means the store changed shape and
+// that source needs another look.
 type CategoryIDs struct {
 	// Linked are the categories the home page links to. They are curated, and
 	// include parents ("all-switching") and pages that aren't categories.
@@ -20,11 +22,16 @@ type CategoryIDs struct {
 	// Listed is the category enum in the site's JavaScript bundle, which also
 	// names categories a region has no page for.
 	Listed []string
+	// Collections are the collections the home page links to, as the ids they
+	// are tracked under ("collection:apparel"). Most belong to a category, whose
+	// page already lists their products; a region may link none.
+	Collections []string
 }
 
 var (
-	categoryLinkRe = regexp.MustCompile(`/category/([a-z0-9]+(?:-[a-z0-9]+)*)`)
-	appBundleRe    = regexp.MustCompile(`src="([^"]*/_next/static/chunks/pages/_app-[\w-]+\.js)"`)
+	categoryLinkRe   = regexp.MustCompile(`/category/([a-z0-9]+(?:-[a-z0-9]+)*)`)
+	collectionLinkRe = regexp.MustCompile(`/collections/([a-z0-9]+(?:-[a-z0-9]+)*)`)
+	appBundleRe      = regexp.MustCompile(`src="([^"]*/_next/static/chunks/pages/_app-[\w-]+\.js)"`)
 	// One member of a minified TypeScript enum: `r.WiFiWall="wifi-wall"`.
 	enumMemberRe = regexp.MustCompile(`\.\w+="([a-z0-9]+(?:-[a-z0-9]+)*)"`)
 	// What separates two members of the same enum: `,r`.
@@ -36,7 +43,7 @@ var (
 var enumAnchors = []string{"switching-enterprise", "wifi-flagship", "cloud-gateways-compact"}
 
 // FetchCategoryIDs reads the region's home page and the JavaScript bundle it
-// loads for the category ids they mention.
+// loads for the category ids and collections they mention.
 func (c *Client) FetchCategoryIDs(ctx context.Context, region config.Region) (CategoryIDs, error) {
 	var out CategoryIDs
 	page := region.BaseURL + "/" + region.Path
@@ -49,6 +56,11 @@ func (c *Client) FetchCategoryIDs(ctx context.Context, region config.Region) (Ca
 	}
 	slices.Sort(out.Linked)
 	out.Linked = slices.Compact(out.Linked)
+	for _, m := range collectionLinkRe.FindAllSubmatch(home, -1) {
+		out.Collections = append(out.Collections, category.Collection(string(m[1])))
+	}
+	slices.Sort(out.Collections)
+	out.Collections = slices.Compact(out.Collections)
 
 	m := appBundleRe.FindSubmatch(home)
 	if m == nil {

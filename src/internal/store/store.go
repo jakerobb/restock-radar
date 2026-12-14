@@ -394,6 +394,14 @@ var migrations = []string{
 	// details queue, where the English version replaces each one and it is
 	// derived again.
 	`UPDATE products SET specs_fetched_at = NULL WHERE region IN ('jp', 'br', 'tw');`,
+	// Collections filed in no category (apparel) are read like categories, as
+	// "collection:<slug>", since long after every region's categories had a
+	// baseline. They have one of their own, so the first look at them adopts
+	// what they already sold instead of announcing it as new.
+	`CREATE TABLE collection_baselines (
+		region TEXT PRIMARY KEY,
+		at     TEXT NOT NULL
+	);`,
 }
 
 type Store struct {

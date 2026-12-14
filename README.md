@@ -26,8 +26,9 @@ product!") when one first appears. Products already listed the first time a
 category is read are tracked silently. Discovered products don't count toward `max_items`.
 
 Once a day each region is also asked what categories it has, so ones you watch nothing in are tracked too.
-The first such pass is silent. After it, you're notified of a new category or subcategory, and of the
-products in it. You're alerted if the store stops giving the list.
+So are the collections its home page links to that the store files in no category (apparel), each read
+like a category of its own. The first such pass is silent. After it, you're notified of a new category,
+subcategory or collection, and of the products in it. You're alerted if the store stops giving the list.
 
 Products the store sells with another (a gateway's SSDs) are tracked too, from the category page, and the plan offers them on the product's row.
 

@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jakerobb/restock-radar/internal/category"
 	"github.com/jakerobb/restock-radar/internal/config"
 )
 
@@ -34,7 +35,8 @@ const (
 )
 
 var (
-	// ErrNotFound means the store has no product with that slug.
+	// ErrNotFound means the store has no product with that slug, or no page of
+	// its own for that category or collection.
 	ErrNotFound = errors.New("product not found")
 	// ErrSchema means the response parsed but no longer looks like what we expect.
 	ErrSchema = errors.New("unexpected response shape")
@@ -122,7 +124,9 @@ type Product struct {
 	// Detailed is true when the product came from the product endpoint, which
 	// has fields the category endpoint lacks.
 	Detailed bool
-	// Category is the store's category id (e.g. "switching-enterprise"); empty when unknown.
+	// Category is the store's category id (e.g. "switching-enterprise"), or the
+	// id of the collection whose page listed the product, for a collection filed
+	// in no category ("collection:apparel"); empty when unknown.
 	Category string
 	// Collection is the slug of the store collection the product belongs to;
 	// products sharing one are presented by the store as a single product with a
@@ -229,7 +233,8 @@ func (c *Client) FetchProduct(ctx context.Context, region config.Region, slug st
 }
 
 // Category is every product the store lists in a category family: the page for
-// any one category also carries its sibling categories.
+// any one category also carries its sibling categories. A collection's page is
+// a family of one.
 type Category struct {
 	// Subcategories are the ids of the categories on the page, in page order.
 	Subcategories []string
@@ -242,8 +247,10 @@ type Category struct {
 }
 
 // FetchCategory returns every product on the page for the given category id,
-// which must be a leaf category (the store redirects parent categories home).
-// One request covers the whole family, so it replaces a request per product.
+// which must be a leaf category (the store redirects parent categories home), or
+// a collection's id (category.Collection). One request covers the whole family,
+// so it replaces a request per product. A collection the store files in a
+// category is reported as not found: that category's page is the one to read.
 func (c *Client) FetchCategory(ctx context.Context, region config.Region, categoryID string) (*Category, error) {
 	return c.fetchCategoryPage(ctx, region, categoryID, false)
 }
@@ -265,7 +272,7 @@ func (c *Client) fetchCategoryPage(ctx context.Context, region config.Region, ca
 }
 
 func (c *Client) fetchCategory(ctx context.Context, region config.Region, buildID, categoryID string, conditional bool) (*Category, bool, error) {
-	u := fmt.Sprintf("%s/_next/data/%s/%s/category/%s.json", region.BaseURL, buildID, region.Path, url.PathEscape(categoryID))
+	u := fmt.Sprintf("%s/_next/data/%s/%s/%s.json", region.BaseURL, buildID, region.Path, category.PagePath(categoryID))
 	key := region.ID + "/" + categoryID
 	ifNoneMatch := ""
 	if conditional {
@@ -291,6 +298,21 @@ func (c *Client) fetchCategory(ctx context.Context, region config.Region, buildI
 		}
 	}
 
+	parse := parseCategory
+	if _, ok := category.CollectionSlug(categoryID); ok {
+		parse = parseCollection
+	}
+	cat, err := parse(body, categoryID)
+	if err != nil {
+		return nil, false, err
+	}
+	remember()
+	return cat, false, nil
+}
+
+// parseCategory reads a category's page, which lists the products of every
+// category in its family.
+func parseCategory(body []byte, categoryID string) (*Category, error) {
 	var page struct {
 		PageProps struct {
 			Redirect      string `json:"__N_REDIRECT"`
@@ -301,13 +323,13 @@ func (c *Client) fetchCategory(ctx context.Context, region config.Region, buildI
 		} `json:"pageProps"`
 	}
 	if err := json.Unmarshal(body, &page); err != nil {
-		return nil, false, fmt.Errorf("%w: %v", ErrSchema, err)
+		return nil, fmt.Errorf("%w: %v", ErrSchema, err)
 	}
 	if r := page.PageProps.Redirect; r != "" {
-		return nil, false, fmt.Errorf("%w: category %q redirects to %s", ErrNotFound, categoryID, r)
+		return nil, fmt.Errorf("%w: category %q redirects to %s", ErrNotFound, categoryID, r)
 	}
 	if len(page.PageProps.SubCategories) == 0 {
-		return nil, false, fmt.Errorf("%w: category %q has no subcategories", ErrSchema, categoryID)
+		return nil, fmt.Errorf("%w: category %q has no subcategories", ErrSchema, categoryID)
 	}
 
 	cat := &Category{}
@@ -329,8 +351,52 @@ func (c *Client) fetchCategory(ctx context.Context, region config.Region, buildI
 			cat.Products = append(cat.Products, *p)
 		}
 	}
-	remember()
-	return cat, false, nil
+	return cat, nil
+}
+
+// parseCollection reads a collection's page. It is the page of the collection's
+// first product, and like any product page it lists every product in the
+// collection, with the same fields a category page has. The page names the
+// category the store files the collection in, if any; most have one, and that
+// category's page already lists their products.
+func parseCollection(body []byte, id string) (*Category, error) {
+	var page struct {
+		PageProps struct {
+			Redirect string `json:"__N_REDIRECT"`
+			Category struct {
+				Current *struct {
+					ID string `json:"id"`
+				} `json:"currentCategory"`
+			} `json:"category"`
+			Collection struct {
+				Products []rawProduct `json:"products"`
+			} `json:"collection"`
+		} `json:"pageProps"`
+	}
+	if err := json.Unmarshal(body, &page); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrSchema, err)
+	}
+	if r := page.PageProps.Redirect; r != "" {
+		return nil, fmt.Errorf("%w: %q redirects to %s", ErrNotFound, id, r)
+	}
+	if c := page.PageProps.Category.Current; c != nil && c.ID != "" {
+		return nil, fmt.Errorf("%w: %q is in category %q", ErrNotFound, id, c.ID)
+	}
+	if len(page.PageProps.Collection.Products) == 0 {
+		return nil, fmt.Errorf("%w: %q has no products", ErrSchema, id)
+	}
+
+	cat := &Category{Subcategories: []string{id}}
+	for i := range page.PageProps.Collection.Products {
+		p, err := convertProduct(&page.PageProps.Collection.Products[i])
+		if err != nil {
+			cat.Skipped++
+			continue
+		}
+		p.Category = id
+		cat.Products = append(cat.Products, *p)
+	}
+	return cat, nil
 }
 
 // withBuildID runs fn with the region's buildId. If fn reports the buildId as

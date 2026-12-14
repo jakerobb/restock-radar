@@ -572,8 +572,8 @@ func (p *Poller) backfillDetails(ctx context.Context, pace func() bool, blockedB
 // pollCategory refreshes every product on a category page, marking each in
 // covered. Products we've never seen start being tracked right away, and are
 // announced if the page's category was already known to us, or the region's
-// categories have a baseline (otherwise we'd announce the whole catalog the
-// first time we looked at it).
+// categories (or collections, for a collection's page) have a baseline
+// (otherwise we'd announce the whole catalog the first time we looked at it).
 func (p *Poller) pollCategory(ctx context.Context, region config.Region, categoryID string, covered, coveredCats map[string]bool) error {
 	return p.readCategory(ctx, p.fetcher.FetchCategory, region, categoryID, covered, coveredCats)
 }
@@ -588,9 +588,10 @@ func (p *Poller) readCategory(ctx context.Context, fetch func(context.Context, c
 		p.metrics.Fetch(fetchResult(err), time.Now())
 	}
 	if errors.Is(err, unistore.ErrNotFound) {
-		// The region doesn't sell anything in this category (or has no page for it).
+		// The region doesn't sell anything in this category (or has no page for
+		// it), or the collection is in a category whose page lists it.
 		p.missing[region.ID+"/"+categoryID] = time.Now()
-		slog.Info("region has no page for category", "region", region.ID, "category", categoryID)
+		slog.Info("region has no page for category", "region", region.ID, "category", categoryID, "reason", err)
 		return err
 	}
 	if errors.Is(err, unistore.ErrNotModified) {
@@ -618,7 +619,7 @@ func (p *Poller) readCategory(ctx context.Context, fetch func(context.Context, c
 		return err
 	}
 
-	baselined, err := p.store.CategoryBaselined(ctx, region.ID)
+	baselined, err := p.baselined(ctx, region.ID, categoryID)
 	if err != nil {
 		slog.Error("failed to load category baseline", "err", err)
 		return err

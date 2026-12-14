@@ -7,8 +7,12 @@ import (
 	"github.com/jakerobb/restock-radar/internal/store"
 )
 
-// categoryName turns a category id like "wifi-mega-capacity" into "Wifi Mega Capacity".
+// categoryName turns a category id like "wifi-mega-capacity" into "Wifi Mega
+// Capacity", and a collection's ("collection:apparel") into its slug's words.
 func categoryName(id string) string {
+	if slug, ok := category.CollectionSlug(id); ok {
+		id = slug
+	}
 	words := strings.Split(id, "-")
 	for i, w := range words {
 		if w != "" {
@@ -18,8 +22,8 @@ func categoryName(id string) string {
 	return strings.Join(words, " ")
 }
 
-// FromCategory renders the announcement of a new category or subcategory.
-// storeURL is the category's page in its region.
+// FromCategory renders the announcement of a new category, subcategory or
+// collection. storeURL is its page in its region.
 func FromCategory(n store.CategoryNotice, storeURL string) Message {
 	names := make([]string, len(n.IDs))
 	untyped := false
@@ -29,7 +33,10 @@ func FromCategory(n store.CategoryNotice, storeURL string) Message {
 	}
 	region := regionTag(store.Event{Region: n.Region})
 	m := Message{Click: storeURL, Tags: []string{"file_folder"}}
-	if n.Kind == store.AnnounceCategory {
+	if _, ok := category.CollectionSlug(n.IDs[0]); ok {
+		// A collection's page is a family of one, with nothing more to list.
+		m.Title = "New collection! " + region + names[0]
+	} else if n.Kind == store.AnnounceCategory {
 		m.Title = "New category! " + region + names[0]
 		if len(names) > 1 {
 			m.Title += " and more"
