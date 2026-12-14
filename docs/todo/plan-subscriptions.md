@@ -1,7 +1,8 @@
 # Plan: alert subscriptions
 
-Status: needs a plan. What can be subscribed to, the events, matching and
-limits are chosen (below); saved searches' details and the cap are open.
+Status: needs a plan. The first version is alerts on specific products and
+variants; their events, matching and limits are chosen (below), and the cap
+is open.
 
 What a user can ask to be alerted about. Today the owner's alerts are config
 (one ntfy topic for every event; see [notifications](plan-notifications.md)),
@@ -15,21 +16,26 @@ whole-plan case.
 
 ### What can be subscribed to
 
+The first version alerts on products the radar already tracks, for their
+stock, their price or both:
+
 - **A product**: all of its variants.
 - **A variant**: one of them. Variants are often colors (access points,
   cameras), and for many people the wrong color is no use, so an alert for a
   color they won't buy is noise.
-- **A saved search**: requirements plus optional limits, as in
-  [ui-roadmap.md](../ui-roadmap.md#saved-searches-and-alerts). It turns the
-  radar from a hand-picked watch list into "tell me when something that does
-  this is available".
+Later, each its own design:
 
-Later: new products in a category, and [a whole plan](plan-stock-watch.md).
+- **Saved searches**: requirements plus optional limits, as in
+  [ui-roadmap.md](../ui-roadmap.md#saved-searches-and-alerts), alerting on
+  any product that fits a need rather than a named one.
+- **New products** in a category or region.
+- **[A whole plan](plan-stock-watch.md).**
 
 ### Events
 
-Every kind of event the radar records can be subscribed to. Defaults for a
-new subscription:
+Every stock and price event the radar records can be subscribed to; a
+subscription can be for stock, price or both. Defaults for a new
+subscription:
 
 | Event | Default |
 | --- | --- |
@@ -38,10 +44,12 @@ new subscription:
 | Sold out (status leaves Available) | off |
 | Other status changes (Coming Soon and the like) | off |
 | Price increase, a surcharge added included | off |
-| New product matching a saved search | on |
 
 A price event carries its reason (sale started or ended, surcharge added or
 removed) where the radar knows one, as it does today.
+
+The radar's other kind of event, a new product, can't apply to a product
+already tracked; it belongs to new-product subscriptions, later.
 
 ### Regions
 
@@ -67,15 +75,12 @@ the home server. How the pull works is under
 This settles "Who sends" in [notifications](plan-notifications.md): the home
 server sends.
 
-Matching a saved search needs the derived specs, which the home server has.
-
 ### Grouping
 
 - **Restocks go out at once**, always, one alert each.
 - **Price events** for one subscriber are held for a short window (about 10
   minutes) and sent as one alert when several land together ("Sale ended on
   14 of your products"). One alone is sent as itself when the window closes.
-- **Saved-search matches** are grouped the same way.
 
 Grouping is per subscriber, over their own subscriptions, so a store-wide
 change reaches each of them as one alert about what they follow.
@@ -92,21 +97,18 @@ change reaches each of them as one alert about what they follow.
 
 ### Limits
 
-About 100 subscriptions per ID. A saved search counts as one, however many
-products it matches.
+About 100 subscriptions per ID.
 
 ### The owner's alerts
 
-The owner becomes a subscriber like anyone else: the watch list and "every
-new product" become subscriptions under the owner's ID. The ntfy topic stays
-alongside them for now as a sanity check, sending what it sends today; when
-it goes is a separate decision.
+The owner becomes a subscriber like anyone else: the watch list becomes
+product subscriptions under the owner's ID. Alerts for every new product wait
+for new-product subscriptions (later); until then the ntfy topic carries
+them. It stays alongside for now as a sanity check anyway, sending what it
+sends today; when it goes is a separate decision.
 
 ## What the plan must still answer
 
-- **Saved searches.** What a saved search holds (the finders' requirements,
-  a category, limits), how it is stored so it keeps working as the derived
-  specs change, and how it is matched against each event cheaply.
 - **The cap.** Whether about 100 is right, and what a subscriber sees on
   reaching it.
 
