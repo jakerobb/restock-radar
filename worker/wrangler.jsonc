@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The subscriber service for Restock Radar's public alerts, on
+  // restock-radar.dev/api/*. The route, the D1 database and the Turnstile widget
+  // are in the homelab repo's terraform/cloudflare/restock-radar-dev.tf; this
+  // deploys only the code, from .github/workflows/worker.yml. See README.md.
+  "name": "restock-radar-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "account_id": "4e35b6c65e8adaaac822176e1c8149e3",
+  // Reached only through the route on restock-radar.dev, never workers.dev.
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // Daily: expire IDs, compact the change feed, drop old rate-limit counts.
+  "triggers": { "crons": ["17 4 * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "restock-radar",
+      // terraform output restock_radar_d1_id, in the homelab repo.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // Secrets, set once with `wrangler secret put` (see README.md):
+  //   HOME_TOKEN        the home server's bearer token for /api/v1/sync/*
+  //   TURNSTILE_SECRET  the Turnstile widget's secret
+}
