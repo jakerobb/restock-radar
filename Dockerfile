@@ -1,5 +1,6 @@
-# Compile the web UI to static files. Runs natively on the build host (the
-# output is platform-independent), and the Go build below embeds the result.
+# Compile the web UI to static files: the LAN build the server serves, and the
+# public build it publishes with the snapshot. Runs natively on the build host
+# (the output is platform-independent), and the Go build below embeds both.
 # Base images are pinned by digest as well as tag; Renovate bumps both together.
 FROM --platform=$BUILDPLATFORM node:26.15.0@sha256:dbb2466ce9312874d6fb2e7424c0b85a11ba3da17d1c322d0760c78c47d031ff AS ui
 
@@ -9,7 +10,7 @@ COPY ui/package.json ui/package-lock.json ./
 RUN npm ci
 
 COPY ui/ .
-RUN npm run build
+RUN npm run build && npm run build:public
 
 # Builder runs natively on the build host and cross-compiles for each target
 # platform (no QEMU emulation needed for a CGO-free Go build).
@@ -26,6 +27,7 @@ RUN go mod download
 
 COPY src/ .
 COPY --from=ui /ui/dist/ ./internal/webui/dist/
+COPY --from=ui /ui/dist-public/ ./internal/webui/dist-public/
 
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o restock-radar "./cmd"
 

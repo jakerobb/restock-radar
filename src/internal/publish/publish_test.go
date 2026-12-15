@@ -533,6 +533,12 @@ func assertNoOrphans(t *testing.T, s Storage) {
 				t.Errorf("%s lists %s at %s, which is missing: %v", k, path, e.Key, err)
 			}
 		}
+		for path, e := range m.Site {
+			listed[e.Key] = true
+			if _, err := s.Get(ctx, e.Key); err != nil {
+				t.Errorf("%s lists the site's %s, which is missing: %v", k, path, err)
+			}
+		}
 	}
 	for _, k := range all {
 		if !listed[k] {

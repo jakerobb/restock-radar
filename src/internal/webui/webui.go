@@ -17,6 +17,24 @@ import (
 //go:embed all:dist
 var dist embed.FS
 
+// The UI's public build (`npm run build:public`), which reads the published
+// snapshot instead of the API. The server doesn't serve it; it publishes it
+// with the snapshot (internal/publish). The Docker build compiles it into
+// dist-public/; without that it holds only .gitkeep.
+//
+//go:embed all:dist-public
+var distPublic embed.FS
+
+// PublicSite is the UI's public build, for publishing. It has no index.html
+// when the binary was built without it.
+func PublicSite() fs.FS {
+	sub, err := fs.Sub(distPublic, "dist-public")
+	if err != nil {
+		panic(err) // embedded at compile time
+	}
+	return sub
+}
+
 // Handler serves the embedded UI. Files are served by path; any other path
 // without a file extension gets index.html, so client-side routes survive a
 // reload. Paths under /v1/ are always a 404, so a mistyped API path never returns HTML.

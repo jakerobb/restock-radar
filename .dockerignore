@@ -7,3 +7,5 @@ config.example.yaml
 ui/node_modules/
 ui/dist/
 src/internal/webui/dist/
+ui/dist-public/
+src/internal/webui/dist-public/

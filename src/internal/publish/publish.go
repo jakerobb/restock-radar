@@ -14,9 +14,10 @@
 //	snap/<id>/index.json             for readers: which snapshot holds each file
 //	snap/<id>/v1/products.json, ...  the files first uploaded by snapshot <id>
 //	manifests/<id>.json              the publisher's own record: path -> {key, sha256, source}
+//	index.html, assets/..., ...      the web UI's public build (Options.Site)
 //
 // A reader fetches latest.json, then the index it names, then each file from
-// snap/<holder>/<path>. Everything but latest.json is immutable. The index is
+// snap/<holder>/<path>. Everything under snap/ is immutable. The index is
 // kept apart from the manifest because the manifest's hashes, two per product,
 // would make it about as large as products.json.
 package publish
@@ -28,11 +29,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -57,7 +62,14 @@ const (
 
 	cacheImmutable = "public, max-age=31536000, immutable"
 	cachePointer   = "public, max-age=30"
-	contentJSON    = "application/json"
+	// cacheRevalidate is for the site's files that keep their name from one
+	// build to the next (index.html), so a release reaches people at once.
+	cacheRevalidate = "no-cache"
+	contentJSON     = "application/json"
+
+	// siteAssets is where the UI's build puts the files it names by their
+	// content, which never change once written.
+	siteAssets = "assets/"
 
 	idLayout = "20060102T150405.000Z"
 )
@@ -84,6 +96,12 @@ type Options struct {
 	// LastPoll says when the poller last finished a pass, for meta.json; nil,
 	// or a zero time, when unknown.
 	LastPoll func() time.Time
+	// Site is the web UI's public build, published at the bucket's root with
+	// every snapshot. Its assets/ are immutable and uploaded once; its other
+	// files are revalidated on every visit and written on every publish. When
+	// Site is nil or has no index.html (a binary built without it), the site
+	// already published stays as it is.
+	Site fs.FS
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time
 }
@@ -112,9 +130,11 @@ func New(opts Options) *Publisher {
 // Result says what a publish did.
 type Result struct {
 	Snapshot string
-	// Files is how many files the snapshot has; Uploaded of them were written,
-	// UploadedBytes in all, and Reused point at keys an older snapshot wrote.
+	// Files is how many files the snapshot has, and Site how many the web UI
+	// has; Uploaded of them were written, UploadedBytes in all, and Reused
+	// point at keys an older snapshot wrote.
 	Files         int
+	Site          int
 	Uploaded      int
 	UploadedBytes int64
 	Reused        int
@@ -139,6 +159,8 @@ type manifest struct {
 	// matches.
 	Fingerprint string           `json:"fingerprint"`
 	Files       map[string]entry `json:"files"`
+	// Site lists the web UI's files, by path, which is also their key.
+	Site map[string]entry `json:"site,omitempty"`
 }
 
 type entry struct {
@@ -185,10 +207,12 @@ const indexPath = "index.json"
 func fileKey(id, path string) string { return snapPrefix + id + "/" + path }
 
 // Publish builds a snapshot and publishes it: the manifest, then every file
-// not already stored, then the pointer, and last it prunes old snapshots. The
+// not already stored, then the site's index.html and other files that keep
+// their name, then the pointer, and last it prunes old snapshots. The
 // manifest goes first so that if the publish fails part way, the next prune
 // finds the snapshot and removes what it uploaded. Until the pointer is
-// written, readers keep reading the previous snapshot.
+// written, readers keep reading the previous snapshot. A new index.html is
+// written only once the assets it names are.
 func (p *Publisher) Publish(ctx context.Context) (Result, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -210,17 +234,20 @@ func (p *Publisher) Publish(ctx context.Context) (Result, error) {
 		return Result{}, fmt.Errorf("building snapshot %s: %w", id, err)
 	}
 	res := b.res
-	res.Snapshot, res.Files = id, len(b.m.Files)
+	res.Snapshot, res.Files, res.Site = id, len(b.m.Files), len(b.m.Site)
 
 	body, err := marshalDoc(b.m, manifestDoc)
 	if err != nil {
 		return res, err
 	}
-	if err := p.put(ctx, manifestKey(id), body, cacheImmutable); err != nil {
+	if err := p.put(ctx, manifestKey(id), body, jsonMeta(cacheImmutable)); err != nil {
 		return res, fmt.Errorf("writing manifest: %w", err)
 	}
 	p.manifests[id] = b.m
 	if err := p.upload(ctx, b.uploads, &res); err != nil {
+		return res, err
+	}
+	if err := p.upload(ctx, b.siteNamed, &res); err != nil {
 		return res, err
 	}
 
@@ -228,7 +255,7 @@ func (p *Publisher) Publish(ctx context.Context) (Result, error) {
 	if err != nil {
 		return res, err
 	}
-	if err := p.put(ctx, pointerKey, ptr, cachePointer); err != nil {
+	if err := p.put(ctx, pointerKey, ptr, jsonMeta(cachePointer)); err != nil {
 		return res, fmt.Errorf("writing %s: %w", pointerKey, err)
 	}
 
@@ -257,7 +284,7 @@ func (p *Publisher) upload(ctx context.Context, uploads []upload, res *Result) e
 	for range min(uploadWorkers, len(uploads)) {
 		wg.Go(func() {
 			for u := range jobs {
-				err := p.put(ctx, u.key, u.body, cacheImmutable)
+				err := p.put(ctx, u.key, u.body, u.meta)
 				mu.Lock()
 				if err != nil && firstErr == nil {
 					firstErr = fmt.Errorf("uploading %s: %w", u.key, err)
@@ -287,8 +314,12 @@ feed:
 	return ctx.Err()
 }
 
-func (p *Publisher) put(ctx context.Context, key string, body []byte, cache string) error {
-	return p.opts.Storage.Put(ctx, key, body, ObjectMeta{ContentType: contentJSON, CacheControl: cache})
+func (p *Publisher) put(ctx context.Context, key string, body []byte, meta ObjectMeta) error {
+	return p.opts.Storage.Put(ctx, key, body, meta)
+}
+
+func jsonMeta(cache string) ObjectMeta {
+	return ObjectMeta{ContentType: contentJSON, CacheControl: cache}
 }
 
 // snapshotID names a snapshot by when it was made, in a form that sorts by
@@ -373,7 +404,9 @@ func (p *Publisher) manifest(ctx context.Context, id string) (*manifest, error) 
 
 // prune keeps the newest Keep snapshots (always including current) and
 // deletes the others. A file is deleted only if no kept manifest lists its
-// key, since a manifest can point at a key an older snapshot uploaded.
+// key, since a manifest can point at a key an older snapshot uploaded. The
+// same goes for the site's files: an old build's assets stay while a kept
+// snapshot lists them, so a page loaded from that build still finds them.
 // Listing touches only manifests/, not the whole bucket.
 func (p *Publisher) prune(ctx context.Context, current string, res *Result) error {
 	keys, err := p.opts.Storage.List(ctx, manifestPrefix)
@@ -409,6 +442,9 @@ func (p *Publisher) prune(ctx context.Context, current string, res *Result) erro
 		for _, f := range m.Files {
 			kept[f.Key] = true
 		}
+		for _, f := range m.Site {
+			kept[f.Key] = true
+		}
 	}
 	var errs []error
 	deleted := map[string]bool{}
@@ -419,8 +455,8 @@ func (p *Publisher) prune(ctx context.Context, current string, res *Result) erro
 			continue
 		}
 		ok := true
-		for _, f := range m.Files {
-			if kept[f.Key] || deleted[f.Key] || !strings.HasPrefix(f.Key, snapPrefix) {
+		for _, f := range slices.Concat(slices.Collect(maps.Values(m.Files)), slices.Collect(maps.Values(m.Site))) {
+			if kept[f.Key] || deleted[f.Key] || !strings.HasPrefix(f.Key, snapPrefix) && !isSiteKey(f.Key) {
 				continue
 			}
 			if err := p.opts.Storage.Delete(ctx, f.Key); err != nil {
@@ -458,17 +494,22 @@ func marshalDoc(v any, shape Shape) ([]byte, error) {
 
 // build makes one snapshot's files and manifest.
 type build struct {
-	p       *Publisher
-	id      string
-	prev    *manifest
-	m       *manifest
-	uploads []upload
-	res     Result
+	p    *Publisher
+	id   string
+	prev *manifest
+	m    *manifest
+	// uploads are the new objects, which nothing refers to yet; siteNamed
+	// are the site's files that replace an object of the same name, written
+	// after them.
+	uploads   []upload
+	siteNamed []upload
+	res       Result
 }
 
 type upload struct {
 	key  string
 	body []byte
+	meta ObjectMeta
 }
 
 // document is one file made from one API request.
@@ -542,7 +583,114 @@ func (b *build) run(ctx context.Context) error {
 	if err := b.add("v1/meta.json", m, metaDoc, ""); err != nil {
 		return err
 	}
-	return b.index()
+	if err := b.index(); err != nil {
+		return err
+	}
+	return b.site()
+}
+
+// site lists the web UI's files. An asset whose content the previous
+// snapshot already lists isn't uploaded again. The files that keep their name
+// from build to build (index.html) are written every time: they are few and
+// small, and the previous manifest can't promise what the bucket holds under
+// a name an interrupted publish may have overwritten.
+func (b *build) site() error {
+	site := b.p.opts.Site
+	if site == nil {
+		b.keepSite()
+		return nil
+	}
+	if _, err := fs.Stat(site, "index.html"); err != nil {
+		b.keepSite()
+		return nil
+	}
+	b.m.Site = map[string]entry{}
+	return fs.WalkDir(site, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if name != "." && strings.HasPrefix(d.Name(), ".") {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil // .gitkeep
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if !isSiteKey(name) {
+			return fmt.Errorf("the site's %s would clash with the snapshot's own objects", name)
+		}
+		body, err := fs.ReadFile(site, name)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(body)
+		e := entry{Key: name, SHA256: hex.EncodeToString(sum[:])}
+		b.m.Site[name] = e
+		u := upload{key: name, body: body, meta: ObjectMeta{ContentType: siteContentType(name), CacheControl: cacheRevalidate}}
+		if !strings.HasPrefix(name, siteAssets) {
+			b.siteNamed = append(b.siteNamed, u)
+			return nil
+		}
+		if b.prev != nil && b.prev.Site[name].SHA256 == e.SHA256 {
+			b.res.Reused++
+			return nil
+		}
+		u.meta.CacheControl = cacheImmutable
+		b.uploads = append(b.uploads, u)
+		return nil
+	})
+}
+
+// keepSite lists the previous snapshot's site as this one's, when there's no
+// new build to publish, so pruning doesn't take its assets away.
+func (b *build) keepSite() {
+	if b.prev != nil && len(b.prev.Site) > 0 {
+		b.m.Site = maps.Clone(b.prev.Site)
+	}
+}
+
+// isSiteKey says whether a site file may be published under its own path:
+// not where the snapshot's own objects or the subscriber service are.
+func isSiteKey(key string) bool {
+	if checkKey(key) != nil || key == pointerKey {
+		return false
+	}
+	for _, reserved := range []string{snapPrefix, manifestPrefix, "api/"} {
+		if strings.HasPrefix(key, reserved) {
+			return false
+		}
+	}
+	return true
+}
+
+// siteTypes are the content types of the files a UI build has. They are
+// listed here rather than taken from the mime package, which reads the
+// host's own tables.
+var siteTypes = map[string]string{
+	".html":        "text/html; charset=utf-8",
+	".js":          "text/javascript; charset=utf-8",
+	".mjs":         "text/javascript; charset=utf-8",
+	".css":         "text/css; charset=utf-8",
+	".json":        contentJSON,
+	".map":         contentJSON,
+	".webmanifest": "application/manifest+json",
+	".svg":         "image/svg+xml",
+	".png":         "image/png",
+	".webp":        "image/webp",
+	".ico":         "image/x-icon",
+	".woff2":       "font/woff2",
+	".woff":        "font/woff",
+	".txt":         "text/plain; charset=utf-8",
+	".xml":         "application/xml",
+}
+
+func siteContentType(name string) string {
+	if t, ok := siteTypes[strings.ToLower(path.Ext(name))]; ok {
+		return t
+	}
+	return "application/octet-stream"
 }
 
 // index adds the readers' index of every file listed so far. It is always
@@ -566,7 +714,7 @@ func (b *build) index() error {
 	sum := sha256.Sum256(out)
 	key := fileKey(b.id, indexPath)
 	b.m.Files[indexPath] = entry{Key: key, SHA256: hex.EncodeToString(sum[:])}
-	b.uploads = append(b.uploads, upload{key: key, body: out})
+	b.uploads = append(b.uploads, upload{key: key, body: out, meta: jsonMeta(cacheImmutable)})
 	return nil
 }
 
@@ -636,6 +784,6 @@ func (b *build) add(path string, body []byte, shape Shape, source string) error 
 		return nil
 	}
 	b.m.Files[path] = e
-	b.uploads = append(b.uploads, upload{key: e.Key, body: out})
+	b.uploads = append(b.uploads, upload{key: e.Key, body: out, meta: jsonMeta(cacheImmutable)})
 	return nil
 }

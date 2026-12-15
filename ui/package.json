@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:public": "vite build --mode public --outDir dist-public",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",

@@ -18,6 +18,7 @@ import (
 	"github.com/jakerobb/restock-radar/internal/store"
 	"github.com/jakerobb/restock-radar/internal/unifidevices"
 	"github.com/jakerobb/restock-radar/internal/util"
+	"github.com/jakerobb/restock-radar/internal/webui"
 )
 
 const snapshotUsage = `usage: restock-radar snapshot --out DIR [flags]
@@ -27,7 +28,8 @@ Writes the public snapshot of the read API to a directory, laid out as the
 public site serves it, for a local static preview: latest.json, which names
 snap/<id>/index.json, which says where each file under snap/ is (manifests/
 is the publisher's own record). It is the same snapshot the publisher uploads,
-built from anonymous requests and the public-field allowlist.
+built from anonymous requests and the public-field allowlist, with the web
+UI's public build at the root when the binary has it (the Docker image does).
 
 Run it against a copy of the database (a dbcopy backup, say) with --db. The
 config (CONFIG_PATH, or --config) supplies the regions. Running it again into
@@ -129,13 +131,17 @@ func runSnapshot(args []string, stdout, stderr io.Writer) int {
 		Catalog: st,
 		Storage: storage,
 		Keep:    *keep,
+		Site:    webui.PublicSite(),
 	}).Publish(context.Background())
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "snapshot failed:", err)
 		return 1
 	}
-	_, _ = fmt.Fprintf(stdout, "snapshot %s in %s: %d files, %d written (%d bytes), %d kept from earlier snapshots, %d product specs made, %d snapshots pruned\n",
-		res.Snapshot, where, res.Files, res.Uploaded, res.UploadedBytes, res.Reused, res.Rendered, res.Pruned)
+	_, _ = fmt.Fprintf(stdout, "snapshot %s in %s: %d files and %d of the web UI's, %d written (%d bytes), %d kept from earlier snapshots, %d product specs made, %d snapshots pruned\n",
+		res.Snapshot, where, res.Files, res.Site, res.Uploaded, res.UploadedBytes, res.Reused, res.Rendered, res.Pruned)
+	if res.Site == 0 {
+		_, _ = fmt.Fprintln(stdout, "this binary has no public web UI built in, so none was published (the Docker image has it)")
+	}
 	if res.Skipped > 0 {
 		_, _ = fmt.Fprintf(stdout, "%d products left out: their region or slug can't be a path\n", res.Skipped)
 	}
