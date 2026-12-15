@@ -6,6 +6,10 @@ and sends an [ntfy](https://ntfy.sh) notification when stock or price changes.
 It reads the JSON the store's Next.js frontend already serves
 (`/_next/data/...`), so it needs no browser. See [DESIGN.md](DESIGN.md).
 
+It can also publish a read-only copy of its data and web UI as static files to
+an S3-compatible bucket; that's the public site at
+[restock-radar.dev](https://restock-radar.dev). See [Public site](#public-site).
+
 ## Run
 
 ```sh
@@ -69,7 +73,7 @@ by that user (in Kubernetes, `fsGroup: 65532`). Run a single replica.
 | `backup_dir` | | where to copy the database; empty turns backups off |
 | `backup_interval`, `backup_keep` | `24h`, `14` | how often, and how many copies to keep |
 | `ntfy.url`, `ntfy.topic`, `ntfy.token` | | `${ENV_VAR}` is expanded |
-| `publish.*` | off | publish a public snapshot of the read API to an S3-compatible bucket; see [`config.example.yaml`](config.example.yaml) and the [static publish plan](docs/static-publish-plan.md) |
+| `publish.*` | off | publish a public snapshot of the read API to an S3-compatible bucket; see [Public site](#public-site) and [`config.example.yaml`](config.example.yaml) |
 | `regions[]` | US | `id`, optional `poll_every` (see below), and for a region the store doesn't list, `base_url` and `path` (e.g. `us/en`). Built in: `us`, `ca`, `eu`, `uk`, `jp`, `br`, `tw`, `sg`; a bare `{id: eu}` is enough |
 | `items[]` | | `slug`, optional `region`; may be empty if you add products in the UI |
 
@@ -212,6 +216,53 @@ the database (config items are in git), plus the change history.
 
 To restore: stop the service, copy the backup over `db_path` (delete any
 `-wal` and `-shm` files next to it), and start it again.
+
+## Public site
+
+With `publish.enabled`, the service publishes a snapshot of the read API, and
+the web UI's public build, to the bucket after every poll cycle and every edit
+(at most once a minute). Visitors read only the bucket, through the CDN in
+front of it; nothing reaches the service. The design is in
+[DESIGN.md](DESIGN.md#public-site), the details and measurements in the
+[static publish plan](docs/static-publish-plan.md).
+
+```yaml
+publish:
+  enabled: true
+  endpoint: https://<account-id>.r2.cloudflarestorage.com   # the S3 API, without the bucket
+  bucket: restock-radar
+  public_base_url: https://restock-radar.dev               # only logged
+  access_key_id: ${R2_ACCESS_KEY_ID}
+  secret_access_key: ${R2_SECRET_ACCESS_KEY}
+```
+
+`region` (default `auto`, R2's), `prefix` (a folder in the bucket) and
+`keep_snapshots` (default 10) are optional. Give it a token that can write
+only that bucket. An enabled section with anything missing stops the service
+at start.
+
+To see what would be published, build a snapshot into a directory from a copy
+of the database (a backup, say; the config supplies the regions) and serve it
+locally:
+
+```sh
+restock-radar snapshot --out /tmp/site --db backup.db --config config.yaml
+python3 -m http.server -d /tmp/site    # then open /latest.json
+```
+
+The UI's public build lands at the directory's root too when the binary embeds
+it, as the image's does (see [Development](#development)).
+
+`snapshot --to-bucket` publishes once to the configured bucket instead, enabled
+or not, to try a new bucket. Don't point it at a bucket the running service
+publishes to: each would prune the other's snapshots.
+
+To check the live site: `restock_radar_last_publish_timestamp_seconds` should
+move with every poll cycle, the service logs `published snapshot` (with what
+it uploaded) or `publish failed; the previous snapshot is still served`, and
+`https://restock-radar.dev/latest.json` names the newest snapshot and when it
+was made. A failed publish is retried after a minute, doubling to 15, and
+never holds up the poller.
 
 ## Metrics
 

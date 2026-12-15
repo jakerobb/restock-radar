@@ -62,6 +62,7 @@ logs, `/metrics` and the API below, or the last-resort section.
 | How fresh is each region, what's overdue? | `/v1/status` → `by_region` |
 | Did a price or stock change, and when? | `/v1/events?region=us&since=<id>&limit=...`, `/v1/history?days=30`, `/v1/variants?region=us` |
 | A product's specs, overrides, derived facts | `/v1/products/{region}/{slug}/specs`, `/v1/overrides?slug=...`, `/v1/derived?region=` |
+| Is the public site up to date? | `/metrics`: `restock_radar_last_publish_timestamp_seconds` and `publishes_total{result}`; logs: `published snapshot` / `publish failed`; `https://restock-radar.dev/latest.json` (`generated_at`). See README, Public site |
 | Is a notification stuck? | `/v1/status` (`pending_events`, `failed_events`), or SQL on `events` (`notified_at` is NULL until sent) |
 | Anything else about the data | SQL, below |
 

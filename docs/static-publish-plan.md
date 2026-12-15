@@ -2,13 +2,14 @@
 
 Status: draft, refreshed December 2026 against the code and against the
 [accounts](todo/plan-accounts.md), [subscriptions](todo/plan-subscriptions.md)
-and [notifications](todo/plan-notifications.md) plans. Steps 1 to 6 of the
+and [notifications](todo/plan-notifications.md) plans. Steps 1 to 6 and 8 of the
 [implementation order](#implementation-order) are built
 (`src/internal/publish`, the `publish:` config section, publishing from the
 server, its metrics and alert, `restock-radar snapshot` for a local
 preview or a one-off publish to a bucket, the R2 hosting, checked end to
 end with a preview bucket (see [what the check found](#preview-check-december-2026)),
-and the public UI build); the rest is not. The site is live, read-only, at
+the public UI build, and the docs in DESIGN.md and the README); step 7
+waits for the subscriber service. The site is live, read-only, at
 `restock-radar.dev` since December 2026 (see
 [going live](#going-live-december-2026)).
 
@@ -460,7 +461,8 @@ finishes, so a poller that can't reach the store trips this as well as
    The site can go live read-only at this point, and did in December 2026.
 7. Installable web app and subscribe controls, once the subscriber service
    and the home server's push sender exist.
-8. Docs: DESIGN.md section and update README/ops notes.
+8. Docs: DESIGN.md section and update README/ops notes. Done: DESIGN.md's
+   Public site, the README's Public site, and a row in the debug skill.
 
 Steps 1 and 2 are independently useful (they give a local static preview) and
 can land first.
