@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useCan, useDerived, useSetSpecsNotExpected, useSpecsGaps, useStatus } from '../api/queries'
+import { PUBLIC } from '../api/site'
 import type { Presence, StatusRegion, StatusResponse } from '../api/types'
 import { baseSlug } from '../lib/convertPlan'
 import { cn } from '../lib/cn'
@@ -311,13 +312,16 @@ function IssuesCard() {
   )
 }
 
-const TABS = [
+const ALL_TABS = [
   { id: 'stats', label: 'Stats' },
   { id: 'no-specs', label: 'Products without tech specs' },
   { id: 'issues', label: 'Parser issues' },
   { id: 'overrides', label: 'Spec overrides' },
 ] as const
-type TabId = (typeof TABS)[number]['id']
+type TabId = (typeof ALL_TABS)[number]['id']
+
+/** The public site leaves out the overrides: their notes and sources are private, and nothing can be changed there. */
+const TABS = PUBLIC ? ALL_TABS.filter((t) => t.id !== 'overrides') : ALL_TABS
 
 function StatusContent({ s }: { s: StatusResponse }) {
   const [tab, setTab] = useState<TabId>('stats')

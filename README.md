@@ -257,12 +257,20 @@ cd ui
 npm ci
 npm run dev        # http://localhost:5173, proxies /v1 to the Go server on :8080
 npm run lint && npm test && npm run build
+npm run build:public   # the public site's build, into dist-public/
 ```
 
 A plain `go build` embeds whatever is in `src/internal/webui/dist/` (empty by
 default, in which case `/` says the UI wasn't built). To embed the real UI
 locally: `npm run build` in `ui/`, then copy `ui/dist/*` into
 `src/internal/webui/dist/`. The Dockerfile does exactly that.
+
+The public build (Vite's mode `public`) is the same UI reading the published
+snapshot instead of the API, with no permissions, so nothing that changes
+anything is offered. The server doesn't serve it: it publishes it to the
+bucket's root with each snapshot, from `src/internal/webui/dist-public/`, which
+the Dockerfile fills from `ui/dist-public/` the same way (without it, the site
+already in the bucket stays as it is).
 
 ### UI structure
 

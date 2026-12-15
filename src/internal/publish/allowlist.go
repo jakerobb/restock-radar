@@ -226,6 +226,7 @@ var (
 	manifestDoc = Object{
 		"schema": Number, "snapshot": String, "generated_at": Time, "fingerprint": String,
 		"files": dictOf(Object{"key": String, "sha256": String, "source": String}),
+		"site":  dictOf(Object{"key": String, "sha256": String}),
 	}
 )
 

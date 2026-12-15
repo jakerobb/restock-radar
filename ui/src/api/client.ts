@@ -1,17 +1,12 @@
+import { ApiError } from './errors'
+import { PUBLIC } from './site'
+import { readSnapshot } from './snapshot'
 import type { AddItemRequest, AddItemResult, Derived, HistoryResponse, Me, OverrideChange, OverrideRequest, ProductSpecsResponse, SpecOverride, SpecsGapsResponse, SpecsNotExpected, ProductsResponse, RefreshResult, StatusResponse, UnifiDevicesResponse } from './types'
 
-/** An error response from the API; message is safe to show to the user. */
-export class ApiError extends Error {
-  readonly status: number
-
-  constructor(message: string, status: number) {
-    super(message)
-    this.name = 'ApiError'
-    this.status = status
-  }
-}
+export { ApiError }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  if (PUBLIC) return publicRequest<T>(path, init)
   const res = await fetch(path, init)
   const body: unknown = await res.json().catch(() => null)
   if (!res.ok) {
@@ -22,6 +17,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(message, res.status)
   }
   return body as T
+}
+
+/** Who the public site takes everybody to be: nobody, who may change nothing, so no control that changes anything is shown. */
+export const PUBLIC_ME: Me = { mode: 'closed', authenticated: false, open: false, roles: [], permissions: [] }
+
+/** The public build's requests: what the API would answer, read from the published snapshot. Nothing can be changed. */
+export async function publicRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  if ((init?.method ?? 'GET') !== 'GET') throw new ApiError("That can't be changed on the public site", 405)
+  if (path === '/v1/me') return PUBLIC_ME as T
+  return readSnapshot<T>(path)
 }
 
 export const getProducts = () => request<ProductsResponse>('/v1/products')

@@ -21,6 +21,7 @@ import (
 	"github.com/jakerobb/restock-radar/internal/techspecs"
 	"github.com/jakerobb/restock-radar/internal/unistore"
 	"github.com/jakerobb/restock-radar/internal/util"
+	"github.com/jakerobb/restock-radar/internal/webui"
 )
 
 func main() {
@@ -125,6 +126,7 @@ func main() {
 			Storage:  bucket,
 			Keep:     cfg.Publish.KeepSnapshots,
 			LastPoll: p.LastCycle,
+			Site:     webui.PublicSite(),
 		}), publish.RunnerOptions{
 			StaleAfter: cfg.PollInterval,
 			Ready:      func() bool { return !p.LastCycle().IsZero() },

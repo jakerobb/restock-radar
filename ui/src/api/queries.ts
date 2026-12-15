@@ -1,18 +1,27 @@
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { addItem, deleteOverride, getDerived, getHistory, getMe, getOverrides, getOverrideHistory, getProductSpecs, getProducts, getSpecsGaps, getStatus, getUnifiDevices, markSpecsNotExpected, putOverride, refreshProduct, unmarkSpecsNotExpected } from './client'
+import { PUBLIC } from './site'
+import { checkForNewSnapshot, onNewSnapshot } from './snapshot'
 import type { OverrideRequest, Permission, SpecEntry } from './types'
 
 const productsKey = ['products'] as const
 
-/** How often the page re-reads state; the server itself polls every 5 minutes. */
-const REFRESH_MS = 30_000
+/**
+ * How often the page re-reads state; the server itself polls every 5 minutes. The public site reads nothing again
+ * until there is a newer snapshot (useSnapshotUpdates), since a snapshot never changes.
+ */
+const REFRESH_MS = PUBLIC ? false : 30_000
+
+/** How long what was read stays fresh: on the public site, until there is a newer snapshot. */
+const fresh = (ms: number) => (PUBLIC ? Infinity : ms)
 
 export function useProducts() {
-  return useQuery({ queryKey: productsKey, queryFn: getProducts, refetchInterval: REFRESH_MS })
+  return useQuery({ queryKey: productsKey, queryFn: getProducts, refetchInterval: REFRESH_MS, staleTime: fresh(0) })
 }
 
 export function useStatus() {
-  return useQuery({ queryKey: ['status'], queryFn: getStatus, refetchInterval: REFRESH_MS })
+  return useQuery({ queryKey: ['status'], queryFn: getStatus, refetchInterval: REFRESH_MS, staleTime: fresh(0) })
 }
 
 /**
@@ -24,6 +33,7 @@ export function useHistory(days: number) {
     queryKey: ['history', days],
     queryFn: () => getHistory(days),
     refetchInterval: REFRESH_MS,
+    staleTime: fresh(0),
     placeholderData: keepPreviousData,
   })
 }
@@ -42,10 +52,10 @@ export function useAddProduct() {
 
 /** Every product's derived specs. Specs change rarely (the server re-reads them weekly), so this is fetched once and kept. */
 export function useDerived() {
-  return useQuery({ queryKey: ['derived'], queryFn: getDerived, staleTime: 10 * 60_000 })
+  return useQuery({ queryKey: ['derived'], queryFn: getDerived, staleTime: fresh(10 * 60_000) })
 }
 
-const specsQuery = (region: string, slug: string) => ({ queryKey: ['specs', region, slug], queryFn: () => getProductSpecs(region, slug), staleTime: 60_000 })
+const specsQuery = (region: string, slug: string) => ({ queryKey: ['specs', region, slug], queryFn: () => getProductSpecs(region, slug), staleTime: fresh(60_000) })
 
 export function useProductSpecs(region: string, slug: string) {
   return useQuery(specsQuery(region, slug))
@@ -128,7 +138,7 @@ export function useOverrideHistory(region: string, slug: string, enabled: boolea
 
 /** The products with no tech specs, and those marked as having none to expect. */
 export function useSpecsGaps() {
-  return useQuery({ queryKey: ['specs-gaps'], queryFn: getSpecsGaps, staleTime: 5 * 60_000 })
+  return useQuery({ queryKey: ['specs-gaps'], queryFn: getSpecsGaps, staleTime: fresh(5 * 60_000) })
 }
 
 /** Marks a product (in every region) as having no tech specs to expect, or takes the mark off. */
@@ -143,5 +153,26 @@ export function useSetSpecsNotExpected() {
 
 /** Ubiquiti's device list, for the UniFi import; read only once it is wanted, and kept, since it changes with new models. */
 export function useUnifiDevices(enabled: boolean) {
-  return useQuery({ queryKey: ['unifi-devices'], queryFn: getUnifiDevices, enabled, staleTime: 60 * 60_000 })
+  return useQuery({ queryKey: ['unifi-devices'], queryFn: getUnifiDevices, enabled, staleTime: fresh(60 * 60_000) })
+}
+
+/**
+ * On the public site, looks for a newer snapshot every 30 seconds while the page is in view (and when it comes
+ * back into view), and when there is one, reads everything again from it. Mounted once, at the root.
+ */
+export function useSnapshotUpdates() {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    if (!PUBLIC) return
+    return onNewSnapshot(() => void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'snapshot' && q.queryKey[0] !== 'me' }))
+  }, [queryClient])
+  useQuery({
+    queryKey: ['snapshot'],
+    queryFn: async () => {
+      await checkForNewSnapshot()
+      return null
+    },
+    enabled: PUBLIC,
+    refetchInterval: 30_000,
+  })
 }

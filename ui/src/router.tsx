@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, createRouter, Outlet, type RouterHistory } from '@tanstack/react-router'
 import App from './App'
+import { useSnapshotUpdates } from './api/queries'
 import AboutPage from './components/AboutPage'
 import ComparePage, { validateCompareSearch } from './components/ComparePage'
 import FindPage, { validateFindSearch } from './components/FindPage'
@@ -10,14 +11,17 @@ import RecommendationsPage from './components/RecommendationsPage'
 import StatusPage from './components/StatusPage'
 import { validateRecommendationsSearch } from './lib/recommendations'
 
-const rootRoute = createRootRoute({
-  component: () => (
+function Root() {
+  useSnapshotUpdates()
+  return (
     <>
       <NavBar />
       <Outlet />
     </>
-  ),
-})
+  )
+}
+
+const rootRoute = createRootRoute({ component: Root })
 
 const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/', component: App }),

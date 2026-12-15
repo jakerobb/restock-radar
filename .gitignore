@@ -4,6 +4,8 @@
 # Compiled web UI, embedded into the Go binary (see ui/ and the Dockerfile)
 /src/internal/webui/dist/*
 !/src/internal/webui/dist/.gitkeep
+/src/internal/webui/dist-public/*
+!/src/internal/webui/dist-public/.gitkeep
 
 # Local data
 *.db

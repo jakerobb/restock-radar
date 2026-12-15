@@ -2,14 +2,15 @@
 
 Status: draft, refreshed December 2026 against the code and against the
 [accounts](todo/plan-accounts.md), [subscriptions](todo/plan-subscriptions.md)
-and [notifications](todo/plan-notifications.md) plans. Steps 1 to 5 of the
+and [notifications](todo/plan-notifications.md) plans. Steps 1 to 6 of the
 [implementation order](#implementation-order) are built
 (`src/internal/publish`, the `publish:` config section, publishing from the
 server, its metrics and alert, `restock-radar snapshot` for a local
-preview or a one-off publish to a bucket, and the R2 hosting, checked end to
-end with a preview bucket; see [what the check found](#preview-check-december-2026));
-the rest is not. The server publishes nothing until a deployment sets
-`publish.enabled`, and `restock-radar.dev` itself serves nothing until step 6.
+preview or a one-off publish to a bucket, the R2 hosting, checked end to
+end with a preview bucket (see [what the check found](#preview-check-december-2026)),
+and the public UI build); the rest is not. The server publishes nothing until a
+deployment sets `publish.enabled`, and `restock-radar.dev` itself serves
+nothing until the homelab repo attaches it to the bucket.
 
 ## Decisions
 
@@ -233,12 +234,34 @@ snapshots.
 
 ### 6. Public UI build
 
-- Build-time flag (`VITE_PUBLIC=1`) producing a second build that reads
-  `latest.json`, then the index it names, and fetches each file from the
-  snapshot the index says holds it.
-- Hide every owner control: add item, refresh, the override editor and its
-  history, "no specs expected", and the status page's Spec overrides tab.
-  Skip `getMe`. Show "data as of <generated_at>" from `meta.json`.
+Built (step 6), apart from the installable app and subscribing (step 7):
+
+- `npm run build:public` (Vite's mode `public`, tested as `PUBLIC` in
+  `ui/src/api/site.ts`) is a second build of the same UI. Its API client
+  (`ui/src/api/snapshot.ts`) answers each read from the snapshot: it reads
+  `latest.json`, then the index it names, then each file from the snapshot
+  the index says holds it. Every page reads from one snapshot at a time, so
+  they agree; every 30 seconds while the page is in view it looks for a newer
+  one, and on finding it reads everything again. A file gone from a pruned
+  snapshot moves the page to the newest one too. Nothing else is read again,
+  since a snapshot never changes.
+- Owner controls are hidden by permission, as on the LAN for somebody who
+  may do nothing: the public build answers `/v1/me` itself with no
+  permissions, and refuses anything but a read. That hides add item,
+  refresh, the override editor and its history, and "no specs expected";
+  the status page's Spec overrides tab is left out by name, since it lists
+  every override to anyone.
+- Freshness: the products page's "Last synced" already comes from
+  `products.json`'s `last_sync`, which says how old the data is, so the
+  public build shows it as the LAN one does rather than reading `meta.json`.
+- The server publishes the build with every snapshot, at the bucket's root
+  (`Options.Site` in `internal/publish`): `assets/` with
+  `public, max-age=31536000, immutable`, uploaded once each, and the rest
+  (`index.html`, `favicon.svg`) with `no-cache`, written every time and after
+  the assets they name. An old build's assets stay while a kept snapshot
+  lists them, so a page loaded from it still works. The Dockerfile builds it
+  and the Go build embeds it beside the LAN build; a binary without it leaves
+  the site already published as it is.
 - **Installable:** a web app manifest and icons, and a service worker at
   `/sw.js` that shows pushes and opens an alert's link when tapped. Offline
   use isn't a goal: the data is large and changes every few minutes.
@@ -252,8 +275,6 @@ snapshots.
   the data comes from `https://restock-radar.dev` by absolute URL, not the
   page's own origin.
 - The LAN build is unchanged and keeps the full API.
-- The Dockerfile gets a second UI build stage (or a script) producing the
-  public bundle; publish it with the data on release.
 
 ### 7. Hosting
 
@@ -295,6 +316,12 @@ Cloudflare R2, public through `restock-radar.dev`.
 - **Serving:** attach `restock-radar.dev` to the bucket as a custom domain
   (not the `r2.dev` URL, which is for development, rate limited and never
   cached).
+- **Pages need a rewrite.** The UI's pages have real paths (`/p/us/<slug>`,
+  `/plan`, `/compare/...`), and R2 serves only objects, not even `/`. A URL
+  rewrite (a Transform Rule) gives `/index.html` for any path without a file
+  extension outside `/api/`, the same rule the LAN server's `webui` handler
+  follows, so a shared link or a reload opens the page. It's free and runs
+  before the cache, so every page shares the one `index.html`.
 - **Caching needs a Cache Rule.** Cloudflare caches by file extension and
   doesn't cache JSON or HTML by default. A Cache Rule makes everything on the
   hostname except `/api/*` eligible, honouring each object's own
@@ -399,8 +426,9 @@ finishes, so a poller that can't reach the store trips this as well as
    end-to-end check with a preview bucket before pointing real DNS at it.
    Test a Worker route on `/api/*` in front of the R2 custom domain here, so
    the subscriber service knows its address before it is built.
-6. Public UI build: data from the snapshot, owner controls hidden, `meta.json`
-   freshness. The site can go live read-only at this point.
+6. Public UI build: data from the snapshot, owner controls hidden, freshness
+   shown; published with the data, and the rewrite that serves its pages.
+   The site can go live read-only at this point.
 7. Installable web app and subscribe controls, once the subscriber service
    and the home server's push sender exist.
 8. Docs: DESIGN.md section and update README/ops notes.
