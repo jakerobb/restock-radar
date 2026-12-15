@@ -408,10 +408,16 @@ already covered every hostname and didn't change.
   that, when Argo CD next synced, and published once its first poll cycle
   finished. Visitors got R2's 404 page until then, about a quarter of an
   hour after the merge.
-- **First publish to the empty bucket:** 3,507 files (3,512 writes, 45 MB,
-  3,496 spec files made) in 258 seconds, about twice the preview's two
-  minutes. The pod's memory was about 113 MiB partway through. A hot pass a few
-  seconds later wrote 10 objects and reused 3,502, in 3.4 seconds.
+- **First publish to the empty bucket:** 3,512 objects (the 3,507 data files
+  and the UI's 5), 45 MB, in 258 seconds. That's about twice the preview's
+  two minutes; the cause wasn't tracked down. About 2.5 minutes went to
+  building the 3,496 spec files at one CPU core, and about 1.7 to waiting on
+  uploads. Memory peaked at 127 MiB, under the 256 MiB limit. A hot pass a
+  few seconds later wrote 10 objects and reused 3,502, in 3.4 seconds.
+- **Checked afterwards:** pages and product links open, caching and headers
+  match the preview, CORS answers only the app origins, the browser makes no
+  requests to `/v1` or other origins and shows no owner controls, and
+  `restock_radar_last_publish_timestamp_seconds` advances with each poll.
 - **Every page shares one cached `index.html`,** because the rewrite runs
   before the cache. A request before the first publish caches R2's 404 for a
   few minutes, and every page shows it until that expires.
