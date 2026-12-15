@@ -19,7 +19,7 @@
       "binding": "DB",
       "database_name": "restock-radar",
       // terraform output restock_radar_d1_id, in the homelab repo.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "b77b99f1-32cf-4f77-9e51-086f03e46bb4",
       "migrations_dir": "migrations"
     }
   ]
