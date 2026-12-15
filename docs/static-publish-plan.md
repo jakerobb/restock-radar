@@ -8,9 +8,9 @@ and [notifications](todo/plan-notifications.md) plans. Steps 1 to 6 of the
 server, its metrics and alert, `restock-radar snapshot` for a local
 preview or a one-off publish to a bucket, the R2 hosting, checked end to
 end with a preview bucket (see [what the check found](#preview-check-december-2026)),
-and the public UI build); the rest is not. The server publishes nothing until a
-deployment sets `publish.enabled`, and `restock-radar.dev` itself serves
-nothing until the homelab repo attaches it to the bucket.
+and the public UI build); the rest is not. The site is live, read-only, at
+`restock-radar.dev` since December 2026 (see
+[going live](#going-live-december-2026)).
 
 ## Decisions
 
@@ -363,9 +363,9 @@ Cloudflare R2, public through `restock-radar.dev`.
 
 The hosting is the homelab repo's
 `terraform/cloudflare/restock-radar-dev.tf`: both buckets, the Cache Rule,
-the header Transform Rule, CORS, and a probe Worker on
-`preview.restock-radar.dev/api/*`. Only `preview.restock-radar.dev` is
-attached so far; the apex is attached with the public UI in step 6. With the
+the header Transform Rule, CORS, and (until going live) a probe Worker on
+`preview.restock-radar.dev/api/*`. Only `preview.restock-radar.dev` was
+attached for the check; the apex was attached after step 6. With the
 deployment's `publish:` block pointed at `restock-radar-preview` and still
 disabled, two runs of `restock-radar snapshot --to-bucket` in the pod showed:
 
@@ -392,6 +392,35 @@ disabled, two runs of `restock-radar snapshot --to-bucket` in the pod showed:
   a preflight; any other origin gets none.
 - **Worker route:** `/api/probe` answered from the Worker, as described
   above.
+
+#### Going live (December 2026)
+
+With the public UI built, the homelab repo pointed the deployment's
+`publish:` block at the `restock-radar` bucket with `enabled: true` and
+`https://restock-radar.dev` as its public URL, attached the apex to that
+bucket, removed the probe Worker, and detached `preview.restock-radar.dev`.
+The preview bucket is kept, but no hostname serves it, so it can't show an
+ever older copy of the data. The Cache Rule, page rewrite and header rule
+already covered every hostname and didn't change.
+
+- **Timing:** the Terraform apply attached the domain about a minute after
+  the merge. The pod restarted with the new config about three minutes after
+  that, when Argo CD next synced, and published once its first poll cycle
+  finished. Visitors got R2's 404 page until then, about a quarter of an
+  hour after the merge.
+- **First publish to the empty bucket:** 3,512 objects (the 3,507 data files
+  and the UI's 5), 45 MB, in 258 seconds. That's about twice the preview's
+  two minutes; the cause wasn't tracked down. About 2.5 minutes went to
+  building the 3,496 spec files at one CPU core, and about 1.7 to waiting on
+  uploads. Memory peaked at 127 MiB, under the 256 MiB limit. A hot pass a
+  few seconds later wrote 10 objects and reused 3,502, in 3.4 seconds.
+- **Checked afterwards:** pages and product links open, caching and headers
+  match the preview, CORS answers only the app origins, the browser makes no
+  requests to `/v1` or other origins and shows no owner controls, and
+  `restock_radar_last_publish_timestamp_seconds` advances with each poll.
+- **Every page shares one cached `index.html`,** because the rewrite runs
+  before the cache. A request before the first publish caches R2's 404 for a
+  few minutes, and every page shows it until that expires.
 
 ### 8. Observability
 
@@ -428,7 +457,7 @@ finishes, so a poller that can't reach the store trips this as well as
    the subscriber service knows its address before it is built.
 6. Public UI build: data from the snapshot, owner controls hidden, freshness
    shown; published with the data, and the rewrite that serves its pages.
-   The site can go live read-only at this point.
+   The site can go live read-only at this point, and did in December 2026.
 7. Installable web app and subscribe controls, once the subscriber service
    and the home server's push sender exist.
 8. Docs: DESIGN.md section and update README/ops notes.
