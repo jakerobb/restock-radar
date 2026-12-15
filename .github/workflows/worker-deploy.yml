@@ -13,6 +13,10 @@ on:
       - .github/workflows/worker-deploy.yml
   workflow_dispatch:
 
+# It only reads the repo; Cloudflare is reached with its own token.
+permissions:
+  contents: read
+
 # One deploy at a time, in order: a migration must not race another.
 concurrency:
   group: worker-deploy
