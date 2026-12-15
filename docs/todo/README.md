@@ -24,7 +24,7 @@ Later, lower priority:
 
 ## Build order for public alerts
 
-1. **Static publish**, steps 1 to 6 of its
+1. **Static publish**, steps 1 to 6 and 8 of its
    [plan](../static-publish-plan.md#implementation-order). Done: the site is
    live on `restock-radar.dev`, read-only. Step 5 found that a Worker route on
    `/api/*` works in front of the site, so the subscriber service lives at

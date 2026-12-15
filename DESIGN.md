@@ -2,7 +2,9 @@
 
 Restock Radar watches products on the UniFi store and pushes a notification
 when stock or price changes. The server is a small Go service for a homelab;
-mobile apps with native push come later.
+mobile apps with native push come later. A read-only copy of its data and web
+UI is published as static files, served publicly at `restock-radar.dev` (see
+[Public site](#public-site)).
 
 This replaces the March 2026 design, which put ChangeDetection.io and a
 headless browser in front of a webhook receiver.
@@ -222,6 +224,7 @@ src/internal/poller     poll loop, change recording, delivery, failure alerts
 src/internal/notify     Notifier interface, message rendering, ntfy sender
 src/internal/metrics    Prometheus counters and rendering
 src/internal/dbcopy     periodic database backups (VACUUM INTO)
+src/internal/publish    public snapshot: the read API as static files, uploaded to a bucket
 src/internal/specs      derives ports, radios, PoE budgets and numbers from a specification; applies overrides
 src/internal/api        JSON API (state, history, add product, specs, overrides)
 src/internal/webui      embedded static web UI
@@ -456,6 +459,58 @@ because products added in the UI have no other home: config items are in git,
 but UI-added ones live only in the database. Backups are anchored on the
 newest file's age, not process start, so crash-looping doesn't churn them.
 
+### Public site
+
+The public site is static files in a Cloudflare R2 bucket, served on
+`restock-radar.dev`, so visitors never reach the home LAN or the Go server and
+the server stays the single poller however many people visit. The
+[static publish plan](docs/static-publish-plan.md) has the full design and
+what the first publishes measured.
+
+- **What is published.** `internal/publish` calls the API's own handlers as
+  an anonymous principal (`api.Server.Anonymous()`) and writes their
+  responses as JSON files: products, derived facts, spec gaps, status, the
+  UniFi device list, the four history windows the UI offers, and each
+  product's specification. Each document passes through a typed allowlist
+  that copies only public fields, so override notes, sources, who made a
+  change and override history never leave the LAN. A test fails when a
+  handler returns a field the allowlist neither copies nor names private, and
+  the publisher refuses to run if the anonymous handler grants any
+  permission.
+- **Atomic snapshots.** Files go under `snap/<id>/`, which never change once
+  written; a snapshot's `index.json` says which snapshot holds each file, so
+  one whose content hasn't changed is reused rather than uploaded again.
+  `latest.json`, written last, names the newest index. Readers see one whole
+  snapshot or the next, never a mix. The publisher's own record of each
+  snapshot (`manifests/`) is written first, so a publish that fails part way
+  is still pruned later; pruning keeps the newest `keep_snapshots` and
+  deletes only objects that no kept manifest lists, without listing the
+  bucket.
+- **When.** After every poll cycle, a hot pass that read a changed page, a
+  product added or refreshed, and an override or "no specs expected" change.
+  A trigger waits 5 seconds for more, triggers during a publish make one more
+  after it, and publishes start at most once a minute. Nothing is published
+  after a start until the poller has finished a cycle. A hot publish writes
+  about ten objects in a few seconds; one to an empty bucket writes about
+  3,500 and takes a few minutes.
+- **The web UI** is published with each snapshot: the public build of the
+  same UI (`npm run build:public`), which reads the snapshot instead of the
+  API and is offered no permissions, so it shows nothing that changes
+  anything. The server embeds it beside the LAN build but doesn't serve it.
+- **Serving** is Cloudflare's, set up in the homelab repo's Terraform: a
+  rewrite gives `index.html` for any page path, a Cache Rule caches what R2
+  serves by each object's `Cache-Control` (30 seconds for `latest.json`, a
+  year for everything under `snap/` and the UI's hashed assets), and a header
+  rule adds the same security headers the server sets.
+- **Off by default.** The `publish:` section turns it on; a section that is
+  enabled but incomplete stops the service at start.
+  `restock-radar snapshot` builds the same snapshot into a directory for a
+  local preview, or publishes once to the configured bucket.
+
+The subscriber service for public alerts will share the domain under
+`/api/` (see [docs/todo](docs/todo/README.md)); nothing for delivery goes
+through the snapshot.
+
 ### Limits and hardening
 
 The only endpoint that makes the server call out on demand is `POST /v1/items`,
@@ -491,6 +546,10 @@ a cart link.
   `failure_alert_after` consecutive failures for one item, send one ntfy
   alert; send one more when it recovers.
 - **ntfy down:** events stay pending and are retried.
+- **Publish fails** (bucket unreachable, credentials refused): the previous
+  snapshot stays served, the publish is retried after a minute, doubling to
+  15, and the poller never waits for it. `publish_stale` alerts after an
+  hour with no successful publish.
 - **Restart:** all state is in SQLite, including each failing item's
   consecutive count, whether its alert went out and its last error
   (`item_failures`, written only when an item fails or recovers), so a restart
