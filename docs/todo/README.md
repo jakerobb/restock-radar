@@ -26,8 +26,9 @@ Later, lower priority:
 
 1. **Static publish**, steps 1 to 6 of its
    [plan](../static-publish-plan.md#implementation-order): the site goes live
-   on `restock-radar.dev`, read-only. Step 5 also tests a Worker route on
-   `/api/*`, which settles the subscriber service's address.
+   on `restock-radar.dev`, read-only. Step 5 found that a Worker route on
+   `/api/*` works in front of the site, so the subscriber service lives at
+   `restock-radar.dev/api/`.
 2. **Subscriber service:** the Worker and D1, with registration, abuse
    controls and the change feed
    ([accounts](plan-accounts.md#where-it-runs-a-cloudflare-worker-with-d1)).

@@ -2,12 +2,14 @@
 
 Status: draft, refreshed December 2026 against the code and against the
 [accounts](todo/plan-accounts.md), [subscriptions](todo/plan-subscriptions.md)
-and [notifications](todo/plan-notifications.md) plans. Steps 1 to 4 of the
+and [notifications](todo/plan-notifications.md) plans. Steps 1 to 5 of the
 [implementation order](#implementation-order) are built
 (`src/internal/publish`, the `publish:` config section, publishing from the
-server, its metrics and alert, and `restock-radar snapshot` for a local
-preview or a one-off publish to a bucket); the rest is not. Nothing is published until a deployment sets
-`publish.enabled`.
+server, its metrics and alert, `restock-radar snapshot` for a local
+preview or a one-off publish to a bucket, and the R2 hosting, checked end to
+end with a preview bucket; see [what the check found](#preview-check-december-2026));
+the rest is not. The server publishes nothing until a deployment sets
+`publish.enabled`, and `restock-radar.dev` itself serves nothing until step 6.
 
 ## Decisions
 
@@ -263,16 +265,19 @@ Cloudflare R2, public through `restock-radar.dev`.
   $4.50 per million and Class B $0.36. Storage is $0.015 per GB-month, rising
   to $0.0185: new pay-as-you-go subscriptions from January 1, 2027 pay the new
   price from the start, existing ones from March 15, 2027. Egress is free, and
-  so are deletes. This workload stays inside the free tier: a full snapshot is
-  about 25 MB, a publish adds about 7 MB (products, histories, status), so
-  keeping ten snapshots is well under 1 GB; and reads are served from
-  Cloudflare's cache.
+  so are deletes. This workload stays inside the free tier. Measured in
+  step 5, a full snapshot is 44 MB in 3,507 objects, and a publish adds
+  about 7 MB (products, histories, status) in about ten writes. So keeping
+  ten snapshots is well under 1 GB, and publishing after every five-minute
+  poll is about 90,000 writes a month. Reads are served from Cloudflare's
+  cache.
 - **Avoid `ListObjects`** (Class A): track objects with the manifest instead
   of listing the bucket, and use deletes (free) for pruning.
 - **S3 client config:** endpoint
   `https://<account-id>.r2.cloudflarestorage.com`, region `auto`, path-style
-  where the SDK needs it. Use an R2 API token scoped to this one bucket with
-  object read/write.
+  where the SDK needs it. The R2 token is an Account API token with object
+  read/write on the two buckets (`restock-radar` and
+  `restock-radar-preview`) and nothing else, limited to the home IP address.
 - **Deployment** (in the homelab repo):
   - Keep the R2 token in 1Password, and add an `ExternalSecret` on the
     `onepassword` store in `manifests/external-secrets-config/` that makes a
@@ -303,30 +308,63 @@ Cloudflare R2, public through `restock-radar.dev`.
 - **`/api/` goes to the Worker** through a Worker route on
   `restock-radar.dev/api/*`. Cloudflare documents routes taking precedence
   over a Worker's own custom domain on the same hostname, but says nothing of
-  an R2 custom domain, so test it on a preview hostname first. If the route
-  doesn't run in front of R2, the Worker gets its own custom domain,
-  `api.restock-radar.dev`, and allows the site's origin by CORS. Don't serve
-  the whole site through the Worker: every page and data file would count
-  against its 100,000 requests a day on the Free plan.
+  an R2 custom domain, so step 5 tested it: a route on
+  `preview.restock-radar.dev/api/*` answers in front of the bucket's custom
+  domain, and the rest of the hostname still comes from R2. So the
+  subscriber service shares the site's origin, with no CORS and no extra
+  `connect-src`. Don't serve the whole site through the Worker: every page
+  and data file would count against its 100,000 requests a day on the Free
+  plan.
 - **Headers:** the live server sets CSP and the other security headers in
   `securityHeaders`; there's no Go middleware in front of static files, so
   set equivalent response headers with a Transform Rule on the domain. The
-  CSP adds `worker-src 'self'` and `manifest-src 'self'` for the web app,
-  and the API's origin under `connect-src` if it ends up on its own
-  subdomain.
+  CSP adds `worker-src 'self'` and `manifest-src 'self'` for the web app.
 - **Compression:** the data files compress well (see the sizes above), and
   R2 stores bytes as they are. Cloudflare compresses `application/json` on
   the way to visitors, by `Accept-Encoding` (Zstandard by default on the Free
-  plan, also Brotli and gzip), so nothing should need doing: check a
-  response's `Content-Encoding` end to end. Cloudflare's docs don't say
-  whether R2 serves an object stored with `Content-Encoding: gzip` correctly,
-  so uploading pre-compressed objects is a fallback to test, not the plan.
-  The Go server's own gzip (`internal/api/encoding.go`) applies only to the
-  LAN UI and doesn't reach the snapshot, which is built from uncompressed
-  handler output.
+  plan, also Brotli and gzip), and step 5 confirmed it: the objects are
+  stored uncompressed and arrive as `zstd` or `gzip` by the request's
+  `Accept-Encoding`, so pre-compressed objects aren't needed. The Go
+  server's own gzip (`internal/api/encoding.go`) applies only to the LAN UI
+  and doesn't reach the snapshot, which is built from uncompressed handler
+  output.
 - **CORS:** the web app shares its origin with the data and needs none. The
   store apps fetch the data from their own origins (`capacitor://localhost`,
   `https://localhost`), so the bucket's CORS policy allows `GET` from those.
+
+#### Preview check (December 2026)
+
+The hosting is the homelab repo's
+`terraform/cloudflare/restock-radar-dev.tf`: both buckets, the Cache Rule,
+the header Transform Rule, CORS, and a probe Worker on
+`preview.restock-radar.dev/api/*`. Only `preview.restock-radar.dev` is
+attached so far; the apex is attached with the public UI in step 6. With the
+deployment's `publish:` block pointed at `restock-radar-preview` and still
+disabled, two runs of `restock-radar snapshot --to-bucket` in the pod showed:
+
+- **First publish to an empty bucket:** 3,507 objects, 44 MB, about two
+  minutes at one CPU core, nearly all of it building the 3,496 product spec
+  files. The pod's memory peaked at about 110 MiB, counting the server
+  itself, under the 256 MiB limit the deployment now has (128 MiB would
+  have been tight).
+- **Second publish, five minutes later:** five seconds, 8 objects written
+  (7 MB), 3,499 reused. `products.json` (4.3 MB) and the four history files
+  (2.5 MB together) change on every publish, since each variant carries its
+  last check.
+- **Caching:** `latest.json` has `public, max-age=30`; everything under
+  `snap/` has `public, max-age=31536000, immutable` and is a `HIT` on the
+  second request. R2's 404 page has no `Cache-Control`, and Cloudflare kept
+  it for a few minutes, so a request for `latest.json` before a bucket's
+  first publish keeps answering 404 for a little while after it.
+- **Headers:** the CSP and the other security headers are on every response,
+  including Cloudflare's own error pages. `Cross-Origin-Resource-Policy:
+  same-origin` doesn't affect the store apps' `fetch` calls, which are CORS
+  requests, but would block them from loading these files without CORS, as
+  an `<img>` does.
+- **CORS:** both app origins get `Access-Control-Allow-Origin` and a 204 for
+  a preflight; any other origin gets none.
+- **Worker route:** `/api/probe` answered from the Worker, as described
+  above.
 
 ### 8. Observability
 
@@ -378,8 +416,6 @@ can land first.
 - **Freshness.** Visitors see data up to poll interval + publish time + CDN
   TTL old. Keep the pointer TTL short and show the timestamp. Alerts don't
   wait for it: the home server sends them as it finds the change.
-- **A Worker route in front of an R2 custom domain** is undocumented; the
-  fallback is the API on its own subdomain (see Hosting).
 - **Object count.** About 3,500 per-product spec files; hash-skip keeps
   writes low after the first publish, but pruning must page through
   manifests, not list the bucket.
