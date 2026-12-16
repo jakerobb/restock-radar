@@ -402,6 +402,9 @@ var migrations = []string{
 		region TEXT PRIMARY KEY,
 		at     TEXT NOT NULL
 	);`,
+	// The push sender's copy of subscribers' targets and subscriptions, its
+	// outbox and its reports (push.go).
+	pushMigration,
 }
 
 type Store struct {

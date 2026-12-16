@@ -4,7 +4,8 @@ Restock Radar watches products on the UniFi store and pushes a notification
 when stock or price changes. The server is a small Go service for a homelab;
 mobile apps with native push come later. A read-only copy of its data and web
 UI is published as static files, served publicly at `restock-radar.dev` (see
-[Public site](#public-site)).
+[Public site](#public-site)), and public subscribers get their own alerts as
+web push notifications (see [Push alerts](#push-alerts)).
 
 This replaces the March 2026 design, which put ChangeDetection.io and a
 headless browser in front of a webhook receiver.
@@ -191,8 +192,9 @@ the design assumes failure is normal and loud (see Failure handling).
 - Events are the system's source of truth. Notification is a separate step:
   an event is marked `notified_at` only after a successful send, and unsent
   events are retried at the start of each cycle and after each product.
-- "Only notify on a price drop" and similar filters are per-user and belong
-  in the client apps. The server reports every change, with old and new values.
+- The owner's ntfy topic gets every change, with old and new values. Public
+  subscribers choose theirs ("only a price drop of 10% or more"), and the
+  push sender matches events against those choices ([Push alerts](#push-alerts)).
 
 ## Identity and regions
 
@@ -222,6 +224,7 @@ src/internal/unistore   store client: buildId, product fetch, redirects
 src/internal/store      SQLite: products, variants, events; migrations
 src/internal/poller     poll loop, change recording, delivery, failure alerts
 src/internal/notify     Notifier interface, message rendering, ntfy sender
+src/internal/push       alerts for public subscribers: sync with the subscriber service, matching, web push
 src/internal/metrics    Prometheus counters and rendering
 src/internal/dbcopy     periodic database backups (VACUUM INTO)
 src/internal/publish    public snapshot: the read API as static files, uploaded to a bucket
@@ -437,7 +440,9 @@ most is `restock_radar_last_success_timestamp_seconds`: it moves only on a
 successful product fetch and starts at process start, so "no successful fetch
 for an hour" covers a blocked store, an outage, and a hung poller alike
 (`/health` can't, since it only says the process is up). `fetches_total` by
-result tells those causes apart.
+result tells those causes apart. With push alerts on, `push_deliveries_total` and
+`push_syncs_total` by result, `last_push_sync_timestamp_seconds`, and gauges of
+devices, subscriptions, held price events and queued alerts cover the sender.
 
 ### Notification failures
 
@@ -514,6 +519,63 @@ anonymous subscriber IDs, their devices and subscriptions, for the home server
 to pull (see [docs/todo](docs/todo/README.md)). Nothing for delivery goes
 through the snapshot.
 
+### Push alerts
+
+Public subscribers' alerts are sent from this server, as web push, by
+`internal/push`; [notifications](docs/todo/plan-notifications.md) has the
+reasons. It is off unless the `push:` section enables it.
+
+- **The copy.** Every 15 seconds the server asks the subscriber service
+  (`worker/`) for its changes since the last one it has
+  (`GET /api/v1/sync/changes`), and applies them to its copy of devices and
+  subscriptions (`push_targets`, `push_subscriptions`), with the sequence
+  number to ask from next, in one transaction. A 410 means the service has
+  forgotten deletions since then, so the whole feed is read again and the
+  copy made exactly that; devices that stay keep their queued alerts.
+  Subscribers are known by the service's own key for them, never their ID.
+- **Matching.** Every 5 seconds, events after the last one matched are
+  matched against the copy: subscriptions for the product (by its id, the
+  same in every region), for the variant (by SKU) or for any region. A
+  restock, sold out or other status change is queued at once, one alert per
+  subscriber however many of their subscriptions match. A price change is
+  held for the subscriber (`push_held`), and when their oldest held one is
+  10 minutes old, everything held goes as one alert ("Price dropped on 14 of
+  your products"), or as itself if it is alone. The first start begins after
+  the newest event there is, so turning it on sends no history.
+- **The outbox** (`push_outbox`) has one row per alert per device, with an
+  expiry from the event: 5 minutes for a restock, since a late one is worse
+  than none, and an hour for the rest (a grouped price alert, an hour from
+  when it is made). An event already past that when it is matched, after the
+  sender was off, say, is skipped. A new alert replaces one still queued
+  for the same device and topic (a variant and its sort of change, or the
+  subscriber's grouped price alert); the same topic goes to the push
+  service in the `Topic` header, which does the same for a device that is
+  offline.
+- **Sending.** Each push is encrypted for its device (RFC 8291, aes128gcm)
+  and signed with the server's VAPID key (RFC 8292), eight at a time. The
+  `TTL` header is what is left of the alert's life, and a restock is
+  `Urgency: high`. The endpoint is checked against the browsers' push
+  services before every send, as the subscriber service checks it on the way
+  in, since the server POSTs to it from the home network; redirects aren't
+  followed. A 404 or 410 means the device's subscription is gone: it is
+  deleted with its alerts, and reported back. A network error, 408, 429 or
+  5xx is retried after 30 seconds, doubling to 10 minutes and at least what
+  `Retry-After` asks, until the alert would expire. Any other answer is
+  given up on.
+- **Reports.** After each sync the server posts the devices that are gone
+  and when it last reached each subscriber (`POST /api/v1/sync/reports`),
+  which keeps an ID in use from expiring. They are kept in `push_reports`
+  until the service has them.
+- **The payload** is JSON for the web app's service worker (`push.Payload`):
+  kind, title, body, the store's product page, a tag for replacing a shown
+  notification, the product, SKU and region, and the subscriber's
+  subscriptions it is for, so the alert can lead to changing them.
+
+The private VAPID key and the service's `HOME_TOKEN` come from the
+environment. The web app subscribes with the VAPID public key, which the
+server logs at start and `restock-radar vapid-keys` prints with a new private
+key; changing the key strands every device.
+
 ### Limits and hardening
 
 The only endpoint that makes the server call out on demand is `POST /v1/items`,
@@ -549,6 +611,11 @@ a cart link.
   `failure_alert_after` consecutive failures for one item, send one ntfy
   alert; send one more when it recovers.
 - **ntfy down:** events stay pending and are retried.
+- **Subscriber service unreachable:** the copy stays as it was, matching and
+  sending go on from it, and the sync is tried again 15 seconds later; reports
+  wait in the database. A device's alerts are retried as above until they
+  expire. `restock_radar_last_push_sync_timestamp_seconds` shows how stale the
+  copy is.
 - **Publish fails** (bucket unreachable, credentials refused): the previous
   snapshot stays served, the publish is retried after a minute, doubling to
   15, and the poller never waits for it. `publish_stale` alerts after an
@@ -561,7 +628,8 @@ a cart link.
 
 ## Not supported
 
-Removing products from the UI, per-user subscriptions, device tokens, APNs/FCM,
+Removing products from the UI, alerts on anything but a tracked product or
+variant (saved searches, new products, plans), APNs/FCM tokens for store apps,
 anti-scalper measures (jitter, rate limits, device attestation), Live
 Activities, trend analysis, and the six regions that only redirect. The event
 history already stores what trend analysis would need. Per-user build plans and

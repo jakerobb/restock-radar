@@ -37,7 +37,10 @@ Later, lower priority:
 3. **Push sender on the home server:** web push with VAPID keys, an outbox per
    delivery target, expiry, collapsing and pruning
    ([notifications](plan-notifications.md#robustness)), and the sync with the
-   Worker ([accounts](plan-accounts.md#sync-with-the-home-server)).
+   Worker ([accounts](plan-accounts.md#sync-with-the-home-server)). Built in
+   `src/internal/push`, December 2026
+   ([DESIGN.md](../../DESIGN.md#push-alerts)); on once its keys are set in the
+   cluster.
 4. **Installable web app and subscribe controls:** step 7 of the static
    publish plan.
 5. **The owner's alerts as a subscriber ID:** the watch list becomes product

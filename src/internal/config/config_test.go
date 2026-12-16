@@ -325,3 +325,55 @@ func TestPublishValidationErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestPushOffByDefault(t *testing.T) {
+	cfg, err := load(t, `ntfy: {url: "https://n", topic: t}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := cfg.Push
+	if p.Enabled || p.APIURL != DefaultPushAPIURL || p.Subject != DefaultPushSubject ||
+		p.SyncInterval != DefaultPushSync || p.GroupWindow != DefaultPushGroup {
+		t.Errorf("push defaults: %+v", p)
+	}
+}
+
+func TestPushEnabled(t *testing.T) {
+	t.Setenv("PUSH_TOKEN", "tok")
+	t.Setenv("VAPID_KEY", "key")
+	cfg, err := load(t, `
+ntfy: {url: "https://n", topic: t}
+push:
+  enabled: true
+  api_url: https://example.dev/api/
+  subject: mailto:alerts@example.dev
+  token: ${PUSH_TOKEN}
+  vapid_private_key: ${VAPID_KEY}
+  sync_interval: 30s
+  group_window: 0s
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := cfg.Push
+	if p.APIURL != "https://example.dev/api" || p.Token != "tok" || p.VAPIDPrivateKey != "key" ||
+		p.SyncInterval != 30*time.Second || p.GroupWindow != 0 || p.Subject != "mailto:alerts@example.dev" {
+		t.Errorf("push: %+v", p)
+	}
+}
+
+func TestPushValidationErrors(t *testing.T) {
+	for name, section := range map[string]string{
+		"no token":         "vapid_private_key: k",
+		"no key":           "token: t",
+		"unset variable":   "token: ${PUSH_UNSET_VAR}\n  vapid_private_key: k",
+		"bad api_url":      "token: t\n  vapid_private_key: k\n  api_url: restock-radar.dev",
+		"bad subject":      "token: t\n  vapid_private_key: k\n  subject: someone@example.com",
+		"zero sync":        "token: t\n  vapid_private_key: k\n  sync_interval: 0s",
+		"bad group window": "token: t\n  vapid_private_key: k\n  group_window: soon",
+	} {
+		if _, err := load(t, "ntfy: {url: \"https://n\", topic: t}\npush:\n  enabled: true\n  "+section+"\n"); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

@@ -3,9 +3,10 @@
 Status: the subscriber service is built ([`worker/`](../../worker/README.md),
 December 2026): registration with Turnstile and a rate limit, devices,
 subscriptions, rotation, deletion, expiry, and the change feed and reports
-for the home server. It goes live once it is deployed and its route turned on
-(the README's setup). Nothing calls it yet: the home server's sync and push
-sender, and the web app's subscribe controls, come next. The privacy note's
+for the home server. It is live on `restock-radar.dev/api` since December
+2026. The home server's sync and push sender are built
+too ([DESIGN.md](../../DESIGN.md#push-alerts)); the web app's subscribe
+controls come next. The privacy note's
 wording is the owner's, before launch.
 
 What building it settled, beyond what is below:

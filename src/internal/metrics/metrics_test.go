@@ -117,3 +117,37 @@ func TestPublishMetricsOnlyWhenEnabled(t *testing.T) {
 		}
 	}
 }
+
+func TestPushMetricsOnlyWhenEnabled(t *testing.T) {
+	m := New(time.Unix(1_000, 0))
+	var buf bytes.Buffer
+	m.Render(&buf, Gauges{PushTargets: 3})
+	if strings.Contains(buf.String(), "push") {
+		t.Fatalf("push metrics must be absent when push is off:\n%s", buf.String())
+	}
+
+	m.EnablePush(time.Unix(2_000, 0))
+	m.PushSync(PushSyncOK, time.Unix(3_000, 0))
+	m.PushSync(PushSyncError, time.Unix(4_000, 0))
+	m.PushDelivery(PushSent)
+	m.PushDelivery(PushSent)
+	m.PushDelivery(PushGone)
+	buf.Reset()
+	m.Render(&buf, Gauges{PushTargets: 3, PushSubscriptions: 7, PushHeld: 2, PushOutbox: 1})
+	for _, want := range []string{
+		"restock_radar_last_push_sync_timestamp_seconds 3000\n",
+		`restock_radar_push_syncs_total{result="error"} 1` + "\n",
+		`restock_radar_push_syncs_total{result="resync"} 0` + "\n",
+		`restock_radar_push_deliveries_total{result="sent"} 2` + "\n",
+		`restock_radar_push_deliveries_total{result="gone"} 1` + "\n",
+		`restock_radar_push_deliveries_total{result="expired"} 0` + "\n",
+		"restock_radar_push_targets 3\n",
+		"restock_radar_push_subscriptions 7\n",
+		"restock_radar_push_held_events 2\n",
+		"restock_radar_push_outbox 1\n",
+	} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("missing %q:\n%s", want, buf.String())
+		}
+	}
+}
