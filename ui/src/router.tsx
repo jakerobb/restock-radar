@@ -7,6 +7,7 @@ import AlertsPage from './components/AlertsPage'
 import ComparePage, { validateCompareSearch } from './components/ComparePage'
 import FindPage, { validateFindSearch } from './components/FindPage'
 import { NavBar } from './components/NavBar'
+import { NewBuildNotice } from './components/NewBuildNotice'
 import PlanPage from './components/PlanPage'
 import ProductPage from './components/ProductPage'
 import RecommendationsPage from './components/RecommendationsPage'
@@ -19,6 +20,7 @@ function Root() {
     <>
       <NavBar />
       <Outlet />
+      <NewBuildNotice />
     </>
   )
 }
