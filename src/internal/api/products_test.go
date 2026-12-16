@@ -124,12 +124,42 @@ func TestProductsGroupsVariants(t *testing.T) {
 	}
 }
 
+// Each variant carries its recent restocks, and the response its region's that ended, for the UI to say
+// how they've gone as of when it's read.
+func TestProductsSendRestocks(t *testing.T) {
+	srv, _ := newTestServer(t)
+	alpha := func(status string) *unistore.Product {
+		return &unistore.Product{ID: "p1", Slug: "alpha", Title: "Alpha Switch", Variants: []unistore.Variant{
+			{ID: "v1", SKU: "ALPHA", Title: "Default", Status: status, Price: &unistore.Money{Amount: 10900, Currency: "USD"}}}}
+	}
+	start := time.Now().Add(time.Minute)
+	for i, status := range []string{"Available", "SoldOut", "Available"} {
+		if _, err := srv.store.Apply(context.Background(), "us", alpha(status), start.Add(time.Duration(i)*10*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got productsResponse
+	if err := json.Unmarshal(request(srv, "GET", "/v1/products", "", nil).Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	r := got.Products[0].Variants[0].Restocks
+	if len(r) != 2 || r[0].EndedStatus != "SoldOut" || r[0].EndedAt.Sub(r[0].At) != 10*time.Minute || !r[1].EndedAt.IsZero() {
+		t.Errorf("variant's restocks = %+v, want one that ended after 10 minutes and one that hasn't", r)
+	}
+	if len(got.Products[1].Variants[0].Restocks) != 0 {
+		t.Errorf("a variant never restocked has restocks %+v", got.Products[1].Variants[0].Restocks)
+	}
+	if rr := got.RegionRestocks["us"]; len(rr) != 1 || !rr[0].At.Equal(r[0].At) {
+		t.Errorf("region's restocks = %+v, want only the one that ended", rr)
+	}
+}
+
 func TestProductsEmptyIsArraysNotNull(t *testing.T) {
 	st, _ := store.Open(filepath.Join(t.TempDir(), "e.db"))
 	t.Cleanup(func() { _ = st.Close() })
 	srv := New(st, &fakePoller{}, &config.Config{Regions: []config.Region{{ID: "us"}}})
 	body := request(srv, "GET", "/v1/products", "", nil).Body.String()
-	for _, want := range []string{`"products":[]`, `"pending":[]`, `"last_sync":null`} {
+	for _, want := range []string{`"products":[]`, `"pending":[]`, `"last_sync":null`, `"region_restocks":{}`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("empty response missing %s: %s", want, body)
 		}

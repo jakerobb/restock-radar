@@ -564,7 +564,8 @@ type VariantState struct {
 	LastChanged    time.Time `json:"last_changed"`
 	// LastChange says what happened at LastChanged ("Back in stock", "Price increased"); empty when unknown.
 	LastChange string `json:"last_change,omitempty"`
-	// LastChangeContext says whether that change was notable (see Event.Context); empty when not.
+	// LastChangeContext says whether that change was notable, if it was a price change (see Event.Context);
+	// empty when not. What to say of its stock the UI works out from its restocks (see StockSummary).
 	LastChangeContext string    `json:"last_change_context,omitempty"`
 	FirstSeen         time.Time `json:"first_seen"`
 }
@@ -1182,9 +1183,9 @@ func (s *Store) Variants(ctx context.Context, region string) ([]VariantState, er
 	return out, nil
 }
 
-// describeLastChanges fills in LastChange from the events recorded when each variant last changed, and in
-// the ChangeWindow before. A variant with
-// none, whose last change is its first sighting, was just first tracked.
+// describeLastChanges fills in LastChange and LastChangeContext from the events recorded when each variant
+// last changed, and in the ChangeWindow before. A variant with none, whose last change is its first
+// sighting, was just first tracked.
 func (s *Store) describeLastChanges(ctx context.Context, region string, vs []VariantState) error {
 	rows, err := s.db.QueryContext(ctx, eventSelect+`
 		WHERE e.ts <= v.last_changed AND julianday(e.ts) >= julianday(v.last_changed) - ? AND (? = '' OR e.region = ?) ORDER BY e.id`,
@@ -1207,8 +1208,10 @@ func (s *Store) describeLastChanges(ctx context.Context, region string, vs []Var
 		if v.LastChange = DescribeChange(changes); v.LastChange == "" && v.LastChanged.Equal(v.FirstSeen) {
 			v.LastChange = "First tracked"
 		}
+		// Only a price change's: what is said of stock depends on when it's read, so the UI works it out
+		// from the variant's restocks (see StockSummary).
 		for _, e := range changes {
-			if e.Context != "" {
+			if e.Kind == KindPrice && e.Context != "" {
 				v.LastChangeContext = e.Context // the newest
 			}
 		}

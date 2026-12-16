@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Variant } from '../api/types'
+import type { Restock, Variant } from '../api/types'
 import { nameIsSku } from '../lib/status'
 import { VariantRow } from './VariantRow'
 
@@ -11,9 +11,11 @@ interface VariantTableProps {
   chartFor?: (variant: Variant) => ReactNode
   /** Optionally supplies the page a variant's name links to. */
   hrefFor?: (variant: Variant) => string | undefined
+  /** The region's recent restocks, for how long restocks there usually last. */
+  regionRestocks?: readonly Restock[]
 }
 
-export function VariantTable({ variants, chartFor, hrefFor }: VariantTableProps) {
+export function VariantTable({ variants, chartFor, hrefFor, regionRestocks }: VariantTableProps) {
   // A column of nothing but SKUs, or of the same word, tells the reader nothing, so it is left out.
   const named = !variants.every(nameIsSku)
   return (
@@ -28,7 +30,7 @@ export function VariantTable({ variants, chartFor, hrefFor }: VariantTableProps)
       </thead>
       <tbody>
         {variants.map((variant) => (
-          <VariantRow key={variant.id} variant={variant} named={named} href={hrefFor?.(variant)} chart={chartFor?.(variant)} />
+          <VariantRow key={variant.id} variant={variant} named={named} href={hrefFor?.(variant)} chart={chartFor?.(variant)} regionRestocks={regionRestocks} />
         ))}
       </tbody>
     </table>

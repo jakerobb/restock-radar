@@ -210,24 +210,29 @@ the design assumes failure is normal and loud (see Failure handling).
   whether a type was added or removed. The store gives only the total, so a
   surcharge's own amount isn't known when a product has several types. Values
   not yet known (rows from before surcharges were tracked) never count as a change.
-- **Event context.** A restock or a price change gets a sentence or two saying
-  whether it's notable, worked out from the history recorded before it and
-  stored with the event (`events.context`), so a retried notification, the API
-  and the UI say the same thing. Notifications add it to the body; it doesn't
-  change their priority. A restock says how often the variant came back lately
-  ("Back in stock 3 times in the last 24 hours", "4 times in the last 30
-  days", or "First restock in 30 days" for one tracked that long) and how long
-  soon it's likely to sell out, from its last 10 restocks that ended in the
-  last 90 days, given at least 3, or else the region's in the last 30 days.
-  Restock lengths split in two (a small batch is gone in minutes, a real
-  shipment lasts hours or days), so a median lands between them and describes
-  neither. When at least a third sold out within 30 minutes, it says how many
-  ("7 of its last 10 restocks sold out within 30 minutes", "Its last 3
-  restocks all sold out within 30 minutes", "In this region, 40% of restocks
-  in the last 30 days sold out within 30 minutes"); otherwise it gives the
-  median ("It usually stays in stock for about 5 hours", "Restocks in this
-  region usually last about 2 hours"). In the 30 days to December 3, 2026, 18%
-  of restocks were gone within 30 minutes and 42% within 2 hours. A price change compares the base price, without surcharges,
+- **Event context.** A restock, a sell-out or a price change gets a sentence
+  or two saying whether it's notable, worked out from the history recorded
+  before it and stored with the event (`events.context`), so a retried
+  notification says the same thing. Notifications add it to the body; it
+  doesn't change their priority. What is said of stock (`StockSummary`) is
+  said as of a moment: for an event, the event's. A sell-out says how long the
+  restock lasted ("Sold out after about 6 minutes", or "Back in stock and sold
+  out again between checks" for an inferred one). Both say how often the
+  variant came back lately ("Back in stock 3 times in the last 24 hours", "4
+  times in the last 30 days", or, of a restock as it happens, "First restock
+  in 30 days" for one tracked that long). A restock, or a variant still in
+  stock, also says how soon it's likely to sell out, from its last 10 restocks
+  that ended in the last 90 days, given at least 3, or else the region's in
+  the last 30 days. Restock lengths split in two (a small batch is gone in
+  minutes, a real shipment lasts hours or days), so a median lands between
+  them and describes neither. When at least a third sold out within 30
+  minutes, it says how many ("7 of its last 10 restocks sold out within 30
+  minutes", "Its last 3 restocks all sold out within 30 minutes", "In this
+  region, 40% of restocks in the last 30 days sold out within 30 minutes");
+  otherwise it gives the median ("It usually stays in stock for about 5
+  hours", "Restocks in this region usually last about 2 hours"). In the 30
+  days to December 3, 2026, 18% of restocks were gone within 30 minutes and
+  42% within 2 hours. A price change compares the base price, without surcharges,
   because totals were only recorded from November 2026 and a surcharge would
   read as a new high: how far below the regular price a sale is, how long a sale
   that ended lasted, and, for a variant tracked at least 30 days, whether the
@@ -235,6 +240,17 @@ the design assumes failure is normal and loud (see Failure handling).
   days, or the highest yet. A change to the surcharges or the regular price
   alone gets none. At startup, events recorded before the column existed (NULL)
   are filled in the same way, from the history before each.
+- **Stock summary.** A variant's row says the same of its stock, but as of
+  when it is read, so "in the last 24 hours" always ends now and a restock
+  that sold out since doesn't read as news. A stored context can't do that,
+  nor can a server-side one on the published site, which is only as new as
+  the last publish. So the API sends each variant's restocks of the last 90
+  days (`restocks`) and each region's of the last 30 days
+  (`region_restocks`), and the UI works the sentence out in the browser
+  (`ui/src/lib/stockSummary.ts`), again as time passes. The Go and TypeScript
+  copies run the same cases (`src/internal/store/testdata/stock_summary.json`),
+  so a change to one that isn't made to the other fails a test. A row's
+  `last_change_context` is now only a price change's.
 - Events are the system's source of truth. Notification is a separate step:
   an event is marked `notified_at` only after a successful send, and unsent
   events are retried at the start of each cycle and after each product.
@@ -407,7 +423,7 @@ cross-site form can't send, and refuses a foreign `Origin` or
 | Endpoint | Purpose |
 |----------|---------|
 | `GET /` | web UI (static files embedded in the binary) |
-| `GET /v1/products` | products with variants grouped, last sync time, pending items. Each variant's `last_change` says what last changed, and `last_change_context` whether it was notable (see Event context) |
+| `GET /v1/products` | products with variants grouped, last sync time, pending items. Each variant's `last_change` says what last changed, and `last_change_context` whether a price change was notable (see Event context); `restocks` and `region_restocks` are what the UI says of stock from (see Stock summary) |
 | `POST /v1/items` | add a product: `{"item": slug-or-URL, "region": optional}` |
 | `GET /v1/debug/poller` | the poller's own state, which the metrics don't hold: when the process started, cycles finished, whether one is running and since when, the last one's duration and whether the store blocked it, the backoff factor, how long the store asked us to wait (`last_retry_after_seconds`), when the next is due, the hot reads between cycles (`hot_passes`, `last_hot_pass`, and the pages the last one read, `hot_read`, and found changed, `hot_changed`), and `failing`: every item with a failed fetch since its last success, including before a restart (most failures first) with the consecutive count, whether the alert has gone out, the last error (cut to 500 bytes) and its `fetches_total` result. Needs no permission, like the other reads: it names products and store error text, not people |
 | `GET /v1/status` | counts for the `/status` page: products, categories, specs and techspecs URL coverage, stock, activity, and `by_region`: each configured region's products, variants, in-stock count, ingested categories, newest and stalest check, how often it is read, and how many variants are overdue (unchecked for three read intervals) |

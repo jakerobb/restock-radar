@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jakerobb/restock-radar/internal/poller"
+	"github.com/jakerobb/restock-radar/internal/store"
 )
 
 // variantJSON is one variant's latest state, as the UI sees it.
@@ -38,9 +39,13 @@ type variantJSON struct {
 	LastChanged    time.Time `json:"last_changed"`
 	// LastChange says what happened at LastChanged ("Back in stock", "Price increased"); empty when unknown.
 	LastChange string `json:"last_change,omitempty"`
-	// LastChangeContext says whether that change was notable ("Lowest price in 90 days."); empty when not.
+	// LastChangeContext says whether that change was notable, if it was a price change ("Lowest price in 90
+	// days."); empty when not.
 	LastChangeContext string    `json:"last_change_context,omitempty"`
 	FirstSeen         time.Time `json:"first_seen"`
+	// Restocks are those of the last 90 days, oldest first, from which the UI says how its restocks have gone
+	// as of when it is read (store.StockSummary).
+	Restocks []store.Restock `json:"restocks,omitempty"`
 }
 
 // retiredJSON is a variant the store has taken off a product, kept so that old plan links to it still resolve.
@@ -96,6 +101,9 @@ type productsResponse struct {
 	Products []productJSON `json:"products"`
 	// Pending are watched items that haven't been checked successfully yet.
 	Pending []pendingJSON `json:"pending"`
+	// RegionRestocks are each region's restocks of the last 30 days that ended and weren't inferred, which
+	// is what the UI says how long restocks in the region usually last from.
+	RegionRestocks map[string][]store.Restock `json:"region_restocks"`
 }
 
 // handleProducts returns every tracked product with its variants grouped
@@ -111,8 +119,13 @@ func (srv *Server) handleProducts(w http.ResponseWriter, r *http.Request) {
 		serverError(w, "failed to list items", err)
 		return
 	}
+	restocks, regionRestocks, err := srv.store.RecentRestocks(r.Context(), time.Now())
+	if err != nil {
+		serverError(w, "failed to list restocks", err)
+		return
+	}
 
-	resp := productsResponse{Regions: []string{}, Products: []productJSON{}, Pending: []pendingJSON{}}
+	resp := productsResponse{Regions: []string{}, Products: []productJSON{}, Pending: []pendingJSON{}, RegionRestocks: regionRestocks}
 	for _, reg := range srv.cfg.Regions {
 		resp.Regions = append(resp.Regions, reg.ID)
 	}
@@ -144,6 +157,7 @@ func (srv *Server) handleProducts(w http.ResponseWriter, r *http.Request) {
 			PriceCents: v.PriceCents, RegularPriceCents: v.RegularPriceCents,
 			PriceWithSurchargesCents: v.PriceWithSurchargesCents, SurchargeTypes: v.SurchargeTypes, Currency: v.Currency,
 			RestockETA: v.RestockETA, LastChecked: v.LastChecked, LastChanged: v.LastChanged, LastChange: v.LastChange, LastChangeContext: v.LastChangeContext, FirstSeen: v.FirstSeen,
+			Restocks: restocks[[2]string{v.Region, v.VariantID}],
 		})
 	}
 	linked, none, err := srv.store.Linked(r.Context())

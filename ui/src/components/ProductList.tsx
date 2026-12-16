@@ -32,7 +32,7 @@ export function ProductList({ data, products: shown, filtered, historyDays, sort
   return (
     <div className="flex flex-col gap-3">
       {products.map((product) => (
-        <ProductCard key={`${product.region}/${product.id}`} product={product} showRegion={showRegion} history={history} />
+        <ProductCard key={`${product.region}/${product.id}`} product={product} showRegion={showRegion} history={history} regionRestocks={data.region_restocks?.[product.region]} />
       ))}
       {!filtered && <PendingList items={data.pending} />}
     </div>

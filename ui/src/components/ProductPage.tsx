@@ -360,7 +360,7 @@ export default function ProductPage() {
               </div>
               <HistoryRangePicker days={days} onChange={setDays} />
             </div>
-            <ProductCard product={product} showRegion={(productData?.regions.length ?? 0) > 1} history={index} onPage />
+            <ProductCard product={product} showRegion={(productData?.regions.length ?? 0) > 1} history={index} regionRestocks={productData?.region_restocks?.[region]} onPage />
             <div className="mt-2">
               <SpecsExpectation region={region} slug={slug} />
             </div>

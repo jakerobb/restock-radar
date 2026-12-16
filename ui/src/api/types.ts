@@ -22,14 +22,26 @@ export interface Variant {
   last_changed: string
   /** What happened at last_changed ("Back in stock", "Price increased"); absent when unknown. */
   last_change?: string
-  /** Whether that change was notable ("Lowest price in 90 days.", "Back in stock 3 times in the last 24 hours."); absent when not. */
+  /** Whether that change was notable, if it was a price change ("Lowest price in 90 days."); absent when not. */
   last_change_context?: string
   /** When the variant was first seen, i.e. when it started being tracked. */
   first_seen: string
+  /** Its restocks of the last 90 days, oldest first, from which the row says how they've gone as of now (lib/stockSummary); absent when none. */
+  restocks?: Restock[]
   /** Client-side only: the tags of the member product this variant came from, set when products are grouped by collection. */
   tags?: string[]
   /** Client-side only: the slug of the member product this variant came from, set when products are grouped by collection. */
   slug?: string
+}
+
+/** A spell in stock: from when a variant came back into stock to when it went out again. */
+export interface Restock {
+  at: string
+  /** When it went out of stock again, and what to ("SoldOut", ...); absent while still in stock. */
+  ended_at?: string
+  ended_status?: string
+  /** It came and went between two reads, so how long it lasted is a guess. */
+  inferred?: boolean
 }
 
 export interface Product {
@@ -72,6 +84,8 @@ export interface ProductsResponse {
   regions: string[]
   products: Product[]
   pending: PendingItem[]
+  /** Each region's restocks of the last 30 days that ended and weren't inferred: how long restocks there usually last (lib/stockSummary). */
+  region_restocks?: Record<string, Restock[]>
 }
 
 export interface AddItemRequest {

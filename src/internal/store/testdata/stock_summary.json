@@ -1,0 +1,125 @@
+{
+  "about": "Cases for StockSummary (restocks.go) and stockSummary (ui/src/lib/stockSummary.ts), which must agree. Times are before now: a restock began `ago`, lasted `lasted` (none while still in stock) and ended `ended` (default SoldOut). `tracked` is how long before now the variant was first seen.",
+  "now": "2026-12-04T12:00:00Z",
+  "cases": [
+    {
+      "name": "a restock now, with its own quick restocks",
+      "tracked": "100d",
+      "restocks": [{ "ago": "20d", "lasted": "20m" }, { "ago": "10d", "lasted": "15m" }, { "ago": "5h", "lasted": "25m" }, { "ago": "0m" }],
+      "region": [{ "ago": "10d", "lasted": "2h" }, { "ago": "9d", "lasted": "2h" }, { "ago": "8d", "lasted": "3h" }],
+      "want": "Back in stock 2 times in the last 24 hours. Its last 3 restocks all sold out within 30 minutes."
+    },
+    {
+      "name": "a restock now, with too few of its own",
+      "tracked": "100d",
+      "restocks": [{ "ago": "20d", "lasted": "20m" }, { "ago": "10d", "lasted": "15m" }, { "ago": "0m" }],
+      "region": [{ "ago": "10d", "lasted": "2h" }, { "ago": "9d", "lasted": "2h" }, { "ago": "8d", "lasted": "3h" }],
+      "want": "Back in stock 3 times in the last 30 days. Restocks in this region usually last about 2 hours."
+    },
+    {
+      "name": "the first restock in 30 days, as it happens",
+      "tracked": "100d",
+      "restocks": [{ "ago": "40d", "lasted": "20m" }, { "ago": "0m" }],
+      "want": "First restock in 30 days."
+    },
+    {
+      "name": "tracked too briefly to say it's the first",
+      "tracked": "10d",
+      "restocks": [{ "ago": "0m" }],
+      "want": ""
+    },
+    {
+      "name": "too few in the region",
+      "tracked": "10d",
+      "restocks": [{ "ago": "0m" }],
+      "region": [{ "ago": "10d", "lasted": "2h" }, { "ago": "9d", "lasted": "2h" }],
+      "want": ""
+    },
+    {
+      "name": "long restocks",
+      "tracked": "100d",
+      "restocks": [{ "ago": "20d", "lasted": "2d" }, { "ago": "10d", "lasted": "3h" }, { "ago": "5d", "lasted": "5h" }, { "ago": "0m" }],
+      "want": "Back in stock 4 times in the last 30 days. It usually stays in stock for about 5 hours."
+    },
+    {
+      "name": "quick and long restocks",
+      "tracked": "100d",
+      "restocks": [
+        { "ago": "20d", "lasted": "3d" }, { "ago": "15d", "lasted": "2d" }, { "ago": "12d", "lasted": "60m" },
+        { "ago": "10d", "lasted": "4m" }, { "ago": "9d", "lasted": "2d" }, { "ago": "5d", "lasted": "10m" },
+        { "ago": "4d", "lasted": "20m" }, { "ago": "0m" }
+      ],
+      "want": "Back in stock 8 times in the last 30 days. 3 of its last 7 restocks sold out within 30 minutes."
+    },
+    {
+      "name": "quick in the region",
+      "tracked": "10d",
+      "restocks": [{ "ago": "0m" }],
+      "region": [
+        { "ago": "10d", "lasted": "2h" }, { "ago": "9d", "lasted": "2h" }, { "ago": "8d", "lasted": "3h" },
+        { "ago": "7d", "lasted": "5m" }, { "ago": "6d", "lasted": "25m" }
+      ],
+      "want": "In this region, 40% of restocks in the last 30 days sold out within 30 minutes."
+    },
+    {
+      "name": "inferred restocks count but aren't timed",
+      "tracked": "60d",
+      "restocks": [{ "ago": "5d", "lasted": "2h" }, { "ago": "2d", "lasted": "1m", "inferred": true }, { "ago": "1d", "lasted": "3h" }, { "ago": "0m" }],
+      "want": "Back in stock 4 times in the last 30 days."
+    },
+    {
+      "name": "a sell-out now",
+      "tracked": "100d",
+      "restocks": [{ "ago": "30m", "lasted": "30m" }],
+      "want": "Sold out after about 30 minutes."
+    },
+    {
+      "name": "a sell-out now, after a few minutes",
+      "tracked": "100d",
+      "restocks": [{ "ago": "5h", "lasted": "1h" }, { "ago": "3m", "lasted": "3m" }],
+      "want": "Sold out after a few minutes. Back in stock 2 times in the last 24 hours."
+    },
+    {
+      "name": "sold out long since",
+      "tracked": "100d",
+      "restocks": [{ "ago": "14d", "lasted": "20m" }, { "ago": "13d", "lasted": "6m" }],
+      "want": "Sold out after about 6 minutes. Back in stock 2 times in the last 30 days."
+    },
+    {
+      "name": "restocks age out of the last 24 hours",
+      "tracked": "100d",
+      "restocks": [{ "ago": "25h", "lasted": "1h" }, { "ago": "2h", "lasted": "1h" }],
+      "want": "Sold out after about 60 minutes. Back in stock 2 times in the last 30 days."
+    },
+    {
+      "name": "sold out again between checks",
+      "tracked": "100d",
+      "restocks": [{ "ago": "2h", "lasted": "1m", "inferred": true }],
+      "want": "Back in stock and sold out again between checks."
+    },
+    {
+      "name": "out of stock other than sold out",
+      "tracked": "100d",
+      "restocks": [{ "ago": "3d", "lasted": "2d", "ended": "ComingSoon" }],
+      "want": "In stock for about 2 days."
+    },
+    {
+      "name": "in stock since a while ago: it's no longer the news of a first restock",
+      "tracked": "100d",
+      "restocks": [{ "ago": "40d", "lasted": "20m" }, { "ago": "2d" }],
+      "want": ""
+    },
+    {
+      "name": "in stock since a while ago, with its own restocks",
+      "tracked": "100d",
+      "restocks": [{ "ago": "20d", "lasted": "2d" }, { "ago": "10d", "lasted": "3h" }, { "ago": "5d", "lasted": "5h" }, { "ago": "20h" }],
+      "want": "Back in stock 4 times in the last 30 days. It usually stays in stock for about 5 hours."
+    },
+    {
+      "name": "no restocks",
+      "tracked": "100d",
+      "restocks": [],
+      "want": ""
+    }
+  ]
+}
