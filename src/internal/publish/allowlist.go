@@ -95,11 +95,13 @@ func describeShape(s Shape) string {
 
 // GET /v1/products
 var (
+	restockShape = Object{"at": Time, "ended_at": Time, "ended_status": String, "inferred": Bool}
 	variantShape = Object{
 		"id": String, "num": Number, "sku": String, "title": String, "status": String,
 		"price_cents": Number, "regular_price_cents": Number, "price_with_surcharges_cents": Number,
 		"surcharge_types": listOf(String), "currency": String, "restock_eta": String,
 		"last_checked": Time, "last_changed": Time, "last_change": String, "last_change_context": String, "first_seen": Time,
+		"restocks": listOf(restockShape),
 	}
 	productShape = Object{
 		"region": String, "id": String, "slug": String, "title": String, "type": String, "category": String,
@@ -112,7 +114,8 @@ var (
 	}
 	productsDoc = Object{
 		"last_sync": Time, "regions": listOf(String), "products": listOf(productShape),
-		"pending": listOf(Object{"region": String, "slug": String}),
+		"pending":         listOf(Object{"region": String, "slug": String}),
+		"region_restocks": dictOf(listOf(restockShape)),
 	}
 )
 

@@ -1,4 +1,4 @@
-import type { Product, Variant } from '../api/types'
+import type { Product, Restock, Variant } from '../api/types'
 import type { HistoryIndex } from '../lib/history'
 import { summarizeVariants } from '../lib/status'
 import { AddToPlan } from './AddToPlan'
@@ -16,10 +16,12 @@ interface ProductCardProps {
   history?: HistoryIndex
   /** The card is on the product's own page, so a link to that page is no use. */
   onPage?: boolean
+  /** The region's recent restocks, for how long restocks there usually last. */
+  regionRestocks?: readonly Restock[]
 }
 
 /** One product: its name and overall stock, with every variant beneath it. */
-export function ProductCard({ product, showRegion, history, onPage = false }: ProductCardProps) {
+export function ProductCard({ product, showRegion, history, onPage = false, regionRestocks }: ProductCardProps) {
   const { label, tone } = summarizeVariants(product.variants)
   const pageOf = (slug: string) => `/p/${encodeURIComponent(product.region)}/${encodeURIComponent(slug)}`
   // A merged group has no page of its own: each member has its own specification,
@@ -65,6 +67,7 @@ export function ProductCard({ product, showRegion, history, onPage = false }: Pr
       <VariantTable
         variants={product.variants}
         hrefFor={variantHref}
+        regionRestocks={regionRestocks}
         chartFor={history && ((variant) => <VariantHistoryChart product={product} variant={variant} history={history} />)}
       />
     </Card>

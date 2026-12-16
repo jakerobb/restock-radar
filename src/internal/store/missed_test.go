@@ -179,11 +179,11 @@ func TestInferredRestocksCountButAreNotTimed(t *testing.T) {
 		inferred[i].inferred = true
 	}
 	events := concat(restocked("v", ago(5*day), 2*time.Hour), inferred, restocked("v", ago(day), 3*time.Hour))
-	d := restockDurations(events, ago(30*day))
+	d := restockDurations(restocksOf(events), ago(30*day))
 	if len(d) != 2 || d[0] != 2*time.Hour || d[1] != 3*time.Hour {
 		t.Errorf("durations = %v, want the two seen restocks only", d)
 	}
-	got := restockContext(status(ctxNow, "v", "SoldOut", "Available"), events, nil, ago(60*day))
+	got := eventContext(status(ctxNow, "v", "SoldOut", "Available"), events, nil, ago(60*day))
 	if want := "Back in stock 4 times in the last 30 days."; got != want {
 		t.Errorf("context = %q, want %q", got, want)
 	}

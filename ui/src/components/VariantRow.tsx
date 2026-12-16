@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
-import type { Variant } from '../api/types'
+import type { Restock, Variant } from '../api/types'
+import { useNow } from '../hooks/useNow'
 import { variantName } from '../lib/status'
+import { stockSummary } from '../lib/stockSummary'
 import { PriceTag } from './PriceTag'
 import { RelativeTime } from './RelativeTime'
 import { StatusBadge } from './StatusBadge'
@@ -13,10 +15,15 @@ interface VariantRowProps {
   href?: string
   /** Shown in a full-width row directly beneath this one. */
   chart?: ReactNode
+  /** The region's recent restocks, for how long restocks there usually last. */
+  regionRestocks?: readonly Restock[]
 }
 
-export function VariantRow({ variant, chart, href, named = true }: VariantRowProps) {
+export function VariantRow({ variant, chart, href, named = true, regionRestocks = [] }: VariantRowProps) {
   const { title, sku } = variantName(variant)
+  const now = useNow()
+  // Worked out as of now, not when the data was read: on the published site that may be a while ago.
+  const stock = stockSummary(now, Date.parse(variant.first_seen), variant.restocks ?? [], regionRestocks)
   return (
     <>
       <tr className="border-t border-line align-baseline">
@@ -43,6 +50,7 @@ export function VariantRow({ variant, chart, href, named = true }: VariantRowPro
           {variant.last_change && `${variant.last_change} `}
           <RelativeTime iso={variant.last_changed} />
           {variant.last_change_context && <div className="text-xs">{variant.last_change_context}</div>}
+          {stock && <div className="text-xs">{stock}</div>}
         </td>
       </tr>
       {chart && (

@@ -14,14 +14,8 @@ import (
 // out from the history recorded before it, and stored with it so that a retried
 // notification, the API and the UI all say the same thing.
 //
-// A restock says how often the variant has come back lately, and how soon it is
-// likely to sell out, from its own recent restocks (or, with too few of those to
-// go on, the region's). Restock lengths split in two: a small batch is gone in
-// minutes, a real shipment lasts hours or days. A median lands between the two
-// and describes neither, so when enough recent restocks sold out quickly it says
-// how many did; only otherwise does it give the median. In the 30 days to
-// December 3, 2026, 18% of restocks were gone within 30 minutes and 42% within
-// 2 hours.
+// A restock or a sell-out says how the variant's restocks have gone, as of that
+// moment: see StockSummary.
 //
 // A price change compares the base price, without surcharges: totals were only
 // recorded from November 2026, and a surcharge would make a price look like a
@@ -74,11 +68,16 @@ func factsOf(e Event) eventFacts {
 }
 
 func (f eventFacts) isRestock() bool {
-	return f.kind == KindStatus && f.newStatus == "Available" && f.oldStatus != "Available"
+	return f.kind == KindStatus && f.newStatus == available && f.oldStatus != available
+}
+
+// isSellout reports whether f took a variant out of stock: sold out, or any other status.
+func (f eventFacts) isSellout() bool {
+	return f.kind == KindStatus && f.oldStatus == available && f.newStatus != available
 }
 
 // hasContext reports whether an event of this kind can have a context.
-func (f eventFacts) hasContext() bool { return f.isRestock() || f.kind == KindPrice }
+func (f eventFacts) hasContext() bool { return f.isRestock() || f.isSellout() || f.kind == KindPrice }
 
 // eventContext works out e's context. variant is the variant's earlier events
 // and region the region's earlier status events (at least those within
@@ -86,98 +85,13 @@ func (f eventFacts) hasContext() bool { return f.isRestock() || f.kind == KindPr
 // first tracked.
 func eventContext(e eventFacts, variant, region []eventFacts, firstSeen time.Time) string {
 	switch {
-	case e.isRestock():
-		return restockContext(e, variant, region, firstSeen)
+	case e.isRestock() || e.isSellout():
+		// Said at the moment of the event, of the variant's restocks up to and including it.
+		return StockSummary(e.at, firstSeen, restocksOf(append(slices.Clone(variant), e)), restocksOf(region))
 	case e.kind == KindPrice:
 		return priceContext(e, variant, firstSeen)
 	}
 	return ""
-}
-
-func restockContext(e eventFacts, variant, region []eventFacts, firstSeen time.Time) string {
-	var parts []string
-	day, month := 1, 1 // counting this one
-	for _, f := range variant {
-		if f.isRestock() && f.at.After(e.at.Add(-restockLookback)) {
-			month++
-			if f.at.After(e.at.Add(-24 * time.Hour)) {
-				day++
-			}
-		}
-	}
-	switch {
-	case day > 1:
-		parts = append(parts, fmt.Sprintf("Back in stock %d times in the last 24 hours.", day))
-	case month > 1:
-		parts = append(parts, fmt.Sprintf("Back in stock %d times in the last 30 days.", month))
-	case e.at.Sub(firstSeen) >= restockLookback:
-		parts = append(parts, "First restock in 30 days.")
-	}
-	if d := restockDurations(variant, e.at.Add(-variantRestockLookback)); len(d) >= minRestocks {
-		d = d[max(0, len(d)-recentRestocks):]
-		switch quick := quickSellouts(d); {
-		case quick == len(d):
-			parts = append(parts, fmt.Sprintf("Its last %d restocks all sold out within %s.", len(d), within))
-		case oftenQuick(quick, len(d)):
-			parts = append(parts, fmt.Sprintf("%d of its last %d restocks sold out within %s.", quick, len(d), within))
-		default:
-			parts = append(parts, "It usually stays in stock for "+about(median(d))+".")
-		}
-	} else if d := restockDurations(region, e.at.Add(-regionRestockLookback)); len(d) >= minRestocks {
-		if quick := quickSellouts(d); oftenQuick(quick, len(d)) {
-			pct := int(math.Round(100 * float64(quick) / float64(len(d))))
-			parts = append(parts, fmt.Sprintf("In this region, %d%% of restocks in the last 30 days sold out within %s.", pct, within))
-		} else {
-			parts = append(parts, "Restocks in this region usually last "+about(median(d))+".")
-		}
-	}
-	return strings.Join(parts, " ")
-}
-
-// within is quickSellout in words.
-var within = strings.TrimPrefix(about(quickSellout), "about ")
-
-// quickSellouts is how many of d are within quickSellout.
-func quickSellouts(d []time.Duration) int {
-	n := 0
-	for _, x := range d {
-		if x <= quickSellout {
-			n++
-		}
-	}
-	return n
-}
-
-// oftenQuick reports whether quick of n restocks selling out quickly is
-// enough to say so rather than give the median: at least a third.
-func oftenQuick(quick, n int) bool { return quick > 0 && 3*quick >= n }
-
-// restockDurations is how long each restock that began at or after since lasted,
-// of those that have ended, from status events of any number of variants,
-// oldest first. An inferred restock is left out: when it began is a guess.
-func restockDurations(events []eventFacts, since time.Time) []time.Duration {
-	began := map[string]time.Time{}
-	var out []time.Duration
-	for _, f := range events {
-		if f.kind != KindStatus {
-			continue
-		}
-		if f.isRestock() {
-			if f.inferred {
-				delete(began, f.variant)
-			} else {
-				began[f.variant] = f.at
-			}
-			continue
-		}
-		if start, ok := began[f.variant]; ok && f.oldStatus == "Available" {
-			if !start.Before(since) {
-				out = append(out, f.at.Sub(start))
-			}
-			delete(began, f.variant)
-		}
-	}
-	return out
 }
 
 func median(d []time.Duration) time.Duration {
