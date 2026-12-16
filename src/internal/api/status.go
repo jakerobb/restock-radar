@@ -13,6 +13,8 @@ type statusCategoryJSON struct {
 	Region   string `json:"region"`
 	ID       string `json:"id"`
 	Products int    `json:"products"`
+	// Pinned is true when the category's page is pinned hot: read every minute between cycles.
+	Pinned bool `json:"pinned"`
 }
 
 // presenceJSON splits the products by whether something has been collected for them.
@@ -108,7 +110,7 @@ func (srv *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, c := range st.Categories {
-		resp.Categories = append(resp.Categories, statusCategoryJSON{Region: c.Region, ID: c.ID, Products: c.Products})
+		resp.Categories = append(resp.Categories, statusCategoryJSON{Region: c.Region, ID: c.ID, Products: c.Products, Pinned: c.Pinned})
 	}
 	if t := srv.poller.LastCycle(); !t.IsZero() {
 		t = t.UTC()

@@ -17,8 +17,8 @@ const status = (overrides: Partial<StatusResponse> = {}): StatusResponse => ({
   regions: { us: 42 },
   by_region: [],
   categories: [
-    { region: 'us', id: 'switching-enterprise', products: 30 },
-    { region: 'us', id: 'cameras', products: 12 },
+    { region: 'us', id: 'switching-enterprise', products: 30, pinned: false },
+    { region: 'us', id: 'cameras', products: 12, pinned: false },
   ],
   uncategorized: 0,
   specs: { with: 10, without: 32, not_checked: 30 },
@@ -92,6 +92,55 @@ describe('adding a product', () => {
   it('is offered on the Stats tab to those who may', async () => {
     const card = await open('watchlist:write')
     expect(await within(card).findByRole('button', { name: 'Add product' })).toBeInTheDocument()
+  })
+})
+
+describe('pinning categories', () => {
+  const pinnedStatus = () =>
+    status({
+      categories: [
+        { region: 'us', id: 'physical-security-sensors-alarms', products: 20, pinned: true },
+        { region: 'us', id: 'cameras', products: 12, pinned: false },
+      ],
+    })
+
+  it('lets an admin pin and unpin a category', async () => {
+    const calls = stubFetch({
+      'GET /v1/status': { body: pinnedStatus() },
+      'PUT /v1/categories/us/cameras/pin': { status: 204, body: null },
+      'DELETE /v1/categories/us/physical-security-sensors-alarms/pin': { status: 204, body: null },
+    })
+    renderWithClient(<StatusPage />)
+    const card = await screen.findByRole('region', { name: 'Categories' })
+    expect(card).toHaveTextContent('Pinned: physical security sensors alarms.')
+    const unpin = await within(card).findByRole('button', { name: 'Unpin physical security sensors alarms' })
+    expect(unpin).toHaveAttribute('aria-pressed', 'true')
+    const pin = within(card).getByRole('button', { name: 'Pin cameras' })
+    expect(pin).toHaveAttribute('aria-pressed', 'false')
+
+    await userEvent.click(pin)
+    await waitFor(() => expect(calls.some((c) => c.key === 'PUT /v1/categories/us/cameras/pin')).toBe(true))
+    await userEvent.click(unpin)
+    await waitFor(() => expect(calls.some((c) => c.key === 'DELETE /v1/categories/us/physical-security-sensors-alarms/pin')).toBe(true))
+  })
+
+  it('says why a pin was refused', async () => {
+    stubFetch({
+      'GET /v1/status': { body: pinnedStatus() },
+      'PUT /v1/categories/us/cameras/pin': { status: 409, body: { error: 'at most 10 categories can be pinned; unpin one first' } },
+    })
+    renderWithClient(<StatusPage />)
+    const card = await screen.findByRole('region', { name: 'Categories' })
+    await userEvent.click(await within(card).findByRole('button', { name: 'Pin cameras' }))
+    expect(await within(card).findByRole('alert')).toHaveTextContent('unpin one first')
+  })
+
+  it('only shows what is pinned to someone who may not pin', async () => {
+    stubFetch({ 'GET /v1/me': { body: signedInMe('kim', ['overrides:write']) }, 'GET /v1/status': { body: pinnedStatus() } })
+    renderWithClient(<StatusPage />)
+    const card = await screen.findByRole('region', { name: 'Categories' })
+    expect(await within(card).findByText(/· pinned/)).toBeInTheDocument()
+    expect(within(card).queryByRole('button')).not.toBeInTheDocument()
   })
 })
 

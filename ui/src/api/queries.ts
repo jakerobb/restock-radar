@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { addItem, deleteOverride, getDerived, getHistory, getMe, getOverrides, getOverrideHistory, getProductSpecs, getProducts, getSpecsGaps, getStatus, getUnifiDevices, markSpecsNotExpected, putOverride, refreshProduct, unmarkSpecsNotExpected } from './client'
+import { addItem, deleteOverride, getDerived, getHistory, getMe, getOverrides, getOverrideHistory, getProductSpecs, getProducts, getSpecsGaps, getStatus, getUnifiDevices, markSpecsNotExpected, pinCategory, putOverride, refreshProduct, unmarkSpecsNotExpected, unpinCategory } from './client'
 import { PUBLIC } from './site'
 import { checkForNewSnapshot, onNewSnapshot } from './snapshot'
 import type { OverrideRequest, Permission, SpecEntry } from './types'
@@ -149,6 +149,15 @@ export function useSetSpecsNotExpected() {
     mark: useMutation({ mutationFn: (v: { slug: string; reason?: string }) => markSpecsNotExpected(v.slug, v.reason), onSuccess: done }),
     unmark: useMutation({ mutationFn: (slug: string) => unmarkSpecsNotExpected(slug), onSuccess: done }),
   }
+}
+
+/** Pins or unpins a category page hot; the status page, which says which are pinned, is read again after. */
+export function usePinCategory() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { region: string; id: string; pinned: boolean }) => (v.pinned ? pinCategory(v.region, v.id) : unpinCategory(v.region, v.id)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['status'] }),
+  })
 }
 
 /** Ubiquiti's device list, for the UniFi import; read only once it is wanted, and kept, since it changes with new models. */

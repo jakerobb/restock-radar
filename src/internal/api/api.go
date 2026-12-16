@@ -110,6 +110,8 @@ func (srv *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/specs/gaps", revalidate(srv.handleSpecsGaps))
 	mux.HandleFunc("PUT /v1/specs/not-expected", srv.require(auth.OverridesWrite, srv.handleMarkSpecsNotExpected))
 	mux.HandleFunc("DELETE /v1/specs/not-expected/{slug}", srv.require(auth.OverridesWrite, srv.handleUnmarkSpecsNotExpected))
+	mux.HandleFunc("PUT /v1/categories/{region}/{id}/pin", srv.require(auth.CategoriesPin, srv.handlePinCategory))
+	mux.HandleFunc("DELETE /v1/categories/{region}/{id}/pin", srv.require(auth.CategoriesPin, srv.handleUnpinCategory))
 	mux.HandleFunc("GET /v1/unifi-devices", revalidate(srv.handleUnifiDevices))
 	mux.HandleFunc("GET /v1/me", srv.handleMe)
 	mux.HandleFunc("GET /health", srv.handleHealth)

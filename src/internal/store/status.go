@@ -13,6 +13,8 @@ type CategoryCount struct {
 	Region   string
 	ID       string
 	Products int
+	// Pinned is true when the category's page is pinned hot (see PinCategory).
+	Pinned bool
 }
 
 // Status is what the status page shows: counts over the whole database.
@@ -192,7 +194,8 @@ func (s *Store) Status(ctx context.Context, now time.Time) (Status, error) {
 	}
 
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT c.region, c.id, COUNT(p.id)
+		SELECT c.region, c.id, COUNT(p.id),
+			EXISTS (SELECT 1 FROM pinned_categories k WHERE k.region = c.region AND k.category = c.id)
 		FROM categories c
 		LEFT JOIN products p ON p.region = c.region AND p.category = c.id
 		GROUP BY c.region, c.id
@@ -204,7 +207,7 @@ func (s *Store) Status(ctx context.Context, now time.Time) (Status, error) {
 	inCategory := 0
 	for rows.Next() {
 		var c CategoryCount
-		if err := rows.Scan(&c.Region, &c.ID, &c.Products); err != nil {
+		if err := rows.Scan(&c.Region, &c.ID, &c.Products, &c.Pinned); err != nil {
 			return st, err
 		}
 		inCategory += c.Products

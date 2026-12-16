@@ -69,6 +69,8 @@ var guarded = []struct {
 	{"set an override", "PUT", "/v1/overrides", idsBody, auth.OverridesWrite},
 	{"delete an override", "DELETE", "/v1/overrides/1", ``, auth.OverridesWrite},
 	{"read override history", "GET", "/v1/overrides/history", ``, auth.OverridesWrite},
+	{"pin a category", "PUT", "/v1/categories/us/cloud-gateways-compact/pin", ``, auth.CategoriesPin},
+	{"unpin a category", "DELETE", "/v1/categories/us/cloud-gateways-compact/pin", ``, auth.CategoriesPin},
 }
 
 func TestGuardedRoutesWantTheirPermission(t *testing.T) {
@@ -87,7 +89,7 @@ func TestGuardedRoutesWantTheirPermission(t *testing.T) {
 			if rec := as(srv, otherAddr, "kim", "admins", g.method, g.path, g.body); rec.Code != http.StatusUnauthorized {
 				t.Errorf("forged admin from outside: %d, want 401: %s", rec.Code, rec.Body)
 			}
-			for group, allowed := range map[string]bool{"editors": g.needs != auth.WatchlistWrite, "admins": true} {
+			for group, allowed := range map[string]bool{"editors": g.needs != auth.WatchlistWrite && g.needs != auth.CategoriesPin, "admins": true} {
 				rec := as(srv, proxyAddr, "kim", group, g.method, g.path, g.body)
 				denied := rec.Code == http.StatusUnauthorized || rec.Code == http.StatusForbidden
 				if denied == allowed {
@@ -204,7 +206,7 @@ func TestMe(t *testing.T) {
 	srv, _ := newSpecsServer(t)
 
 	open := decode[map[string]any](t, request(srv, "GET", "/v1/me", "", nil))
-	if open["mode"] != "open" || open["open"] != true || open["authenticated"] != false || len(open["permissions"].([]any)) != 3 {
+	if open["mode"] != "open" || open["open"] != true || open["authenticated"] != false || len(open["permissions"].([]any)) != 4 {
 		t.Errorf("open mode: %v", open)
 	}
 

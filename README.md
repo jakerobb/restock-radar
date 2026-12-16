@@ -170,6 +170,8 @@ GET /v1/overrides/history?slug=ucg-fiber   who changed which corrections, and wh
 GET /v1/specs/gaps          products with no tech specs stored (fetched_at null: not collected yet), and those marked as having none to expect
 PUT /v1/specs/not-expected  {"slug": "cable", "reason": "optional"}   no specs expected for this product, in any region (a slug in any region, without or with its suffix)
 DELETE /v1/specs/not-expected/{slug}
+PUT /v1/categories/us/physical-security-sensors-alarms/pin    read this category's page every minute between cycles
+DELETE /v1/categories/us/physical-security-sensors-alarms/pin
 GET /v1/me                  who you are to the service, and what you may do
 PUT /v1/overrides        {"slug": "ucg-fiber", "action": "set", "section": "Overview",
                           "label": "IDS/IPS Throughput", "value": "8+ Gbps",
@@ -186,6 +188,7 @@ Reading is open to everybody. Changing things needs a permission:
 | Permission | Allows |
 |---|---|
 | `overrides:write` | creating, changing and removing spec corrections, and seeing who made them and the history |
+| `categories:pin` | pinning category pages hot, so they are read every minute |
 | `products:refresh` | reading a product from the store on demand |
 | `watchlist:write` | adding products to the watch list |
 
@@ -197,7 +200,7 @@ There is no login: who somebody is comes from the config's `auth` block.
   (`Remote-User`, `Remote-Name`, `Remote-Email`, `Remote-Groups`: Authelia's names; each can be changed),
   but only on requests whose connection comes from one of `trusted_proxies`. A request from anywhere else
   is anonymous however it is dressed, and `X-Forwarded-For` is never consulted. `roles` maps proxy groups
-  to the roles `editor` (`overrides:write`, `products:refresh`) and `admin` (those plus `watchlist:write`).
+  to the roles `editor` (`overrides:write`, `products:refresh`) and `admin` (those plus `watchlist:write` and `categories:pin`).
   Trusting every address is refused.
 
 A configuration that can't be made sense of leaves nobody able to change anything, rather than everybody.

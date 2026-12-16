@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jakerobb/restock-radar/internal/config"
+	"github.com/jakerobb/restock-radar/internal/store"
 	"github.com/jakerobb/restock-radar/internal/unistore"
 )
 
@@ -88,19 +89,31 @@ func (p *Poller) idle(ctx context.Context, wait time.Duration, backoff int) bool
 	}
 }
 
-// hotPass reads the hot category pages, at most hotLimit of them, asking only
-// for those that changed if the fetcher can. A page the last cycle (or an
+// hotPass reads the pinned category pages, then the hot ones, at most hotLimit
+// of those, asking only for those that changed if the fetcher can. A page the last cycle (or an
 // earlier page of this pass) already read within hotEvery is left out. It
 // reports whether the store blocked a read, and how long it asked us to wait.
 // What a changed page recorded is kept in hotRecorded, so the next cycle can
 // leave the page out if it comes within hotEvery.
 func (p *Poller) hotPass(ctx context.Context) (retryAfter time.Duration, blocked bool) {
 	now := time.Now()
-	hot, err := p.store.HotCategories(ctx, now.Add(-hotSoldWithin), now.Add(-hotEtaWithin), now, hotLimit)
+	pinned, err := p.store.PinnedCategories(ctx)
+	if err != nil {
+		slog.Error("failed to load pinned categories", "err", err)
+		return 0, false
+	}
+	auto, err := p.store.HotCategories(ctx, now.Add(-hotSoldWithin), now.Add(-hotEtaWithin), now, hotLimit)
 	if err != nil {
 		slog.Error("failed to load hot categories", "err", err)
 		return 0, false
 	}
+	// Pins come first and don't take the automatic pages' places; a page both pinned and hot is read once,
+	// which coveredCats sees to.
+	hot := make([]store.HotCategory, 0, len(pinned)+len(auto))
+	for _, c := range pinned {
+		hot = append(hot, store.HotCategory{Region: c.Region, Category: c.Category})
+	}
+	hot = append(hot, auto...)
 	fetch := p.fetcher.FetchCategory
 	if cf, ok := p.fetcher.(conditionalFetcher); ok {
 		fetch = cf.FetchCategoryIfChanged

@@ -80,4 +80,11 @@ export const markSpecsNotExpected = (slug: string, reason = '') =>
 
 export const unmarkSpecsNotExpected = (slug: string) => request<null>(`/v1/specs/not-expected/${encodeURIComponent(slug)}`, { method: 'DELETE' })
 
+const pinPath = (region: string, id: string) => `/v1/categories/${encodeURIComponent(region)}/${encodeURIComponent(id)}/pin`
+
+/** Pins a category page hot, so the server reads it every minute between cycles. */
+export const pinCategory = (region: string, id: string) => request<null>(pinPath(region, id), { method: 'PUT' })
+
+export const unpinCategory = (region: string, id: string) => request<null>(pinPath(region, id), { method: 'DELETE' })
+
 export const getUnifiDevices = () => request<UnifiDevicesResponse>('/v1/unifi-devices')

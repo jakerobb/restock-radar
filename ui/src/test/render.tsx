@@ -41,7 +41,7 @@ export function renderRoute(path: string) {
 
 /** What GET /v1/me says on a server where identity isn't asked for. */
 export function openMe(): Me {
-  return { mode: 'open', authenticated: false, open: true, roles: ['admin'], permissions: ['overrides:write', 'products:refresh', 'watchlist:write'] }
+  return { mode: 'open', authenticated: false, open: true, roles: ['admin'], permissions: ['categories:pin', 'overrides:write', 'products:refresh', 'watchlist:write'] }
 }
 
 /** What it says for somebody signed in through a proxy, with the given permissions. */
