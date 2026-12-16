@@ -5,8 +5,10 @@ December 2026): registration with Turnstile and a rate limit, devices,
 subscriptions, rotation, deletion, expiry, and the change feed and reports
 for the home server. It is live on `restock-radar.dev/api` since December
 2026. The home server's sync and push sender are built
-too ([DESIGN.md](../../DESIGN.md#push-alerts)); the web app's subscribe
-controls come next. The privacy note's
+too ([DESIGN.md](../../DESIGN.md#push-alerts)), and so is the web app that
+subscribes ([static publish plan](../static-publish-plan.md#6-public-ui-build)):
+the ID in the browser's storage, the recovery link and QR code, rotation and
+deletion. The privacy note's
 wording is the owner's, before launch.
 
 What building it settled, beyond what is below:

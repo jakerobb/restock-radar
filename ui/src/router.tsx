@@ -1,7 +1,9 @@
 import { createRootRoute, createRoute, createRouter, Outlet, type RouterHistory } from '@tanstack/react-router'
 import App from './App'
 import { useSnapshotUpdates } from './api/queries'
+import { PUBLIC } from './api/site'
 import AboutPage from './components/AboutPage'
+import AlertsPage from './components/AlertsPage'
 import ComparePage, { validateCompareSearch } from './components/ComparePage'
 import FindPage, { validateFindSearch } from './components/FindPage'
 import { NavBar } from './components/NavBar'
@@ -34,6 +36,8 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/plan', component: PlanPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/plan/$slug', component: PlanPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/p/$region/$slug', component: ProductPage }),
+  // Alerts are the public site's: the subscriber service is at its /api/, and the LAN server has none.
+  ...(PUBLIC ? [createRoute({ getParentRoute: () => rootRoute, path: '/alerts', component: AlertsPage })] : []),
 ])
 
 /** The app's routes. Tests pass a memory history. */

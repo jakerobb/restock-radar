@@ -32,17 +32,16 @@ Later, lower priority:
 2. **Subscriber service:** the Worker and D1, with registration, abuse
    controls and the change feed
    ([accounts](plan-accounts.md#where-it-runs-a-cloudflare-worker-with-d1)).
-   Built in [`worker/`](../../worker/README.md), December 2026; live once its
-   setup steps are done.
+   Built in [`worker/`](../../worker/README.md), and live, December 2026.
 3. **Push sender on the home server:** web push with VAPID keys, an outbox per
    delivery target, expiry, collapsing and pruning
    ([notifications](plan-notifications.md#robustness)), and the sync with the
    Worker ([accounts](plan-accounts.md#sync-with-the-home-server)). Built in
    `src/internal/push`, December 2026
-   ([DESIGN.md](../../DESIGN.md#push-alerts)); on once its keys are set in the
-   cluster.
+   ([DESIGN.md](../../DESIGN.md#push-alerts)), and on since December 2026.
 4. **Installable web app and subscribe controls:** step 7 of the static
-   publish plan.
+   publish plan. Built, December 2026
+   ([plan](../static-publish-plan.md#6-public-ui-build)).
 5. **The owner's alerts as a subscriber ID:** the watch list becomes product
    subscriptions, with ntfy kept alongside
    ([subscriptions](plan-subscriptions.md#the-owners-alerts)).

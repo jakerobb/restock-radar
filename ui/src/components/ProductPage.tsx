@@ -1,6 +1,8 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCan, useHistory, useProductSpecs, useProducts } from '../api/queries'
+import { PUBLIC } from '../api/site'
+import { AlertsButton } from './alerts/AlertsButton'
 import type { Derived, Port, Product, SpecEntry, SpecOverride } from '../api/types'
 import { MAX_COMPARE, productRef } from '../lib/compare'
 import { counterpart } from '../lib/convertPlan'
@@ -352,6 +354,7 @@ export default function ProductPage() {
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <div className="flex flex-wrap items-center gap-3">
+                {PUBLIC && <AlertsButton product={product} />}
                 {canRefresh && <RefreshButton region={region} slug={slug} />}
                 <CompareWith product={product} products={productData?.products ?? []} />
               </div>

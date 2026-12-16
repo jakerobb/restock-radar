@@ -8,8 +8,8 @@ and [notifications](todo/plan-notifications.md) plans. Steps 1 to 6 and 8 of the
 server, its metrics and alert, `restock-radar snapshot` for a local
 preview or a one-off publish to a bucket, the R2 hosting, checked end to
 end with a preview bucket (see [what the check found](#preview-check-december-2026)),
-the public UI build, and the docs in DESIGN.md and the README); step 7
-waits for the subscriber service. The site is live, read-only, at
+the public UI build, and the docs in DESIGN.md and the README), and step 7,
+the installable web app and subscribing, is built too. The site is live, read-only, at
 `restock-radar.dev` since December 2026 (see
 [going live](#going-live-december-2026)).
 
@@ -235,7 +235,7 @@ snapshots.
 
 ### 6. Public UI build
 
-Built (step 6), apart from the installable app and subscribing (step 7):
+Built (step 6, and the installable app and subscribing in step 7):
 
 - `npm run build:public` (Vite's mode `public`, tested as `PUBLIC` in
   `ui/src/api/site.ts`) is a second build of the same UI. Its API client
@@ -264,14 +264,29 @@ Built (step 6), apart from the installable app and subscribing (step 7):
   and the Go build embeds it beside the LAN build; a binary without it leaves
   the site already published as it is.
 - **Installable:** a web app manifest and icons, and a service worker at
-  `/sw.js` that shows pushes and opens an alert's link when tapped. Offline
-  use isn't a goal: the data is large and changes every few minutes.
+  `/sw.js` that shows pushes and opens an alert's link when tapped (its
+  "Change alerts" action opens the Alerts page). They live in `ui/pwa/`;
+  Vite's public mode adds them at the build's root and links the manifest
+  from `index.html`, and the publisher sends them `no-cache` with the rest of
+  the root. Offline use isn't a goal: the data is large and changes every few
+  minutes.
 - **On iOS** web push works only once the site is added to the home screen,
   so before subscribing, Safari on iOS shows how to add it.
-- **Subscribing:** controls on the product page for the product or a variant,
-  a list of subscriptions in settings, the recovery link or QR code, and
-  "delete everything", all calling `/api/` with the subscriber ID
-  ([accounts](todo/plan-accounts.md)). The VAPID public key is built in.
+- **Subscribing:** "Get alerts" on the product page, for the product or one
+  variant, in the page's store or any store, choosing events and how big a
+  price drop counts. The Alerts page lists subscriptions (change, pause,
+  remove, remove all), the devices alerts go to, the recovery link and its QR
+  code, a new link, and "delete everything". All of it calls `/api/` with the
+  subscriber ID ([accounts](todo/plan-accounts.md)), kept in the browser's
+  storage; opening a recovery link offers to use its alerts on that device.
+  The first subscription registers the ID behind a Turnstile check (the
+  site's CSP allows `challenges.cloudflare.com` for it). The VAPID public key
+  is built in. On each visit, a device with permission and an ID sends its
+  push subscription again, so a renewed one reaches the service.
+- **Trying it locally:** `npm run dev:public` in `ui/` serves the public build
+  with the live site's snapshot and `/api/` sent to `npm run dev` in `worker/`
+  (Turnstile's test keys pass every check). Push itself needs a real browser
+  with a push service.
 - **The store apps** (notifications phase 2) bundle this same build. There
   the data comes from `https://restock-radar.dev` by absolute URL, not the
   page's own origin.
@@ -460,7 +475,7 @@ finishes, so a poller that can't reach the store trips this as well as
    shown; published with the data, and the rewrite that serves its pages.
    The site can go live read-only at this point, and did in December 2026.
 7. Installable web app and subscribe controls, once the subscriber service
-   and the home server's push sender exist.
+   and the home server's push sender exist. Built, December 2026.
 8. Docs: DESIGN.md section and update README/ops notes. Done: DESIGN.md's
    Public site, the README's Public site, and a row in the debug skill.
 

@@ -30,7 +30,8 @@ npm run dev         # wrangler dev, on a local D1; put secrets in .dev.vars
 
 For `npm run dev`, create `.dev.vars` (ignored by git) with `HOME_TOKEN=...` and
 `TURNSTILE_SECRET=1x0000000000000000000000000000000AA`, Cloudflare's test secret
-that passes every token, and apply the migrations locally first:
+that passes every token (its answer names no action, so the Worker takes a
+testing secret's answer as the `register` action), and apply the migrations locally first:
 `npx wrangler d1 migrations apply DB --local`.
 
 A new migration is a new file in `migrations/` (`npx wrangler d1 migrations

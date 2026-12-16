@@ -1,22 +1,25 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useMe } from '../api/queries'
+import { PUBLIC } from '../api/site'
 import { useComparison } from '../hooks/useComparison'
 import { usePlan } from '../hooks/usePlan'
 import { cn } from '../lib/cn'
 import { NavSearchBox, NavSearchButton } from './NavSearch'
 import { RegionPicker } from './RegionPicker'
 
-/** The site's top-level pages, in the order they are listed. A new page goes here. */
-const PAGES = [
+/** The site's top-level pages, in the order they are listed. A new page goes here. Alerts are the public site's only. */
+const ALL_PAGES = [
   { to: '/', label: 'Products', under: '/p' },
   { to: '/find', label: 'Finder' },
   { to: '/compare', label: 'Compare' },
   { to: '/plan', label: 'Plan' },
   { to: '/recommendations', label: 'Recommendations' },
+  { to: '/alerts', label: 'Alerts' },
   { to: '/status', label: 'Status' },
   { to: '/about', label: 'About' },
 ] as const
+const PAGES = ALL_PAGES.filter((p) => PUBLIC || p.to !== '/alerts')
 
 /** Whether a menu item is the page being shown ('page'), has it under it (true), or neither. */
 function current(pathname: string, page: (typeof PAGES)[number]): 'page' | true | undefined {
