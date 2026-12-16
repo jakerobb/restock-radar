@@ -111,6 +111,17 @@ the design assumes failure is normal and loud (see Failure handling).
   dozens for months, and they would crowd out the pages that matter. Hot reads
   are skipped while backing off, and a blocked one stops them until the next
   cycle (see Failure handling).
+- **Pinned pages.** The rules above only see demand coming from a product's
+  own history. A launch can make one sell out at once every time it comes back
+  (the SuperLink Gateway, after Protect 7.4 and the Alarm Keypad came out in
+  December 2026) while it has neither sold out within a day nor reached its
+  restock date. So an admin can pin a region's category page from the status
+  page (`pinned_categories`). Every hot pass reads the pinned pages first,
+  in the order they were pinned, then the automatic ones: pins don't take the
+  automatic pages' places, and a page both pinned and hot is read once. At most
+  10 can be pinned, which bounds what pinning adds to the load on the store; each
+  read is conditional like the rest, so a quiet page costs it next to nothing.
+  A page covers its whole family, so pinning one category reads its siblings too.
 - **Sell-out times.** A sell-out is seen only at the read after it, up to a
   cycle late, but the store's `soldOutAt` says when it was. A variant found sold
   out that the last read saw in stock is recorded as selling out at that time
@@ -408,6 +419,8 @@ cross-site form can't send, and refuses a foreign `Origin` or
 | `GET /v1/specs/gaps` | the tracked products with no tech specs stored (`fetched_at` is null when the product page hasn't been read yet, so they may just not be collected) and the list of products marked as having none to expect, by slug without its region suffix (`created_by` only for those with `overrides:write`) |
 | `PUT /v1/specs/not-expected` | `{"slug", "reason" (optional)}`: say no tech specs are expected for a product (a cable, a bracket), so a plan holding it isn't called unsure for lack of them. Keyed by the slug with its region suffix dropped, so it covers the product in every region. Needs `overrides:write` and takes the same cross-site checks and rate limit as overrides |
 | `DELETE /v1/specs/not-expected/{slug}` | take a product off that list. Needs `overrides:write` |
+| `PUT /v1/categories/{region}/{id}/pin` | pin a category page hot (see Hot pages): `204`, `404` for a category never read in that region, `409` when 10 are pinned already. Needs `categories:pin` (admins), and takes the same cross-site checks and rate limit as overrides. `/v1/status` marks each category `pinned` |
+| `DELETE /v1/categories/{region}/{id}/pin` | unpin one: `204`, or `404` if it wasn't pinned. Needs `categories:pin` |
 
 `POST /v1/products/{region}/{slug}/refresh` has no body, so its only cross-site guard is the `Origin`/`Sec-Fetch-Site` check; it is limited to 10 a minute, since each one is a request to the live store. A refresh doesn't count toward the consecutive-failure alert: the caller sees the error.
 
@@ -436,7 +449,7 @@ at `--limit` rows (default 1000).
 
 Who is asking, and what they may do, is separate from what each route does.
 `auth.Authenticator` turns a request into a `Principal` (user, roles); roles
-hold `Permission`s (`overrides:write`, `watchlist:write`, `products:refresh`);
+hold `Permission`s (`overrides:write`, `watchlist:write`, `products:refresh`, `categories:pin`);
 `Server.require(perm, handler)` wraps every route that changes something (and
 the override history, which names people), answering 401 to somebody not
 signed in and 403 to somebody who is but may not. The handler reads the

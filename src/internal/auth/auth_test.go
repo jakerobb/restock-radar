@@ -199,7 +199,7 @@ func TestPrincipalInContext(t *testing.T) {
 
 func TestPermissionsAreSortedAndUnique(t *testing.T) {
 	p := Principal{Roles: []Role{RoleEditor, RoleAdmin}}
-	want := []Permission{OverridesWrite, ProductsRefresh, WatchlistWrite}
+	want := []Permission{CategoriesPin, OverridesWrite, ProductsRefresh, WatchlistWrite}
 	if got := p.Permissions(); !slices.Equal(got, want) {
 		t.Errorf("permissions = %v, want %v", got, want)
 	}

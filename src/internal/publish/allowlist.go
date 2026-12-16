@@ -192,7 +192,7 @@ var (
 			"last_check": Time, "oldest_check": Time,
 			"read_every_seconds": Number, "overdue_after_seconds": Number, "overdue_variants": Number,
 		}),
-		"categories":    listOf(Object{"region": String, "id": String, "products": Number}),
+		"categories":    listOf(Object{"region": String, "id": String, "products": Number, "pinned": Bool}),
 		"uncategorized": Number,
 		"specs":         presenceShape, "techspecs_url": presenceShape, "never_detailed": Number,
 		"variants_by_status":  dictOf(Number),

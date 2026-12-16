@@ -274,3 +274,31 @@ func TestOnChange(t *testing.T) {
 		t.Errorf("reasons %v after a cycle", reasons)
 	}
 }
+
+// A pinned page is read every pass, though nothing on it is hot, and before the automatic ones.
+func TestHotPassReadsPinnedPages(t *testing.T) {
+	p, f, _ := hotSetup(t)
+	ctx := context.Background()
+	if err := p.store.RecordCategories(ctx, "us", []string{"cameras", "switches"}, true, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range []string{"switches", "cameras"} {
+		if err := p.store.PinCategory(ctx, "us", c, "kim", time.Now().Add(time.Duration(i)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p.hotPass(ctx)
+	// cameras is both pinned and hot, and read once.
+	if !slices.Equal(f.reads, []string{"switches", "cameras"}) {
+		t.Fatalf("reads %v, want the pins in order, each once", f.reads)
+	}
+	f.reads = nil
+	p.lastPolled = map[string]time.Time{}
+	if _, err := p.store.UnpinCategory(ctx, "us", "switches"); err != nil {
+		t.Fatal(err)
+	}
+	p.hotPass(ctx)
+	if !slices.Equal(f.reads, []string{"cameras"}) {
+		t.Errorf("reads %v after unpinning, want only the hot page", f.reads)
+	}
+}

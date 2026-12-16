@@ -408,6 +408,8 @@ var migrations = []string{
 	// inferred marks the events of a restock no read saw, recorded from the
 	// store's own sell-out time (see missedRestock).
 	`ALTER TABLE events ADD COLUMN inferred INTEGER NOT NULL DEFAULT 0;`,
+	// Category pages pinned hot (pins.go).
+	pinsMigration,
 }
 
 type Store struct {

@@ -128,6 +128,8 @@ export interface StatusCategory {
   /** The store's category id (e.g. "physical-security-nvr"). */
   id: string
   products: number
+  /** Pinned hot: the server reads its page every minute between cycles, whatever its products are doing. */
+  pinned: boolean
 }
 
 /** One region's share of the status numbers, and how often it is read. */
@@ -423,7 +425,7 @@ export interface SpecsGapsResponse {
   not_expected: SpecsNotExpected[]
 }
 
-export type Permission = 'overrides:write' | 'watchlist:write' | 'products:refresh'
+export type Permission = 'overrides:write' | 'watchlist:write' | 'products:refresh' | 'categories:pin'
 
 export interface Me {
   /** How identity is decided: "open" (nobody is asked), "proxy", or "closed" (misconfigured: nothing may change). */

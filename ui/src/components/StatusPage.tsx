@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
-import { useCan, useDerived, useSetSpecsNotExpected, useSpecsGaps, useStatus } from '../api/queries'
+import { useCan, useDerived, usePinCategory, useSetSpecsNotExpected, useSpecsGaps, useStatus } from '../api/queries'
 import { PUBLIC } from '../api/site'
-import type { Presence, StatusRegion, StatusResponse } from '../api/types'
+import type { Presence, StatusCategory, StatusRegion, StatusResponse } from '../api/types'
 import { baseSlug } from '../lib/convertPlan'
 import { cn } from '../lib/cn'
 import { formatExact } from '../lib/format'
@@ -449,32 +449,75 @@ function StatsTab({ s }: { s: StatusResponse }) {
         )}
       </Card>
 
-      <Card aria-label="Categories" className="sm:col-span-2">
-        <h2 className="font-semibold">
-          Enrolled categories <span className="font-normal text-muted">({s.categories.length})</span>
-        </h2>
-        {s.categories.length === 0 ? (
-          <p className="mt-2 text-muted">No categories enrolled yet.</p>
-        ) : (
-          <ul className="mt-2 columns-1 gap-8 sm:columns-2">
-            {s.categories.map((c) => (
-              <li key={`${c.region}/${c.id}`} className="flex break-inside-avoid justify-between gap-3 border-b border-line py-1.5">
-                <span>
-                  {categoryName(c.id)}
-                  {multiRegion && <span className="text-muted"> · {c.region}</span>}
-                </span>
-                <span className="font-semibold tabular-nums">{nf.format(c.products)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {s.uncategorized > 0 && (
-          <p className="mt-2 text-sm text-muted">
-            {nf.format(s.uncategorized)} {s.uncategorized === 1 ? 'product has' : 'products have'} no known category yet.
-          </p>
-        )}
-      </Card>
+      <CategoriesCard categories={s.categories} uncategorized={s.uncategorized} multiRegion={multiRegion} />
     </div>
+  )
+}
+
+/**
+ * The categories whose product lists have been read, each with how many products it holds. Pinning one has the
+ * server read its page every minute between cycles, as it does the pages of products likely to restock soon,
+ * for demand those rules can't see coming.
+ */
+function CategoriesCard({ categories, uncategorized, multiRegion }: { categories: StatusCategory[]; uncategorized: number; multiRegion: boolean }) {
+  const canPin = useCan('categories:pin')
+  const pin = usePinCategory()
+  const pinned = categories.filter((c) => c.pinned)
+  return (
+    <Card aria-label="Categories" className="sm:col-span-2">
+      <h2 className="font-semibold">
+        Enrolled categories <span className="font-normal text-muted">({categories.length})</span>
+      </h2>
+      {(canPin || pinned.length > 0) && (
+        <p className="mt-1 text-sm text-muted">
+          A pinned category's page is read every minute between cycles, as are the pages of products that sold out within a day or whose restock date has come.
+          {pinned.length > 0 && ` Pinned: ${pinned.map((c) => categoryName(c.id) + (multiRegion ? ` (${c.region})` : '')).join(', ')}.`}
+        </p>
+      )}
+      {pin.error && (
+        <p role="alert" className="mt-1 text-sm text-bad">
+          {pin.error.message}
+        </p>
+      )}
+      {categories.length === 0 ? (
+        <p className="mt-2 text-muted">No categories enrolled yet.</p>
+      ) : (
+        <ul className="mt-2 columns-1 gap-8 sm:columns-2">
+          {categories.map((c) => (
+            <li key={`${c.region}/${c.id}`} className="flex break-inside-avoid items-center justify-between gap-3 border-b border-line py-1.5">
+              <span>
+                {categoryName(c.id)}
+                {multiRegion && <span className="text-muted"> · {c.region}</span>}
+                {c.pinned && !canPin && <span className="text-sm text-muted"> · pinned</span>}
+              </span>
+              <span className="flex items-center gap-3">
+                {canPin && (
+                  <button
+                    type="button"
+                    aria-pressed={c.pinned}
+                    aria-label={`${c.pinned ? 'Unpin' : 'Pin'} ${categoryName(c.id)}${multiRegion ? ` in ${c.region}` : ''}`}
+                    className={cn(
+                      'cursor-pointer text-sm underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+                      c.pinned ? 'font-semibold' : 'text-muted',
+                    )}
+                    disabled={pin.isPending}
+                    onClick={() => pin.mutate({ region: c.region, id: c.id, pinned: !c.pinned })}
+                  >
+                    {c.pinned ? 'Pinned' : 'Pin'}
+                  </button>
+                )}
+                <span className="font-semibold tabular-nums">{nf.format(c.products)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {uncategorized > 0 && (
+        <p className="mt-2 text-sm text-muted">
+          {nf.format(uncategorized)} {uncategorized === 1 ? 'product has' : 'products have'} no known category yet.
+        </p>
+      )}
+    </Card>
   )
 }
 
