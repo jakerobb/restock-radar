@@ -32,6 +32,8 @@ Later, lower priority:
 2. **Subscriber service:** the Worker and D1, with registration, abuse
    controls and the change feed
    ([accounts](plan-accounts.md#where-it-runs-a-cloudflare-worker-with-d1)).
+   Built in [`worker/`](../../worker/README.md), December 2026; live once its
+   setup steps are done.
 3. **Push sender on the home server:** web push with VAPID keys, an outbox per
    delivery target, expiry, collapsing and pruning
    ([notifications](plan-notifications.md#robustness)), and the sync with the

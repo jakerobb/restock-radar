@@ -107,7 +107,11 @@ target is enough to deliver to, so subscriptions could start without
   `Topic` header per product, so repeated changes replace each other instead
   of piling up. This also helps with the bursts under Volume.
 - **Pruning.** Drop a target when the service says it's gone (APNs 410, FCM
-  `UNREGISTERED`, web push 404 or 410), or the list fills with dead ones.
+  `UNREGISTERED`, web push 404 or 410), or the list fills with dead ones, and
+  report it to the subscriber service, which deletes it.
+- **Only push services.** A web push endpoint is a URL the home server POSTs
+  to from the home network. The subscriber service accepts only the browsers'
+  push services, and the sender checks again before sending.
 - **Deep links** to the product page or the store's buy link.
 
 ## Static publish

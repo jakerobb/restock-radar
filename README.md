@@ -301,7 +301,7 @@ go vet ./... && go test ./...
 CONFIG_PATH=../config.example.yaml go run ./cmd
 ```
 
-Web UI (Node 22.12+ or 24; `ui/.nvmrc` says 24):
+Web UI (Node 22.12+; `ui/.nvmrc` says 26):
 
 ```sh
 cd ui
@@ -322,6 +322,15 @@ anything is offered. The server doesn't serve it: it publishes it to the
 bucket's root with each snapshot, from `src/internal/webui/dist-public/`, which
 the Dockerfile fills from `ui/dist-public/` the same way (without it, the site
 already in the bucket stays as it is).
+
+Subscriber service (a Cloudflare Worker, not part of the image; see
+[worker/README.md](worker/README.md)):
+
+```sh
+cd worker
+npm ci
+npm run typecheck && npm run lint && npm test
+```
 
 ### UI structure
 

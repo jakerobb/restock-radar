@@ -229,6 +229,7 @@ src/internal/specs      derives ports, radios, PoE budgets and numbers from a sp
 src/internal/api        JSON API (state, history, add product, specs, overrides)
 src/internal/webui      embedded static web UI
 ui/                     React + TypeScript source of the web UI
+worker/                 subscriber service for public alerts (Cloudflare Worker + D1)
 ```
 
 ### Storage
@@ -507,8 +508,10 @@ what the first publishes measured.
   `restock-radar snapshot` builds the same snapshot into a directory for a
   local preview, or publishes once to the configured bucket.
 
-The subscriber service for public alerts will share the domain under
-`/api/` (see [docs/todo](docs/todo/README.md)); nothing for delivery goes
+The subscriber service for public alerts shares the domain under `/api/`: a
+Cloudflare Worker with D1 in [`worker/`](worker/README.md), which stores
+anonymous subscriber IDs, their devices and subscriptions, for the home server
+to pull (see [docs/todo](docs/todo/README.md)). Nothing for delivery goes
 through the snapshot.
 
 ### Limits and hardening

@@ -9,7 +9,7 @@ on:
     - cron: "23 6 * * 1"
 
 jobs:
-  # go and ui run on the homelab cluster's ARC runners (jakerobb/homelab,
+  # go, ui and worker run on the homelab cluster's ARC runners (jakerobb/homelab,
   # argocd/apps/arc-runners-restock-radar/). Those pods keep Go and Node
   # toolchains, modules and the npm cache on a shared volume, so the setup
   # actions' own caching is turned off. The docker job (a Dockerfile lint) stays
@@ -81,6 +81,41 @@ jobs:
       # The public site's bundle, which the server publishes with the snapshot.
       - name: Build the public site
         run: npm run build:public
+
+  # The subscriber service (worker/), a Cloudflare Worker. Its tests run in the
+  # Workers runtime with a local D1. worker-deploy.yml deploys it on merge.
+  worker:
+    runs-on: arc-runner-restock-radar
+
+    defaults:
+      run:
+        working-directory: worker
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: worker/.nvmrc
+
+      - name: Install
+        run: npm ci
+
+      # Fails if worker-configuration.d.ts is stale, then typechecks.
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      # Bundles it as a deploy would, without uploading.
+      - name: Build
+        run: npx wrangler deploy --dry-run --outdir dist
 
   # Lints the Dockerfile with hadolint. docker-publish.yml builds the image on merge to main.
   dockerfile:

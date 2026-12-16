@@ -1,7 +1,11 @@
 # Plan: alert subscriptions
 
-Status: planned; nothing is built. The first version is alerts on specific
-products and variants; their events, matching and limits are chosen below.
+Status: the subscriber service stores them (built December 2026, see
+[`worker/`](../../worker/README.md#api)); matching and sending on the home
+server are not built. The first version is alerts on specific products and
+variants; their events, matching and limits are chosen below. A subscription
+names a product by its id, the same in every region, and a variant by its
+SKU, since a variant's id differs between regions.
 
 What a user can ask to be alerted about. Today the owner's alerts are config
 (one ntfy topic for every event; see [notifications](plan-notifications.md)),
@@ -65,7 +69,7 @@ the list from there; there is no copy on the device to keep in sync.
 
 On the home server. It sees every event first and already has the durable,
 retried outbox, so restocks go out with no wait for a publish. The
-subscriptions, IDs' hashes and delivery targets are registered with the public
+subscriptions and delivery targets, grouped by each subscriber's own key, are registered with the public
 service, and the home server pulls them from it: its connections stay
 outbound only, and the LAN stays closed. The cost is a copy of that data on
 the home server. How the pull works is under

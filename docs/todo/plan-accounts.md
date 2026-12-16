@@ -1,8 +1,37 @@
 # Plan: accounts without identity
 
-Status: planned; nothing is built. The shape (an anonymous subscriber ID),
-where it runs (a Cloudflare Worker with D1) and the abuse controls are chosen,
-below. The privacy note's wording is the owner's, before launch.
+Status: the subscriber service is built ([`worker/`](../../worker/README.md),
+December 2026): registration with Turnstile and a rate limit, devices,
+subscriptions, rotation, deletion, expiry, and the change feed and reports
+for the home server. It goes live once it is deployed and its route turned on
+(the README's setup). Nothing calls it yet: the home server's sync and push
+sender, and the web app's subscribe controls, come next. The privacy note's
+wording is the owner's, before launch.
+
+What building it settled, beyond what is below:
+
+- **The home server never sees an ID or its hash.** Each subscriber has a
+  random key of its own (`sid`), and the feed groups targets and
+  subscriptions by that. Rotating an ID changes only the stored hash, so the
+  home server sees nothing change.
+- **A target's endpoint must be a browser push service's** (FCM, Mozilla,
+  Apple, Windows), over https, since the home server POSTs to it from the home
+  network. An endpoint belongs to one ID; adding it under another moves it.
+- **Phase 1 stores web push targets only.** APNs and FCM tokens are new kinds
+  when the store apps come.
+- **Subscriptions name a product by its id and a variant by its SKU:** a
+  product's id is the same in every region, but a variant's isn't, and a
+  slug can change.
+- **The rate limit is counted in D1,** five new IDs an hour per address (an
+  IPv6 /64 counts as one): Cloudflare's own rate limiting on the Free plan
+  counts over 10 seconds at most.
+- **The Worker's secrets are set with `wrangler secret put`,** not in
+  Terraform: Terraform would have to own the script to set them, and the
+  script is deployed from this repo. Terraform makes the Turnstile widget and
+  outputs its secret.
+- **The feed remembers deletions for 30 days.** A home server further behind
+  gets a 410 and starts again from 0. IDs with no devices and no use expire
+  after 90 days.
 
 Today identity comes only from the proxy: the server trusts Authelia's
 identity headers on the LAN (DESIGN.md, Access control), and principals hold
@@ -25,7 +54,7 @@ server holds only what it needs to send them alerts.
   more, encoded for copying (base32, say). Using the site, building plans and
   reading stock need no ID; anonymous use works as it does now.
 - **A bearer secret.** Whoever holds the ID can read and change its
-  subscriptions, so it is never shown in URLs the server logs, and the server
+  subscriptions, so it travels in the `Authorization` header, never in URLs the server logs, and the server
   stores only a hash of it (SHA-256 is enough for a random secret of this
   size; no salt or slow hash needed).
 - **No recovery from the server.** The server can't tell who an ID belongs
@@ -33,7 +62,8 @@ server holds only what it needs to send them alerts.
 
 ### What the server stores per ID
 
-- The ID's hash.
+- The ID's hash, and a random key of the subscriber's own that the home
+  server knows it by.
 - Its [delivery targets](plan-notifications.md#delivery-targets): web push
   subscriptions, APNs and FCM tokens.
 - Its [subscriptions](plan-subscriptions.md), including any plan being
@@ -80,10 +110,10 @@ don't send to the server.
 ### Rotating a leaked ID
 
 Settings offers "Make a new recovery link", for a link shared by mistake. The
-Worker issues a new ID and moves the old one's subscriptions and delivery
-targets to it in one transaction, deleting the old hash, so the old link
-stops working at once. Through [sync](#sync-with-the-home-server) the home
-server sees the old ID's rows go and the new one's arrive.
+Worker issues a new ID and replaces the stored hash with the new one's, so the
+old link stops working at once and the subscriptions and delivery targets
+stay as they are. The home server knows subscribers by a key of their own,
+not the ID, so [sync](#sync-with-the-home-server) shows it no change.
 
 ### Several devices, one ID
 
@@ -159,12 +189,15 @@ for abuse controls, the Turnstile secret.
 
 ### Deployment
 
-- The Worker's code lives in this repo under `worker/` (TypeScript), with its
-  D1 migrations, and a GitHub Actions workflow deploys it with `wrangler` on
-  merge to main.
-- The D1 database, the route on `restock-radar.dev` and the Worker's secrets
+- The Worker's code lives in this repo under [`worker/`](../../worker/README.md)
+  (TypeScript), with its D1 migrations, and `worker-deploy.yml` deploys it
+  with `wrangler` on merge to main, on the cluster's runners so its token can
+  be limited to the home IP address.
+- The D1 database, the Turnstile widget and the route on `restock-radar.dev`
   are in the homelab Cloudflare Terraform (`terraform/cloudflare`), with the
-  rest of the Cloudflare setup.
+  rest of the Cloudflare setup. The route is behind a flag, since it needs
+  the script deployed first. The Worker's two secrets are set by hand with
+  `wrangler secret put`, which deploys keep.
 
 ### Plan and limits
 
