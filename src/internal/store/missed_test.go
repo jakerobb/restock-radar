@@ -59,7 +59,7 @@ func TestMissedRestockIsInferredFromTheStoresSellOutTime(t *testing.T) {
 	}
 }
 
-func TestSellOutWeSawIsNotInferredAgain(t *testing.T) {
+func TestSellOutIsTimedByTheStore(t *testing.T) {
 	ctx := context.Background()
 	s := openTest(t)
 	t0 := time.Date(2026, 12, 11, 21, 0, 0, 0, time.UTC)
@@ -67,20 +67,72 @@ func TestSellOutWeSawIsNotInferredAgain(t *testing.T) {
 	if _, err := s.Apply(ctx, "us", product("Available", 12900), t0); err != nil {
 		t.Fatal(err)
 	}
-	// We see it sold out a little after the store's time, as always.
+	// We see it sold out at the next read, but the store says when it did.
 	p := product("SoldOut", 12900)
-	p.Variants[0].SoldOutAt = t0.Add(4 * time.Minute)
+	p.Variants[0].SoldOutAt = t0.Add(3*time.Minute + 22*time.Second + 316*time.Millisecond)
 	events, err := s.Apply(ctx, "us", p, t0.Add(5*time.Minute))
 	if err != nil || len(events) != 1 || events[0].Inferred {
 		t.Fatalf("events = %+v (%v), want one sell-out seen as usual", events, err)
 	}
+	want := t0.Add(3*time.Minute + 22*time.Second)
+	if !events[0].Timestamp.Equal(want) {
+		t.Errorf("sold out at %v, want the store's time %v", events[0].Timestamp, want)
+	}
+	if !events[0].PreviousStateSince.Equal(t0) {
+		t.Errorf("previous state since %v, want %v", events[0].PreviousStateSince, t0)
+	}
+	vs, err := s.Variants(ctx, "us")
+	if err != nil || !vs[0].LastChanged.Equal(want) {
+		t.Errorf("last changed = %v (%v), want %v", vs[0].LastChanged, err, want)
+	}
+	// It isn't taken for another sell-out on the next read.
 	if events, err := s.Apply(ctx, "us", p, t0.Add(10*time.Minute)); err != nil || len(events) != 0 {
 		t.Errorf("events = %+v (%v), want none", events, err)
 	}
-	// A store clock a little ahead of ours isn't another sell-out either.
-	p.Variants[0].SoldOutAt = t0.Add(5*time.Minute + 30*time.Second)
-	if events, err := s.Apply(ctx, "us", p, t0.Add(15*time.Minute)); err != nil || len(events) != 0 {
-		t.Errorf("clock skew: events = %+v (%v), want none", events, err)
+}
+
+func TestSellOutTimeOutsideTheReadsIsNotUsed(t *testing.T) {
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 11, 21, 0, 0, 0, time.UTC)
+	for name, at := range map[string]time.Time{
+		// From before the read that saw it in stock: a stale page, or a sell-out we already passed.
+		"before the last read": t0.Add(-time.Minute),
+		// After our own time: the store's clock is ahead of ours.
+		"after this read": t0.Add(5*time.Minute + 20*time.Second),
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := openTest(t)
+			if _, err := s.Apply(ctx, "us", product("Available", 12900), t0); err != nil {
+				t.Fatal(err)
+			}
+			p := product("SoldOut", 12900)
+			p.Variants[0].SoldOutAt = at
+			events, err := s.Apply(ctx, "us", p, t0.Add(5*time.Minute))
+			if err != nil || len(events) != 1 || !events[0].Timestamp.Equal(t0.Add(5*time.Minute)) {
+				t.Fatalf("events = %+v (%v), want one sell-out at the read", events, err)
+			}
+			// Nor, on the next read, is it taken for a sell-out we missed.
+			if events, err := s.Apply(ctx, "us", p, t0.Add(10*time.Minute)); err != nil || len(events) != 0 {
+				t.Errorf("events = %+v (%v), want none", events, err)
+			}
+		})
+	}
+}
+
+func TestRestockIsTimedAtTheRead(t *testing.T) {
+	ctx := context.Background()
+	s := openTest(t)
+	t0 := time.Date(2026, 12, 11, 21, 0, 0, 0, time.UTC)
+
+	p := product("SoldOut", 12900)
+	p.Variants[0].SoldOutAt = t0.Add(-time.Hour)
+	if _, err := s.Apply(ctx, "us", p, t0); err != nil {
+		t.Fatal(err)
+	}
+	// The store has no restock time, and clears its sell-out time.
+	events, err := s.Apply(ctx, "us", product("Available", 12900), t0.Add(5*time.Minute))
+	if err != nil || len(events) != 1 || !events[0].Timestamp.Equal(t0.Add(5*time.Minute)) {
+		t.Errorf("events = %+v (%v), want a restock at the read", events, err)
 	}
 }
 

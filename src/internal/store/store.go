@@ -772,7 +772,6 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 			}
 		}
 
-		changed := false
 		var changedAt time.Time
 		// Still sold out, but sold out again since we last saw it sell out: it came back and went
 		// between two reads. Both are recorded, at the times the store's sell-out time points to.
@@ -798,9 +797,10 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 			}
 		}
 		if oldStatus != v.Status {
-			changed = true
+			at := statusChangedAt(oldStatus, v, oldChecked, now)
+			changedAt = latest(changedAt, at)
 			e, err := insertEvent(ctx, tx, Event{
-				Timestamp: now, Region: region, ProductID: p.ID, VariantID: v.ID, Kind: KindStatus,
+				Timestamp: at, Region: region, ProductID: p.ID, VariantID: v.ID, Kind: KindStatus,
 				OldStatus: oldStatus, NewStatus: v.Status, Currency: cur,
 				OldPriceCents: oldPrice, NewPriceCents: newPrice, NewRegularPriceCents: newRegular,
 				OldTotalCents: oldTotal, NewTotalCents: newTotal,
@@ -815,7 +815,7 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 		surchargeChanged := (oldTotal != nil && newTotal != nil && *oldTotal != *newTotal) ||
 			(oldTypes != nil && newTypes != nil && !sameTypes(oldTypes, newTypes))
 		if !equalCents(oldPrice, newPrice) || !equalCents(oldRegular, newRegular) || surchargeChanged {
-			changed = true
+			changedAt = now
 			e, err := insertEvent(ctx, tx, Event{
 				Timestamp: now, Region: region, ProductID: p.ID, VariantID: v.ID, Kind: KindPrice,
 				NewStatus: v.Status, Currency: cur,
@@ -830,9 +830,6 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 			events = append(events, e)
 		}
 
-		if changed {
-			changedAt = now
-		}
 		lastChanged := "last_changed"
 		if !changedAt.IsZero() {
 			lastChanged = "?"
@@ -919,6 +916,22 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 
 // available is the store's status for a variant in stock.
 const available = "Available"
+
+// statusChangedAt is when v's status changed from oldStatus, found changed by a read at now after one at
+// lastChecked that saw the old status. That's now, unless v has just sold out: the store says when, to the
+// millisecond, where we see it only at the read after. The store's time is used when it falls between the
+// two reads; one outside them (a page cached from before the last read, or a clock ahead of ours) is not.
+func statusChangedAt(oldStatus string, v unistore.Variant, lastChecked string, now time.Time) time.Time {
+	if oldStatus != available || v.Status != "SoldOut" || v.SoldOutAt.IsZero() {
+		return now
+	}
+	at := v.SoldOutAt.UTC().Truncate(time.Second)
+	checked, err := time.Parse(time.RFC3339, lastChecked)
+	if err != nil || !at.After(checked) || at.After(now) {
+		return now
+	}
+	return at
+}
 
 // missedSlack is how much later than our record of a variant selling out the store's own sell-out time must
 // be to count as another sell-out. Ours comes after the store's, since we see a sell-out only when we next
