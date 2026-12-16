@@ -131,6 +131,14 @@ the design assumes failure is normal and loud (see Failure handling).
   notification, and restock lengths follow it. Restocks have no such time:
   the store clears `soldOutAt` when a variant comes back and gives nothing in
   its place, so a restock is still recorded at the read that saw it.
+- **Restock dates.** A change in a variant's `restockEtaAt` (set, moved or
+  cleared) is recorded as a `restock_eta` event with the dates before and after,
+  so how the store's promises moved can be looked back on: in December 2026 the
+  SuperLink Gateway's went from Dec 9 to Dec 17, came back early on Dec 11
+  anyway, then moved to Dec 22 and Dec 23. These events are history only: never
+  notified or pushed, left out of the stock and price history, and not counted
+  as the variant's last change. The first sight of a variant is its baseline,
+  as for stock and price, and a restock usually clears the date in the same read.
 - **Missed restocks.** A restock can come and go between two reads: in
   December 2026 the SuperLink Gateway came back with a batch of US restocks and
   sold out about two minutes later, before the next read. The store's
@@ -406,7 +414,7 @@ cross-site form can't send, and refuses a foreign `Origin` or
 | `GET /health` | liveness; includes time of last completed poll |
 | `GET /v1/history?days=` | the status and price timelines over the last `days` (default 30, max 365) of the listed variants that changed in that window, rebuilt from the window's `events` by undoing them from the current state. A variant that didn't change is left out, since all there is to draw is its current state, which `/v1/products` has with `first_seen` and `last_checked`; the UI draws it from there, from its last change on if that came after the history was read. That keeps the response to the few hundred variants that moved rather than every one (in December 2026, the 30-day window went from 1.66 MB, 184 KB gzipped, to 435 KB, 41 KB). There's no region filter: the UI reads one response for all regions, which suits the fixed files of the [static publish plan](docs/static-publish-plan.md); a price change carries `price_reason` (sale started or ended, surcharge added or removed) where one applies. The window (`since`, `until`) ends at the latest variant check, not the time of the request, so the response, and its ETag, stay the same until the poller reads something; the UI keeps the window's length and ends it at its own clock, so the chart still moves with time |
 | `GET /v1/variants?region=` | latest state of every variant |
-| `GET /v1/events?region=&since=&limit=` | changes with `id > since`, oldest first, each with its `context` where it has one, and `inferred: true` on a restock and sell-out no read saw (see Missed restocks). Ids are in the order events were recorded, so an inferred pair comes after events with later timestamps |
+| `GET /v1/events?region=&since=&limit=` | changes with `id > since`, oldest first, each with its `context` where it has one, and `inferred: true` on a restock and sell-out no read saw (see Missed restocks); a `restock_eta` event carries `old_restock_eta` and `new_restock_eta` (see Restock dates). Ids are in the order events were recorded, so an inferred pair comes after events with later timestamps |
 | `GET /v1/products/{region}/{slug}/specs` | a product's effective specification (origin of each entry, published value beside an overridden one), its overrides with their status, and what is derived from it |
 | `POST /v1/products/{region}/{slug}/refresh` | fetch one tracked product from the store now, instead of waiting for the next read, and record what it finds as a poll would: price and stock, group, specification (re-derived if it changed). Returns `{region, slug, title, variants, spec_entries, specs_changed, events}`. `404` for a product we don't track, `400` if the store no longer has it or has given the slug to another product, `502` if the store can't be reached. Notifications for any change it finds go out with the next poll. |
 | `GET /v1/derived?region=` | what is derived for every product: ports, PoE budgets, radios, numbers, rack, size |
