@@ -8,8 +8,9 @@
   },
   "scripts": {
     "dev": "wrangler dev",
+    "postinstall": "wrangler types",
     "types": "wrangler types",
-    "typecheck": "wrangler types --check && tsc --noEmit",
+    "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "migrate": "wrangler d1 migrations apply DB --remote",

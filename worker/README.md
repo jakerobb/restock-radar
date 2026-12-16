@@ -21,9 +21,9 @@ Who owns what:
 ## Development
 
 ```sh
-npm ci
+npm ci              # also generates worker-configuration.d.ts (wrangler types)
 npm test            # in the Workers runtime, with a local D1 and the migrations applied
-npm run typecheck   # also fails if worker-configuration.d.ts is stale (npm run types)
+npm run typecheck   # after changing wrangler.jsonc, run npm run types first
 npm run lint
 npm run dev         # wrangler dev, on a local D1; put secrets in .dev.vars
 ```

@@ -103,7 +103,8 @@ jobs:
       - name: Install
         run: npm ci
 
-      # Fails if worker-configuration.d.ts is stale, then typechecks.
+      # npm ci generated worker-configuration.d.ts from wrangler.jsonc, so this
+      # checks the code against the bindings as configured.
       - name: Typecheck
         run: npm run typecheck
 
