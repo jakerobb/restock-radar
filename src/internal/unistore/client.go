@@ -507,7 +507,8 @@ func (c *Client) fetchProduct(ctx context.Context, region config.Region, buildID
 		}
 		if r := page.PageProps.Redirect; r != "" {
 			if !strings.Contains(r, "/products/") {
-				return nil, false, fmt.Errorf("%w: slug %q redirects to non-product %s", ErrSchema, slug, r)
+				// How the store answers for a product it no longer has: it sends the page to the product's category.
+				return nil, false, fmt.Errorf("%w: slug %q redirects to non-product %s", ErrNotFound, slug, r)
 			}
 			path = strings.SplitN(r, "?", 2)[0]
 			continue

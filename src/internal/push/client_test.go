@@ -162,3 +162,29 @@ func TestClientAsSubscriber(t *testing.T) {
 		}
 	}
 }
+
+func TestClientReportDeadSubscriptions(t *testing.T) {
+	answer := `{"deleted_targets":0,"deleted_subscriptions":1,"used":0,"at":"2026-12-15T12:00:00.000Z"}`
+	var body map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_, _ = io.WriteString(w, answer)
+	}))
+	defer srv.Close()
+	c := NewClient(srv.URL, "secret", "")
+	r := store.PushReports{DeadSubscriptions: []string{"sub1"}}
+	if err := c.Report(t.Context(), r); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := json.Marshal(body); string(b) != `{"dead_subscriptions":["sub1"],"dead_targets":[],"used":[]}` {
+		t.Errorf("body %s", b)
+	}
+	// A service from before dead_subscriptions would ignore them: they mustn't be taken as deleted.
+	answer = `{"deleted_targets":0,"used":0,"at":"2026-12-15T12:00:00.000Z"}`
+	if err := c.Report(t.Context(), r); err == nil {
+		t.Error("an answer without deleted_subscriptions was taken as success")
+	}
+	if err := c.Report(t.Context(), store.PushReports{DeadTargets: []string{"t1"}}); err != nil {
+		t.Errorf("a report without subscriptions: %v", err)
+	}
+}

@@ -118,8 +118,9 @@ func TestFetchProductErrors(t *testing.T) {
 	if _, err := c.FetchProduct(context.Background(), region, "nope"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("want ErrNotFound, got %v", err)
 	}
-	if _, err := c.FetchProduct(context.Background(), region, "category-thing"); !errors.Is(err, ErrSchema) {
-		t.Errorf("want ErrSchema, got %v", err)
+	// The store sends a product it no longer has to its category.
+	if _, err := c.FetchProduct(context.Background(), region, "category-thing"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("want ErrNotFound, got %v", err)
 	}
 }
 

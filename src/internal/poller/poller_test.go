@@ -1044,3 +1044,35 @@ func TestRefreshWontGraftADifferentProductOntoOurs(t *testing.T) {
 		t.Errorf("the other product's spec was stored: %q", got)
 	}
 }
+
+func TestProductNotFoundStartsTheDropClock(t *testing.T) {
+	p, f, _ := setup(t)
+	ctx := context.Background()
+	p.cycle(ctx)
+	// droppedLater reports whether the product would be taken as dropped by a
+	// not found just past dropAfter from now: only if this cycle started the clock.
+	droppedLater := func() bool {
+		t.Helper()
+		dropped, err := p.store.ProductNotFound(ctx, "us", "p1", dropAfter, time.Now().Add(dropAfter+time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return dropped
+	}
+	f.err = unistore.ErrSchema
+	p.lastPolled = map[string]time.Time{}
+	p.cycle(ctx)
+	if droppedLater() {
+		t.Fatal("a failure other than not found started the clock")
+	}
+	f.err = nil
+	p.lastPolled = map[string]time.Time{}
+	p.cycle(ctx) // found again: clears the probe's mark
+
+	f.err = unistore.ErrNotFound
+	p.lastPolled = map[string]time.Time{}
+	p.cycle(ctx)
+	if !droppedLater() {
+		t.Fatal("not found didn't start the clock")
+	}
+}
