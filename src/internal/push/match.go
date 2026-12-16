@@ -126,13 +126,17 @@ type Payload struct {
 	Kind  string `json:"kind"`
 	Title string `json:"title"`
 	Body  string `json:"body"`
-	// URL is the product's page on the store, opened when the alert is tapped.
+	// URL is the product's page on the store, opened when the alert is tapped
+	// if it isn't about one product (Region and Slug).
 	URL string `json:"url"`
 	// Tag is the notification's tag: one replaces another with the same tag.
 	Tag string `json:"tag"`
-	// Region, Product and SKU say what the alert is about; empty for a grouped alert.
+	// Region, Product, Slug and SKU say what the alert is about; empty for a
+	// grouped alert. Region and Slug name the web app's page for the product
+	// (/p/{region}/{slug}), which is opened when the alert is tapped.
 	Region  string `json:"region,omitempty"`
 	Product string `json:"product,omitempty"`
+	Slug    string `json:"slug,omitempty"`
 	SKU     string `json:"sku,omitempty"`
 	// Subscriptions are the subscriber's subscriptions it is for, to change or
 	// remove them from the alert.
@@ -218,7 +222,7 @@ func eventMessage(e store.Event, c class, link, subscriber string, subscriptions
 		Subscriber: subscriber,
 		Payload: encodePayload(Payload{
 			Kind: kindOf(c), Title: m.Title, Body: m.Body, URL: m.Click, Tag: t,
-			Region: e.Region, Product: e.ProductID, SKU: e.VariantSKU,
+			Region: e.Region, Product: e.ProductID, Slug: e.ProductSlug, SKU: e.VariantSKU,
 			Subscriptions: subscriptions, At: e.Timestamp.UTC(),
 		}),
 		Topic: t, Urgency: urgency,
