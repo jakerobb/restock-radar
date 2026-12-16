@@ -77,6 +77,48 @@ func TestFromEventNewProduct(t *testing.T) {
 	}
 }
 
+func TestFromEventPreOrder(t *testing.T) {
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	price := int64(19900)
+	base := store.Event{Timestamp: now, Currency: "USD", ProductTitle: "UniFi Remote KVM", NewPriceCents: &price, OldPriceCents: &price}
+	tests := []struct {
+		name   string
+		mutate func(*store.Event)
+		title  string
+		body   string
+	}{
+		{"pre-orders open", func(e *store.Event) {
+			e.Kind, e.OldStatus, e.NewStatus = store.KindStatus, "ComingSoon", "PreOrderRegister"
+			e.PreviousStateSince = now.Add(-2 * 24 * time.Hour)
+		}, "UniFi Remote KVM is available for pre-order", "Was coming soon for 2 days. Still $199.00."},
+		{"open already full", func(e *store.Event) {
+			e.Kind, e.OldStatus, e.NewStatus, e.NewQueueFull = store.KindStatus, "ComingSoon", "PreOrderRegister", true
+		}, "UniFi Remote KVM: pre-orders are full", "Was coming soon. Still $199.00."},
+		{"line fills up", func(e *store.Event) {
+			e.Kind, e.OldStatus, e.NewStatus, e.NewQueueFull = store.KindPreOrderQueue, "PreOrderRegister", "PreOrderRegister", true
+		}, "UniFi Remote KVM: pre-orders are full", "$199.00."},
+		{"line makes room", func(e *store.Event) {
+			e.Kind, e.OldStatus, e.NewStatus, e.OldQueueFull = store.KindPreOrderQueue, "PreOrderRegister", "PreOrderRegister", true
+		}, "UniFi Remote KVM: pre-orders reopened", "$199.00."},
+		{"on sale", func(e *store.Event) {
+			e.Kind, e.OldStatus, e.NewStatus = store.KindStatus, "PreOrderRegister", "Available"
+			e.PreviousStateSince = now.Add(-30 * 24 * time.Hour)
+		}, "UniFi Remote KVM is in stock", "Was available for pre-order for 30 days. Still $199.00."},
+	}
+	for _, tt := range tests {
+		e := base
+		tt.mutate(&e)
+		if m := FromEvent(e, ""); m.Title != tt.title || m.Body != tt.body {
+			t.Errorf("%s: got %q / %q, want %q / %q", tt.name, m.Title, m.Body, tt.title, tt.body)
+		}
+	}
+
+	e := store.Event{Kind: store.KindNew, ProductTitle: "UniFi Remote KVM", NewStatus: "PreOrderRegister", NewPriceCents: &price, Currency: "USD", VariantCount: 1}
+	if m := FromEvent(e, ""); m.Body != "Available for pre-order, $199.00." {
+		t.Errorf("new product: %+v", m)
+	}
+}
+
 func TestFromEventPriceChange(t *testing.T) {
 	p := func(c int64) *int64 { return &c }
 	base := store.Event{

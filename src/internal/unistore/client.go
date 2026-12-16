@@ -99,7 +99,7 @@ type Variant struct {
 	ID           string
 	SKU          string
 	Title        string
-	Status       string // Available, SoldOut, ComingSoon, ...
+	Status       string // one of the Status constants, or one we don't know yet (see KnownStatus)
 	Price        *Money
 	RegularPrice *Money // set when Price is a discount
 	// PriceWithSurcharges is Price plus the store's add-on charges (memory,
@@ -111,6 +111,24 @@ type Variant struct {
 	// didn't say. The store clears it while the variant is in stock, and some
 	// variants sold out long ago have none.
 	SoldOutAt time.Time
+	// PreOrder is what the store says about taking pre-orders for the variant; the zero value when it says
+	// nothing, as it does for anything not up for pre-order.
+	PreOrder PreOrder
+}
+
+// PreOrder is how the store takes pre-orders for a variant whose status is StatusPreOrderRegister. A
+// pre-order holds a place in line without payment; when the buyer's unit is ready the store emails them, and
+// they have WindowHours to buy it before their place lapses.
+type PreOrder struct {
+	// LaunchDate is the date the store expects the variant to be available ("2027-01-31"); empty when none.
+	// The store shows it to the month ("Available Jan 2027").
+	LaunchDate string `json:"launch_date,omitempty"`
+	// CustomerCap is how many one customer may pre-order, and WindowHours how long a buyer has to complete
+	// the purchase once theirs is ready; 0 when the store doesn't say.
+	CustomerCap int `json:"customer_cap,omitempty"`
+	WindowHours int `json:"window_hours,omitempty"`
+	// QueueFull is true when the store is taking no more pre-orders because every place in line is taken.
+	QueueFull bool `json:"queue_full"`
 }
 
 type Product struct {
@@ -563,6 +581,10 @@ type rawProduct struct {
 		PriceWithSurcharges *rawMoney `json:"displayPriceWithSurcharges"`
 		RestockETA          *string   `json:"restockEtaAt"`
 		SoldOutAt           *string   `json:"soldOutAt"`
+		PreOrderQueueFull   *bool     `json:"isPreOrderQueueFull"`
+		PreOrderCustomerCap *int      `json:"preOrderCustomerCap"`
+		PreOrderWindowHours *int      `json:"preOrderPurchaseWindowHours"`
+		PreOrderLaunchDate  *string   `json:"preOrderLaunchDate"`
 	} `json:"variants"`
 }
 
@@ -639,6 +661,12 @@ func convertProduct(raw *rawProduct) (*Product, error) {
 		if v.SoldOutAt != nil {
 			pv.SoldOutAt, _ = time.Parse(time.RFC3339Nano, *v.SoldOutAt)
 		}
+		pv.PreOrder = PreOrder{
+			LaunchDate:  deref(v.PreOrderLaunchDate),
+			CustomerCap: max(deref(v.PreOrderCustomerCap), 0),
+			WindowHours: max(deref(v.PreOrderWindowHours), 0),
+			QueueFull:   deref(v.PreOrderQueueFull),
+		}
 		p.Variants = append(p.Variants, pv)
 	}
 	return p, nil
@@ -666,6 +694,15 @@ func optionLabel(raw *rawProduct, ids []string) (label string, resolved bool) {
 		}
 	}
 	return strings.Join(parts, " / "), resolved
+}
+
+// deref is what p points to, or the zero value for nil.
+func deref[T any](p *T) T {
+	if p == nil {
+		var zero T
+		return zero
+	}
+	return *p
 }
 
 func money(m *rawMoney) *Money {

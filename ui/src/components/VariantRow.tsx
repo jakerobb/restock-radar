@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Restock, Variant } from '../api/types'
 import { useNow } from '../hooks/useNow'
-import { variantName } from '../lib/status'
+import { availabilityNotes, variantName } from '../lib/status'
 import { stockSummary } from '../lib/stockSummary'
 import { PriceTag } from './PriceTag'
 import { RelativeTime } from './RelativeTime'
@@ -22,6 +22,7 @@ interface VariantRowProps {
 export function VariantRow({ variant, chart, href, named = true, regionRestocks = [] }: VariantRowProps) {
   const { title, sku } = variantName(variant)
   const now = useNow()
+  const notes = availabilityNotes(variant, now)
   // Worked out as of now, not when the data was read: on the published site that may be a while ago.
   const stock = stockSummary(now, Date.parse(variant.first_seen), variant.restocks ?? [], regionRestocks)
   return (
@@ -42,6 +43,7 @@ export function VariantRow({ variant, chart, href, named = true, regionRestocks 
         <td className="py-1.5 pr-2">
           <StatusBadge status={variant.status} />
           {variant.restock_eta && <span className="ml-1.5 text-xs text-muted">restock {variant.restock_eta}</span>}
+          {notes.length > 0 && <div className="text-xs text-muted">{notes.join(' · ')}</div>}
         </td>
         <td className="py-1.5 text-right">
           <PriceTag variant={variant} />

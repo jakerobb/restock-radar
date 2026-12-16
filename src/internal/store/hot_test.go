@@ -53,6 +53,11 @@ func TestHotCategories(t *testing.T) {
 	seen("us", listed("stale", "stale-eta", "SoldOut", "2026-11-01"), now.Add(-time.Hour))
 	seen("us", listed("future", "future-eta", "SoldOut", "2026-12-04"), now.Add(-time.Hour))
 	seen("us", listed("soon", "launches", "ComingSoon", ""), now.Add(-time.Hour))
+	// Up for pre-order: hot once its launch date has come.
+	launched, unlaunched := listed("launched", "remote-access", "PreOrderRegister", ""), listed("unlaunched", "kvm", "PreOrderRegister", "")
+	launched.Variants[0].PreOrder.LaunchDate, unlaunched.Variants[0].PreOrder.LaunchDate = "2026-12-02", "2027-01-31"
+	seen("us", launched, now.Add(-time.Hour))
+	seen("us", unlaunched, now.Add(-time.Hour))
 
 	got, err := s.HotCategories(ctx, now.Add(-24*time.Hour), now.AddDate(0, 0, -7), now, 10)
 	if err != nil {
@@ -64,6 +69,7 @@ func TestHotCategories(t *testing.T) {
 		{"us", "switches", 1}, // the most recent sell-out of the ones
 		{"eu", "cameras", 1},
 		{"us", "routers", 1},
+		{"us", "remote-access", 1}, // nothing sold out, so it comes after those that did
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("got  %v\nwant %v", got, want)

@@ -11,6 +11,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -121,6 +122,11 @@ type Poller struct {
 	// onChange, when set, is told when the stored data may have changed (see
 	// SetOnChange).
 	onChange func(reason string)
+
+	// warnedStatuses are the variant statuses the owner has been warned the app doesn't know (see
+	// checkStatuses), loaded from the database on first use; statusMu guards it.
+	statusMu       sync.Mutex
+	warnedStatuses map[string]bool
 }
 
 func New(cfg *config.Config, f Fetcher, s *store.Store, n notify.Notifier) *Poller {
@@ -654,6 +660,7 @@ func (p *Poller) readCategory(ctx context.Context, fetch func(context.Context, c
 				return err
 			}
 			p.logEvents(key, events)
+			p.checkStatuses(ctx, region.ID, prod)
 		} else {
 			announce := baselined || seen[prod.Category]
 			ev, err := p.store.Discover(ctx, region.ID, prod, announce, now)
@@ -662,6 +669,7 @@ func (p *Poller) readCategory(ctx context.Context, fetch func(context.Context, c
 				return err
 			}
 			slog.Info("new product", "item", key, "title", prod.Title, "variants", len(prod.Variants), "announced", announce)
+			p.checkStatuses(ctx, region.ID, prod)
 			if ev != nil {
 				p.metrics.Event(ev.Kind)
 			}
@@ -684,7 +692,9 @@ func (p *Poller) logEvents(key string, events []store.Event) {
 		p.metrics.Event(e.Kind)
 		slog.Info("change detected", "item", key, "kind", e.Kind, "variant", e.VariantSKU,
 			"old_status", e.OldStatus, "new_status", e.NewStatus, "at", e.Timestamp, "inferred", e.Inferred,
-			"old_restock_eta", e.OldRestockETA, "new_restock_eta", e.NewRestockETA)
+			"old_restock_eta", e.OldRestockETA, "new_restock_eta", e.NewRestockETA,
+			"old_queue_full", e.OldQueueFull, "new_queue_full", e.NewQueueFull,
+			"old_launch_date", e.OldLaunchDate, "new_launch_date", e.NewLaunchDate)
 	}
 }
 
@@ -716,6 +726,7 @@ func (p *Poller) pollItem(ctx context.Context, region config.Region, it store.It
 		slog.Warn("failed to link item to product", "item", key, "err", err)
 	}
 	p.logEvents(key, events)
+	p.checkStatuses(ctx, it.Region, prod)
 	p.flush(ctx)
 	return nil
 }
@@ -908,6 +919,7 @@ func (p *Poller) Add(ctx context.Context, input, regionID string) (*AddResult, e
 	if _, err := p.store.Apply(ctx, region.ID, prod, now); err != nil {
 		return nil, err
 	}
+	p.checkStatuses(ctx, region.ID, prod)
 	slog.Info("item added", "item", region.ID+"/"+prod.Slug, "variants", len(prod.Variants))
 	p.changed("product added")
 	return res, nil
@@ -997,6 +1009,7 @@ func (p *Poller) Refresh(ctx context.Context, regionID, slug string) (*RefreshRe
 		return nil, err
 	}
 	p.logEvents(key, events)
+	p.checkStatuses(ctx, region.ID, prod)
 	after, err := p.store.SpecsHash(ctx, region.ID, ref.ID)
 	if err != nil {
 		return nil, err

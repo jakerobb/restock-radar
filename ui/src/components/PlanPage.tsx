@@ -23,7 +23,7 @@ import { budgetOf, includedScenario, powerOptions, withSiblings, type PowerOptio
 import { buildTopology, type TopoNode } from '../lib/topology'
 import { groupChecks, overall, planChecks, type CheckVerdict, type DerivedLine, type TreeNode } from '../lib/planChecks'
 import { APP_NAME, HOSTED_ROLES, type HostedRole, type Hosting } from '../lib/roles'
-import { statusInfo } from '../lib/status'
+import { availabilityNotes, statusInfo } from '../lib/status'
 import { MAX_PLANS, nameTaken, uniqueName } from '../lib/planStore'
 import { Dialog } from './Dialog'
 import { PageTitle } from './PageTitle'
@@ -50,6 +50,7 @@ import type { Tone } from './ui/tone'
 
 const STATE: Record<LineState, { label: string; tone: Tone }> = {
   in: statusInfo('Available'),
+  preorder: statusInfo('PreOrderRegister'),
   soon: statusInfo('ComingSoon'),
   out: statusInfo('SoldOut'),
   unlisted: { label: 'Variant no longer listed', tone: 'bad' },
@@ -925,6 +926,7 @@ export default function PlanPage() {
                                   {STATE[v.state].label}
                                 </Badge>
                                 {v.variant?.restock_eta && <span className="ml-1.5 text-xs text-muted">restock {v.variant.restock_eta}</span>}
+                                {v.variant && availabilityNotes(v.variant).length > 0 && <span className="ml-1.5 text-xs text-muted">{availabilityNotes(v.variant).join(' · ')}</span>}
                                 {v.totalCents !== null && <span className="ml-1.5 text-muted">{formatPrice(v.totalCents, v.currency)}</span>}
                               </li>
                             ))}

@@ -16,6 +16,7 @@ import (
 
 	"github.com/jakerobb/restock-radar/internal/poller"
 	"github.com/jakerobb/restock-radar/internal/store"
+	"github.com/jakerobb/restock-radar/internal/unistore"
 )
 
 // variantJSON is one variant's latest state, as the UI sees it.
@@ -32,11 +33,16 @@ type variantJSON struct {
 	PriceWithSurchargesCents *int64 `json:"price_with_surcharges_cents"`
 	// SurchargeTypes names each kind of surcharge included in it ("Memory", ...). The store gives
 	// only the total, so per-type amounts aren't known.
-	SurchargeTypes []string  `json:"surcharge_types"`
-	Currency       string    `json:"currency"`
-	RestockETA     string    `json:"restock_eta,omitempty"`
-	LastChecked    time.Time `json:"last_checked"`
-	LastChanged    time.Time `json:"last_changed"`
+	SurchargeTypes []string `json:"surcharge_types"`
+	Currency       string   `json:"currency"`
+	RestockETA     string   `json:"restock_eta,omitempty"`
+	// PreOrder is how the store takes pre-orders for it; absent when the store says nothing of pre-orders.
+	PreOrder *unistore.PreOrder `json:"preorder,omitempty"`
+	// AvailableFrom is when the store expects it to be available, from its product's tags; absent when they
+	// don't say.
+	AvailableFrom *unistore.Availability `json:"available_from,omitempty"`
+	LastChecked   time.Time              `json:"last_checked"`
+	LastChanged   time.Time              `json:"last_changed"`
 	// LastChange says what happened at LastChanged ("Back in stock", "Price increased"); empty when unknown.
 	LastChange string `json:"last_change,omitempty"`
 	// LastChangeContext says whether that change was notable, if it was a price change ("Lowest price in 90
@@ -156,7 +162,7 @@ func (srv *Server) handleProducts(w http.ResponseWriter, r *http.Request) {
 			ID: v.VariantID, Num: v.Num, SKU: v.SKU, Title: v.VariantTitle, Status: v.Status,
 			PriceCents: v.PriceCents, RegularPriceCents: v.RegularPriceCents,
 			PriceWithSurchargesCents: v.PriceWithSurchargesCents, SurchargeTypes: v.SurchargeTypes, Currency: v.Currency,
-			RestockETA: v.RestockETA, LastChecked: v.LastChecked, LastChanged: v.LastChanged, LastChange: v.LastChange, LastChangeContext: v.LastChangeContext, FirstSeen: v.FirstSeen,
+			RestockETA: v.RestockETA, PreOrder: v.PreOrder, AvailableFrom: unistore.AvailableFrom(v.ProductTags, v.Region, v.SKU), LastChecked: v.LastChecked, LastChanged: v.LastChanged, LastChange: v.LastChange, LastChangeContext: v.LastChangeContext, FirstSeen: v.FirstSeen,
 			Restocks: restocks[[2]string{v.Region, v.VariantID}],
 		})
 	}

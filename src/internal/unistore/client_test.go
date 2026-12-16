@@ -458,6 +458,66 @@ func TestConvertProductSoldOutAt(t *testing.T) {
 	}
 }
 
+func TestConvertProductPreOrder(t *testing.T) {
+	var raw rawProduct
+	// As the store gave the UniFi Remote KVM in December 2026, and an ordinary variant beside it.
+	err := json.Unmarshal([]byte(`{"id":"p1","slug":"ur","name":"UR","title":"UniFi Remote KVM","variants":[
+		{"id":"v1","status":"PreOrderRegister","isPreOrderQueueFull":false,"preOrderCustomerCap":2,
+			"preOrderPurchaseWindowHours":36,"preOrderLaunchDate":"2027-01-31"},
+		{"id":"v2","status":"Available","isPreOrderQueueFull":false,"preOrderCustomerCap":null,
+			"preOrderPurchaseWindowHours":null,"preOrderLaunchDate":null},
+		{"id":"v3","status":"PreOrderRegister","isPreOrderQueueFull":true}]}`), &raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := convertProduct(&raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []PreOrder{{LaunchDate: "2027-01-31", CustomerCap: 2, WindowHours: 36}, {}, {QueueFull: true}}
+	for i, v := range p.Variants {
+		if v.PreOrder != want[i] {
+			t.Errorf("%s: pre-order = %+v, want %+v", v.ID, v.PreOrder, want[i])
+		}
+	}
+}
+
+func TestKnownStatus(t *testing.T) {
+	for _, s := range []string{"Available", "SoldOut", "ComingSoon", "PreOrderRegister"} {
+		if !KnownStatus(s) {
+			t.Errorf("%s isn't known", s)
+		}
+	}
+	for _, s := range []string{"PreOrderUnlock", "Backorder", ""} {
+		if KnownStatus(s) {
+			t.Errorf("%q is known", s)
+		}
+	}
+}
+
+func TestAvailableFrom(t *testing.T) {
+	// As the store tagged the UniFi Remote KVM and the UNAS Pro 4 in December 2026.
+	tags := []string{"available:ca:unas-pro-4:quarter:2026-03-31", "available:us:ur-us:date:2027-01-31", "feature:1gbe", "pre-order-register"}
+	tests := []struct {
+		region, sku string
+		want        *Availability
+	}{
+		{"us", "UR-US", &Availability{Date: "2027-01-31", Precision: "date"}},
+		{"ca", "UNAS-Pro-4", &Availability{Date: "2026-03-31", Precision: "quarter"}},
+		{"us", "UNAS-Pro-4", nil},
+		{"ca", "UR-US", nil},
+	}
+	for _, tt := range tests {
+		got := AvailableFrom(tags, tt.region, tt.sku)
+		if (got == nil) != (tt.want == nil) || got != nil && *got != *tt.want {
+			t.Errorf("%s %s: got %+v, want %+v", tt.region, tt.sku, got, tt.want)
+		}
+	}
+	if got := AvailableFrom([]string{"available:us:ur-us:date", "available:us:ur-us::2027-01-31"}, "us", "UR-US"); got != nil {
+		t.Errorf("malformed tags: got %+v", got)
+	}
+}
+
 func TestVariantTitleFromOptions(t *testing.T) {
 	var raw rawProduct
 	// A category-page product: options and optionValueIds, but no variant titles.

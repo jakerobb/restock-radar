@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/jakerobb/restock-radar/internal/unistore"
 )
 
 // ChangeWindow is how far back from a variant's latest change its other changes still count as part of
@@ -11,8 +13,8 @@ import (
 const ChangeWindow = 60 * time.Minute
 
 // DescribeChange says in a few words what a variant's latest change was, from the events recorded in the
-// ChangeWindow ending at it, oldest first. The status is the newest status event, so a variant that went
-// out of stock and came back reads "Back in stock". Price events are judged on their net effect, from the
+// ChangeWindow ending at it, oldest first. The status is the newest status or pre-order queue event, so a
+// variant that went out of stock and came back reads "Back in stock". Price events are judged on their net effect, from the
 // oldest event's old values to the newest event's new values, so a sale that ends and a surcharge that is
 // added read together ("Sale ended, memory surcharge added") and changes that cancel out say nothing. A
 // status comes first, then the price. It is empty when there is nothing to go on.
@@ -21,7 +23,7 @@ func DescribeChange(events []Event) string {
 	var prices []Event
 	for i, e := range events {
 		switch e.Kind {
-		case KindStatus:
+		case KindStatus, KindPreOrderQueue:
 			status = &events[i]
 		case KindPrice:
 			prices = append(prices, e)
@@ -41,7 +43,7 @@ func DescribeChange(events []Event) string {
 		if len(events) == 0 {
 			return ""
 		}
-		if last := events[len(events)-1]; last.Kind == KindStatus {
+		if last := events[len(events)-1]; last.Kind == KindStatus || last.Kind == KindPreOrderQueue {
 			return describeStatusChange(last)
 		} else if last.Kind == KindPrice {
 			return describePriceChange(last)
@@ -91,17 +93,26 @@ func describePriceEvents(events []Event) string {
 	}
 }
 
+// describeStatusChange says what a status or pre-order queue event did.
 func describeStatusChange(e Event) string {
 	switch e.NewStatus {
-	case "Available":
-		if e.OldStatus == "SoldOut" {
+	case unistore.StatusAvailable:
+		if e.OldStatus == unistore.StatusSoldOut {
 			return "Back in stock"
 		}
 		return "In stock"
-	case "SoldOut":
+	case unistore.StatusSoldOut:
 		return "Out of stock"
-	case "ComingSoon":
+	case unistore.StatusComingSoon:
 		return "Coming soon"
+	case unistore.StatusPreOrderRegister:
+		switch {
+		case e.NewQueueFull:
+			return "Pre-orders full"
+		case e.Kind == KindPreOrderQueue:
+			return "Pre-orders reopened"
+		}
+		return "Available for pre-order"
 	}
 	return "Status changed"
 }

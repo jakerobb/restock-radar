@@ -1,7 +1,7 @@
 import { statusInfo } from '../lib/status'
 import { stockFill } from './HistoryChart'
 
-const STATUSES = ['Available', 'SoldOut', 'ComingSoon']
+const STATUSES = ['Available', 'PreOrderRegister', 'ComingSoon', 'SoldOut']
 
 /** What the chart backgrounds mean. */
 export function HistoryLegend({ days }: { days: number }) {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/jakerobb/restock-radar/internal/notify"
 	"github.com/jakerobb/restock-radar/internal/store"
+	"github.com/jakerobb/restock-radar/internal/unistore"
 )
 
 // class is what an event is to a subscription's events.
@@ -23,21 +24,34 @@ const (
 	classPriceIncrease
 )
 
-const available = "Available"
+const available = unistore.StatusAvailable
+
+// open says whether a variant in a state can be had now: bought, or pre-ordered with room left in the line.
+func open(status string, queueFull bool) bool {
+	return status == available || (status == unistore.StatusPreOrderRegister && !queueFull)
+}
 
 // classify sorts an event into the events a subscription chooses from. A new
 // product is none of them: it can't be subscribed to before it is tracked.
+//
+// A restock is anything that makes the variant open to have (see open), and a
+// sell-out anything that closes it, since what a subscriber wants to know is
+// when they can get one: pre-orders opening, or a full pre-order line making
+// room again, is a restock, and the line filling up a sell-out. Coming into
+// stock is a restock even from open pre-orders, as is going out of stock a
+// sell-out with pre-orders open, since buying outright is still what changed.
 func classify(e store.Event) class {
 	// An inferred event was over before we knew of it, so there is nothing to tell anyone.
 	if e.Inferred {
 		return classNone
 	}
 	switch e.Kind {
-	case store.KindStatus:
+	case store.KindStatus, store.KindPreOrderQueue:
+		wasOpen, isOpen := open(e.OldStatus, e.OldQueueFull), open(e.NewStatus, e.NewQueueFull)
 		switch {
-		case e.NewStatus == available && e.OldStatus != available:
+		case e.NewStatus == available && e.OldStatus != available, !wasOpen && isOpen:
 			return classRestock
-		case e.OldStatus == available && e.NewStatus != available:
+		case e.OldStatus == available && e.NewStatus != available, wasOpen && !isOpen:
 			return classSoldOut
 		case e.OldStatus != e.NewStatus:
 			return classOtherStatus

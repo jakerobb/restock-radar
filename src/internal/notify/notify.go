@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/jakerobb/restock-radar/internal/store"
+	"github.com/jakerobb/restock-radar/internal/unistore"
 )
 
 // Message is a delivery-agnostic notification.
@@ -80,6 +81,9 @@ func name(e store.Event) string {
 
 // humanStatus turns a store status like "SoldOut" into "sold out".
 func humanStatus(s string) string {
+	if s == unistore.StatusPreOrderRegister {
+		return "available for pre-order"
+	}
 	var b strings.Builder
 	for i, r := range s {
 		if i > 0 && unicode.IsUpper(r) {
@@ -170,6 +174,18 @@ func newProductBody(e store.Event) string {
 	return body + "."
 }
 
+// preOrderTitle is the title, priority and tags for a variant now taking pre-orders, or whose pre-order
+// line filled up or made room again: like a restock when one can be had, like a sell-out when not.
+func preOrderTitle(name string, e store.Event) (string, int, []string) {
+	switch {
+	case e.NewQueueFull:
+		return name + ": pre-orders are full", 0, []string{"x"}
+	case e.Kind == store.KindPreOrderQueue:
+		return name + ": pre-orders reopened", 4, []string{"ticket"}
+	}
+	return name + " is available for pre-order", 4, []string{"ticket"}
+}
+
 // FromEvent renders an event. storeURL is the product page for the event's region.
 func FromEvent(e store.Event, storeURL string) Message {
 	m := Message{Click: storeURL}
@@ -186,10 +202,18 @@ func FromEvent(e store.Event, storeURL string) Message {
 			m.Title += " is sold out"
 			m.Body = statusBody(e, false)
 			m.Tags = []string{"x"}
+		case unistore.StatusPreOrderRegister:
+			m.Title, m.Priority, m.Tags = preOrderTitle(m.Title, e)
+			m.Body = statusBody(e, true)
 		default:
 			m.Title += " status: " + e.NewStatus
 			m.Body = statusBody(e, false)
 			m.Tags = []string{"eyes"}
+		}
+	case store.KindPreOrderQueue:
+		m.Title, m.Priority, m.Tags = preOrderTitle(name(e), e)
+		if p := e.TotalNew(); p != nil {
+			m.Body = money(p, e.Currency) + "."
 		}
 	case store.KindNew:
 		m.Title = "New product! " + regionTag(e) + e.ProductTitle

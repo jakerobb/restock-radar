@@ -2,8 +2,15 @@ import type { Derived, Port, Product, Variant } from '../api/types'
 import { formatMoney, totalCents } from './format'
 import { powerSummary } from './power'
 import { METRICS, metricInfo } from './requirements'
+import { statusInfo, type StatusInfo } from './status'
 
-export type StockState = 'in' | 'soon' | 'out'
+/** Whether a product can be had: bought now, pre-ordered, coming soon, or none of these. */
+export type StockState = 'in' | 'preorder' | 'soon' | 'out'
+
+/** A stock state as a status a person can read. */
+export function stockInfo(stock: StockState): StatusInfo {
+  return statusInfo(stock === 'in' ? 'Available' : stock === 'preorder' ? 'PreOrderRegister' : stock === 'soon' ? 'ComingSoon' : 'SoldOut')
+}
 
 /** What a product costs and whether it can be had, summarised over its variants. */
 export interface PriceSummary {
@@ -32,7 +39,7 @@ export function summarizePrice(p: Product): PriceSummary {
   const available = priced.filter((x) => x.v.status === 'Available')
   const pick = cheapest(available) ?? cheapest(priced)
   const inStock = p.variants.filter((v) => v.status === 'Available').length
-  const stock: StockState = inStock > 0 ? 'in' : p.variants.some((v) => v.status === 'ComingSoon') ? 'soon' : 'out'
+  const stock: StockState = inStock > 0 ? 'in' : p.variants.some((v) => v.status === 'PreOrderRegister') ? 'preorder' : p.variants.some((v) => v.status === 'ComingSoon') ? 'soon' : 'out'
   return {
     cents: pick?.cents ?? null,
     currency: pick?.v.currency ?? p.variants[0]?.currency ?? 'USD',

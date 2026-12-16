@@ -80,7 +80,8 @@ func (s *Store) History(ctx context.Context, since time.Time) ([]VariantHistory,
 	_ = rows.Close()
 
 	lastBefore := map[variantKey]time.Time{}
-	lrows, err := s.db.QueryContext(ctx, `SELECT region, variant_id, MAX(ts) FROM events WHERE ts < ? AND kind <> ? GROUP BY region, variant_id`, ts(since), KindRestockETA)
+	lrows, err := s.db.QueryContext(ctx, `SELECT region, variant_id, MAX(ts) FROM events WHERE ts < ? AND kind NOT IN (?, ?, ?) GROUP BY region, variant_id`,
+		ts(since), KindRestockETA, KindPreOrderLaunch, KindPreOrderQueue)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +115,7 @@ func (s *Store) History(ctx context.Context, since time.Time) ([]VariantHistory,
 	erows, err := s.db.QueryContext(ctx, `
 		SELECT ts, region, variant_id, kind, old_status, new_status, old_price_cents, new_price_cents, old_total_cents, new_total_cents,
 			old_regular_price_cents, new_regular_price_cents, old_surcharge_types, new_surcharge_types
-		FROM events WHERE ts >= ? AND kind <> ? ORDER BY id`, ts(since), KindRestockETA)
+		FROM events WHERE ts >= ? AND kind NOT IN (?, ?, ?) ORDER BY id`, ts(since), KindRestockETA, KindPreOrderLaunch, KindPreOrderQueue)
 	if err != nil {
 		return nil, err
 	}

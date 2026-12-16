@@ -11,6 +11,7 @@ export const stockFill: Record<Tone, string> = {
   ok: 'fill-stock-in',
   bad: 'fill-stock-out',
   warn: 'fill-stock-soon',
+  info: 'fill-stock-preorder',
   neutral: 'fill-chart-empty',
 }
 
