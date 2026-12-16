@@ -422,6 +422,24 @@ func TestStaleRestockIsNotSent(t *testing.T) {
 	}
 }
 
+func TestInferredRestockIsNotSent(t *testing.T) {
+	h := setup(t)
+	h.subscribe("a", "s1", widget, "W-BLK", "us", func(p *store.PushSubscription) { p.SoldOut = true })
+	h.tick()
+	// It came back and sold out again between two reads; the store's sell-out time is how we know.
+	p := product(widget, "widget", "SoldOut", 10000, "W-BLK", "W-WHT")
+	p.Variants[0].SoldOutAt = h.now.Add(3 * time.Minute)
+	h.now = h.now.Add(5 * time.Minute)
+	h.apply("us", p)
+	events, err := h.st.Events(context.Background(), "us", 0, 100)
+	if err != nil || len(events) != 2 || !events[0].Inferred {
+		t.Fatalf("events = %+v (%v), want an inferred restock and sell-out", events, err)
+	}
+	if got := h.tick(); len(got) != 0 {
+		t.Fatalf("sent %d alerts for a restock that was over before we knew of it", len(got))
+	}
+}
+
 func TestEventsTooOldWhenMatchedAreSkipped(t *testing.T) {
 	h := newHarness(t)
 	h.apply("us", product(widget, "widget", "Available", 10000, "W-BLK"))

@@ -59,6 +59,8 @@ type eventFacts struct {
 	oldRegular, newRegular *int64
 	// missing is true when the event was recorded without a context.
 	missing bool
+	// inferred is Event.Inferred.
+	inferred bool
 }
 
 func factsOf(e Event) eventFacts {
@@ -67,6 +69,7 @@ func factsOf(e Event) eventFacts {
 		oldStatus: e.OldStatus, newStatus: e.NewStatus,
 		oldPrice: e.OldPriceCents, newPrice: e.NewPriceCents,
 		oldRegular: e.OldRegularPriceCents, newRegular: e.NewRegularPriceCents,
+		inferred: e.Inferred,
 	}
 }
 
@@ -151,7 +154,7 @@ func oftenQuick(quick, n int) bool { return quick > 0 && 3*quick >= n }
 
 // restockDurations is how long each restock that began at or after since lasted,
 // of those that have ended, from status events of any number of variants,
-// oldest first.
+// oldest first. An inferred restock is left out: when it began is a guess.
 func restockDurations(events []eventFacts, since time.Time) []time.Duration {
 	began := map[string]time.Time{}
 	var out []time.Duration
@@ -160,7 +163,11 @@ func restockDurations(events []eventFacts, since time.Time) []time.Duration {
 			continue
 		}
 		if f.isRestock() {
-			began[f.variant] = f.at
+			if f.inferred {
+				delete(began, f.variant)
+			} else {
+				began[f.variant] = f.at
+			}
 			continue
 		}
 		if start, ok := began[f.variant]; ok && f.oldStatus == "Available" {
@@ -293,7 +300,7 @@ type querier interface {
 }
 
 const factsSelect = `SELECT id, ts, region, variant_id, kind, old_status, new_status,
-	old_price_cents, new_price_cents, old_regular_price_cents, new_regular_price_cents, context IS NULL FROM events`
+	old_price_cents, new_price_cents, old_regular_price_cents, new_regular_price_cents, context IS NULL, inferred FROM events`
 
 func queryFacts(ctx context.Context, q querier, where string, args ...any) ([]eventFacts, error) {
 	rows, err := q.QueryContext(ctx, factsSelect+" WHERE "+where+" ORDER BY id", args...)
@@ -306,7 +313,7 @@ func queryFacts(ctx context.Context, q querier, where string, args ...any) ([]ev
 		var f eventFacts
 		var at string
 		if err := rows.Scan(&f.id, &at, &f.region, &f.variant, &f.kind, &f.oldStatus, &f.newStatus,
-			&f.oldPrice, &f.newPrice, &f.oldRegular, &f.newRegular, &f.missing); err != nil {
+			&f.oldPrice, &f.newPrice, &f.oldRegular, &f.newRegular, &f.missing, &f.inferred); err != nil {
 			return nil, err
 		}
 		f.at, _ = time.Parse(time.RFC3339, at)
