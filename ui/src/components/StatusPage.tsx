@@ -455,23 +455,33 @@ function StatsTab({ s }: { s: StatusResponse }) {
 }
 
 /**
- * The categories whose product lists have been read, each with how many products it holds. Pinning one has the
- * server read its page every minute between cycles, as it does the pages of products likely to restock soon,
- * for demand those rules can't see coming.
+ * The categories whose product lists have been read, each with how many products it holds; a region picked shows
+ * only that region's. Pinning one has the server read its page every minute between cycles, as it does the pages of
+ * products likely to restock soon, for demand those rules can't see coming.
  */
-function CategoriesCard({ categories, uncategorized, multiRegion }: { categories: StatusCategory[]; uncategorized: number; multiRegion: boolean }) {
+function CategoriesCard({ categories: all, uncategorized, multiRegion }: { categories: StatusCategory[]; uncategorized: number; multiRegion: boolean }) {
   const canPin = useCan('categories:pin')
   const pin = usePinCategory()
+  const [picked, setPicked] = useState<string | null>(null)
+  const perRegion = new Map<string, number>()
+  for (const c of all) perRegion.set(c.region, (perRegion.get(c.region) ?? 0) + 1)
+  const regions = [...perRegion].map(([id, count]) => ({ id, count })).sort((a, b) => regionName(a.id).localeCompare(regionName(b.id)))
+  // A region that has dropped out of the list falls back to all of them.
+  const region = picked !== null && perRegion.has(picked) ? picked : null
+  const categories = region === null ? all : all.filter((c) => c.region === region)
+  // Which region a category is in only needs saying when more than one is shown.
+  const showRegion = multiRegion && region === null
   const pinned = categories.filter((c) => c.pinned)
   return (
     <Card aria-label="Categories" className="sm:col-span-2">
       <h2 className="font-semibold">
         Enrolled categories <span className="font-normal text-muted">({categories.length})</span>
       </h2>
+      {regions.length > 1 && <RegionFilter regions={regions} total={all.length} region={region} onChange={setPicked} />}
       {(canPin || pinned.length > 0) && (
         <p className="mt-1 text-sm text-muted">
           A pinned category's page is read every minute between cycles, as are the pages of products that sold out within a day or whose restock date has come.
-          {pinned.length > 0 && ` Pinned: ${pinned.map((c) => categoryName(c.id) + (multiRegion ? ` (${c.region})` : '')).join(', ')}.`}
+          {pinned.length > 0 && ` Pinned: ${pinned.map((c) => categoryName(c.id) + (showRegion ? ` (${c.region})` : '')).join(', ')}.`}
         </p>
       )}
       {pin.error && (
@@ -487,7 +497,7 @@ function CategoriesCard({ categories, uncategorized, multiRegion }: { categories
             <li key={`${c.region}/${c.id}`} className="flex break-inside-avoid items-center justify-between gap-3 border-b border-line py-1.5">
               <span>
                 {categoryName(c.id)}
-                {multiRegion && <span className="text-muted"> · {c.region}</span>}
+                {showRegion && <span className="text-muted"> · {c.region}</span>}
                 {c.pinned && !canPin && <span className="text-sm text-muted"> · pinned</span>}
               </span>
               <span className="flex items-center gap-3">
@@ -495,7 +505,7 @@ function CategoriesCard({ categories, uncategorized, multiRegion }: { categories
                   <button
                     type="button"
                     aria-pressed={c.pinned}
-                    aria-label={`${c.pinned ? 'Unpin' : 'Pin'} ${categoryName(c.id)}${multiRegion ? ` in ${c.region}` : ''}`}
+                    aria-label={`${c.pinned ? 'Unpin' : 'Pin'} ${categoryName(c.id)}${showRegion ? ` in ${c.region}` : ''}`}
                     className={cn(
                       'cursor-pointer text-sm underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
                       c.pinned ? 'font-semibold' : 'text-muted',
