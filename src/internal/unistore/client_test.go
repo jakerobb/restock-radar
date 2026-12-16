@@ -435,6 +435,29 @@ func TestConvertProductSurcharges(t *testing.T) {
 
 }
 
+func TestConvertProductSoldOutAt(t *testing.T) {
+	var raw rawProduct
+	err := json.Unmarshal([]byte(`{"id":"p1","slug":"s","name":"S","title":"S","variants":[
+		{"id":"v1","status":"SoldOut","soldOutAt":"2026-12-11T21:10:22.316Z"},
+		{"id":"v2","status":"Available","soldOutAt":null},
+		{"id":"v3","status":"SoldOut","soldOutAt":"yesterday"}]}`), &raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := convertProduct(&raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := time.Date(2026, 12, 11, 21, 10, 22, 316e6, time.UTC); !p.Variants[0].SoldOutAt.Equal(want) {
+		t.Errorf("sold out at = %v, want %v", p.Variants[0].SoldOutAt, want)
+	}
+	for _, v := range p.Variants[1:] {
+		if !v.SoldOutAt.IsZero() {
+			t.Errorf("%s: sold out at = %v, want unknown", v.ID, v.SoldOutAt)
+		}
+	}
+}
+
 func TestVariantTitleFromOptions(t *testing.T) {
 	var raw rawProduct
 	// A category-page product: options and optionValueIds, but no variant titles.

@@ -405,6 +405,9 @@ var migrations = []string{
 	// The push sender's copy of subscribers' targets and subscriptions, its
 	// outbox and its reports (push.go).
 	pushMigration,
+	// inferred marks the events of a restock no read saw, recorded from the
+	// store's own sell-out time (see missedRestock).
+	`ALTER TABLE events ADD COLUMN inferred INTEGER NOT NULL DEFAULT 0;`,
 }
 
 type Store struct {
@@ -490,6 +493,10 @@ type Event struct {
 	// the true duration may be longer than we can tell.
 	PreviousStateSince          time.Time `json:"previous_state_since,omitzero"`
 	PreviousStateSinceFirstSeen bool      `json:"previous_state_since_first_seen,omitempty"`
+	// Inferred marks an event no read saw: a restock that came and went
+	// between two reads, recorded from the store's own sell-out time (see
+	// missedRestock). Its time is an estimate, and it is never alerted on.
+	Inferred bool `json:"inferred,omitempty"`
 	// Context says whether the event is notable, from the history before it:
 	// how often a variant has restocked lately and how long its restocks last,
 	// or how a new price compares ("Lowest price in 90 days."). Empty when
@@ -732,11 +739,11 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 		newPrice, newRegular, cur := cents(v.Price), cents(v.RegularPrice), currency(v)
 		newTotal := cents(v.PriceWithSurcharges)
 
-		var oldStatus, oldChecked, oldDelisted string
+		var oldStatus, oldChecked, oldDelisted, firstSeen string
 		var oldPrice, oldRegular, oldTotal *int64
 		err := tx.QueryRowContext(ctx,
-			`SELECT status, price_cents, regular_price_cents, surcharge_price_cents, last_checked, delisted_at FROM variants WHERE region = ? AND id = ?`,
-			region, v.ID).Scan(&oldStatus, &oldPrice, &oldRegular, &oldTotal, &oldChecked, &oldDelisted)
+			`SELECT status, price_cents, regular_price_cents, surcharge_price_cents, last_checked, delisted_at, first_seen FROM variants WHERE region = ? AND id = ?`,
+			region, v.ID).Scan(&oldStatus, &oldPrice, &oldRegular, &oldTotal, &oldChecked, &oldDelisted, &firstSeen)
 
 		if err == sql.ErrNoRows {
 			_, err = tx.ExecContext(ctx, `
@@ -766,6 +773,30 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 		}
 
 		changed := false
+		var changedAt time.Time
+		// Still sold out, but sold out again since we last saw it sell out: it came back and went
+		// between two reads. Both are recorded, at the times the store's sell-out time points to.
+		if oldStatus == v.Status {
+			back, gone, ok, err := missedRestock(ctx, tx, region, v, oldChecked, firstSeen)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				for _, e := range []Event{
+					{Timestamp: back, OldStatus: v.Status, NewStatus: available},
+					{Timestamp: gone, OldStatus: available, NewStatus: v.Status},
+				} {
+					e.Region, e.ProductID, e.VariantID, e.Kind, e.Currency, e.Inferred = region, p.ID, v.ID, KindStatus, cur, true
+					e.OldPriceCents, e.NewPriceCents, e.NewRegularPriceCents = oldPrice, oldPrice, oldRegular
+					e.OldTotalCents, e.NewTotalCents = oldTotal, oldTotal
+					if e, err = insertEvent(ctx, tx, e); err != nil {
+						return nil, err
+					}
+					events = append(events, e)
+				}
+				changedAt = gone
+			}
+		}
 		if oldStatus != v.Status {
 			changed = true
 			e, err := insertEvent(ctx, tx, Event{
@@ -799,13 +830,16 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 			events = append(events, e)
 		}
 
-		lastChanged := "last_changed"
 		if changed {
+			changedAt = now
+		}
+		lastChanged := "last_changed"
+		if !changedAt.IsZero() {
 			lastChanged = "?"
 		}
 		args := []any{v.SKU, v.Title, v.Status, newPrice, newRegular, newTotal, cur, v.RestockETA, ts(now)}
-		if changed {
-			args = append(args, ts(now))
+		if !changedAt.IsZero() {
+			args = append(args, ts(changedAt))
 		}
 		args = append(args, region, v.ID)
 		_, err = tx.ExecContext(ctx, `UPDATE variants SET sku = ?, title = ?, status = ?, price_cents = ?,
@@ -883,19 +917,81 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 	return events, nil
 }
 
+// available is the store's status for a variant in stock.
+const available = "Available"
+
+// missedSlack is how much later than our record of a variant selling out the store's own sell-out time must
+// be to count as another sell-out. Ours comes after the store's, since we see a sell-out only when we next
+// read it, so this only absorbs a difference between the two clocks.
+const missedSlack = time.Minute
+
+// missedRestockLength is how long before the store's sell-out time an inferred restock is put, unless the
+// last read that saw it sold out was later than that.
+const missedRestockLength = time.Minute
+
+// missedRestock reports whether v, sold out when last read (at lastChecked) and still sold out now, came back
+// into stock and sold out again in between, which we know only from the store's time for its last sell-out
+// being later than the last time we recorded it selling out (or first saw it, sold out). If so, it says
+// when the restock and the sell-out were: the sell-out at the store's time, the restock just before it,
+// but no earlier than the last read that saw it sold out, if that came before the store's time.
+func missedRestock(ctx context.Context, tx *sql.Tx, region string, v unistore.Variant, lastChecked, firstSeen string) (back, gone time.Time, ok bool, err error) {
+	if v.Status != "SoldOut" || v.SoldOutAt.IsZero() {
+		return
+	}
+	var lastStatus sql.NullString
+	if err = tx.QueryRowContext(ctx, `SELECT MAX(ts) FROM events WHERE region = ? AND variant_id = ? AND kind = ?`,
+		region, v.ID, KindStatus).Scan(&lastStatus); err != nil {
+		return back, gone, false, fmt.Errorf("reading last status change: %w", err)
+	}
+	since := firstSeen
+	if lastStatus.Valid {
+		since = lastStatus.String
+	}
+	soldOut, err := time.Parse(time.RFC3339, since)
+	if err != nil {
+		return back, gone, false, fmt.Errorf("reading last status change: %w", err)
+	}
+	gone = v.SoldOutAt.UTC().Truncate(time.Second)
+	if !gone.After(soldOut.Add(missedSlack)) {
+		return back, gone, false, nil
+	}
+	back = gone.Add(-missedRestockLength)
+	if checked, err := time.Parse(time.RFC3339, lastChecked); err == nil && checked.Before(gone) && checked.After(back) {
+		back = checked
+	}
+	// It came back after we recorded it selling out, so it can't be put before that.
+	back = latest(back, soldOut)
+	return back, gone, true, nil
+}
+
+func latest(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
 func insertEvent(ctx context.Context, tx *sql.Tx, e Event) (Event, error) {
 	var err error
+	// Nobody is told of an inferred event: it is over before we knew of it. Recording it as already
+	// notified keeps it out of the queue; its time stands in for when, since nothing was sent.
+	var notifiedAt *string
+	if e.Inferred {
+		t := ts(e.Timestamp)
+		notifiedAt = &t
+	}
 	if e.Context, err = contextBeforeInsert(ctx, tx, e); err != nil {
 		return e, fmt.Errorf("working out event context: %w", err)
 	}
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO events (ts, region, product_id, variant_id, kind, old_status, new_status,
 			old_price_cents, new_price_cents, old_regular_price_cents, new_regular_price_cents, currency,
-			old_total_cents, new_total_cents, old_surcharge_types, new_surcharge_types, context)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			old_total_cents, new_total_cents, old_surcharge_types, new_surcharge_types, context, inferred, notified_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		ts(e.Timestamp), e.Region, e.ProductID, e.VariantID, e.Kind, e.OldStatus, e.NewStatus,
 		e.OldPriceCents, e.NewPriceCents, e.OldRegularPriceCents, e.NewRegularPriceCents, e.Currency,
-		e.OldTotalCents, e.NewTotalCents, typesJSON(e.OldSurchargeTypes), typesJSON(e.NewSurchargeTypes), e.Context)
+		e.OldTotalCents, e.NewTotalCents, typesJSON(e.OldSurchargeTypes), typesJSON(e.NewSurchargeTypes), e.Context,
+		e.Inferred, notifiedAt)
 	if err != nil {
 		return e, fmt.Errorf("inserting event: %w", err)
 	}
@@ -911,7 +1007,7 @@ const eventSelect = `
 		(SELECT COUNT(*) FROM variants c WHERE c.region = e.region AND c.product_id = e.product_id AND c.delisted_at = ''),
 		(SELECT MAX(x.ts) FROM events x WHERE x.region = e.region AND x.variant_id = e.variant_id
 			AND x.kind = 'status' AND x.id < e.id),
-		v.first_seen, COALESCE(e.context, '')
+		v.first_seen, COALESCE(e.context, ''), e.inferred
 	FROM events e
 	JOIN products p ON p.region = e.region AND p.id = e.product_id
 	JOIN variants v ON v.region = e.region AND v.id = e.variant_id`
@@ -928,7 +1024,7 @@ func scanEvents(rows *sql.Rows) ([]Event, error) {
 			&e.VariantID, &e.VariantSKU, &e.VariantTitle, &e.Kind, &e.OldStatus, &e.NewStatus,
 			&e.OldPriceCents, &e.NewPriceCents, &e.OldRegularPriceCents, &e.NewRegularPriceCents,
 			&e.Currency, &notified, &failed, &e.OldTotalCents, &e.NewTotalCents, &oldTypes, &newTypes,
-			&e.VariantCount, &prevStatusTS, &firstSeen, &e.Context); err != nil {
+			&e.VariantCount, &prevStatusTS, &firstSeen, &e.Context, &e.Inferred); err != nil {
 			return nil, err
 		}
 		e.OldSurchargeTypes, e.NewSurchargeTypes = parseTypes(oldTypes), parseTypes(newTypes)

@@ -28,6 +28,10 @@ const available = "Available"
 // classify sorts an event into the events a subscription chooses from. A new
 // product is none of them: it can't be subscribed to before it is tracked.
 func classify(e store.Event) class {
+	// An inferred event was over before we knew of it, so there is nothing to tell anyone.
+	if e.Inferred {
+		return classNone
+	}
 	switch e.Kind {
 	case store.KindStatus:
 		switch {

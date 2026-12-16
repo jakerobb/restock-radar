@@ -107,6 +107,10 @@ type Variant struct {
 	// the product carries no surcharge.
 	PriceWithSurcharges *Money
 	RestockETA          string
+	// SoldOutAt is when the store says the variant last sold out; zero when it
+	// didn't say. The store clears it while the variant is in stock, and some
+	// variants sold out long ago have none.
+	SoldOutAt time.Time
 }
 
 type Product struct {
@@ -558,6 +562,7 @@ type rawProduct struct {
 		// The price including surcharges, which the store shows as a smaller secondary price.
 		PriceWithSurcharges *rawMoney `json:"displayPriceWithSurcharges"`
 		RestockETA          *string   `json:"restockEtaAt"`
+		SoldOutAt           *string   `json:"soldOutAt"`
 	} `json:"variants"`
 }
 
@@ -628,6 +633,11 @@ func convertProduct(raw *rawProduct) (*Product, error) {
 		pv.PriceWithSurcharges = money(v.PriceWithSurcharges)
 		if v.RestockETA != nil {
 			pv.RestockETA = *v.RestockETA
+		}
+		// One we can't read is left unknown rather than failing the product: nothing but backfilling missed
+		// restocks depends on it.
+		if v.SoldOutAt != nil {
+			pv.SoldOutAt, _ = time.Parse(time.RFC3339Nano, *v.SoldOutAt)
 		}
 		p.Variants = append(p.Variants, pv)
 	}

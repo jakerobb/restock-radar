@@ -23,8 +23,9 @@ Requests ask for gzip or deflate (`Accept-Encoding`), which shrinks the JSON abo
 - **Product endpoint.** `/_next/data/{buildId}/us/en/products/{slug}.json`.
   `pageProps.currentProductId` picks the product out of `collection.products`.
   Each variant carries `status` (`Available`, `SoldOut`, `ComingSoon`, ...),
-  `displayPrice`, `displayRegularPrice` (set when discounted), and
-  `restockEtaAt`. Prices are in minor units.
+  `displayPrice`, `displayRegularPrice` (set when discounted), `restockEtaAt`,
+  and `soldOutAt` (when it last sold out, to the millisecond; null while in
+  stock, and on some variants that sold out long ago). Prices are in minor units.
 - **Category endpoint.** `/_next/data/{buildId}/us/en/category/{id}.json`, where
   `id` is a leaf category (the one in `pageProps.category.currentCategory.id` of
   a product page; parent categories redirect home). `pageProps.subCategories[]`
@@ -110,6 +111,22 @@ the design assumes failure is normal and loud (see Failure handling).
   dozens for months, and they would crowd out the pages that matter. Hot reads
   are skipped while backing off, and a blocked one stops them until the next
   cycle (see Failure handling).
+- **Missed restocks.** A restock can come and go between two reads: in
+  December 2026 the SuperLink Gateway came back with a batch of US restocks and
+  sold out about two minutes later, before the next read. The store's
+  `soldOutAt` gives it away. A variant that was sold out when last read, is sold
+  out now, and has a `soldOutAt` more than a minute after the last time we
+  recorded it selling out (or first saw it) came back and sold out again in
+  between. Both events are recorded, marked `inferred`: the sell-out at the
+  store's time, the restock a minute before it (or at the last read that saw it
+  sold out, if that was later). They are history only: never sent as
+  notifications or push alerts, since the restock was over before we knew of
+  it. They count as restocks ("Back in stock 3 times..."), but not towards how
+  long restocks last, since their length is a guess. The minute of slack absorbs
+  a difference between the store's clock and ours; our own sell-out time is
+  always later than the store's, since we see a sell-out only at the next read.
+  One missed restock is all a read can show, however many there were, and one
+  that sold out before we recorded the previous sell-out can't be told apart from it.
 - **Variant names.** A variant's title is built from the product's `options`
   and the variant's `optionValueIds` ("White / 0.2 m / 10-Pack"), because the
   store's own variant `title` exists only on the product endpoint and the
@@ -368,7 +385,7 @@ cross-site form can't send, and refuses a foreign `Origin` or
 | `GET /health` | liveness; includes time of last completed poll |
 | `GET /v1/history?days=` | the status and price timelines over the last `days` (default 30, max 365) of the listed variants that changed in that window, rebuilt from the window's `events` by undoing them from the current state. A variant that didn't change is left out, since all there is to draw is its current state, which `/v1/products` has with `first_seen` and `last_checked`; the UI draws it from there, from its last change on if that came after the history was read. That keeps the response to the few hundred variants that moved rather than every one (in December 2026, the 30-day window went from 1.66 MB, 184 KB gzipped, to 435 KB, 41 KB). There's no region filter: the UI reads one response for all regions, which suits the fixed files of the [static publish plan](docs/static-publish-plan.md); a price change carries `price_reason` (sale started or ended, surcharge added or removed) where one applies. The window (`since`, `until`) ends at the latest variant check, not the time of the request, so the response, and its ETag, stay the same until the poller reads something; the UI keeps the window's length and ends it at its own clock, so the chart still moves with time |
 | `GET /v1/variants?region=` | latest state of every variant |
-| `GET /v1/events?region=&since=&limit=` | changes with `id > since`, oldest first, each with its `context` where it has one |
+| `GET /v1/events?region=&since=&limit=` | changes with `id > since`, oldest first, each with its `context` where it has one, and `inferred: true` on a restock and sell-out no read saw (see Missed restocks). Ids are in the order events were recorded, so an inferred pair comes after events with later timestamps |
 | `GET /v1/products/{region}/{slug}/specs` | a product's effective specification (origin of each entry, published value beside an overridden one), its overrides with their status, and what is derived from it |
 | `POST /v1/products/{region}/{slug}/refresh` | fetch one tracked product from the store now, instead of waiting for the next read, and record what it finds as a poll would: price and stock, group, specification (re-derived if it changed). Returns `{region, slug, title, variants, spec_entries, specs_changed, events}`. `404` for a product we don't track, `400` if the store no longer has it or has given the slug to another product, `502` if the store can't be reached. Notifications for any change it finds go out with the next poll. |
 | `GET /v1/derived?region=` | what is derived for every product: ports, PoE budgets, radios, numbers, rack, size |
