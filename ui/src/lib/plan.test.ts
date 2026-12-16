@@ -221,7 +221,7 @@ describe('what to add for a product', () => {
 
 describe('pricing a plan against the catalogue', () => {
   const products = new Map([
-    ['us/widget', product({ variants: [variant({ sku: 'SKU-1', price_cents: 12000, price_with_surcharges_cents: 12500 }), variant({ sku: 'SKU-2', status: 'SoldOut', price_cents: 8000 }), variant({ sku: 'SKU-3', status: 'ComingSoon', price_cents: null }), variant({ sku: 'SKU-4', status: 'PreOrderRegister', price_cents: 19900 })] })],
+    ['us/widget', product({ variants: [variant({ sku: 'SKU-1', price_cents: 12000, price_with_surcharges_cents: 12500 }), variant({ sku: 'SKU-2', status: 'SoldOut', price_cents: 8000 }), variant({ sku: 'SKU-3', status: 'ComingSoon', price_cents: null }), variant({ sku: 'SKU-4', status: 'PreOrderRegister', price_cents: 19900 }), variant({ sku: 'SKU-5', status: 'RegionNotAvailable', price_cents: 63900 })] })],
   ])
 
   it('prices a line out the door and notes a change since it was added', () => {
@@ -234,6 +234,7 @@ describe('pricing a plan against the catalogue', () => {
   it('tells sold out, coming soon, pre-order only, a vanished variant and an untracked product apart', () => {
     expect(viewLine(line({ sku: 'SKU-2' }), products).state).toBe('out')
     expect(viewLine(line({ sku: 'SKU-4' }), products).state).toBe('preorder')
+    expect(viewLine(line({ sku: 'SKU-5' }), products).state).toBe('distributors')
     expect(viewLine(line({ sku: 'SKU-3' }), products)).toMatchObject({ state: 'soon', unitCents: null, totalCents: null })
     expect(viewLine(line({ sku: 'GONE' }), products)).toMatchObject({ state: 'unlisted', unitCents: null })
     expect(viewLine(line({ ref: 'us/other' }), products)).toMatchObject({ state: 'untracked', unitCents: null })

@@ -3,7 +3,7 @@ package unistore
 import "strings"
 
 // The store's statuses for a variant that the app knows how to present. The store has others: its own code
-// lists Backorder, PreOrderUnlock, RegionNotAvailable and Unavailable too, none of which we have seen used.
+// lists Backorder, PreOrderUnlock and Unavailable too, none of which we have seen used.
 // When one turns up, the poller warns the owner (see KnownStatus), so it can be given a meaning here and in
 // the UI (ui/src/lib/status.ts) before anyone relies on it.
 const (
@@ -13,13 +13,17 @@ const (
 	// StatusPreOrderRegister means the store is taking pre-orders: places in line, paid for only when the
 	// buyer's unit is ready (see PreOrder). The queue can still be full.
 	StatusPreOrderRegister = "PreOrderRegister"
+	// StatusRegionNotAvailable means the region's store lists the product but doesn't sell it: its page has a
+	// "Find a Distributor" button to Ubiquiti's stock locator in place of Add to Cart. In December 2026 it was
+	// on five Singapore products and one in the UK, none of which had had another status.
+	StatusRegionNotAvailable = "RegionNotAvailable"
 )
 
 // KnownStatus reports whether status is one the app knows how to present. Keep it in step with statusInfo in
 // ui/src/lib/status.ts.
 func KnownStatus(status string) bool {
 	switch status {
-	case StatusAvailable, StatusSoldOut, StatusComingSoon, StatusPreOrderRegister:
+	case StatusAvailable, StatusSoldOut, StatusComingSoon, StatusPreOrderRegister, StatusRegionNotAvailable:
 		return true
 	}
 	return false

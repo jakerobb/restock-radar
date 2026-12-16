@@ -81,8 +81,11 @@ func name(e store.Event) string {
 
 // humanStatus turns a store status like "SoldOut" into "sold out".
 func humanStatus(s string) string {
-	if s == unistore.StatusPreOrderRegister {
+	switch s {
+	case unistore.StatusPreOrderRegister:
 		return "available for pre-order"
+	case unistore.StatusRegionNotAvailable:
+		return "sold only through distributors"
 	}
 	var b strings.Builder
 	for i, r := range s {
@@ -205,6 +208,10 @@ func FromEvent(e store.Event, storeURL string) Message {
 		case unistore.StatusPreOrderRegister:
 			m.Title, m.Priority, m.Tags = preOrderTitle(m.Title, e)
 			m.Body = statusBody(e, true)
+		case unistore.StatusRegionNotAvailable:
+			m.Title += " is sold only through distributors"
+			m.Body = statusBody(e, false)
+			m.Tags = []string{"x"}
 		default:
 			m.Title += " status: " + e.NewStatus
 			m.Body = statusBody(e, false)

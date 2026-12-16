@@ -521,7 +521,7 @@ export function lineFor(p: Product, qty = 1): PlanLine | null {
 
 // ---- Pricing a plan against the current catalogue ----
 
-export type LineState = 'in' | 'preorder' | 'soon' | 'out' | 'unlisted' | 'untracked'
+export type LineState = 'in' | 'preorder' | 'soon' | 'out' | 'distributors' | 'unlisted' | 'untracked'
 
 /** A line with what the catalogue says about it now. */
 export interface LineView {
@@ -546,7 +546,7 @@ export function viewLine(line: PlanLine, products: Map<string, Product>): LineVi
   const variant = product?.variants.find((v) => v.sku === line.sku)
   const unitCents = variant ? totalCents(variant) : null
   // What is owned needs no stock, so a line with nothing left to buy is as good as in stock (to the checks and finders alike) whatever the store says.
-  const state: LineState = buyQty(line) === 0 ? 'in' : !product ? 'untracked' : !variant ? 'unlisted' : variant.status === 'Available' ? 'in' : variant.status === 'PreOrderRegister' ? 'preorder' : variant.status === 'ComingSoon' ? 'soon' : 'out'
+  const state: LineState = buyQty(line) === 0 ? 'in' : !product ? 'untracked' : !variant ? 'unlisted' : variant.status === 'Available' ? 'in' : variant.status === 'PreOrderRegister' ? 'preorder' : variant.status === 'ComingSoon' ? 'soon' : variant.status === 'RegionNotAvailable' ? 'distributors' : 'out'
   return {
     line,
     product,

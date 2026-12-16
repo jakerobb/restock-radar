@@ -29,6 +29,14 @@ describe('summarizePrice', () => {
     expect(stockInfo('preorder')).toEqual({ label: 'Available for pre-order', tone: 'info' })
   })
 
+  it('reports distributors only when no variant is sold here, but sold out when one may come back', () => {
+    const only = product({ variants: [variant({ id: 'a', status: 'RegionNotAvailable' })] })
+    expect(summarizePrice(only)).toMatchObject({ stock: 'distributors', buyable: false })
+    expect(stockInfo('distributors')).toEqual({ label: 'Distributors only', tone: 'neutral' })
+    const mixed = product({ variants: [variant({ id: 'a', status: 'RegionNotAvailable' }), variant({ id: 'b', status: 'SoldOut' })] })
+    expect(summarizePrice(mixed).stock).toBe('out')
+  })
+
   it('copes with a product without variants', () => {
     expect(summarizePrice(product({ variants: [] }))).toMatchObject({ cents: null, stock: 'out', variants: 0 })
   })

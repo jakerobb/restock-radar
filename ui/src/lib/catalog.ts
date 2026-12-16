@@ -4,12 +4,14 @@ import { powerSummary } from './power'
 import { METRICS, metricInfo } from './requirements'
 import { statusInfo, type StatusInfo } from './status'
 
-/** Whether a product can be had: bought now, pre-ordered, coming soon, or none of these. */
-export type StockState = 'in' | 'preorder' | 'soon' | 'out'
+/** Whether a product can be had: bought now, pre-ordered, coming soon, not at all, or not from the region's store (sold through distributors). */
+export type StockState = 'in' | 'preorder' | 'soon' | 'out' | 'distributors'
+
+const STOCK_STATUS: Record<StockState, string> = { in: 'Available', preorder: 'PreOrderRegister', soon: 'ComingSoon', out: 'SoldOut', distributors: 'RegionNotAvailable' }
 
 /** A stock state as a status a person can read. */
 export function stockInfo(stock: StockState): StatusInfo {
-  return statusInfo(stock === 'in' ? 'Available' : stock === 'preorder' ? 'PreOrderRegister' : stock === 'soon' ? 'ComingSoon' : 'SoldOut')
+  return statusInfo(STOCK_STATUS[stock])
 }
 
 /** What a product costs and whether it can be had, summarised over its variants. */
@@ -39,7 +41,10 @@ export function summarizePrice(p: Product): PriceSummary {
   const available = priced.filter((x) => x.v.status === 'Available')
   const pick = cheapest(available) ?? cheapest(priced)
   const inStock = p.variants.filter((v) => v.status === 'Available').length
-  const stock: StockState = inStock > 0 ? 'in' : p.variants.some((v) => v.status === 'PreOrderRegister') ? 'preorder' : p.variants.some((v) => v.status === 'ComingSoon') ? 'soon' : 'out'
+  const has = (status: string) => p.variants.some((v) => v.status === status)
+  // Distributors only when that is all there is: a variant sold out here may still come back.
+  const distributors = p.variants.length > 0 && p.variants.every((v) => v.status === 'RegionNotAvailable')
+  const stock: StockState = inStock > 0 ? 'in' : has('PreOrderRegister') ? 'preorder' : has('ComingSoon') ? 'soon' : distributors ? 'distributors' : 'out'
   return {
     cents: pick?.cents ?? null,
     currency: pick?.v.currency ?? p.variants[0]?.currency ?? 'USD',
