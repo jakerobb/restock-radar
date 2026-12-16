@@ -111,3 +111,54 @@ func TestClientReport(t *testing.T) {
 		t.Errorf("body %s", b)
 	}
 }
+
+func TestClientAsSubscriber(t *testing.T) {
+	const id = "abcdefghijklmnopqrstuvwxyz234567"
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		got = append(got, r.Method+" "+r.URL.Path+" "+r.Header.Get("Authorization")+" "+string(body))
+		switch r.Method + " " + r.URL.Path {
+		case "GET /api/v1/subscriber":
+			_, _ = io.WriteString(w, `{"created_at":"x","limits":{},"targets":[],"subscriptions":[{"id":"s1","product":"p1","sku":null,"region":"us","events":{}}]}`)
+		case "POST /api/v1/subscriptions":
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":"s2","product":"p2","sku":null,"region":"eu"}`)
+		case "DELETE /api/v1/subscriptions/gone":
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, `{"error":"not_found","message":"No such subscription."}`)
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = io.WriteString(w, `{"error":"unknown_id","message":"Unknown ID."}`)
+		}
+	}))
+	defer srv.Close()
+	c := NewClient(srv.URL+"/api", "home-token", "test").AsSubscriber(id)
+
+	subs, err := c.Subscriptions(t.Context())
+	if err != nil || len(subs) != 1 || subs[0].ID != "s1" || subs[0].SKU != nil || *subs[0].Region != "us" {
+		t.Fatalf("Subscriptions = %+v, %v", subs, err)
+	}
+	if sid, err := c.Subscribe(t.Context(), "p2", "eu"); err != nil || sid != "s2" {
+		t.Errorf("Subscribe = %q, %v", sid, err)
+	}
+	if err := c.Unsubscribe(t.Context(), "gone"); err != nil {
+		t.Errorf("unsubscribing from one that is gone: %v", err)
+	}
+	err = c.Unsubscribe(t.Context(), "other")
+	if !IsAPIError(err, http.StatusUnauthorized, "unknown_id") || !strings.Contains(err.Error(), "push.owner_id") {
+		t.Errorf("an unknown ID: %v", err)
+	}
+
+	want := []string{
+		"GET /api/v1/subscriber Bearer " + id + " ",
+		"POST /api/v1/subscriptions Bearer " + id + ` {"product":"p2","sku":null,"region":"eu","events":{"restock":true,"price_drop":true,"sold_out":false,"other_status":false,"price_increase":false},"price_drop_min":null,"paused":false}`,
+		"DELETE /api/v1/subscriptions/gone Bearer " + id + " ",
+		"DELETE /api/v1/subscriptions/other Bearer " + id + " ",
+	}
+	for i := range want {
+		if i >= len(got) || got[i] != want[i] {
+			t.Errorf("request %d:\n got %q\nwant %q", i, got, want[i])
+		}
+	}
+}

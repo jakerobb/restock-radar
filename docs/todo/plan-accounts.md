@@ -13,7 +13,8 @@ wording is the owner's, before launch.
 
 What building it settled, beyond what is below:
 
-- **The home server never sees an ID or its hash.** Each subscriber has a
+- **The home server never sees an ID or its hash,** apart from the owner's
+  own ([below](#the-owners-access-stays-separate)). Each subscriber has a
   random key of its own (`sid`), and the feed groups targets and
   subscriptions by that. Rotating an ID changes only the stored hash, so the
   home server sees nothing change.
@@ -141,6 +142,9 @@ permissions beyond its own subscriptions (ui-roadmap.md, Access control). The
 owner's admin permissions stay with Authelia on the LAN and are never
 reachable from a subscriber ID. The owner's own alerts become a subscriber
 ID like anyone's ([subscriptions](plan-subscriptions.md#the-owners-alerts)).
+It is the one exception to the home server never seeing an ID: the server
+holds the owner's (`push.owner_id`) to keep their subscriptions in step with
+the watch list, and uses it only through the routes any device uses.
 
 ## Where it runs: a Cloudflare Worker with D1
 

@@ -116,6 +116,16 @@ for new-product subscriptions (later); until then the ntfy topic carries
 them. It stays alongside for now as a sanity check anyway, sending what it
 sends today; when it goes is a separate decision.
 
+Built (December 2026, see [DESIGN.md](../../DESIGN.md#push-alerts)): the home
+server holds the owner's ID (`push.owner_id`) and keeps the products the
+owner put on the watch list (config or web UI, not discovered ones)
+subscribed under it, adding and removing subscriptions as the list changes.
+What the owner changes in the web app wins. That makes the owner's the one
+ID the home server sees (see
+[accounts](plan-accounts.md#the-owners-access-stays-separate)); the owner
+chose that over subscribing by hand, so a product added on the LAN is
+subscribed with nothing more to do.
+
 ## Static publish
 
 The static site and the apps show the subscribe controls and read the data;

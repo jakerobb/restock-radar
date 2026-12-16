@@ -55,6 +55,12 @@ type Service struct {
 	// until it is. Only the delivery loop touches drops.
 	owner notify.Notifier
 	drops drops
+	// ownerAPI acts as the owner's subscriber ID, when push.owner_id is set
+	// (owner.go); ownerKey tells that ID's records from another's. Only
+	// KeepOwner's loop touches ownerRetryAt.
+	ownerAPI     OwnerAPI
+	ownerKey     string
+	ownerRetryAt time.Time
 }
 
 // New sets up the push sender from cfg, telling owner about alerts it drops.
@@ -65,11 +71,16 @@ func New(cfg *config.Config, st *store.Store, m *metrics.Metrics, owner notify.N
 		return nil, nil, fmt.Errorf("push.vapid_private_key: %w", err)
 	}
 	m.EnablePush(time.Now())
-	return &Service{
+	client := NewClient(cfg.Push.APIURL, cfg.Push.Token, cfg.UserAgent)
+	s := &Service{
 		store: st, metrics: m, cfg: cfg.Push, regions: cfg.RegionByID, now: time.Now, owner: owner,
-		feed:   NewClient(cfg.Push.APIURL, cfg.Push.Token, cfg.UserAgent),
+		feed:   client,
 		pusher: NewSender(vapid),
-	}, vapid, nil
+	}
+	if cfg.Push.OwnerID != "" {
+		s.ownerAPI, s.ownerKey = client.AsSubscriber(cfg.Push.OwnerID), ownerFingerprint(cfg.Push.OwnerID)
+	}
+	return s, vapid, nil
 }
 
 // Run syncs and delivers until ctx is cancelled.
@@ -81,6 +92,9 @@ func (s *Service) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	wg.Go(func() { every(ctx, s.cfg.SyncInterval, s.Sync) })
 	wg.Go(func() { every(ctx, deliverEvery, s.Deliver) })
+	if s.ownerAPI != nil {
+		wg.Go(func() { every(ctx, ownerEvery, s.KeepOwner) })
+	}
 	wg.Wait()
 }
 
