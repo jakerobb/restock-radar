@@ -1,8 +1,9 @@
 # Plan: notifications for users
 
 Status: the home server's web push sender is built (December 2026,
-`src/internal/push`; see [DESIGN.md](../../DESIGN.md#push-alerts)); the
-installable web app that subscribes to it is next. The channel (push to
+`src/internal/push`; see [DESIGN.md](../../DESIGN.md#push-alerts)), and so
+is the installable web app that subscribes to it
+([static publish plan](../static-publish-plan.md#6-public-ui-build)). The channel (push to
 phones, below), who sends, grouping and the owner's alerts are chosen. The
 store apps are phase 2, only if phase 1 falls short.
 

@@ -365,6 +365,7 @@ npm ci
 npm run dev        # http://localhost:5173, proxies /v1 to the Go server on :8080
 npm run lint && npm test && npm run build
 npm run build:public   # the public site's build, into dist-public/
+npm run dev:public     # it, with the live site's data and /api/ sent to the Worker's npm run dev on :8787
 ```
 
 A plain `go build` embeds whatever is in `src/internal/webui/dist/` (empty by

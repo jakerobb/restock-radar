@@ -503,6 +503,15 @@ what the first publishes measured.
   same UI (`npm run build:public`), which reads the snapshot instead of the
   API and is offered no permissions, so it shows nothing that changes
   anything. The server embeds it beside the LAN build but doesn't serve it.
+- **Alerts in the web app.** Only the public build can subscribe: a "Get
+  alerts" button on each product page, an Alerts page that lists and changes
+  them, and the device's push subscription, all through the subscriber
+  service below with the visitor's subscriber ID (in the browser's storage,
+  carried to another device by a recovery link or its QR code). The build
+  adds a web app manifest, icons and a service worker (`ui/pwa/`) at the
+  site's root; the worker shows each push and opens its link when tapped. On
+  iOS, push works only from the home screen, so Safari there explains how to
+  add the site first.
 - **Serving** is Cloudflare's, set up in the homelab repo's Terraform: a
   rewrite gives `index.html` for any page path, a Cache Rule caches what R2
   serves by each object's `Cache-Control` (30 seconds for `latest.json`, a

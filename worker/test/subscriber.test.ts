@@ -51,6 +51,16 @@ describe('registering', () => {
     mockTurnstile({ success: true, action: 'login' })
     res = await call('/api/v1/subscriber', { method: 'POST', id: newSubscriberID(), body: { turnstile: 't' } })
     expect(res.status).toBe(403)
+
+    // A testing secret's answer has no action; a real one with none is refused.
+    vi.restoreAllMocks()
+    mockTurnstile({ success: true })
+    res = await call('/api/v1/subscriber', { method: 'POST', id: newSubscriberID(), body: { turnstile: 't' } })
+    expect(res.status).toBe(403)
+    vi.restoreAllMocks()
+    mockTurnstile({ success: true, hostname: 'example.com', metadata: { result_with_testing_key: true } })
+    res = await call('/api/v1/subscriber', { method: 'POST', id: newSubscriberID(), body: { turnstile: 't' } })
+    expect(res.status).toBe(201)
   })
 
   it('answers 503 when siteverify fails, and registers nothing', async () => {

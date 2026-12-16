@@ -16,7 +16,7 @@ export async function verifyTurnstile(secret: string, token: unknown, ip: string
   form.append('secret', secret)
   form.append('response', token)
   if (ip) form.append('remoteip', ip)
-  let result: { success?: boolean; action?: string }
+  let result: { success?: boolean; action?: string; metadata?: { result_with_testing_key?: boolean } }
   try {
     const res = await fetch(SITEVERIFY, { method: 'POST', body: form })
     if (!res.ok) throw new Error(`siteverify answered ${res.status}`)
@@ -25,7 +25,11 @@ export async function verifyTurnstile(secret: string, token: unknown, ip: string
     console.error('turnstile siteverify failed', err)
     throw new HttpError(503, 'turnstile_unavailable', "Couldn't check the Turnstile token; try again.")
   }
-  if (result.success !== true || result.action !== REGISTER_ACTION) {
+  // Cloudflare's testing secrets (local development's .dev.vars) answer with no
+  // action at all. A testing secret passes every token anyway, so this lets
+  // nothing through that it didn't already.
+  const action = result.metadata?.result_with_testing_key === true ? REGISTER_ACTION : result.action
+  if (result.success !== true || action !== REGISTER_ACTION) {
     throw new HttpError(403, 'turnstile_failed', "The Turnstile check didn't pass.")
   }
 }
