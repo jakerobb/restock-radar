@@ -36,8 +36,8 @@ func TestWatchedProductsAreTheOwnersResolvedItems(t *testing.T) {
 func TestOwnerSubscriptionsBelongToOneOwner(t *testing.T) {
 	ctx := context.Background()
 	s := openTest(t)
-	a := OwnerSubscription{WatchedProduct{"us", "p1"}, "s1", false}
-	b := OwnerSubscription{WatchedProduct{"us", "p2"}, "s2", true}
+	a := OwnerSubscription{WatchedProduct{"us", "p1"}, "s1", false, 1}
+	b := OwnerSubscription{WatchedProduct{"us", "p2"}, "s2", true, 0}
 	for _, o := range []OwnerSubscription{a, b} {
 		if err := s.RecordOwnerSubscription(ctx, "owner-1", o); err != nil {
 			t.Fatal(err)

@@ -165,9 +165,10 @@ func (c *Client) Subscriptions(ctx context.Context) ([]OwnedSubscription, error)
 	return out.Subscriptions, nil
 }
 
-// Subscribe subscribes to every variant of a product in one region, for the
-// events a new subscription has by default (restocks and price drops), and
-// returns the subscription's id.
+// Subscribe subscribes to every variant of a product in one region, for every
+// event (where a new subscription in the web app has restocks and price drops),
+// and returns the subscription's id. Subscribing again replaces the settings of
+// the one there and returns its id.
 func (c *Client) Subscribe(ctx context.Context, product, region string) (string, error) {
 	type events struct {
 		Restock       bool `json:"restock"`
@@ -183,7 +184,7 @@ func (c *Client) Subscribe(ctx context.Context, product, region string) (string,
 		Events       events    `json:"events"`
 		PriceDropMin *struct{} `json:"price_drop_min"`
 		Paused       bool      `json:"paused"`
-	}{Product: product, Region: region, Events: events{Restock: true, PriceDrop: true}}
+	}{Product: product, Region: region, Events: events{Restock: true, PriceDrop: true, SoldOut: true, OtherStatus: true, PriceIncrease: true}}
 	var out OwnedSubscription
 	if err := c.do(ctx, http.MethodPost, "/v1/subscriptions", body, &out); err != nil {
 		return "", err

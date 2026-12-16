@@ -296,8 +296,9 @@ app (on the device that should get them), open the Alerts page, show the
 recovery link, and set `owner_id` to the ID after `#id=`, as a `${VAR}`
 reference: it is the key to those alerts. Every product you watch (from the
 config or the web UI, not discovered ones) is then kept subscribed under it,
-for restocks and price drops; change or remove any in the web app and that
-sticks. Making a new recovery link in the app stops the old ID working, so
+for every event (sell-outs and price increases too, not just a new
+subscription's restocks and price drops); change or remove any in the web app
+and that sticks. Making a new recovery link in the app stops the old ID working, so
 update `owner_id` after doing that. The ntfy topic keeps sending everything,
 as before.
 

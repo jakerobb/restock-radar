@@ -19,6 +19,11 @@ const ownerMigration = `CREATE TABLE push_owner_subscriptions (
 	PRIMARY KEY (region, product)
 );`
 
+// ownerSettingsMigration records which settings the push sender made each of the owner's subscriptions with
+// (see internal/push's ownerSettings), so that a change to them reaches the ones made before it. 0 is the
+// first: restocks and price drops.
+const ownerSettingsMigration = `ALTER TABLE push_owner_subscriptions ADD COLUMN settings INTEGER NOT NULL DEFAULT 0;`
+
 // WatchedProduct is a product the owner asked for: on the watch list from the config or the web UI,
 // not discovered, and resolved by a poll.
 type WatchedProduct struct {
@@ -31,8 +36,11 @@ type OwnerSubscription struct {
 	WatchedProduct
 	// Subscription is the subscriber service's id for it.
 	Subscription string
-	// Adopted means the owner had made it already; it is left alone when the product goes.
+	// Adopted means the owner had made it already; it is left alone when the product goes, and its
+	// settings are theirs.
 	Adopted bool
+	// Settings is which of the push sender's settings it was made with.
+	Settings int
 }
 
 // WatchedProducts lists the products on the watch list that the owner put there (config or web UI),
@@ -64,7 +72,7 @@ func (s *Store) OwnerSubscriptions(ctx context.Context, owner string) ([]OwnerSu
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT region, product, subscription, adopted FROM push_owner_subscriptions ORDER BY region, product`)
+		SELECT region, product, subscription, adopted, settings FROM push_owner_subscriptions ORDER BY region, product`)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +80,7 @@ func (s *Store) OwnerSubscriptions(ctx context.Context, owner string) ([]OwnerSu
 	var out []OwnerSubscription
 	for rows.Next() {
 		var o OwnerSubscription
-		if err := rows.Scan(&o.Region, &o.Product, &o.Subscription, &o.Adopted); err != nil {
+		if err := rows.Scan(&o.Region, &o.Product, &o.Subscription, &o.Adopted, &o.Settings); err != nil {
 			return nil, err
 		}
 		out = append(out, o)
@@ -86,9 +94,10 @@ func (s *Store) RecordOwnerSubscription(ctx context.Context, owner string, o Own
 		return fmt.Errorf("recording the owner's subscription to %s/%s: no subscription id", o.Region, o.Product)
 	}
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO push_owner_subscriptions (region, product, subscription, adopted, owner) VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT (region, product) DO UPDATE SET subscription = excluded.subscription, adopted = excluded.adopted, owner = excluded.owner`,
-		o.Region, o.Product, o.Subscription, o.Adopted, owner)
+		INSERT INTO push_owner_subscriptions (region, product, subscription, adopted, settings, owner) VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (region, product) DO UPDATE SET subscription = excluded.subscription, adopted = excluded.adopted,
+			settings = excluded.settings, owner = excluded.owner`,
+		o.Region, o.Product, o.Subscription, o.Adopted, o.Settings, owner)
 	return err
 }
 

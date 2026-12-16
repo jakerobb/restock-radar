@@ -16,11 +16,13 @@ import (
 // The owner's alerts: with push.owner_id set, every product on the watch list
 // that the owner put there (from the config or the web UI) is kept subscribed
 // under the owner's own subscriber ID, so their alerts take the same path as
-// any subscriber's. A product added to the list is subscribed to, with the
-// defaults a new subscription has; one taken off is unsubscribed. What the
-// owner changes in the web app is theirs: a subscription they change keeps
-// their settings, one they remove isn't made again, and one they had made
-// before the product was watched is never removed.
+// any subscriber's. A product added to the list is subscribed to, for every
+// event, so the owner sees all that subscribers can be sent; one taken off is
+// unsubscribed. What the owner changes in the web app is theirs: a
+// subscription they change keeps their settings, one they remove isn't made
+// again, and one they had made before the product was watched is never
+// removed. The one exception is a change to ownerSettings, which reaches the
+// subscriptions made before it, once.
 //
 // This is the one place this server holds a subscriber ID; it never sees
 // anyone else's.
@@ -28,6 +30,12 @@ import (
 // ownerEvery is how often the watch list is compared with what was subscribed.
 // The comparison is local; the service is called only when they differ.
 const ownerEvery = time.Minute
+
+// ownerSettings is which settings the subscriptions made for the owner have, so
+// that a change to them reaches those made before it: 0 was restocks and price
+// drops, 1 is every event. Raise it when Client.Subscribe asks for different
+// settings.
+const ownerSettings = 1
 
 // ownerRetry is how long to wait after the service refused or failed.
 const ownerRetry = 15 * time.Minute
@@ -53,9 +61,10 @@ func (s *Service) KeepOwner(ctx context.Context) {
 	if s.now().Before(s.ownerRetryAt) {
 		return
 	}
-	added, removed, err := s.keepOwner(ctx)
-	if added > 0 || removed > 0 {
-		slog.Info("push: kept the owner's subscriptions in step with the watch list", "subscribed", added, "unsubscribed", removed)
+	added, updated, removed, err := s.keepOwner(ctx)
+	if added > 0 || updated > 0 || removed > 0 {
+		slog.Info("push: kept the owner's subscriptions in step with the watch list",
+			"subscribed", added, "updated", updated, "unsubscribed", removed)
 	}
 	if err == nil || ctx.Err() != nil {
 		return
@@ -69,14 +78,14 @@ func (s *Service) KeepOwner(ctx context.Context) {
 	slog.Error("push: failed to keep the owner's subscriptions in step with the watch list", "err", err, "retry_in", ownerRetry.String())
 }
 
-func (s *Service) keepOwner(ctx context.Context) (added, removed int, err error) {
+func (s *Service) keepOwner(ctx context.Context) (added, updated, removed int, err error) {
 	watched, err := s.store.WatchedProducts(ctx)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	kept, err := s.store.OwnerSubscriptions(ctx, s.ownerKey)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	want := make(map[store.WatchedProduct]bool, len(watched))
 	for _, w := range watched {
@@ -88,17 +97,21 @@ func (s *Service) keepOwner(ctx context.Context) (added, removed int, err error)
 	}
 
 	// Unsubscribing first makes room under the service's limit.
+	var stale []store.OwnerSubscription
 	for _, k := range kept {
 		if want[k.WatchedProduct] {
+			if !k.Adopted && k.Settings < ownerSettings {
+				stale = append(stale, k)
+			}
 			continue
 		}
 		if !k.Adopted {
 			if err := s.ownerAPI.Unsubscribe(ctx, k.Subscription); err != nil {
-				return added, removed, fmt.Errorf("unsubscribing the owner from %s/%s: %w", k.Region, k.Product, err)
+				return added, updated, removed, fmt.Errorf("unsubscribing the owner from %s/%s: %w", k.Region, k.Product, err)
 			}
 		}
 		if err := s.store.ForgetOwnerSubscription(ctx, k.WatchedProduct); err != nil {
-			return added, removed, err
+			return added, updated, removed, err
 		}
 		removed++
 	}
@@ -109,14 +122,15 @@ func (s *Service) keepOwner(ctx context.Context) (added, removed int, err error)
 			missing = append(missing, w)
 		}
 	}
-	if len(missing) == 0 {
-		return added, removed, nil
+	if len(missing) == 0 && len(stale) == 0 {
+		return added, updated, removed, nil
 	}
 	// The owner may have subscribed to some already: those are adopted rather
-	// than made again, which would replace their settings.
+	// than made again, which would replace their settings. And one they
+	// removed isn't made again by bringing its settings up to date.
 	existing, err := s.ownerAPI.Subscriptions(ctx)
 	if err != nil {
-		return added, removed, fmt.Errorf("reading the owner's subscriptions: %w", err)
+		return added, updated, removed, fmt.Errorf("reading the owner's subscriptions: %w", err)
 	}
 	theirs := make(map[store.WatchedProduct]string, len(existing))
 	for _, e := range existing {
@@ -124,17 +138,33 @@ func (s *Service) keepOwner(ctx context.Context) (added, removed int, err error)
 			theirs[store.WatchedProduct{Region: *e.Region, Product: e.Product}] = e.ID
 		}
 	}
+
+	for _, k := range stale {
+		o := k
+		o.Settings = ownerSettings
+		if theirs[k.WatchedProduct] == k.Subscription {
+			// Subscribing again replaces its settings.
+			if o.Subscription, err = s.ownerAPI.Subscribe(ctx, k.Product, k.Region); err != nil {
+				return added, updated, removed, fmt.Errorf("updating the owner's subscription to %s/%s: %w", k.Region, k.Product, err)
+			}
+			updated++
+		}
+		if err := s.store.RecordOwnerSubscription(ctx, s.ownerKey, o); err != nil {
+			return added, updated, removed, err
+		}
+	}
+
 	for _, w := range missing {
-		o := store.OwnerSubscription{WatchedProduct: w}
+		o := store.OwnerSubscription{WatchedProduct: w, Settings: ownerSettings}
 		if id, ok := theirs[w]; ok {
 			o.Subscription, o.Adopted = id, true
 		} else if o.Subscription, err = s.ownerAPI.Subscribe(ctx, w.Product, w.Region); err != nil {
-			return added, removed, fmt.Errorf("subscribing the owner to %s/%s: %w", w.Region, w.Product, err)
+			return added, updated, removed, fmt.Errorf("subscribing the owner to %s/%s: %w", w.Region, w.Product, err)
 		}
 		if err := s.store.RecordOwnerSubscription(ctx, s.ownerKey, o); err != nil {
-			return added, removed, errors.Join(err, fmt.Errorf("subscription %s is not recorded, so it will be found and adopted next time", o.Subscription))
+			return added, updated, removed, errors.Join(err, fmt.Errorf("subscription %s is not recorded, so it will be found and adopted next time", o.Subscription))
 		}
 		added++
 	}
-	return added, removed, nil
+	return added, updated, removed, nil
 }
