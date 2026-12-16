@@ -304,6 +304,13 @@ To check it: `restock_radar_last_push_sync_timestamp_seconds` should move every
 `push_deliveries_total` says what became of each alert. The service logs
 `push: queued alerts` when events match.
 
+An alert a subscriber wanted and won't get (too old when matched, out of date
+before it was sent, still failing at its expiry, or refused by the push
+service) is logged as `push: dropped an alert`, with who it was for, what it
+said, its event ids and why, and counted in `push_dropped_total`. The ntfy
+topic gets one message saying how many: a minute after the first, so a burst
+is one message, and no sooner than 30 minutes after the last.
+
 ## Metrics
 
 `/metrics` serves Prometheus metrics, all prefixed `restock_radar_`:
@@ -324,9 +331,10 @@ To check it: `restock_radar_last_push_sync_timestamp_seconds` should move every
 | `publishes_total{result}` | counter | `ok`, `error` |
 | `publish_uploaded_objects_total`, `publish_uploaded_bytes_total` | counter | objects and bytes written to the bucket, failed publishes included |
 | `publish_duration_seconds` | summary | `_sum` and `_count` of how long each publish took, failed ones included |
-| `last_push_sync_timestamp_seconds` | gauge | last successful sync with the subscriber service; starts at process start time (only when push is on, as are the five below) |
+| `last_push_sync_timestamp_seconds` | gauge | last successful sync with the subscriber service; starts at process start time (only when push is on, as are the six below) |
 | `push_syncs_total{result}` | counter | `ok`, `error`, `resync` (the copy was read again from the start) |
 | `push_deliveries_total{result}` | counter | `sent`; `retried`; `gone` (the device's subscription no longer exists; removed); `rejected` (refused by the push service, given up on); `expired` (not delivered before it stopped being worth sending) |
+| `push_dropped_total{reason}` | counter | alerts subscribers wanted and didn't get: `late` (too old when matched; once per subscriber), `expired` (out of date before it was sent), `gave_up` (still failing at its expiry), `refused` (by the push service) |
 | `push_targets`, `push_subscriptions` | gauge | subscribers' devices and subscriptions, as copied |
 | `push_held_events` | gauge | price events held to be grouped into one alert per subscriber |
 | `push_outbox` | gauge | alerts waiting to be delivered to a device |

@@ -132,6 +132,7 @@ func TestPushMetricsOnlyWhenEnabled(t *testing.T) {
 	m.PushDelivery(PushSent)
 	m.PushDelivery(PushSent)
 	m.PushDelivery(PushGone)
+	m.PushDropped(PushDropLate)
 	buf.Reset()
 	m.Render(&buf, Gauges{PushTargets: 3, PushSubscriptions: 7, PushHeld: 2, PushOutbox: 1})
 	for _, want := range []string{
@@ -141,6 +142,8 @@ func TestPushMetricsOnlyWhenEnabled(t *testing.T) {
 		`restock_radar_push_deliveries_total{result="sent"} 2` + "\n",
 		`restock_radar_push_deliveries_total{result="gone"} 1` + "\n",
 		`restock_radar_push_deliveries_total{result="expired"} 0` + "\n",
+		`restock_radar_push_dropped_total{reason="late"} 1` + "\n",
+		`restock_radar_push_dropped_total{reason="refused"} 0` + "\n",
 		"restock_radar_push_targets 3\n",
 		"restock_radar_push_subscriptions 7\n",
 		"restock_radar_push_held_events 2\n",

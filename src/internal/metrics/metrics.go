@@ -50,6 +50,15 @@ const (
 	PushExpired  = "expired"  // not delivered before it stopped being worth sending
 )
 
+// Why an alert a subscriber wanted was dropped, as the `reason` label of
+// restock_radar_push_dropped_total. A device that is gone isn't a drop.
+const (
+	PushDropLate    = "late"    // too old to send when matched; counted once per subscriber
+	PushDropExpired = "expired" // expired before it was sent
+	PushDropGaveUp  = "gave_up" // still failing when the next attempt would be past its expiry
+	PushDropRefused = "refused" // the push service refused it
+)
+
 // Push sync results, as the `result` label of restock_radar_push_syncs_total.
 const (
 	PushSyncOK     = "ok"
@@ -114,6 +123,7 @@ func New(now time.Time) *Metrics {
 	m.publish.results = newCounterVec(PublishOK, PublishError)
 	m.push.deliveries = newCounterVec(PushSent, PushRetried, PushGone, PushRejected, PushExpired)
 	m.push.syncs = newCounterVec(PushSyncOK, PushSyncError, PushSyncResync)
+	m.push.dropped = newCounterVec(PushDropLate, PushDropExpired, PushDropGaveUp, PushDropRefused)
 	m.lastSuccess.Store(now.Unix())
 	return m
 }
@@ -148,6 +158,7 @@ type pushStats struct {
 	lastSync   atomic.Int64 // unix seconds of the last successful sync
 	deliveries *counterVec
 	syncs      *counterVec
+	dropped    *counterVec
 }
 
 // EnablePush turns on the push metrics. The last-sync time starts at now, so
@@ -160,6 +171,9 @@ func (m *Metrics) EnablePush(now time.Time) {
 
 // PushDelivery records one attempt to deliver an alert to a device.
 func (m *Metrics) PushDelivery(result string) { m.push.deliveries.inc(result) }
+
+// PushDropped records an alert a subscriber wanted and won't get.
+func (m *Metrics) PushDropped(reason string) { m.push.dropped.inc(reason) }
 
 // PushSync records one sync with the subscriber service.
 func (m *Metrics) PushSync(result string, now time.Time) {
@@ -290,6 +304,8 @@ func (m *Metrics) Render(w io.Writer, g Gauges) {
 		writeLabeled(w, "restock_radar_push_syncs_total", "result", p.syncs.snapshot())
 		writeFamily(w, "restock_radar_push_deliveries_total", "counter", "Attempts to deliver an alert to a device, by result.")
 		writeLabeled(w, "restock_radar_push_deliveries_total", "result", p.deliveries.snapshot())
+		writeFamily(w, "restock_radar_push_dropped_total", "counter", "Alerts subscribers wanted and didn't get, by reason.")
+		writeLabeled(w, "restock_radar_push_dropped_total", "reason", p.dropped.snapshot())
 		writeFamily(w, "restock_radar_push_targets", "gauge", "Subscribers' devices, as copied from the subscriber service.")
 		_, _ = fmt.Fprintf(w, "restock_radar_push_targets %d\n", g.PushTargets)
 		writeFamily(w, "restock_radar_push_subscriptions", "gauge", "Subscribers' subscriptions, as copied from the subscriber service.")

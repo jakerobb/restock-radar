@@ -207,7 +207,16 @@ func eventMessage(e store.Event, c class, link, subscriber string, subscriptions
 		// Its life starts when it happened, so one matched late (after the
 		// sender was off, say) isn't sent stale.
 		ExpiresAt: e.Timestamp.Add(ttlOf(c)),
+		Events:    []int64{e.ID},
 	}
+}
+
+func ids(events []store.Event) []int64 {
+	out := make([]int64, len(events))
+	for i, e := range events {
+		out[i] = e.ID
+	}
+	return out
 }
 
 // groupMessage is one subscriber's alert for price events held together. If
@@ -219,7 +228,9 @@ func groupMessage(events []store.Event, link func(store.Event) string, subscribe
 	}
 	if len(variants) == 1 {
 		e := events[len(events)-1]
-		return eventMessage(e, classify(e), link(e), subscriber, subscriptions)
+		m := eventMessage(e, classify(e), link(e), subscriber, subscriptions)
+		m.Events = ids(events)
+		return m
 	}
 	m := notify.FromEvents(events, link)
 	return store.PushMessage{
@@ -229,5 +240,6 @@ func groupMessage(events []store.Event, link func(store.Event) string, subscribe
 			Subscriptions: subscriptions, At: now.UTC(),
 		}),
 		Topic: groupedTopic, Urgency: "normal", ExpiresAt: now.Add(otherTTL),
+		Events: ids(events),
 	}
 }

@@ -111,11 +111,8 @@ func main() {
 	defer stop()
 
 	client := unistore.New(cfg.UserAgent)
-	p := poller.New(cfg,
-		client,
-		st,
-		notify.NewNtfy(cfg.Ntfy.URL, cfg.Ntfy.Topic, cfg.Ntfy.Token),
-	)
+	ntfy := notify.NewNtfy(cfg.Ntfy.URL, cfg.Ntfy.Topic, cfg.Ntfy.Token)
+	p := poller.New(cfg, client, st, ntfy)
 	p.SetCategoryLister(client)
 	p.SetTechSpecs(techspecs.New(cfg.UserAgent))
 	srv := api.New(st, p, cfg)
@@ -149,7 +146,7 @@ func main() {
 	// Alerts for public subscribers, as web push. They're read from the
 	// events the poller records, so the sender needs nothing from it.
 	if cfg.Push.Enabled {
-		sender, vapid, err := push.New(cfg, st, p.Metrics())
+		sender, vapid, err := push.New(cfg, st, p.Metrics(), ntfy)
 		if err != nil {
 			slog.Error("failed to set up push alerts", "err", err)
 			os.Exit(1)

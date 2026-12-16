@@ -10,6 +10,7 @@ import (
 
 	"github.com/jakerobb/restock-radar/internal/config"
 	"github.com/jakerobb/restock-radar/internal/metrics"
+	"github.com/jakerobb/restock-radar/internal/notify"
 	"github.com/jakerobb/restock-radar/internal/store"
 )
 
@@ -50,17 +51,22 @@ type Service struct {
 	cfg     config.Push
 	regions func(id string) (config.Region, bool)
 	now     func() time.Time
+	// owner is told about dropped alerts (the ntfy topic); drops counts them
+	// until it is. Only the delivery loop touches drops.
+	owner notify.Notifier
+	drops drops
 }
 
-// New sets up the push sender from cfg. It fails on a VAPID key that isn't one.
-func New(cfg *config.Config, st *store.Store, m *metrics.Metrics) (*Service, *VAPID, error) {
+// New sets up the push sender from cfg, telling owner about alerts it drops.
+// It fails on a VAPID key that isn't one.
+func New(cfg *config.Config, st *store.Store, m *metrics.Metrics, owner notify.Notifier) (*Service, *VAPID, error) {
 	vapid, err := NewVAPID(cfg.Push.VAPIDPrivateKey, cfg.Push.Subject)
 	if err != nil {
 		return nil, nil, fmt.Errorf("push.vapid_private_key: %w", err)
 	}
 	m.EnablePush(time.Now())
 	return &Service{
-		store: st, metrics: m, cfg: cfg.Push, regions: cfg.RegionByID, now: time.Now,
+		store: st, metrics: m, cfg: cfg.Push, regions: cfg.RegionByID, now: time.Now, owner: owner,
 		feed:   NewClient(cfg.Push.APIURL, cfg.Push.Token, cfg.UserAgent),
 		pusher: NewSender(vapid),
 	}, vapid, nil
@@ -194,7 +200,8 @@ func (s *Service) report(ctx context.Context) error {
 }
 
 // Deliver matches new events to subscriptions, releases price alerts whose
-// grouping window has closed, and sends what is due.
+// grouping window has closed, sends what is due, and tells the owner about
+// alerts dropped.
 func (s *Service) Deliver(ctx context.Context) {
 	if err := s.match(ctx); err != nil && ctx.Err() == nil {
 		slog.Error("push: failed to match events to subscriptions", "err", err)
@@ -205,6 +212,7 @@ func (s *Service) Deliver(ctx context.Context) {
 	if err := s.send(ctx); err != nil && ctx.Err() == nil {
 		slog.Error("push: failed to send alerts", "err", err)
 	}
+	s.tellOwner(ctx)
 }
 
 func (s *Service) link(e store.Event) (string, bool) {
@@ -233,6 +241,9 @@ func (s *Service) match(ctx context.Context) error {
 		now := s.now()
 		var msgs []store.PushMessage
 		var held []store.PushHeld
+		// Alerts for events already too old, dropped once the batch is
+		// recorded as matched so a failure doesn't count them twice.
+		var late []func()
 		for _, e := range events {
 			after = e.ID
 			c := classify(e)
@@ -240,9 +251,7 @@ func (s *Service) match(ctx context.Context) error {
 			if c == classNone || !ok {
 				continue
 			}
-			if !now.Before(e.Timestamp.Add(ttlOf(c))) {
-				continue // too late to be any use
-			}
+			tooOld := !now.Before(e.Timestamp.Add(ttlOf(c)))
 			subs, err := s.store.PushSubscriptionsFor(ctx, e.ProductID, e.VariantSKU, e.Region)
 			if err != nil {
 				return err
@@ -260,15 +269,21 @@ func (s *Service) match(ctx context.Context) error {
 				bySub[p.Subscriber] = append(bySub[p.Subscriber], p.ID)
 			}
 			for _, sub := range order {
-				if c.price() {
+				switch {
+				case tooOld:
+					late = append(late, func() { s.dropLate(e, c, link, sub, bySub[sub], now) })
+				case c.price():
 					held = append(held, store.PushHeld{Subscriber: sub, EventID: e.ID, Subscriptions: bySub[sub]})
-				} else {
+				default:
 					msgs = append(msgs, eventMessage(e, c, link, sub, bySub[sub]))
 				}
 			}
 		}
 		if err := s.store.QueuePush(ctx, after, msgs, held, now); err != nil {
 			return err
+		}
+		for _, f := range late {
+			f()
 		}
 		if len(msgs)+len(held) > 0 {
 			slog.Info("push: queued alerts", "alerts", len(msgs), "held_price_events", len(held), "through_event", after)
@@ -403,17 +418,28 @@ func (s *Service) settle(ctx context.Context, r sendResult, now time.Time) error
 		wait = max(wait, r.retryAfter)
 		if !now.Add(wait).Before(d.ExpiresAt) {
 			s.metrics.PushDelivery(metrics.PushExpired)
-			slog.Warn("push: giving up on an alert that would expire before the next attempt", "target", d.Target.ID, "err", r.err)
-			return s.store.PushDrop(ctx, d.ID)
+			if err := s.store.PushDrop(ctx, d.ID); err != nil {
+				return err
+			}
+			s.dropQueued(metrics.PushDropGaveUp, d, d.Attempts+1, r.err)
+			return nil
 		}
 		s.metrics.PushDelivery(metrics.PushRetried)
 		slog.Warn("push: failed to send an alert; will retry", "target", d.Target.ID, "in", wait, "err", r.err)
 		return s.store.PushRetry(ctx, d.ID, now.Add(wait))
 	case Rejected:
 		s.metrics.PushDelivery(metrics.PushRejected)
-		slog.Error("push: push service refused an alert; giving up on it", "target", d.Target.ID, "err", r.err)
-		return s.store.PushDrop(ctx, d.ID)
+		if err := s.store.PushDrop(ctx, d.ID); err != nil {
+			return err
+		}
+		s.dropQueued(metrics.PushDropRefused, d, d.Attempts+1, r.err)
+		return nil
 	}
+	// Found out of date before it was sent: the sender was behind or off.
 	s.metrics.PushDelivery(metrics.PushExpired)
-	return s.store.PushDrop(ctx, d.ID)
+	if err := s.store.PushDrop(ctx, d.ID); err != nil {
+		return err
+	}
+	s.dropQueued(metrics.PushDropExpired, d, d.Attempts, nil)
+	return nil
 }

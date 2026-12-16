@@ -441,7 +441,7 @@ successful product fetch and starts at process start, so "no successful fetch
 for an hour" covers a blocked store, an outage, and a hung poller alike
 (`/health` can't, since it only says the process is up). `fetches_total` by
 result tells those causes apart. With push alerts on, `push_deliveries_total` and
-`push_syncs_total` by result, `last_push_sync_timestamp_seconds`, and gauges of
+`push_syncs_total` by result, `push_dropped_total` by reason, `last_push_sync_timestamp_seconds`, and gauges of
 devices, subscriptions, held price events and queued alerts cover the sender.
 
 ### Notification failures
@@ -546,7 +546,8 @@ reasons. It is off unless the `push:` section enables it.
   expiry from the event: 5 minutes for a restock, since a late one is worse
   than none, and an hour for the rest (a grouped price alert, an hour from
   when it is made). An event already past that when it is matched, after the
-  sender was off, say, is skipped. A new alert replaces one still queued
+  sender was off, say, is dropped for each subscriber who wanted it (see
+  dropped alerts, below). A row also records the events it is about. A new alert replaces one still queued
   for the same device and topic (a variant and its sort of change, or the
   subscriber's grouped price alert); the same topic goes to the push
   service in the `Topic` header, which does the same for a device that is
@@ -562,6 +563,19 @@ reasons. It is off unless the `push:` section enables it.
   5xx is retried after 30 seconds, doubling to 10 minutes and at least what
   `Retry-After` asks, until the alert would expire. Any other answer is
   given up on.
+- **Dropped alerts.** An alert a subscriber wanted and won't get is a drop:
+  too old to send when matched (counted once per subscriber, since it never
+  reached the outbox), out of date in the outbox before it was sent, still
+  failing when the next attempt would be past its expiry, or refused by the
+  push service. A device that is gone isn't one. Each is logged as `push:
+  dropped an alert` with the reason, subscriber, device, title, product,
+  SKU, region, event ids and times, attempts and last error, and counted in
+  `push_dropped_total`. The owner gets one ntfy message saying how many and
+  why: it waits a minute for the rest of a burst (a restart's backlog), and
+  another follows no sooner than 30 minutes later, so an outage costs the
+  topic restock alerts rely on two messages an hour at most. Restocks among
+  them make it high priority. The counts are kept in memory, so a restart
+  before the message goes loses it; the log keeps each drop.
 - **Reports.** After each sync the server posts the devices that are gone
   and when it last reached each subscriber (`POST /api/v1/sync/reports`),
   which keeps an ID in use from expiring. They are kept in `push_reports`

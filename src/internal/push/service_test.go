@@ -85,6 +85,7 @@ type harness struct {
 	st     *store.Store
 	feed   *fakeFeed
 	pusher *fakePusher
+	owner  *fakeOwner
 	svc    *Service
 	now    time.Time
 }
@@ -96,7 +97,7 @@ func newHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	h := &harness{t: t, st: st, feed: &fakeFeed{}, pusher: &fakePusher{answers: map[string]Outcome{}},
+	h := &harness{t: t, st: st, feed: &fakeFeed{}, pusher: &fakePusher{answers: map[string]Outcome{}}, owner: &fakeOwner{},
 		now: time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)}
 	cfg := &config.Config{Regions: []config.Region{
 		{ID: "us", BaseURL: "https://store.ui.com", Path: "us/en"},
@@ -105,7 +106,7 @@ func newHarness(t *testing.T) *harness {
 	h.svc = &Service{
 		store: st, feed: h.feed, pusher: h.pusher, metrics: metrics.New(h.now),
 		cfg:     config.Push{SyncInterval: 15 * time.Second, GroupWindow: 10 * time.Minute},
-		regions: cfg.RegionByID, now: func() time.Time { return h.now },
+		regions: cfg.RegionByID, now: func() time.Time { return h.now }, owner: h.owner,
 	}
 	h.svc.metrics.EnablePush(h.now)
 	return h

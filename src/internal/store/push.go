@@ -78,6 +78,8 @@ type PushMessage struct {
 	// Urgency is the web push Urgency: "high" or "normal".
 	Urgency   string
 	ExpiresAt time.Time
+	// Events are the events it is about, so a dropped alert can be traced.
+	Events []int64
 }
 
 // PushHeld is a price event held for a subscriber, to be sent with any others
@@ -98,6 +100,8 @@ type PushDelivery struct {
 	Urgency   string
 	ExpiresAt time.Time
 	Attempts  int
+	Events    []int64
+	QueuedAt  time.Time
 }
 
 // PushUse is when an alert last reached a subscriber.
@@ -252,9 +256,9 @@ func queuePushMessage(ctx context.Context, tx *sql.Tx, m PushMessage, now time.T
 		return err
 	}
 	_, err := tx.ExecContext(ctx, `
-		INSERT INTO push_outbox (target_id, payload, topic, urgency, expires_at, next_at, created_at)
-		SELECT id, ?, ?, ?, ?, ?, ? FROM push_targets WHERE subscriber = ?`,
-		m.Payload, m.Topic, m.Urgency, ts(m.ExpiresAt), ts(now), ts(now), m.Subscriber)
+		INSERT INTO push_outbox (target_id, payload, topic, urgency, expires_at, next_at, created_at, events)
+		SELECT id, ?, ?, ?, ?, ?, ?, ? FROM push_targets WHERE subscriber = ?`,
+		m.Payload, m.Topic, m.Urgency, ts(m.ExpiresAt), ts(now), ts(now), jsonArray(m.Events), m.Subscriber)
 	return err
 }
 
@@ -347,7 +351,8 @@ func (s *Store) ReleaseHeld(ctx context.Context, subscriber string, eventIDs []i
 // DuePushes lists alerts whose next attempt is due, oldest first.
 func (s *Store) DuePushes(ctx context.Context, now time.Time, limit int) ([]PushDelivery, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT o.id, t.id, t.subscriber, t.endpoint, t.p256dh, t.auth, o.payload, o.topic, o.urgency, o.expires_at, o.attempts
+		SELECT o.id, t.id, t.subscriber, t.endpoint, t.p256dh, t.auth, o.payload, o.topic, o.urgency, o.expires_at, o.attempts,
+			o.events, o.created_at
 		FROM push_outbox o JOIN push_targets t ON t.id = o.target_id
 		WHERE o.next_at <= ? ORDER BY o.next_at, o.id LIMIT ?`, ts(now), limit)
 	if err != nil {
@@ -357,12 +362,14 @@ func (s *Store) DuePushes(ctx context.Context, now time.Time, limit int) ([]Push
 	var out []PushDelivery
 	for rows.Next() {
 		var d PushDelivery
-		var expires string
+		var expires, events, queued string
 		if err := rows.Scan(&d.ID, &d.Target.ID, &d.Target.Subscriber, &d.Target.Endpoint, &d.Target.P256dh,
-			&d.Target.Auth, &d.Payload, &d.Topic, &d.Urgency, &expires, &d.Attempts); err != nil {
+			&d.Target.Auth, &d.Payload, &d.Topic, &d.Urgency, &expires, &d.Attempts, &events, &queued); err != nil {
 			return nil, err
 		}
 		d.ExpiresAt, _ = time.Parse(time.RFC3339, expires)
+		d.QueuedAt, _ = time.Parse(time.RFC3339, queued)
+		_ = json.Unmarshal([]byte(events), &d.Events)
 		out = append(out, d)
 	}
 	return out, rows.Err()
@@ -553,7 +560,8 @@ var pushMigration = strings.TrimSpace(`
 		expires_at TEXT NOT NULL,
 		attempts   INTEGER NOT NULL DEFAULT 0,
 		next_at    TEXT NOT NULL,
-		created_at TEXT NOT NULL
+		created_at TEXT NOT NULL,
+		events     TEXT NOT NULL DEFAULT '[]'
 	);
 	CREATE INDEX push_outbox_next ON push_outbox (next_at);
 	CREATE INDEX push_outbox_target ON push_outbox (target_id, topic);

@@ -14,7 +14,10 @@ What building the sender settled, beyond what is below:
   grouped price alert has a topic of its own.
 - **Expiry:** a restock is worth sending for 5 minutes from when it was
   found; everything else for an hour. An event already older than that when
-  it is matched is skipped.
+  it is matched is dropped.
+- **Drops are told:** each alert a subscriber wanted and didn't get is logged
+  with what it was and why, and the owner's ntfy topic gets one message per
+  burst saying how many (at most one every 30 minutes).
 - **Retries:** after 30 seconds, doubling to 10 minutes and at least what the
   push service asks, until the alert would expire. A refusal other than gone
   (404, 410) is given up on.
