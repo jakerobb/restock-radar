@@ -193,7 +193,7 @@ func TestRestockGoesOutAtOnce(t *testing.T) {
 		t.Errorf("push %+v", p)
 	}
 	if pl.Kind != "restock" || pl.Title != "WIDGET (W-BLK) is in stock" || pl.URL != "https://store.ui.com/us/en/products/widget" ||
-		pl.Product != widget || pl.SKU != "W-BLK" || pl.Region != "us" || !slices.Equal(pl.Subscriptions, []string{"sub1"}) {
+		pl.Product != widget || pl.Slug != "widget" || pl.SKU != "W-BLK" || pl.Region != "us" || !slices.Equal(pl.Subscriptions, []string{"sub1"}) {
 		t.Errorf("payload %+v", pl)
 	}
 	if st, _ := h.st.PushStats(context.Background()); st.Outbox != 0 {

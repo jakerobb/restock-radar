@@ -3,7 +3,7 @@
 // data changes every few minutes; the site works as it does without it.
 //
 // A push's payload is the home server's push.Payload (src/internal/push/match.go):
-// { v, kind, title, body, url, tag, region, product, sku, subscriptions, at }.
+// { v, kind, title, body, url, tag, region, product, slug, sku, subscriptions, at }.
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
@@ -29,7 +29,13 @@ function showAlert(data) {
     body: typeof p.body === 'string' ? p.body : '',
     icon: '/icon-192.png',
     timestamp: typeof p.at === 'string' && !Number.isNaN(Date.parse(p.at)) ? Date.parse(p.at) : Date.now(),
-    data: { url: typeof p.url === 'string' ? p.url : '', kind: p.kind, subscriptions: Array.isArray(p.subscriptions) ? p.subscriptions : [] },
+    data: {
+      url: typeof p.url === 'string' ? p.url : '',
+      region: typeof p.region === 'string' ? p.region : '',
+      slug: typeof p.slug === 'string' ? p.slug : '',
+      kind: p.kind,
+      subscriptions: Array.isArray(p.subscriptions) ? p.subscriptions : [],
+    },
     actions: [{ action: 'manage', title: 'Change alerts' }],
   }
   // An alert replaces an earlier one with the same tag (a variant's restock, say), and still sounds.
@@ -40,6 +46,15 @@ function showAlert(data) {
   return self.registration.showNotification(typeof p.title === 'string' && p.title !== '' ? p.title : 'Restock Radar', options)
 }
 
+const page = (path) => new URL(path, self.location.origin).href
+
+// The site's page for the alert's product, when it is about one (a grouped
+// alert, or one sent before alerts said which, isn't).
+function productPage(data) {
+  if (typeof data.region !== 'string' || data.region === '' || typeof data.slug !== 'string' || data.slug === '') return null
+  return page(`/p/${encodeURIComponent(data.region)}/${encodeURIComponent(data.slug)}`)
+}
+
 // Only the store's https pages, or a page of this site, are opened.
 function target(url) {
   try {
@@ -48,12 +63,31 @@ function target(url) {
   } catch {
     // Not a URL.
   }
-  return new URL('/alerts', self.location.origin).href
+  return page('/alerts')
+}
+
+// Shows a page of this site in its window, if it has one open, rather than a
+// second copy of it; otherwise in a new one.
+async function showPage(url) {
+  const windows = await self.clients.matchAll({ type: 'window' })
+  for (const w of windows) {
+    try {
+      const focused = (await w.focus()) || w
+      await focused.navigate(url)
+      return
+    } catch {
+      // This one can't be brought forward or sent there: try the next.
+    }
+  }
+  await self.clients.openWindow(url)
 }
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const data = event.notification.data || {}
-  const url = event.action === 'manage' ? new URL('/alerts', self.location.origin).href : target(data.url || '/alerts')
-  event.waitUntil(self.clients.openWindow(url))
+  if (event.action === 'manage') return event.waitUntil(showPage(page('/alerts')))
+  const product = productPage(data)
+  if (product) return event.waitUntil(showPage(product))
+  const url = target(data.url || '/alerts')
+  event.waitUntil(new URL(url).origin === self.location.origin ? showPage(url) : self.clients.openWindow(url))
 })
