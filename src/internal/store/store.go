@@ -450,6 +450,12 @@ var migrations = []string{
 		slug       TEXT NOT NULL,
 		first_seen TEXT NOT NULL
 	);`,
+	// When the poller last finished a cycle, so a restart knows it before its
+	// own first cycle ends.
+	`CREATE TABLE poller_state (
+		id         INTEGER PRIMARY KEY CHECK (id = 1),
+		last_cycle TEXT NOT NULL
+	);`,
 }
 
 type Store struct {

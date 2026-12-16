@@ -171,7 +171,8 @@ func (p *Poller) changed(reason string) {
 // Metrics returns the counters this poller maintains.
 func (p *Poller) Metrics() *metrics.Metrics { return p.metrics }
 
-// LastCycle returns when the last poll cycle finished, or the zero time.
+// LastCycle returns when the last poll cycle finished, or the zero time. Once
+// Run has started, that includes one a previous run finished.
 func (p *Poller) LastCycle() time.Time {
 	secs := p.lastCycle.Load()
 	if secs == 0 {
@@ -197,8 +198,12 @@ func (p *Poller) Run(ctx context.Context) {
 		} else {
 			backoff = 1
 		}
-		p.lastCycle.Store(time.Now().Unix())
-		p.metrics.CycleDone(time.Now())
+		done := time.Now()
+		p.lastCycle.Store(done.Unix())
+		if err := p.store.SaveLastCycle(ctx, done); err != nil && ctx.Err() == nil {
+			slog.Error("failed to save when the poll cycle finished", "err", err)
+		}
+		p.metrics.CycleDone(done)
 		p.changed("poll cycle")
 
 		wait := nextWait(p.cfg.PollInterval, backoff, jitter(p.cfg.PollJitter), p.retryAfter)
@@ -212,9 +217,16 @@ func (p *Poller) Run(ctx context.Context) {
 	}
 }
 
-// loadState reads back the failures and fetch skips a previous run recorded.
-// A failure to read them is logged, and the poller starts without them.
+// loadState reads back when the last cycle finished, and the failures and
+// fetch skips, that a previous run recorded. A failure to read them is logged,
+// and the poller starts without them.
 func (p *Poller) loadState(ctx context.Context) {
+	if t, err := p.store.LastCycle(ctx); err != nil {
+		slog.Error("failed to load when the last poll cycle finished", "err", err)
+	} else if !t.IsZero() {
+		p.lastCycle.CompareAndSwap(0, t.Unix())
+	}
+
 	failures, err := p.store.ItemFailures(ctx)
 	if err != nil {
 		slog.Error("failed to load item failures", "err", err)

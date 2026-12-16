@@ -703,15 +703,15 @@ func TestEveryFieldIsPublicOrPrivate(t *testing.T) {
 	})
 }
 
-func TestLastPublished(t *testing.T) {
+func TestPublished(t *testing.T) {
 	f := newFixture(t)
 	s := newRecorder(t)
 	p := f.publisher(s, 3)
-	if last, err := p.LastPublished(context.Background()); err != nil || !last.IsZero() {
-		t.Fatalf("before any publish: %v %v", last, err)
+	if pub, err := p.Published(context.Background()); err != nil || pub != (Published{}) {
+		t.Fatalf("before any publish: %+v %v", pub, err)
 	}
 	f.publish(p)
-	if last, err := p.LastPublished(context.Background()); err != nil || !last.Equal(f.clock) {
-		t.Errorf("after a publish: %v %v, want %v", last, err, f.clock)
+	if pub, err := p.Published(context.Background()); err != nil || !pub.At.Equal(f.clock) || pub.OtherBuild {
+		t.Errorf("after a publish: %+v %v, want made at %v by this build", pub, err, f.clock)
 	}
 }

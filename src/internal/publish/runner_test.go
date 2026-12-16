@@ -15,6 +15,7 @@ type fakeSnapshots struct {
 	starts  []time.Time
 	fails   int
 	last    time.Time
+	other   bool          // another build made what is published
 	block   chan struct{} // when set, each publish waits for it
 	started chan struct{}
 }
@@ -43,10 +44,10 @@ func (f *fakeSnapshots) Publish(ctx context.Context) (Result, error) {
 	return Result{Snapshot: "s"}, nil
 }
 
-func (f *fakeSnapshots) LastPublished(context.Context) (time.Time, error) {
+func (f *fakeSnapshots) Published(context.Context) (Published, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.last, nil
+	return Published{At: f.last, OtherBuild: f.other}, nil
 }
 
 func (f *fakeSnapshots) count() int {
@@ -111,11 +112,17 @@ func TestRunnerCoalescesTriggers(t *testing.T) {
 	}
 }
 
-func TestRunnerPublishesAtStartOnlyWhenStale(t *testing.T) {
+func TestRunnerPublishesAtStartOnlyWhenStaleOrAnotherBuild(t *testing.T) {
 	stale := newFakeSnapshots()
 	stale.last = time.Time{}
 	runRunner(t, stale, quick)
 	stale.await(t, 1)
+
+	// A fresh snapshot another build made: a new web UI, say.
+	other := newFakeSnapshots()
+	other.other = true
+	runRunner(t, other, quick)
+	other.await(t, 1)
 
 	fresh := newFakeSnapshots()
 	runRunner(t, fresh, quick)

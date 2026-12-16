@@ -2,6 +2,7 @@ package publish
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -192,5 +193,49 @@ func TestSiteContentTypes(t *testing.T) {
 		if got := siteContentType(name); got != want {
 			t.Errorf("%s: %q, want %q", name, got, want)
 		}
+	}
+}
+
+// A start tells whether another build made what is published, by its web UI
+// and by what its files are made with.
+func TestPublishedByAnotherBuild(t *testing.T) {
+	f := newFixture(t)
+	s := newRecorder(t)
+	ctx := context.Background()
+	f.publish(f.sitePublisher(s, 3, siteBuild("app-1.js")))
+
+	for _, c := range []struct {
+		name  string
+		site  fstest.MapFS
+		other bool
+	}{
+		{"the same build", siteBuild("app-1.js"), false},
+		{"a new UI", siteBuild("app-2.js"), true},
+		{"a UI with a file more", func() fstest.MapFS {
+			b := siteBuild("app-1.js")
+			b["robots.txt"] = &fstest.MapFile{Data: []byte("")}
+			return b
+		}(), true},
+		{"a binary without the UI", fstest.MapFS{".gitkeep": {}}, false},
+	} {
+		pub, err := f.sitePublisher(s, 3, c.site).Published(ctx)
+		if err != nil || !pub.At.Equal(f.clock) || pub.OtherBuild != c.other {
+			t.Errorf("%s: %+v %v, want OtherBuild %v", c.name, pub, err, c.other)
+		}
+	}
+
+	// Files made with another schema or allowlist.
+	ptr := readJSON[pointer](t, s, pointerKey)
+	m := readJSON[manifest](t, s, manifestKey(ptr.Snapshot))
+	m.Fingerprint = "another"
+	body, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put(ctx, manifestKey(ptr.Snapshot), body, ObjectMeta{}); err != nil {
+		t.Fatal(err)
+	}
+	if pub, err := f.sitePublisher(s, 3, siteBuild("app-1.js")).Published(ctx); err != nil || !pub.OtherBuild {
+		t.Errorf("another fingerprint: %+v %v, want OtherBuild", pub, err)
 	}
 }

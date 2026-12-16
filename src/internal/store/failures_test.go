@@ -93,3 +93,20 @@ func TestFetchSkipsExpire(t *testing.T) {
 		t.Errorf("after a newer failure: %v", got)
 	}
 }
+
+func TestLastCycleRoundTrip(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	if got, err := s.LastCycle(ctx); err != nil || !got.IsZero() {
+		t.Fatalf("before any cycle: %v %v", got, err)
+	}
+	first := time.Date(2026, 12, 16, 21, 43, 0, 0, time.UTC)
+	for _, at := range []time.Time{first, first.Add(5 * time.Minute)} {
+		if err := s.SaveLastCycle(ctx, at); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.LastCycle(ctx); err != nil || !got.Equal(at) {
+			t.Errorf("got %v %v, want %v", got, err, at)
+		}
+	}
+}

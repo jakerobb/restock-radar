@@ -14,24 +14,70 @@ import (
 // Snapshots is what a Runner drives; *Publisher is one.
 type Snapshots interface {
 	Publish(ctx context.Context) (Result, error)
-	LastPublished(ctx context.Context) (time.Time, error)
+	Published(ctx context.Context) (Published, error)
 }
 
-// LastPublished is when the snapshot latest.json names was made; the zero
-// time when nothing (readable) has been published.
-func (p *Publisher) LastPublished(ctx context.Context) (time.Time, error) {
+// Published is what a Runner starting up finds in the bucket.
+type Published struct {
+	// At is when the snapshot latest.json names was made; the zero time when
+	// nothing (readable) has been published.
+	At time.Time
+	// OtherBuild is whether another build of the app made that snapshot: its
+	// web UI isn't this binary's, or its files were made with another schema
+	// or allowlist. It is also true when its manifest can't be read.
+	OtherBuild bool
+}
+
+// Published says what the bucket holds now.
+func (p *Publisher) Published(ctx context.Context) (Published, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
 	b, err := p.opts.Storage.Get(ctx, pointerKey)
 	if errors.Is(err, ErrNotFound) {
-		return time.Time{}, nil
+		return Published{}, nil
 	}
 	if err != nil {
-		return time.Time{}, err
+		return Published{}, err
 	}
 	var ptr pointer
-	if json.Unmarshal(b, &ptr) != nil {
-		return time.Time{}, nil
+	if json.Unmarshal(b, &ptr) != nil || ptr.Snapshot == "" {
+		return Published{}, nil
 	}
-	return ptr.GeneratedAt, nil
+	pub := Published{At: ptr.GeneratedAt}
+	m, err := p.manifest(ctx, ptr.Snapshot)
+	if err != nil {
+		pub.OtherBuild = true
+		return pub, nil
+	}
+	pub.OtherBuild, err = p.otherBuild(m)
+	return pub, err
+}
+
+// otherBuild says whether another build made the snapshot m describes. A
+// binary without the web UI's build publishes no site, so it can't tell
+// another's apart by it.
+func (p *Publisher) otherBuild(m *manifest) (bool, error) {
+	if m.Fingerprint != fingerprint {
+		return true, nil
+	}
+	site := map[string]string{}
+	built, err := walkSite(p.opts.Site, func(name string, body []byte) error {
+		site[name] = sha256Hex(body)
+		return nil
+	})
+	if err != nil || !built {
+		return false, err
+	}
+	if len(site) != len(m.Site) {
+		return true, nil
+	}
+	for name, sum := range site {
+		if m.Site[name].SHA256 != sum {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // RunnerOptions configure a Runner. Zero values take the defaults below.
@@ -42,8 +88,9 @@ type RunnerOptions struct {
 	// MinGap is the least time between the starts of two publishes. Default 1m.
 	MinGap time.Duration
 	// StaleAfter: at start, if the last publish is older than this (or there is
-	// none), publish without waiting for a trigger. Default 5m; the server
-	// passes its poll interval.
+	// none), publish without waiting for a trigger. So does a start that finds
+	// another build's snapshot published, so a new web UI goes out at once.
+	// Default 5m; the server passes its poll interval.
 	StaleAfter time.Duration
 	// RetryMin and RetryMax bound the wait after a failed publish, which doubles
 	// with each failure in a row. Defaults 1m and 15m.
@@ -51,8 +98,9 @@ type RunnerOptions struct {
 	// Timeout bounds one publish. Default 10m.
 	Timeout time.Duration
 	// Ready, when set, holds publishes back while it says false. The server
-	// waits for the poller's first cycle since it started: before that,
-	// status.json would say it has never polled.
+	// waits until the poller knows when a cycle last finished, in this run or
+	// (from the database) an earlier one: before that, status.json would say
+	// it has never polled.
 	Ready func() bool
 	// PublicURL, when set, is logged with each publish (the site's base URL).
 	PublicURL string
@@ -123,13 +171,16 @@ func (r *Runner) addLocked(reasons map[string]int, now time.Time) {
 func (r *Runner) Run(ctx context.Context) {
 	slog.Info("publishing enabled", "public_url", r.opts.PublicURL, "min_gap", r.opts.MinGap)
 	lctx, cancel := context.WithTimeout(ctx, r.opts.Timeout)
-	last, err := r.snaps.LastPublished(lctx)
+	pub, err := r.snaps.Published(lctx)
 	cancel()
-	if err != nil {
-		slog.Warn("publish: can't tell when the snapshot was last published", "err", err)
+	switch {
+	case err != nil:
+		slog.Warn("publish: can't tell what is published", "err", err)
 		r.Trigger("startup")
-	} else if last.IsZero() || time.Since(last) > r.opts.StaleAfter {
+	case pub.At.IsZero() || time.Since(pub.At) > r.opts.StaleAfter:
 		r.Trigger("startup")
+	case pub.OtherBuild:
+		r.Trigger("new build")
 	}
 
 	var lastStart, notBefore time.Time
