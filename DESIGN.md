@@ -580,8 +580,12 @@ what the first publishes measured.
 - **When.** After every poll cycle, a hot pass that read a changed page, a
   product added or refreshed, and an override or "no specs expected" change.
   A trigger waits 5 seconds for more, triggers during a publish make one more
-  after it, and publishes start at most once a minute. Nothing is published
-  after a start until the poller has finished a cycle. A hot publish writes
+  after it, and publishes start at most once a minute. A start publishes
+  at once when the published snapshot is older than the poll interval or
+  another build made it (its web UI, schema or allowlist isn't this one's),
+  so a new UI goes out without waiting for a poll. Nothing is published
+  until the poller knows when it last finished a cycle; it keeps that in
+  the database, so after a restart it knows at once. A hot publish writes
   about ten objects in a few seconds; one to an empty bucket writes about
   3,500 and takes a few minutes.
 - **The web UI** is published with each snapshot: the public build of the

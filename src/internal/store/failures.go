@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"time"
 )
 
@@ -100,5 +102,29 @@ func (s *Store) AddFetchSkip(ctx context.Context, kind, region, slug string, at 
 		INSERT INTO fetch_skips (kind, region, slug, failed_at) VALUES (?, ?, ?, ?)
 		ON CONFLICT (kind, region, slug) DO UPDATE SET failed_at = excluded.failed_at`,
 		kind, region, slug, at.UTC().Format(time.RFC3339))
+	return err
+}
+
+// LastCycle is when the poller last finished a cycle, in this run or an
+// earlier one; the zero time before the first.
+func (s *Store) LastCycle(ctx context.Context) (time.Time, error) {
+	var at string
+	err := s.db.QueryRowContext(ctx, `SELECT last_cycle FROM poller_state WHERE id = 1`).Scan(&at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	t, _ := time.Parse(time.RFC3339, at)
+	return t, nil
+}
+
+// SaveLastCycle records that the poller finished a cycle at at.
+func (s *Store) SaveLastCycle(ctx context.Context, at time.Time) error {
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO poller_state (id, last_cycle) VALUES (1, ?)
+		ON CONFLICT (id) DO UPDATE SET last_cycle = excluded.last_cycle`,
+		at.UTC().Format(time.RFC3339))
 	return err
 }

@@ -117,3 +117,31 @@ func TestSkippingExpires(t *testing.T) {
 		t.Error("a failure fetchSkipFor ago should no longer be skipped")
 	}
 }
+
+// When a cycle last finished is kept, so a restart knows it before its own
+// first cycle ends.
+func TestLastCycleSurvivesARestart(t *testing.T) {
+	p, f, _ := setup(t)
+	p.cfg.PollInterval = time.Hour
+	if p2, _ := restart(p, f); !p2.LastCycle().IsZero() {
+		t.Fatalf("before any cycle, LastCycle = %v", p2.LastCycle())
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { p.Run(ctx); close(done) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for p.LastCycle().IsZero() && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	if p.LastCycle().IsZero() {
+		t.Fatal("the cycle didn't finish")
+	}
+
+	p2, _ := restart(p, f)
+	if got := p2.LastCycle(); !got.Equal(p.LastCycle()) {
+		t.Errorf("after a restart, LastCycle = %v, want %v", got, p.LastCycle())
+	}
+}

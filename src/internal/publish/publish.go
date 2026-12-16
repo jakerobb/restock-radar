@@ -595,17 +595,50 @@ func (b *build) run(ctx context.Context) error {
 // small, and the previous manifest can't promise what the bucket holds under
 // a name an interrupted publish may have overwritten.
 func (b *build) site() error {
-	site := b.p.opts.Site
-	if site == nil {
+	site := map[string]entry{}
+	built, err := walkSite(b.p.opts.Site, func(name string, body []byte) error {
+		e := entry{Key: name, SHA256: sha256Hex(body)}
+		site[name] = e
+		u := upload{key: name, body: body, meta: ObjectMeta{ContentType: siteContentType(name), CacheControl: cacheRevalidate}}
+		if !strings.HasPrefix(name, siteAssets) {
+			b.siteNamed = append(b.siteNamed, u)
+			return nil
+		}
+		if b.prev != nil && b.prev.Site[name].SHA256 == e.SHA256 {
+			b.res.Reused++
+			return nil
+		}
+		u.meta.CacheControl = cacheImmutable
+		b.uploads = append(b.uploads, u)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if !built {
 		b.keepSite()
 		return nil
+	}
+	b.m.Site = site
+	return nil
+}
+
+func sha256Hex(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+// walkSite calls fn with each of the web UI's files, by path, which is also
+// its key. It reports false, calling nothing, when site holds no build: it is
+// nil or has no index.html.
+func walkSite(site fs.FS, fn func(name string, body []byte) error) (bool, error) {
+	if site == nil {
+		return false, nil
 	}
 	if _, err := fs.Stat(site, "index.html"); err != nil {
-		b.keepSite()
-		return nil
+		return false, nil
 	}
-	b.m.Site = map[string]entry{}
-	return fs.WalkDir(site, ".", func(name string, d fs.DirEntry, err error) error {
+	return true, fs.WalkDir(site, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -625,21 +658,7 @@ func (b *build) site() error {
 		if err != nil {
 			return err
 		}
-		sum := sha256.Sum256(body)
-		e := entry{Key: name, SHA256: hex.EncodeToString(sum[:])}
-		b.m.Site[name] = e
-		u := upload{key: name, body: body, meta: ObjectMeta{ContentType: siteContentType(name), CacheControl: cacheRevalidate}}
-		if !strings.HasPrefix(name, siteAssets) {
-			b.siteNamed = append(b.siteNamed, u)
-			return nil
-		}
-		if b.prev != nil && b.prev.Site[name].SHA256 == e.SHA256 {
-			b.res.Reused++
-			return nil
-		}
-		u.meta.CacheControl = cacheImmutable
-		b.uploads = append(b.uploads, u)
-		return nil
+		return fn(name, body)
 	})
 }
 
