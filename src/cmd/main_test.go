@@ -9,6 +9,7 @@ import (
 
 	"github.com/jakerobb/restock-radar/internal/metrics"
 	"github.com/jakerobb/restock-radar/internal/publish"
+	"github.com/jakerobb/restock-radar/internal/push"
 )
 
 func TestRecordPublish(t *testing.T) {
@@ -27,5 +28,26 @@ func TestRecordPublish(t *testing.T) {
 		if !strings.Contains(buf.String(), want) {
 			t.Errorf("missing %q:\n%s", want, buf.String())
 		}
+	}
+}
+
+func TestRunVAPIDKeys(t *testing.T) {
+	var out, errs bytes.Buffer
+	if code := runVAPIDKeys(&out, &errs); code != 0 {
+		t.Fatalf("exit %d: %s", code, errs.String())
+	}
+	var priv, pub string
+	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		k, v, _ := strings.Cut(line, ":")
+		switch k {
+		case "private_key":
+			priv = strings.TrimSpace(v)
+		case "public_key":
+			pub = strings.TrimSpace(v)
+		}
+	}
+	v, err := push.NewVAPID(priv, "https://restock-radar.dev")
+	if err != nil || v.PublicKey() != pub {
+		t.Fatalf("printed keys don't pair up (%v):\n%s", err, out.String())
 	}
 }

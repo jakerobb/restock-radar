@@ -1,8 +1,34 @@
 # Plan: notifications for users
 
-Status: planned; nothing is built. The channel (push to phones, below), who
-sends, grouping and the owner's alerts are chosen. The store apps are phase 2,
-only if phase 1 falls short.
+Status: the home server's web push sender is built (December 2026,
+`src/internal/push`; see [DESIGN.md](../../DESIGN.md#push-alerts)); the
+installable web app that subscribes to it is next. The channel (push to
+phones, below), who sends, grouping and the owner's alerts are chosen. The
+store apps are phase 2, only if phase 1 falls short.
+
+What building the sender settled, beyond what is below:
+
+- **Collapsing is per variant, not per product,** and per sort of change: two
+  colors restocking in the same poll are two alerts, while a variant's second
+  restock replaces its first if that is still undelivered. A subscriber's
+  grouped price alert has a topic of its own.
+- **Expiry:** a restock is worth sending for 5 minutes from when it was
+  found; everything else for an hour. An event already older than that when
+  it is matched is dropped.
+- **Drops are told:** each alert a subscriber wanted and didn't get is logged
+  with what it was and why, and the owner's ntfy topic gets one message per
+  burst saying how many (at most one every 30 minutes).
+- **Retries:** after 30 seconds, doubling to 10 minutes and at least what the
+  push service asks, until the alert would expire. A refusal other than gone
+  (404, 410) is given up on.
+- **The alert opens the store's product page.** The payload carries the
+  product, SKU, region and the subscriptions it is for, so the web app can
+  offer its own page and the subscription instead.
+- **No push library:** the encryption (RFC 8291) and VAPID signing (RFC 8292)
+  are the standard library's, checked against RFC 8291's example.
+- **Not yet:** telling a subscriber once when a product they follow is
+  dropped by the store, and removing that subscription
+  ([managing them](plan-subscriptions.md#managing-them)).
 
 Notifications today go to the owner only: every event goes to one ntfy topic.
 That topic is a stopgap until this is designed, so it isn't being refined

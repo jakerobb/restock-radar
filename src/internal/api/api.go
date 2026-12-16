@@ -158,11 +158,18 @@ func (srv *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 		serverError(w, "failed to read stats", err)
 		return
 	}
+	g := metrics.Gauges{WatchedItems: stats.Items, PendingEvents: stats.PendingEvents, VariantsByStatus: stats.VariantsByStatus}
+	if srv.cfg.Push.Enabled {
+		ps, err := srv.store.PushStats(r.Context())
+		if err != nil {
+			serverError(w, "failed to read push stats", err)
+			return
+		}
+		g.PushTargets, g.PushSubscriptions, g.PushHeld, g.PushOutbox = ps.Targets, ps.Subscriptions, ps.Held, ps.Outbox
+	}
 	// Render into a buffer first, so a failure above can still be a 500.
 	var buf bytes.Buffer
-	srv.poller.Metrics().Render(&buf, metrics.Gauges{
-		WatchedItems: stats.Items, PendingEvents: stats.PendingEvents, VariantsByStatus: stats.VariantsByStatus,
-	})
+	srv.poller.Metrics().Render(&buf, g)
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	if _, err := w.Write(buf.Bytes()); err != nil {
 		slog.Error("failed to write metrics response", "err", err)

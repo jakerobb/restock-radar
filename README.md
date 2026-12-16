@@ -9,6 +9,8 @@ It reads the JSON the store's Next.js frontend already serves
 It can also publish a read-only copy of its data and web UI as static files to
 an S3-compatible bucket; that's the public site at
 [restock-radar.dev](https://restock-radar.dev). See [Public site](#public-site).
+Visitors there can subscribe to products, and the service sends them web push
+alerts. See [Push alerts](#push-alerts).
 
 ## Run
 
@@ -74,6 +76,7 @@ by that user (in Kubernetes, `fsGroup: 65532`). Run a single replica.
 | `backup_interval`, `backup_keep` | `24h`, `14` | how often, and how many copies to keep |
 | `ntfy.url`, `ntfy.topic`, `ntfy.token` | | `${ENV_VAR}` is expanded |
 | `publish.*` | off | publish a public snapshot of the read API to an S3-compatible bucket; see [Public site](#public-site) and [`config.example.yaml`](config.example.yaml) |
+| `push.*` | off | send public subscribers their alerts as web push; see [Push alerts](#push-alerts) |
 | `regions[]` | US | `id`, optional `poll_every` (see below), and for a region the store doesn't list, `base_url` and `path` (e.g. `us/en`). Built in: `us`, `ca`, `eu`, `uk`, `jp`, `br`, `tw`, `sg`; a bare `{id: eu}` is enough |
 | `items[]` | | `slug`, optional `region`; may be empty if you add products in the UI |
 
@@ -264,6 +267,50 @@ it uploaded) or `publish failed; the previous snapshot is still served`, and
 was made. A failed publish is retried after a minute, doubling to 15, and
 never holds up the poller.
 
+## Push alerts
+
+With `push.enabled`, the service keeps a copy of the public subscribers, their
+devices and their subscriptions from the [subscriber service](worker/README.md),
+matches every stock and price change against them, and sends each subscriber's
+devices their alerts as web push. Restocks go at once; a subscriber's price
+changes are held for 10 minutes and go as one alert. The design is in
+[DESIGN.md](DESIGN.md#push-alerts).
+
+```yaml
+push:
+  enabled: true
+  token: ${PUSH_SYNC_TOKEN}               # the Worker's HOME_TOKEN
+  vapid_private_key: ${VAPID_PRIVATE_KEY}
+```
+
+`api_url` (default `https://restock-radar.dev/api`), `subject` (who push
+services can contact: an https URL, the default `https://restock-radar.dev`,
+or a `mailto:`), `sync_interval` (`15s`) and `group_window` (`10m`) are
+optional. An enabled section with anything missing stops the service at start.
+
+Make the VAPID key once:
+
+```sh
+restock-radar vapid-keys
+```
+
+It prints a private key, for `vapid_private_key`, and the public key, which
+the web app subscribes with. The service logs the public key at start too.
+Changing the key strands every device subscribed with the old one, so keep
+it. Turning push on doesn't send alerts for changes from before.
+
+To check it: `restock_radar_last_push_sync_timestamp_seconds` should move every
+15 seconds; `push_targets` and `push_subscriptions` count the copy; and
+`push_deliveries_total` says what became of each alert. The service logs
+`push: queued alerts` when events match.
+
+An alert a subscriber wanted and won't get (too old when matched, out of date
+before it was sent, still failing at its expiry, or refused by the push
+service) is logged as `push: dropped an alert`, with who it was for, what it
+said, its event ids and why, and counted in `push_dropped_total`. The ntfy
+topic gets one message saying how many: a minute after the first, so a burst
+is one message, and no sooner than 30 minutes after the last.
+
 ## Metrics
 
 `/metrics` serves Prometheus metrics, all prefixed `restock_radar_`:
@@ -284,12 +331,21 @@ never holds up the poller.
 | `publishes_total{result}` | counter | `ok`, `error` |
 | `publish_uploaded_objects_total`, `publish_uploaded_bytes_total` | counter | objects and bytes written to the bucket, failed publishes included |
 | `publish_duration_seconds` | summary | `_sum` and `_count` of how long each publish took, failed ones included |
+| `last_push_sync_timestamp_seconds` | gauge | last successful sync with the subscriber service; starts at process start time (only when push is on, as are the six below) |
+| `push_syncs_total{result}` | counter | `ok`, `error`, `resync` (the copy was read again from the start) |
+| `push_deliveries_total{result}` | counter | `sent`; `retried`; `gone` (the device's subscription no longer exists; removed); `rejected` (refused by the push service, given up on); `expired` (not delivered before it stopped being worth sending) |
+| `push_dropped_total{reason}` | counter | alerts subscribers wanted and didn't get: `late` (too old when matched; once per subscriber), `expired` (out of date before it was sent), `gave_up` (still failing at its expiry), `refused` (by the push service) |
+| `push_targets`, `push_subscriptions` | gauge | subscribers' devices and subscriptions, as copied |
+| `push_held_events` | gauge | price events held to be grouped into one alert per subscriber |
+| `push_outbox` | gauge | alerts waiting to be delivered to a device |
 
 To alert on a stalled poller: `time() - restock_radar_last_success_timestamp_seconds > 3600`.
 To alert on stuck notifications: `restock_radar_pending_events > 0` for longer than a poll
 interval, or any increase in `notifications_total{result="dropped"}`.
 To alert on a stale public site: `time() - restock_radar_last_publish_timestamp_seconds > 3600`
 (it publishes after every poll cycle).
+To alert on push alerts: `time() - restock_radar_last_push_sync_timestamp_seconds > 300` (it
+syncs every 15 seconds), or `push_outbox` staying above 0.
 
 ## Development
 

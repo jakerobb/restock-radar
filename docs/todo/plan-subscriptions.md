@@ -1,8 +1,11 @@
 # Plan: alert subscriptions
 
 Status: the subscriber service stores them (built December 2026, see
-[`worker/`](../../worker/README.md#api)); matching and sending on the home
-server are not built. The first version is alerts on specific products and
+[`worker/`](../../worker/README.md#api)), and the home server matches them and
+sends the alerts, grouping price alerts as below (December 2026, see
+[DESIGN.md](../../DESIGN.md#push-alerts)). Nothing subscribes yet: the web
+app's controls come next. Removing a subscription to a product the store
+drops, and telling its subscriber, isn't built. The first version is alerts on specific products and
 variants; their events, matching and limits are chosen below. A subscription
 names a product by its id, the same in every region, and a variant by its
 SKU, since a variant's id differs between regions.

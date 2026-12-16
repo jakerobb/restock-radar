@@ -1,0 +1,194 @@
+package push
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jakerobb/restock-radar/internal/store"
+	"github.com/jakerobb/restock-radar/internal/util"
+)
+
+// ErrResync means the subscriber service has forgotten deletions since the
+// sequence number asked from: the copy must be read again from 0.
+var ErrResync = errors.New("the change feed has moved past our copy; reading it again from the start")
+
+// feedPage is the subscriber service's GET /api/v1/sync/changes.
+type feedPage struct {
+	Changes []feedChange `json:"changes"`
+	Next    int64        `json:"next"`
+	More    bool         `json:"more"`
+}
+
+type feedChange struct {
+	Seq          int64             `json:"seq"`
+	Kind         string            `json:"kind"`
+	ID           string            `json:"id"`
+	Target       *feedTarget       `json:"target"`
+	Subscription *feedSubscription `json:"subscription"`
+}
+
+type feedTarget struct {
+	Subscriber string `json:"subscriber"`
+	Kind       string `json:"kind"`
+	Endpoint   string `json:"endpoint"`
+	Keys       struct {
+		P256dh string `json:"p256dh"`
+		Auth   string `json:"auth"`
+	} `json:"keys"`
+}
+
+type feedSubscription struct {
+	Subscriber string  `json:"subscriber"`
+	Product    string  `json:"product"`
+	SKU        *string `json:"sku"`
+	Region     *string `json:"region"`
+	Events     struct {
+		Restock       bool `json:"restock"`
+		PriceDrop     bool `json:"price_drop"`
+		SoldOut       bool `json:"sold_out"`
+		OtherStatus   bool `json:"other_status"`
+		PriceIncrease bool `json:"price_increase"`
+	} `json:"events"`
+	PriceDropMin *struct {
+		Percent *float64 `json:"percent"`
+		Below   *int64   `json:"below"`
+	} `json:"price_drop_min"`
+	Paused bool `json:"paused"`
+}
+
+func (c feedChange) toStore() store.PushChange {
+	out := store.PushChange{Seq: c.Seq, ID: c.ID, Kind: c.Kind}
+	// A target of a kind this server can't send to is as good as deleted here.
+	if t := c.Target; t != nil && t.Kind == "webpush" {
+		out.Target = &store.PushTarget{ID: c.ID, Subscriber: t.Subscriber, Endpoint: t.Endpoint, P256dh: t.Keys.P256dh, Auth: t.Keys.Auth}
+	}
+	if s := c.Subscription; s != nil {
+		p := &store.PushSubscription{
+			ID: c.ID, Subscriber: s.Subscriber, Product: s.Product,
+			Restock: s.Events.Restock, PriceDrop: s.Events.PriceDrop, SoldOut: s.Events.SoldOut,
+			OtherStatus: s.Events.OtherStatus, PriceIncrease: s.Events.PriceIncrease, Paused: s.Paused,
+		}
+		if s.SKU != nil {
+			p.SKU = *s.SKU
+		}
+		if s.Region != nil {
+			p.Region = *s.Region
+		}
+		if m := s.PriceDropMin; m != nil {
+			p.PriceDropPercent, p.PriceDropBelow = m.Percent, m.Below
+		}
+		out.Subscription = p
+	}
+	return out
+}
+
+// Client talks to the subscriber service's routes for the home server.
+type Client struct {
+	base      string
+	token     string
+	userAgent string
+	http      *http.Client
+}
+
+// NewClient returns a Client for the service at base (https://restock-radar.dev/api).
+func NewClient(base, token, userAgent string) *Client {
+	return &Client{
+		base: strings.TrimRight(base, "/"), token: token, userAgent: userAgent,
+		http: &http.Client{Timeout: 30 * time.Second},
+	}
+}
+
+// pageSize is how many changes are asked for at once; the service allows 1000.
+const pageSize = 500
+
+// Changes returns the changes after since, and the sequence number to ask from next.
+func (c *Client) Changes(ctx context.Context, since int64) (changes []store.PushChange, next int64, more bool, err error) {
+	var page feedPage
+	path := "/v1/sync/changes?since=" + strconv.FormatInt(since, 10) + "&limit=" + strconv.Itoa(pageSize)
+	if err := c.do(ctx, http.MethodGet, path, nil, &page); err != nil {
+		return nil, 0, false, err
+	}
+	changes = make([]store.PushChange, len(page.Changes))
+	for i, ch := range page.Changes {
+		changes[i] = ch.toStore()
+	}
+	return changes, page.Next, page.More, nil
+}
+
+// MaxReport is how many of each kind one report may carry.
+const MaxReport = 1000
+
+// Report tells the service which targets are gone and when subscribers were
+// last reached.
+func (c *Client) Report(ctx context.Context, r store.PushReports) error {
+	type use struct {
+		Subscriber string `json:"subscriber"`
+		At         string `json:"at"`
+	}
+	body := struct {
+		DeadTargets []string `json:"dead_targets"`
+		Used        []use    `json:"used"`
+	}{DeadTargets: r.DeadTargets, Used: make([]use, len(r.Used))}
+	if body.DeadTargets == nil {
+		body.DeadTargets = []string{}
+	}
+	for i, u := range r.Used {
+		body.Used[i] = use{u.Subscriber, u.At.UTC().Format(time.RFC3339)}
+	}
+	return c.do(ctx, http.MethodPost, "/v1/sync/reports", body, nil)
+}
+
+func (c *Client) do(ctx context.Context, method, path string, in, out any) error {
+	var body io.Reader
+	if in != nil {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.base+path, body)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	req.Header.Set("Accept", "application/json")
+	if c.userAgent != "" {
+		req.Header.Set("User-Agent", c.userAgent)
+	}
+	if in != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer util.CloseCleanly(resp.Body)
+	if resp.StatusCode == http.StatusGone {
+		return ErrResync
+	}
+	if resp.StatusCode/100 != 2 {
+		detail, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		err := fmt.Errorf("subscriber service returned HTTP %d for %s %s: %s", resp.StatusCode, method, strings.Split(path, "?")[0], strings.TrimSpace(string(detail)))
+		if resp.StatusCode == http.StatusUnauthorized {
+			return fmt.Errorf("%w (check push.token against the Worker's HOME_TOKEN)", err)
+		}
+		return err
+	}
+	if out == nil {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
+		return nil
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(out); err != nil {
+		return fmt.Errorf("reading the subscriber service's answer to %s: %w", strings.Split(path, "?")[0], err)
+	}
+	return nil
+}

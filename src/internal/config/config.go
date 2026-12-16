@@ -31,6 +31,10 @@ const (
 	DefaultBackupKeep     = 14
 	DefaultPublishKeep    = 10
 	DefaultPublishRegion  = "auto"
+	DefaultPushAPIURL     = "https://restock-radar.dev/api"
+	DefaultPushSubject    = "https://restock-radar.dev"
+	DefaultPushSync       = 15 * time.Second
+	DefaultPushGroup      = 10 * time.Minute
 )
 
 // DefaultPaths are the config locations tried, in order, when CONFIG_PATH isn't set.
@@ -59,6 +63,7 @@ type Config struct {
 	Ntfy                 Ntfy          `yaml:"ntfy"`
 	Auth                 Auth          `yaml:"auth"`
 	Publish              Publish       `yaml:"publish"`
+	Push                 Push          `yaml:"push"`
 	Regions              []Region      `yaml:"regions"`
 	Items                []Item        `yaml:"items"`
 }
@@ -120,6 +125,33 @@ type Publish struct {
 	// this bucket. Give them as ${VAR} references, not in the file.
 	AccessKeyID     string `yaml:"access_key_id"`
 	SecretAccessKey string `yaml:"secret_access_key"`
+}
+
+// Push sends public subscribers their alerts as web push notifications. The
+// subscribers, their devices and their subscriptions are kept by the
+// subscriber service (worker/ in this repo), which this server reads over an
+// outbound connection; it sends from here. Off unless Enabled.
+type Push struct {
+	Enabled bool `yaml:"enabled"`
+	// APIURL is the subscriber service's base, up to /api.
+	APIURL string `yaml:"api_url"`
+	// Token is the subscriber service's HOME_TOKEN. Give it as a ${VAR}
+	// reference, not in the file.
+	Token string `yaml:"token"`
+	// VAPIDPrivateKey signs every push: a P-256 private key, base64url, as
+	// `restock-radar vapid-keys` makes one. The web app subscribes with its
+	// public key, so changing it strands every device. A ${VAR} reference.
+	VAPIDPrivateKey string `yaml:"vapid_private_key"`
+	// Subject is who push services can contact about this sender: an https
+	// URL or a mailto: address.
+	Subject string `yaml:"subject"`
+	// SyncIntervalString is how often the service is asked for changes ("15s").
+	SyncIntervalString string        `yaml:"sync_interval"`
+	SyncInterval       time.Duration `yaml:"-"`
+	// GroupWindowString is how long a subscriber's price alerts are held, so
+	// several that land together go as one ("10m"). Restocks are never held.
+	GroupWindowString string        `yaml:"group_window"`
+	GroupWindow       time.Duration `yaml:"-"`
 }
 
 type Ntfy struct {
@@ -214,7 +246,8 @@ func LoadFromPath(path string) (*Config, error) {
 	cfg.Ntfy.URL = interpolate(cfg.Ntfy.URL)
 	cfg.Ntfy.Topic = interpolate(cfg.Ntfy.Topic)
 	cfg.Ntfy.Token = interpolate(cfg.Ntfy.Token)
-	for _, f := range []*string{&cfg.Publish.Endpoint, &cfg.Publish.Bucket, &cfg.Publish.PublicBaseURL, &cfg.Publish.AccessKeyID, &cfg.Publish.SecretAccessKey} {
+	for _, f := range []*string{&cfg.Publish.Endpoint, &cfg.Publish.Bucket, &cfg.Publish.PublicBaseURL, &cfg.Publish.AccessKeyID, &cfg.Publish.SecretAccessKey,
+		&cfg.Push.APIURL, &cfg.Push.Token, &cfg.Push.VAPIDPrivateKey, &cfg.Push.Subject} {
 		*f = interpolate(*f)
 	}
 
@@ -292,6 +325,9 @@ func validate(cfg *Config) error {
 		return err
 	}
 	if err := validatePublish(&cfg.Publish); err != nil {
+		return err
+	}
+	if err := validatePush(&cfg.Push); err != nil {
 		return err
 	}
 
@@ -407,6 +443,39 @@ func (p *Publish) Check() error {
 		if u, err := url.Parse(p.PublicBaseURL); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 			return fmt.Errorf("publish.public_base_url must be an http(s) URL, got %q", p.PublicBaseURL)
 		}
+	}
+	return nil
+}
+
+// validatePush fills in the push section's defaults and, when it is enabled,
+// refuses it with anything missing, as validatePublish does. Whether the VAPID
+// key is a key is checked where it is parsed (push.ParseVAPIDKey).
+func validatePush(p *Push) error {
+	var err error
+	if p.APIURL == "" {
+		p.APIURL = DefaultPushAPIURL
+	}
+	p.APIURL = strings.TrimRight(p.APIURL, "/")
+	if p.Subject == "" {
+		p.Subject = DefaultPushSubject
+	}
+	if p.SyncInterval, err = parseDuration("push.sync_interval", p.SyncIntervalString, DefaultPushSync, false); err != nil {
+		return err
+	}
+	if p.GroupWindow, err = parseDuration("push.group_window", p.GroupWindowString, DefaultPushGroup, true); err != nil {
+		return err
+	}
+	if !p.Enabled {
+		return nil
+	}
+	if u, err := url.Parse(p.APIURL); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+		return fmt.Errorf("push.api_url must be an http(s) URL, got %q", p.APIURL)
+	}
+	if !strings.HasPrefix(p.Subject, "mailto:") && !strings.HasPrefix(p.Subject, "https://") {
+		return fmt.Errorf("push.subject must be an https URL or a mailto: address, got %q", p.Subject)
+	}
+	if p.Token == "" || p.VAPIDPrivateKey == "" {
+		return errors.New("push.token and push.vapid_private_key are required (is the environment variable they name set?)")
 	}
 	return nil
 }

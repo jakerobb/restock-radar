@@ -41,6 +41,31 @@ const (
 	PublishError = "error"
 )
 
+// Push delivery results, as the `result` label of restock_radar_push_deliveries_total.
+const (
+	PushSent     = "sent"
+	PushRetried  = "retried"  // an attempt failed and will be retried
+	PushGone     = "gone"     // the device's subscription no longer exists; it is removed
+	PushRejected = "rejected" // the push service refused it; given up on
+	PushExpired  = "expired"  // not delivered before it stopped being worth sending
+)
+
+// Why an alert a subscriber wanted was dropped, as the `reason` label of
+// restock_radar_push_dropped_total. A device that is gone isn't a drop.
+const (
+	PushDropLate    = "late"    // too old to send when matched; counted once per subscriber
+	PushDropExpired = "expired" // expired before it was sent
+	PushDropGaveUp  = "gave_up" // still failing when the next attempt would be past its expiry
+	PushDropRefused = "refused" // the push service refused it
+)
+
+// Push sync results, as the `result` label of restock_radar_push_syncs_total.
+const (
+	PushSyncOK     = "ok"
+	PushSyncError  = "error"
+	PushSyncResync = "resync" // the copy was read again from the start
+)
+
 type counterVec struct {
 	mu     sync.Mutex
 	values map[string]uint64
@@ -80,6 +105,7 @@ type Metrics struct {
 	backupEnabled atomic.Bool
 	lastBackup    atomic.Int64 // unix seconds
 	publish       publishStats
+	push          pushStats
 	lastSuccess   atomic.Int64 // unix seconds
 	lastCycle     atomic.Int64 // unix seconds
 	itemsFailing  atomic.Int64
@@ -95,6 +121,9 @@ func New(now time.Time) *Metrics {
 		backups:       newCounterVec(BackupOK, BackupError),
 	}
 	m.publish.results = newCounterVec(PublishOK, PublishError)
+	m.push.deliveries = newCounterVec(PushSent, PushRetried, PushGone, PushRejected, PushExpired)
+	m.push.syncs = newCounterVec(PushSyncOK, PushSyncError, PushSyncResync)
+	m.push.dropped = newCounterVec(PushDropLate, PushDropExpired, PushDropGaveUp, PushDropRefused)
 	m.lastSuccess.Store(now.Unix())
 	return m
 }
@@ -120,6 +149,37 @@ func (m *Metrics) Backup(result string, now time.Time) {
 	m.backups.inc(result)
 	if result == BackupOK {
 		m.lastBackup.Store(now.Unix())
+	}
+}
+
+// pushStats are the push sender's metrics, rendered once enabled.
+type pushStats struct {
+	enabled    atomic.Bool
+	lastSync   atomic.Int64 // unix seconds of the last successful sync
+	deliveries *counterVec
+	syncs      *counterVec
+	dropped    *counterVec
+}
+
+// EnablePush turns on the push metrics. The last-sync time starts at now, so
+// a sender that never reaches the subscriber service looks stale from the
+// moment it starts.
+func (m *Metrics) EnablePush(now time.Time) {
+	m.push.lastSync.Store(now.Unix())
+	m.push.enabled.Store(true)
+}
+
+// PushDelivery records one attempt to deliver an alert to a device.
+func (m *Metrics) PushDelivery(result string) { m.push.deliveries.inc(result) }
+
+// PushDropped records an alert a subscriber wanted and won't get.
+func (m *Metrics) PushDropped(reason string) { m.push.dropped.inc(reason) }
+
+// PushSync records one sync with the subscriber service.
+func (m *Metrics) PushSync(result string, now time.Time) {
+	m.push.syncs.inc(result)
+	if result != PushSyncError {
+		m.push.lastSync.Store(now.Unix())
 	}
 }
 
@@ -170,6 +230,11 @@ type Gauges struct {
 	PendingEvents int
 	// VariantsByStatus counts variants per store status (Available, SoldOut, ...).
 	VariantsByStatus map[string]int
+	// The push sender's copy and queues; rendered only with push enabled.
+	PushTargets       int
+	PushSubscriptions int
+	PushHeld          int
+	PushOutbox        int
 }
 
 func writeFamily(w io.Writer, name, kind, help string) {
@@ -229,6 +294,26 @@ func (m *Metrics) Render(w io.Writer, g Gauges) {
 		_, _ = fmt.Fprintf(w, "restock_radar_publish_uploaded_bytes_total %d\n", bytes)
 		writeFamily(w, "restock_radar_publish_duration_seconds", "summary", "Time each publish took, failed ones included.")
 		_, _ = fmt.Fprintf(w, "restock_radar_publish_duration_seconds_sum %.3f\nrestock_radar_publish_duration_seconds_count %d\n", duration.Seconds(), count)
+	}
+
+	if p := &m.push; p.enabled.Load() {
+		writeFamily(w, "restock_radar_last_push_sync_timestamp_seconds", "gauge",
+			"Unix time of the last successful sync with the subscriber service (process start time until the first one).")
+		_, _ = fmt.Fprintf(w, "restock_radar_last_push_sync_timestamp_seconds %d\n", p.lastSync.Load())
+		writeFamily(w, "restock_radar_push_syncs_total", "counter", "Syncs with the subscriber service, by result.")
+		writeLabeled(w, "restock_radar_push_syncs_total", "result", p.syncs.snapshot())
+		writeFamily(w, "restock_radar_push_deliveries_total", "counter", "Attempts to deliver an alert to a device, by result.")
+		writeLabeled(w, "restock_radar_push_deliveries_total", "result", p.deliveries.snapshot())
+		writeFamily(w, "restock_radar_push_dropped_total", "counter", "Alerts subscribers wanted and didn't get, by reason.")
+		writeLabeled(w, "restock_radar_push_dropped_total", "reason", p.dropped.snapshot())
+		writeFamily(w, "restock_radar_push_targets", "gauge", "Subscribers' devices, as copied from the subscriber service.")
+		_, _ = fmt.Fprintf(w, "restock_radar_push_targets %d\n", g.PushTargets)
+		writeFamily(w, "restock_radar_push_subscriptions", "gauge", "Subscribers' subscriptions, as copied from the subscriber service.")
+		_, _ = fmt.Fprintf(w, "restock_radar_push_subscriptions %d\n", g.PushSubscriptions)
+		writeFamily(w, "restock_radar_push_held_events", "gauge", "Price events held to be grouped into one alert per subscriber.")
+		_, _ = fmt.Fprintf(w, "restock_radar_push_held_events %d\n", g.PushHeld)
+		writeFamily(w, "restock_radar_push_outbox", "gauge", "Alerts waiting to be delivered to a device.")
+		_, _ = fmt.Fprintf(w, "restock_radar_push_outbox %d\n", g.PushOutbox)
 	}
 
 	writeFamily(w, "restock_radar_items_failing", "gauge", "Watched items whose last fetch failed.")

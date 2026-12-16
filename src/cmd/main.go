@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"log/slog"
 	"net/url"
 	"os"
@@ -17,6 +19,7 @@ import (
 	"github.com/jakerobb/restock-radar/internal/notify"
 	"github.com/jakerobb/restock-radar/internal/poller"
 	"github.com/jakerobb/restock-radar/internal/publish"
+	"github.com/jakerobb/restock-radar/internal/push"
 	"github.com/jakerobb/restock-radar/internal/store"
 	"github.com/jakerobb/restock-radar/internal/techspecs"
 	"github.com/jakerobb/restock-radar/internal/unistore"
@@ -31,6 +34,9 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "snapshot" {
 		os.Exit(runSnapshot(os.Args[2:], os.Stdout, os.Stderr))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "vapid-keys" {
+		os.Exit(runVAPIDKeys(os.Stdout, os.Stderr))
 	}
 
 	logLevel := slog.LevelInfo
@@ -62,6 +68,8 @@ func main() {
 		"publish_endpoint", cfg.Publish.Endpoint,
 		"publish_bucket", cfg.Publish.Bucket,
 		"publish_prefix", cfg.Publish.Prefix,
+		"push", cfg.Push.Enabled,
+		"push_api_url", cfg.Push.APIURL,
 	)
 
 	st, err := store.Open(cfg.DBPath)
@@ -103,11 +111,8 @@ func main() {
 	defer stop()
 
 	client := unistore.New(cfg.UserAgent)
-	p := poller.New(cfg,
-		client,
-		st,
-		notify.NewNtfy(cfg.Ntfy.URL, cfg.Ntfy.Topic, cfg.Ntfy.Token),
-	)
+	ntfy := notify.NewNtfy(cfg.Ntfy.URL, cfg.Ntfy.Topic, cfg.Ntfy.Token)
+	p := poller.New(cfg, client, st, ntfy)
 	p.SetCategoryLister(client)
 	p.SetTechSpecs(techspecs.New(cfg.UserAgent))
 	srv := api.New(st, p, cfg)
@@ -138,6 +143,18 @@ func main() {
 		go runner.Run(ctx)
 	}
 
+	// Alerts for public subscribers, as web push. They're read from the
+	// events the poller records, so the sender needs nothing from it.
+	if cfg.Push.Enabled {
+		sender, vapid, err := push.New(cfg, st, p.Metrics(), ntfy)
+		if err != nil {
+			slog.Error("failed to set up push alerts", "err", err)
+			os.Exit(1)
+		}
+		slog.Info("push alerts on", "vapid_public_key", vapid.PublicKey(), "sync_interval", cfg.Push.SyncInterval, "group_window", cfg.Push.GroupWindow)
+		go sender.Run(ctx)
+	}
+
 	go p.Run(ctx)
 
 	if cfg.BackupDir != "" {
@@ -151,6 +168,17 @@ func main() {
 		os.Exit(1)
 	}
 	slog.Info("shut down")
+}
+
+// runVAPIDKeys prints a new VAPID key pair for push.vapid_private_key.
+func runVAPIDKeys(stdout, stderr io.Writer) int {
+	priv, pub, err := push.GenerateVAPIDKey()
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "making a key:", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "private_key: %s\npublic_key:  %s\n", priv, pub)
+	return 0
 }
 
 // redactURL hides any password embedded in a URL so it can be logged.

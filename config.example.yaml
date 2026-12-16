@@ -1,6 +1,6 @@
 # Copy to /etc/restock-radar/config.yaml (or point CONFIG_PATH at it).
-# ${VAR} references are replaced with environment variables in the ntfy and
-# publish blocks.
+# ${VAR} references are replaced with environment variables in the ntfy,
+# publish and push blocks.
 
 poll_interval: 20m   # time between full passes over every item
 poll_jitter: 1m      # each wait is poll_interval +/- this, so we don't poll on a metronome
@@ -48,6 +48,19 @@ db_path: /data/restock-radar.db
 #   # public_base_url: https://restock-radar.dev
 #   access_key_id: ${R2_ACCESS_KEY_ID}
 #   secret_access_key: ${R2_SECRET_ACCESS_KEY}
+
+# Alerts for public subscribers, as web push: subscribers, their devices and
+# subscriptions are read from the subscriber service (worker/), and alerts are
+# sent from here. Off unless enabled. `restock-radar vapid-keys` makes a key;
+# the web app subscribes with its public key, so keep the private one.
+# push:
+#   enabled: true
+#   # api_url: https://restock-radar.dev/api
+#   token: ${PUSH_SYNC_TOKEN}             # the Worker's HOME_TOKEN
+#   vapid_private_key: ${VAPID_PRIVATE_KEY}
+#   # subject: https://restock-radar.dev  # or mailto:you@example.com
+#   # sync_interval: 15s
+#   # group_window: 10m                   # price alerts per subscriber are held this long, to go as one
 
 ntfy:
   url: https://ntfy.example.com
