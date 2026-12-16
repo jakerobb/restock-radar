@@ -683,7 +683,8 @@ func (p *Poller) logEvents(key string, events []store.Event) {
 	for _, e := range events {
 		p.metrics.Event(e.Kind)
 		slog.Info("change detected", "item", key, "kind", e.Kind, "variant", e.VariantSKU,
-			"old_status", e.OldStatus, "new_status", e.NewStatus, "at", e.Timestamp, "inferred", e.Inferred)
+			"old_status", e.OldStatus, "new_status", e.NewStatus, "at", e.Timestamp, "inferred", e.Inferred,
+			"old_restock_eta", e.OldRestockETA, "new_restock_eta", e.NewRestockETA)
 	}
 }
 

@@ -25,6 +25,9 @@ const (
 	KindPrice  = "price"
 	// KindNew marks a product we hadn't seen before, found on a category page.
 	KindNew = "new"
+	// KindRestockETA is a change in the restock date the store publishes for a variant: set, moved or
+	// cleared. It is history only, never notified.
+	KindRestockETA = "restock_eta"
 )
 
 // migrations are applied in order; PRAGMA user_version records how many ran.
@@ -410,6 +413,9 @@ var migrations = []string{
 	`ALTER TABLE events ADD COLUMN inferred INTEGER NOT NULL DEFAULT 0;`,
 	// Category pages pinned hot (pins.go).
 	pinsMigration,
+	// A restock_eta event's dates before and after; empty for none.
+	`ALTER TABLE events ADD COLUMN old_restock_eta TEXT NOT NULL DEFAULT '';
+	ALTER TABLE events ADD COLUMN new_restock_eta TEXT NOT NULL DEFAULT '';`,
 }
 
 type Store struct {
@@ -499,6 +505,10 @@ type Event struct {
 	// between two reads, recorded from the store's own sell-out time (see
 	// missedRestock). Its time is an estimate, and it is never alerted on.
 	Inferred bool `json:"inferred,omitempty"`
+	// Old/NewRestockETA are a restock_eta event's restock dates, as the store gives them ("2026-12-23"); empty
+	// for none.
+	OldRestockETA string `json:"old_restock_eta,omitempty"`
+	NewRestockETA string `json:"new_restock_eta,omitempty"`
 	// Context says whether the event is notable, from the history before it:
 	// how often a variant has restocked lately and how long its restocks last,
 	// or how a new price compares ("Lowest price in 90 days."). Empty when
@@ -741,11 +751,11 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 		newPrice, newRegular, cur := cents(v.Price), cents(v.RegularPrice), currency(v)
 		newTotal := cents(v.PriceWithSurcharges)
 
-		var oldStatus, oldChecked, oldDelisted, firstSeen string
+		var oldStatus, oldChecked, oldDelisted, firstSeen, oldETA string
 		var oldPrice, oldRegular, oldTotal *int64
 		err := tx.QueryRowContext(ctx,
-			`SELECT status, price_cents, regular_price_cents, surcharge_price_cents, last_checked, delisted_at, first_seen FROM variants WHERE region = ? AND id = ?`,
-			region, v.ID).Scan(&oldStatus, &oldPrice, &oldRegular, &oldTotal, &oldChecked, &oldDelisted, &firstSeen)
+			`SELECT status, price_cents, regular_price_cents, surcharge_price_cents, last_checked, delisted_at, first_seen, restock_eta FROM variants WHERE region = ? AND id = ?`,
+			region, v.ID).Scan(&oldStatus, &oldPrice, &oldRegular, &oldTotal, &oldChecked, &oldDelisted, &firstSeen, &oldETA)
 
 		if err == sql.ErrNoRows {
 			_, err = tx.ExecContext(ctx, `
@@ -825,6 +835,19 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 				OldRegularPriceCents: oldRegular, NewRegularPriceCents: newRegular,
 				OldTotalCents: oldTotal, NewTotalCents: newTotal,
 				OldSurchargeTypes: oldTypes, NewSurchargeTypes: newTypes,
+			})
+			if err != nil {
+				return nil, err
+			}
+			events = append(events, e)
+		}
+
+		// A new restock date is recorded too, so how the store's promises moved can be looked back on. It
+		// isn't a change in what can be bought, so last_changed stays where it was.
+		if oldETA != v.RestockETA {
+			e, err := insertEvent(ctx, tx, Event{
+				Timestamp: now, Region: region, ProductID: p.ID, VariantID: v.ID, Kind: KindRestockETA,
+				OldStatus: v.Status, NewStatus: v.Status, Currency: cur, OldRestockETA: oldETA, NewRestockETA: v.RestockETA,
 			})
 			if err != nil {
 				return nil, err
@@ -988,10 +1011,11 @@ func latest(a, b time.Time) time.Time {
 
 func insertEvent(ctx context.Context, tx *sql.Tx, e Event) (Event, error) {
 	var err error
-	// Nobody is told of an inferred event: it is over before we knew of it. Recording it as already
-	// notified keeps it out of the queue; its time stands in for when, since nothing was sent.
+	// Nobody is told of an inferred event, which was over before we knew of it, or of a new restock date.
+	// Recording one as already notified keeps it out of the queue; its time stands in for when, since
+	// nothing was sent.
 	var notifiedAt *string
-	if e.Inferred {
+	if e.Inferred || e.Kind == KindRestockETA {
 		t := ts(e.Timestamp)
 		notifiedAt = &t
 	}
@@ -1001,12 +1025,13 @@ func insertEvent(ctx context.Context, tx *sql.Tx, e Event) (Event, error) {
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO events (ts, region, product_id, variant_id, kind, old_status, new_status,
 			old_price_cents, new_price_cents, old_regular_price_cents, new_regular_price_cents, currency,
-			old_total_cents, new_total_cents, old_surcharge_types, new_surcharge_types, context, inferred, notified_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			old_total_cents, new_total_cents, old_surcharge_types, new_surcharge_types, context, inferred, notified_at,
+			old_restock_eta, new_restock_eta)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		ts(e.Timestamp), e.Region, e.ProductID, e.VariantID, e.Kind, e.OldStatus, e.NewStatus,
 		e.OldPriceCents, e.NewPriceCents, e.OldRegularPriceCents, e.NewRegularPriceCents, e.Currency,
 		e.OldTotalCents, e.NewTotalCents, typesJSON(e.OldSurchargeTypes), typesJSON(e.NewSurchargeTypes), e.Context,
-		e.Inferred, notifiedAt)
+		e.Inferred, notifiedAt, e.OldRestockETA, e.NewRestockETA)
 	if err != nil {
 		return e, fmt.Errorf("inserting event: %w", err)
 	}
@@ -1022,7 +1047,7 @@ const eventSelect = `
 		(SELECT COUNT(*) FROM variants c WHERE c.region = e.region AND c.product_id = e.product_id AND c.delisted_at = ''),
 		(SELECT MAX(x.ts) FROM events x WHERE x.region = e.region AND x.variant_id = e.variant_id
 			AND x.kind = 'status' AND x.id < e.id),
-		v.first_seen, COALESCE(e.context, ''), e.inferred
+		v.first_seen, COALESCE(e.context, ''), e.inferred, e.old_restock_eta, e.new_restock_eta
 	FROM events e
 	JOIN products p ON p.region = e.region AND p.id = e.product_id
 	JOIN variants v ON v.region = e.region AND v.id = e.variant_id`
@@ -1039,7 +1064,7 @@ func scanEvents(rows *sql.Rows) ([]Event, error) {
 			&e.VariantID, &e.VariantSKU, &e.VariantTitle, &e.Kind, &e.OldStatus, &e.NewStatus,
 			&e.OldPriceCents, &e.NewPriceCents, &e.OldRegularPriceCents, &e.NewRegularPriceCents,
 			&e.Currency, &notified, &failed, &e.OldTotalCents, &e.NewTotalCents, &oldTypes, &newTypes,
-			&e.VariantCount, &prevStatusTS, &firstSeen, &e.Context, &e.Inferred); err != nil {
+			&e.VariantCount, &prevStatusTS, &firstSeen, &e.Context, &e.Inferred, &e.OldRestockETA, &e.NewRestockETA); err != nil {
 			return nil, err
 		}
 		e.OldSurchargeTypes, e.NewSurchargeTypes = parseTypes(oldTypes), parseTypes(newTypes)
