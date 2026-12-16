@@ -111,6 +111,15 @@ the design assumes failure is normal and loud (see Failure handling).
   dozens for months, and they would crowd out the pages that matter. Hot reads
   are skipped while backing off, and a blocked one stops them until the next
   cycle (see Failure handling).
+- **Sell-out times.** A sell-out is seen only at the read after it, up to a
+  cycle late, but the store's `soldOutAt` says when it was. A variant found sold
+  out that the last read saw in stock is recorded as selling out at that time
+  (to the second), provided it falls between the two reads; otherwise (a page
+  cached from before the last read, a store clock ahead of ours) at the read.
+  The variant's `last_changed`, the "Was in stock for..." of the sell-out
+  notification, and restock lengths follow it. Restocks have no such time:
+  the store clears `soldOutAt` when a variant comes back and gives nothing in
+  its place, so a restock is still recorded at the read that saw it.
 - **Missed restocks.** A restock can come and go between two reads: in
   December 2026 the SuperLink Gateway came back with a batch of US restocks and
   sold out about two minutes later, before the next read. The store's
@@ -122,9 +131,10 @@ the design assumes failure is normal and loud (see Failure handling).
   sold out, if that was later). They are history only: never sent as
   notifications or push alerts, since the restock was over before we knew of
   it. They count as restocks ("Back in stock 3 times..."), but not towards how
-  long restocks last, since their length is a guess. The minute of slack absorbs
-  a difference between the store's clock and ours; our own sell-out time is
-  always later than the store's, since we see a sell-out only at the next read.
+  long restocks last, since their length is a guess. A sell-out we saw is
+  recorded at the store's time (see Sell-out times), or at the read when that
+  time can't be used, which comes after it but for a difference between the
+  store's clock and ours; the minute of slack absorbs that.
   One missed restock is all a read can show, however many there were, and one
   that sold out before we recorded the previous sell-out can't be told apart from it.
 - **Variant names.** A variant's title is built from the product's `options`
