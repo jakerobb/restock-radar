@@ -61,6 +61,7 @@ db_path: /data/restock-radar.db
 #   # subject: https://restock-radar.dev  # or mailto:you@example.com
 #   # sync_interval: 15s
 #   # group_window: 10m                   # price alerts per subscriber are held this long, to go as one
+#   # owner_id: ${PUSH_OWNER_ID}          # your subscriber ID (the web app's recovery link): keeps the watch list subscribed
 
 ntfy:
   url: https://ntfy.example.com

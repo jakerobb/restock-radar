@@ -341,6 +341,7 @@ func TestPushOffByDefault(t *testing.T) {
 func TestPushEnabled(t *testing.T) {
 	t.Setenv("PUSH_TOKEN", "tok")
 	t.Setenv("VAPID_KEY", "key")
+	t.Setenv("OWNER_ID", "abcdefghijklmnopqrstuvwxyz234567")
 	cfg, err := load(t, `
 ntfy: {url: "https://n", topic: t}
 push:
@@ -351,13 +352,15 @@ push:
   vapid_private_key: ${VAPID_KEY}
   sync_interval: 30s
   group_window: 0s
+  owner_id: ${OWNER_ID}
 `)
 	if err != nil {
 		t.Fatal(err)
 	}
 	p := cfg.Push
 	if p.APIURL != "https://example.dev/api" || p.Token != "tok" || p.VAPIDPrivateKey != "key" ||
-		p.SyncInterval != 30*time.Second || p.GroupWindow != 0 || p.Subject != "mailto:alerts@example.dev" {
+		p.SyncInterval != 30*time.Second || p.GroupWindow != 0 || p.Subject != "mailto:alerts@example.dev" ||
+		p.OwnerID != "abcdefghijklmnopqrstuvwxyz234567" {
 		t.Errorf("push: %+v", p)
 	}
 }
@@ -371,6 +374,8 @@ func TestPushValidationErrors(t *testing.T) {
 		"bad subject":      "token: t\n  vapid_private_key: k\n  subject: someone@example.com",
 		"zero sync":        "token: t\n  vapid_private_key: k\n  sync_interval: 0s",
 		"bad group window": "token: t\n  vapid_private_key: k\n  group_window: soon",
+		"bad owner_id":     "token: t\n  vapid_private_key: k\n  owner_id: ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+		"short owner_id":   "token: t\n  vapid_private_key: k\n  owner_id: abc",
 	} {
 		if _, err := load(t, "ntfy: {url: \"https://n\", topic: t}\npush:\n  enabled: true\n  "+section+"\n"); err == nil {
 			t.Errorf("%s: accepted", name)

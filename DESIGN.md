@@ -637,6 +637,21 @@ reasons. It is off unless the `push:` section enables it.
   and when it last reached each subscriber (`POST /api/v1/sync/reports`),
   which keeps an ID in use from expiring. They are kept in `push_reports`
   until the service has them.
+- **The owner's alerts.** With `push.owner_id` (the owner's own subscriber
+  ID, from the web app's recovery link), every product on the watch list
+  that the owner put there (config or web UI; not discovered) is kept
+  subscribed under that ID, in its item's region, with a new subscription's
+  defaults (restocks and price drops). Every minute the watch list is
+  compared with what was subscribed (`push_owner_subscriptions`); only a
+  difference calls the service, through its routes for devices
+  (`POST`/`DELETE /api/v1/subscriptions`). What the owner does in the web app
+  wins: changed settings are kept, a subscription they remove isn't made
+  again, and one they had made before the product was watched is adopted
+  rather than replaced, and left when the product goes. A refusal (the
+  100-subscription limit, an ID that was deleted or replaced by a new
+  recovery link) is logged and tried again 15 minutes later. This is the
+  only subscriber ID the server holds. The ntfy topic carries on as before
+  alongside it.
 - **The payload** is JSON for the web app's service worker (`push.Payload`):
   kind, title, body, the store's product page, a tag for replacing a shown
   notification, the product, SKU and region, and the subscriber's

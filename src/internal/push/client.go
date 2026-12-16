@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -90,20 +91,116 @@ func (c feedChange) toStore() store.PushChange {
 	return out
 }
 
-// Client talks to the subscriber service's routes for the home server.
+// Client talks to the subscriber service's routes for the home server, or,
+// made by AsSubscriber, to its routes for one subscriber.
 type Client struct {
 	base      string
 	token     string
 	userAgent string
 	http      *http.Client
+	// authHint says what to check when the service refuses the token.
+	authHint string
 }
 
 // NewClient returns a Client for the service at base (https://restock-radar.dev/api).
 func NewClient(base, token, userAgent string) *Client {
 	return &Client{
 		base: strings.TrimRight(base, "/"), token: token, userAgent: userAgent,
-		http: &http.Client{Timeout: 30 * time.Second},
+		http:     &http.Client{Timeout: 30 * time.Second},
+		authHint: "check push.token against the Worker's HOME_TOKEN",
 	}
+}
+
+// AsSubscriber returns a Client for the service's routes for devices, acting
+// as the subscriber whose ID is id.
+func (c *Client) AsSubscriber(id string) *Client {
+	return &Client{
+		base: c.base, token: id, userAgent: c.userAgent, http: c.http,
+		authHint: "check push.owner_id: an ID that was deleted, or replaced by making a new recovery link, stops working",
+	}
+}
+
+// APIError is the subscriber service's refusal of a request.
+type APIError struct {
+	Status int
+	// Code is the service's error code ("subscription_limit"), when it gave one.
+	Code    string
+	Request string
+	Detail  string
+	hint    string
+}
+
+func (e *APIError) Error() string {
+	msg := fmt.Sprintf("subscriber service returned HTTP %d for %s: %s", e.Status, e.Request, e.Detail)
+	if e.hint != "" {
+		msg += " (" + e.hint + ")"
+	}
+	return msg
+}
+
+// IsAPIError reports whether err is the service's refusal with the given
+// status, and code if code isn't empty.
+func IsAPIError(err error, status int, code string) bool {
+	var e *APIError
+	return errors.As(err, &e) && e.Status == status && (code == "" || e.Code == code)
+}
+
+// OwnedSubscription is one of a subscriber's subscriptions, as far as keeping
+// the owner's in step needs it.
+type OwnedSubscription struct {
+	ID      string  `json:"id"`
+	Product string  `json:"product"`
+	SKU     *string `json:"sku"`
+	Region  *string `json:"region"`
+}
+
+// Subscriptions lists the subscriber's subscriptions.
+func (c *Client) Subscriptions(ctx context.Context) ([]OwnedSubscription, error) {
+	var out struct {
+		Subscriptions []OwnedSubscription `json:"subscriptions"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/v1/subscriber", nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Subscriptions, nil
+}
+
+// Subscribe subscribes to every variant of a product in one region, for the
+// events a new subscription has by default (restocks and price drops), and
+// returns the subscription's id.
+func (c *Client) Subscribe(ctx context.Context, product, region string) (string, error) {
+	type events struct {
+		Restock       bool `json:"restock"`
+		PriceDrop     bool `json:"price_drop"`
+		SoldOut       bool `json:"sold_out"`
+		OtherStatus   bool `json:"other_status"`
+		PriceIncrease bool `json:"price_increase"`
+	}
+	body := struct {
+		Product      string    `json:"product"`
+		SKU          *string   `json:"sku"`
+		Region       string    `json:"region"`
+		Events       events    `json:"events"`
+		PriceDropMin *struct{} `json:"price_drop_min"`
+		Paused       bool      `json:"paused"`
+	}{Product: product, Region: region, Events: events{Restock: true, PriceDrop: true}}
+	var out OwnedSubscription
+	if err := c.do(ctx, http.MethodPost, "/v1/subscriptions", body, &out); err != nil {
+		return "", err
+	}
+	if out.ID == "" {
+		return "", errors.New("the subscriber service answered a new subscription with no id")
+	}
+	return out.ID, nil
+}
+
+// Unsubscribe removes a subscription; one that is gone already is no error.
+func (c *Client) Unsubscribe(ctx context.Context, id string) error {
+	err := c.do(ctx, http.MethodDelete, "/v1/subscriptions/"+url.PathEscape(id), nil, nil)
+	if IsAPIError(err, http.StatusNotFound, "") {
+		return nil
+	}
+	return err
 }
 
 // pageSize is how many changes are asked for at once; the service allows 1000.
@@ -177,11 +274,17 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 	}
 	if resp.StatusCode/100 != 2 {
 		detail, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		err := fmt.Errorf("subscriber service returned HTTP %d for %s %s: %s", resp.StatusCode, method, strings.Split(path, "?")[0], strings.TrimSpace(string(detail)))
-		if resp.StatusCode == http.StatusUnauthorized {
-			return fmt.Errorf("%w (check push.token against the Worker's HOME_TOKEN)", err)
+		e := &APIError{Status: resp.StatusCode, Request: method + " " + strings.Split(path, "?")[0], Detail: strings.TrimSpace(string(detail))}
+		var body struct {
+			Error string `json:"error"`
 		}
-		return err
+		if json.Unmarshal(detail, &body) == nil {
+			e.Code = body.Error
+		}
+		if resp.StatusCode == http.StatusUnauthorized {
+			e.hint = c.authHint
+		}
+		return e
 	}
 	if out == nil {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))

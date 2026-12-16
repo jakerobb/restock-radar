@@ -152,6 +152,11 @@ type Push struct {
 	// several that land together go as one ("10m"). Restocks are never held.
 	GroupWindowString string        `yaml:"group_window"`
 	GroupWindow       time.Duration `yaml:"-"`
+	// OwnerID is the owner's own subscriber ID, from the web app's recovery
+	// link. When set, the products on the watch list (from the config or the
+	// web UI, not discovered) are kept subscribed under it. A ${VAR} reference:
+	// it is the key to those alerts.
+	OwnerID string `yaml:"owner_id"`
 }
 
 type Ntfy struct {
@@ -247,7 +252,7 @@ func LoadFromPath(path string) (*Config, error) {
 	cfg.Ntfy.Topic = interpolate(cfg.Ntfy.Topic)
 	cfg.Ntfy.Token = interpolate(cfg.Ntfy.Token)
 	for _, f := range []*string{&cfg.Publish.Endpoint, &cfg.Publish.Bucket, &cfg.Publish.PublicBaseURL, &cfg.Publish.AccessKeyID, &cfg.Publish.SecretAccessKey,
-		&cfg.Push.APIURL, &cfg.Push.Token, &cfg.Push.VAPIDPrivateKey, &cfg.Push.Subject} {
+		&cfg.Push.APIURL, &cfg.Push.Token, &cfg.Push.VAPIDPrivateKey, &cfg.Push.Subject, &cfg.Push.OwnerID} {
 		*f = interpolate(*f)
 	}
 
@@ -465,6 +470,10 @@ func validatePush(p *Push) error {
 	if p.GroupWindow, err = parseDuration("push.group_window", p.GroupWindowString, DefaultPushGroup, true); err != nil {
 		return err
 	}
+	if p.OwnerID != "" && !subscriberIDRe.MatchString(p.OwnerID) {
+		// Not quoted: a near miss is still most of the key to the owner's alerts.
+		return errors.New("push.owner_id must be a subscriber ID as the web app's recovery link has it: lower-case base32, 26 to 64 characters")
+	}
 	if !p.Enabled {
 		return nil
 	}
@@ -481,6 +490,9 @@ func validatePush(p *Push) error {
 }
 
 var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
+// subscriberIDRe is a subscriber ID's form (worker/README.md).
+var subscriberIDRe = regexp.MustCompile(`^[a-z2-7]{26,64}$`)
 
 // ParseItem turns user input into a region and product slug. Input is either
 // a bare slug (case-insensitive, in regionID or the first region if empty) or
