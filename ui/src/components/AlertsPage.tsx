@@ -64,8 +64,8 @@ function SubscriptionRow({ id, s, product }: { id: string; s: AlertSubscription;
   const what = s.sku ? (variant ? variantName(variant).title : s.sku) : 'Any variant'
   return (
     <li className="py-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="min-w-0">
           {product ? (
             <Link to="/p/$region/$slug" params={{ region: product.region, slug: product.slug }} className="font-medium text-accent underline-offset-2 hover:underline">
               {product.title}
@@ -78,8 +78,9 @@ function SubscriptionRow({ id, s, product }: { id: string; s: AlertSubscription;
             · {what} · {s.region ? `${regionName(s.region)} store` : 'any store'}
           </span>
           {s.paused && <span className="ml-2 text-sm text-warn">Paused</span>}
+          <p className="mt-1 text-sm text-muted">{describe(s, product)}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 gap-2">
           {product && (
             <Button variant="secondary" className="px-3 py-1 text-sm" disabled={busy} onClick={() => setChanging(true)}>
               Change
@@ -93,7 +94,6 @@ function SubscriptionRow({ id, s, product }: { id: string; s: AlertSubscription;
           </Button>
         </div>
       </div>
-      <p className="text-sm text-muted">{describe(s, product)}</p>
       {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
       {changing && product && <SubscribeDialog product={product} sku={s.sku} anyRegion={s.region === null} onClose={() => setChanging(false)} />}
     </li>
