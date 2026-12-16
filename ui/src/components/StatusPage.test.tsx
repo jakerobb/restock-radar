@@ -144,6 +144,49 @@ describe('pinning categories', () => {
   })
 })
 
+describe('filtering categories by region', () => {
+  const twoRegions = () =>
+    status({
+      regions: { us: 30, eu: 12 },
+      categories: [
+        { region: 'us', id: 'cameras', products: 12, pinned: true },
+        { region: 'us', id: 'switching-enterprise', products: 30, pinned: false },
+        { region: 'eu', id: 'cameras', products: 8, pinned: false },
+      ],
+    })
+
+  it('narrows the list to one region, and back to all of them', async () => {
+    stubFetch({ 'GET /v1/status': { body: twoRegions() } })
+    renderWithClient(<StatusPage />)
+    const card = await screen.findByRole('region', { name: 'Categories' })
+    const filter = within(card).getByRole('group', { name: 'Region' })
+    expect(within(filter).getAllByRole('button').map((b) => b.textContent)).toEqual(['All regions 3', 'Europe 1', 'United States 2'])
+    expect(within(filter).getByRole('button', { name: /All regions/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(card).toHaveTextContent('Enrolled categories (3)')
+    expect(within(card).getAllByText(/· eu|· us/)).toHaveLength(3)
+
+    await userEvent.click(within(filter).getByRole('button', { name: /Europe/ }))
+    expect(card).toHaveTextContent('Enrolled categories (1)')
+    expect(within(card).getByText('cameras')).toBeInTheDocument() // that region's own, with no region named
+    expect(within(card).queryByText('switching enterprise')).not.toBeInTheDocument()
+    expect(within(card).getByText('8')).toBeInTheDocument()
+    expect(card).not.toHaveTextContent('Pinned:')
+
+    await userEvent.click(within(filter).getByRole('button', { name: /United States/ }))
+    expect(card).toHaveTextContent('Pinned: cameras.')
+
+    await userEvent.click(within(filter).getByRole('button', { name: /All regions/ }))
+    expect(card).toHaveTextContent('Enrolled categories (3)')
+  })
+
+  it('is left out when there is only one region', async () => {
+    stubFetch({ 'GET /v1/status': { body: status() } })
+    renderWithClient(<StatusPage />)
+    const card = await screen.findByRole('region', { name: 'Categories' })
+    expect(within(card).queryByRole('group', { name: 'Region' })).not.toBeInTheDocument()
+  })
+})
+
 describe('the per-region breakdown', () => {
   const region = (over: Partial<StatusResponse['by_region'][number]>) => ({
     region: 'us',
