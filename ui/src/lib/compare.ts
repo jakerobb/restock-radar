@@ -1,5 +1,5 @@
 import type { Product, Radio } from '../api/types'
-import { columnById, type CatalogRow, type Column } from './catalog'
+import { columnById, stockInfo, type CatalogRow, type Column } from './catalog'
 import { formatPrice, formatRelative, onSale } from './format'
 
 /** The most products compared side by side; the table scrolls sideways where they don't fit. */
@@ -131,7 +131,7 @@ const rackLine = (r: CatalogRow): string[] | null => {
 const stockText = (r: CatalogRow): string => {
   const { stock, inStock, variants } = r.price
   if (stock === 'in') return variants > 1 ? `${inStock} of ${variants} in stock` : 'In stock'
-  return stock === 'soon' ? 'Coming soon' : 'Sold out'
+  return stockInfo(stock).label
 }
 
 /** The sale on the variant behind the price: "20% off, was $349"; "none" when it isn't on sale. */

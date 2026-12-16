@@ -228,7 +228,7 @@ describe('alerts on the public site', () => {
     const dialog = await screen.findByRole('dialog')
     await user.selectOptions(within(dialog).getByRole('combobox'), 'W-WHT')
     await user.click(within(dialog).getByRole('radio', { name: 'Any store' }))
-    await user.click(within(dialog).getByRole('checkbox', { name: 'Sold out' }))
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Sold out or pre-orders full' }))
     // A price limit needs one store's currency, so it isn't offered for any store.
     expect(within(dialog).queryByRole('spinbutton', { name: /Price, in/ })).not.toBeInTheDocument()
     const pct = within(dialog).getByRole('spinbutton', { name: 'Smallest drop, in percent' })
@@ -278,7 +278,7 @@ describe('alerts on the public site', () => {
     const list = await screen.findByRole('region', { name: 'Your alerts' })
     expect(await within(list).findByRole('link', { name: 'Widget' })).toHaveAttribute('href', '/p/us/widget')
     expect(within(list).getByText(/Black · United States store/)).toBeInTheDocument()
-    expect(within(list).getByText('Back in stock · Price drops of at least 10%')).toBeInTheDocument()
+    expect(within(list).getByText('Back in stock or open for pre-order · Price drops of at least 10%')).toBeInTheDocument()
     expect(await screen.findByText('Your alerts come to this device.')).toBeInTheDocument()
 
     await user.click(within(list).getByRole('button', { name: 'Pause' }))

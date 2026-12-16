@@ -17,12 +17,13 @@ type HotCategory struct {
 // HotCategories returns up to limit category pages, hottest first: those with
 // the most hot products, then the most recent sell-out. A product is hot when a
 // variant of it isn't in stock and either sold out at or after soldSince, or
-// has a published restock date between etaSince and now (both dates
-// inclusive). Only watched, listed products count.
+// has a published restock or pre-order launch date between etaSince and now
+// (both dates inclusive). Only watched, listed products count.
 func (s *Store) HotCategories(ctx context.Context, soldSince, etaSince, now time.Time, limit int) ([]HotCategory, error) {
+	etaFrom, etaTo := etaSince.UTC().Format(time.DateOnly), now.UTC().Format(time.DateOnly)
 	rows, err := s.db.QueryContext(ctx, `
 		WITH out_of_stock AS (
-			SELECT v.region, v.product_id, v.restock_eta,
+			SELECT v.region, v.product_id, v.restock_eta, v.preorder_launch_date,
 				(SELECT MAX(e.ts) FROM events e
 				 WHERE e.region = v.region AND e.variant_id = v.id AND e.kind = ? AND e.old_status = 'Available') AS sold_at
 			FROM variants v
@@ -30,6 +31,7 @@ func (s *Store) HotCategories(ctx context.Context, soldSince, etaSince, now time
 		), hot AS (
 			SELECT * FROM out_of_stock
 			WHERE sold_at >= ? OR (restock_eta <> '' AND restock_eta BETWEEN ? AND ?)
+				OR (preorder_launch_date <> '' AND preorder_launch_date BETWEEN ? AND ?)
 		)
 		SELECT p.region, p.category, COUNT(DISTINCT p.id), MAX(COALESCE(h.sold_at, '')) AS latest
 		FROM hot h
@@ -39,7 +41,7 @@ func (s *Store) HotCategories(ctx context.Context, soldSince, etaSince, now time
 		GROUP BY p.region, p.category
 		ORDER BY COUNT(DISTINCT p.id) DESC, latest DESC, p.region, p.category
 		LIMIT ?`,
-		KindStatus, ts(soldSince), etaSince.UTC().Format(time.DateOnly), now.UTC().Format(time.DateOnly), limit)
+		KindStatus, ts(soldSince), etaFrom, etaTo, etaFrom, etaTo, limit)
 	if err != nil {
 		return nil, err
 	}

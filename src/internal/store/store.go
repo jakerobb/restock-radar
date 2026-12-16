@@ -28,7 +28,17 @@ const (
 	// KindRestockETA is a change in the restock date the store publishes for a variant: set, moved or
 	// cleared. It is history only, never notified.
 	KindRestockETA = "restock_eta"
+	// KindPreOrderQueue is the store's pre-order queue for a variant filling up or opening again, while its
+	// status stays StatusPreOrderRegister. It is notified like a sell-out or a restock.
+	KindPreOrderQueue = "preorder_queue"
+	// KindPreOrderLaunch is a change in the launch date the store gives for a variant up for pre-order: set,
+	// moved or cleared. Like KindRestockETA, it is history only, never notified.
+	KindPreOrderLaunch = "preorder_launch"
 )
+
+// historyOnly reports whether events of a kind are kept for looking back on, and never notified, shown in
+// the stock and price history or counted as the variant's last change.
+func historyOnly(kind string) bool { return kind == KindRestockETA || kind == KindPreOrderLaunch }
 
 // migrations are applied in order; PRAGMA user_version records how many ran.
 var migrations = []string{
@@ -420,6 +430,26 @@ var migrations = []string{
 	ownerMigration,
 	// Which settings each of those was made with (owner.go).
 	ownerSettingsMigration,
+	// How the store takes pre-orders for a variant (unistore.PreOrder): its launch date (empty for none), the
+	// most one customer may pre-order and the hours a buyer has to complete the purchase (NULL when the store
+	// doesn't say), and whether the queue is full. Events carry whether the queue was full before and after a
+	// status or preorder_queue event, and a preorder_launch event's dates before and after. unknown_statuses
+	// are the variant statuses the app had no meaning for when it first saw them, and the product it saw each
+	// on, so the owner is warned of each once.
+	`ALTER TABLE variants ADD COLUMN preorder_launch_date TEXT NOT NULL DEFAULT '';
+	ALTER TABLE variants ADD COLUMN preorder_customer_cap INTEGER;
+	ALTER TABLE variants ADD COLUMN preorder_window_hours INTEGER;
+	ALTER TABLE variants ADD COLUMN preorder_queue_full INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE events ADD COLUMN old_queue_full INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE events ADD COLUMN new_queue_full INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE events ADD COLUMN old_launch_date TEXT NOT NULL DEFAULT '';
+	ALTER TABLE events ADD COLUMN new_launch_date TEXT NOT NULL DEFAULT '';
+	CREATE TABLE unknown_statuses (
+		status     TEXT PRIMARY KEY,
+		region     TEXT NOT NULL,
+		slug       TEXT NOT NULL,
+		first_seen TEXT NOT NULL
+	);`,
 }
 
 type Store struct {
@@ -513,6 +543,13 @@ type Event struct {
 	// for none.
 	OldRestockETA string `json:"old_restock_eta,omitempty"`
 	NewRestockETA string `json:"new_restock_eta,omitempty"`
+	// Old/NewQueueFull say whether the variant's pre-order queue was full before and after a status or
+	// preorder_queue event.
+	OldQueueFull bool `json:"old_queue_full,omitempty"`
+	NewQueueFull bool `json:"new_queue_full,omitempty"`
+	// Old/NewLaunchDate are a preorder_launch event's launch dates ("2027-01-31"); empty for none.
+	OldLaunchDate string `json:"old_launch_date,omitempty"`
+	NewLaunchDate string `json:"new_launch_date,omitempty"`
 	// Context says whether the event is notable, from the history before it:
 	// how often a variant has restocked lately and how long its restocks last,
 	// or how a new price compares ("Lowest price in 90 days."). Empty when
@@ -561,17 +598,27 @@ type VariantState struct {
 	// PriceWithSurchargesCents is PriceCents plus surcharges; null until a poll has seen it.
 	PriceWithSurchargesCents *int64 `json:"price_with_surcharges_cents"`
 	// SurchargeTypes are the kinds of surcharge on the product ("Memory", ...); empty when none.
-	SurchargeTypes []string  `json:"surcharge_types"`
-	Currency       string    `json:"currency"`
-	RestockETA     string    `json:"restock_eta,omitempty"`
-	LastChecked    time.Time `json:"last_checked"`
-	LastChanged    time.Time `json:"last_changed"`
+	SurchargeTypes []string `json:"surcharge_types"`
+	Currency       string   `json:"currency"`
+	RestockETA     string   `json:"restock_eta,omitempty"`
+	// PreOrder is how the store takes pre-orders for it; nil when the store says nothing of pre-orders.
+	PreOrder    *unistore.PreOrder `json:"preorder,omitempty"`
+	LastChecked time.Time          `json:"last_checked"`
+	LastChanged time.Time          `json:"last_changed"`
 	// LastChange says what happened at LastChanged ("Back in stock", "Price increased"); empty when unknown.
 	LastChange string `json:"last_change,omitempty"`
 	// LastChangeContext says whether that change was notable, if it was a price change (see Event.Context);
 	// empty when not. What to say of its stock the UI works out from its restocks (see StockSummary).
 	LastChangeContext string    `json:"last_change_context,omitempty"`
 	FirstSeen         time.Time `json:"first_seen"`
+}
+
+// nonZero is n, or nil for 0, which stands for "not said".
+func nonZero(n int) *int {
+	if n == 0 {
+		return nil
+	}
+	return &n
 }
 
 func cents(m *unistore.Money) *int64 {
@@ -756,19 +803,24 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 		newPrice, newRegular, cur := cents(v.Price), cents(v.RegularPrice), currency(v)
 		newTotal := cents(v.PriceWithSurcharges)
 
-		var oldStatus, oldChecked, oldDelisted, firstSeen, oldETA string
+		pre := v.PreOrder
+		var oldStatus, oldChecked, oldDelisted, firstSeen, oldETA, oldLaunch string
 		var oldPrice, oldRegular, oldTotal *int64
+		var oldQueueFull bool
 		err := tx.QueryRowContext(ctx,
-			`SELECT status, price_cents, regular_price_cents, surcharge_price_cents, last_checked, delisted_at, first_seen, restock_eta FROM variants WHERE region = ? AND id = ?`,
-			region, v.ID).Scan(&oldStatus, &oldPrice, &oldRegular, &oldTotal, &oldChecked, &oldDelisted, &firstSeen, &oldETA)
+			`SELECT status, price_cents, regular_price_cents, surcharge_price_cents, last_checked, delisted_at, first_seen, restock_eta,
+				preorder_launch_date, preorder_queue_full FROM variants WHERE region = ? AND id = ?`,
+			region, v.ID).Scan(&oldStatus, &oldPrice, &oldRegular, &oldTotal, &oldChecked, &oldDelisted, &firstSeen, &oldETA,
+			&oldLaunch, &oldQueueFull)
 
 		if err == sql.ErrNoRows {
 			_, err = tx.ExecContext(ctx, `
 				INSERT INTO variants (region, id, product_id, sku, title, status, price_cents, regular_price_cents,
-					surcharge_price_cents, currency, restock_eta, first_seen, last_checked, last_changed)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					surcharge_price_cents, currency, restock_eta, first_seen, last_checked, last_changed,
+					preorder_launch_date, preorder_customer_cap, preorder_window_hours, preorder_queue_full)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				region, v.ID, p.ID, v.SKU, v.Title, v.Status, newPrice, newRegular, newTotal, cur, v.RestockETA,
-				ts(now), ts(now), ts(now))
+				ts(now), ts(now), ts(now), pre.LaunchDate, nonZero(pre.CustomerCap), nonZero(pre.WindowHours), pre.QueueFull)
 			if err != nil {
 				return nil, fmt.Errorf("inserting variant: %w", err)
 			}
@@ -821,6 +873,22 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 				OldStatus: oldStatus, NewStatus: v.Status, Currency: cur,
 				OldPriceCents: oldPrice, NewPriceCents: newPrice, NewRegularPriceCents: newRegular,
 				OldTotalCents: oldTotal, NewTotalCents: newTotal,
+				OldQueueFull: oldQueueFull, NewQueueFull: pre.QueueFull,
+			})
+			if err != nil {
+				return nil, err
+			}
+			events = append(events, e)
+		} else if v.Status == unistore.StatusPreOrderRegister && oldQueueFull != pre.QueueFull {
+			// Pre-orders filling up or opening again is as much a change in what can be had as a sell-out or
+			// a restock. A status change already says where the queue stands, so only one without is recorded.
+			changedAt = now
+			e, err := insertEvent(ctx, tx, Event{
+				Timestamp: now, Region: region, ProductID: p.ID, VariantID: v.ID, Kind: KindPreOrderQueue,
+				OldStatus: v.Status, NewStatus: v.Status, Currency: cur,
+				OldPriceCents: oldPrice, NewPriceCents: newPrice, NewRegularPriceCents: newRegular,
+				OldTotalCents: oldTotal, NewTotalCents: newTotal,
+				OldQueueFull: oldQueueFull, NewQueueFull: pre.QueueFull,
 			})
 			if err != nil {
 				return nil, err
@@ -859,18 +927,32 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 			}
 			events = append(events, e)
 		}
+		// The same goes for a pre-order's launch date.
+		if oldLaunch != pre.LaunchDate {
+			e, err := insertEvent(ctx, tx, Event{
+				Timestamp: now, Region: region, ProductID: p.ID, VariantID: v.ID, Kind: KindPreOrderLaunch,
+				OldStatus: v.Status, NewStatus: v.Status, Currency: cur, OldLaunchDate: oldLaunch, NewLaunchDate: pre.LaunchDate,
+			})
+			if err != nil {
+				return nil, err
+			}
+			events = append(events, e)
+		}
 
 		lastChanged := "last_changed"
 		if !changedAt.IsZero() {
 			lastChanged = "?"
 		}
-		args := []any{v.SKU, v.Title, v.Status, newPrice, newRegular, newTotal, cur, v.RestockETA, ts(now)}
+		args := []any{v.SKU, v.Title, v.Status, newPrice, newRegular, newTotal, cur, v.RestockETA,
+			pre.LaunchDate, nonZero(pre.CustomerCap), nonZero(pre.WindowHours), pre.QueueFull, ts(now)}
 		if !changedAt.IsZero() {
 			args = append(args, ts(changedAt))
 		}
 		args = append(args, region, v.ID)
 		_, err = tx.ExecContext(ctx, `UPDATE variants SET sku = ?, title = ?, status = ?, price_cents = ?,
-			regular_price_cents = ?, surcharge_price_cents = ?, currency = ?, restock_eta = ?, last_checked = ?, delisted_at = '', last_changed = `+lastChanged+`
+			regular_price_cents = ?, surcharge_price_cents = ?, currency = ?, restock_eta = ?,
+			preorder_launch_date = ?, preorder_customer_cap = ?, preorder_window_hours = ?, preorder_queue_full = ?,
+			last_checked = ?, delisted_at = '', last_changed = `+lastChanged+`
 			WHERE region = ? AND id = ?`, args...)
 		if err != nil {
 			return nil, fmt.Errorf("updating variant: %w", err)
@@ -1016,11 +1098,11 @@ func latest(a, b time.Time) time.Time {
 
 func insertEvent(ctx context.Context, tx *sql.Tx, e Event) (Event, error) {
 	var err error
-	// Nobody is told of an inferred event, which was over before we knew of it, or of a new restock date.
-	// Recording one as already notified keeps it out of the queue; its time stands in for when, since
-	// nothing was sent.
+	// Nobody is told of an inferred event, which was over before we knew of it, or of a new restock or
+	// launch date. Recording one as already notified keeps it out of the queue; its time stands in for when,
+	// since nothing was sent.
 	var notifiedAt *string
-	if e.Inferred || e.Kind == KindRestockETA {
+	if e.Inferred || historyOnly(e.Kind) {
 		t := ts(e.Timestamp)
 		notifiedAt = &t
 	}
@@ -1031,12 +1113,12 @@ func insertEvent(ctx context.Context, tx *sql.Tx, e Event) (Event, error) {
 		INSERT INTO events (ts, region, product_id, variant_id, kind, old_status, new_status,
 			old_price_cents, new_price_cents, old_regular_price_cents, new_regular_price_cents, currency,
 			old_total_cents, new_total_cents, old_surcharge_types, new_surcharge_types, context, inferred, notified_at,
-			old_restock_eta, new_restock_eta)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			old_restock_eta, new_restock_eta, old_queue_full, new_queue_full, old_launch_date, new_launch_date)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		ts(e.Timestamp), e.Region, e.ProductID, e.VariantID, e.Kind, e.OldStatus, e.NewStatus,
 		e.OldPriceCents, e.NewPriceCents, e.OldRegularPriceCents, e.NewRegularPriceCents, e.Currency,
 		e.OldTotalCents, e.NewTotalCents, typesJSON(e.OldSurchargeTypes), typesJSON(e.NewSurchargeTypes), e.Context,
-		e.Inferred, notifiedAt, e.OldRestockETA, e.NewRestockETA)
+		e.Inferred, notifiedAt, e.OldRestockETA, e.NewRestockETA, e.OldQueueFull, e.NewQueueFull, e.OldLaunchDate, e.NewLaunchDate)
 	if err != nil {
 		return e, fmt.Errorf("inserting event: %w", err)
 	}
@@ -1052,7 +1134,8 @@ const eventSelect = `
 		(SELECT COUNT(*) FROM variants c WHERE c.region = e.region AND c.product_id = e.product_id AND c.delisted_at = ''),
 		(SELECT MAX(x.ts) FROM events x WHERE x.region = e.region AND x.variant_id = e.variant_id
 			AND x.kind = 'status' AND x.id < e.id),
-		v.first_seen, COALESCE(e.context, ''), e.inferred, e.old_restock_eta, e.new_restock_eta
+		v.first_seen, COALESCE(e.context, ''), e.inferred, e.old_restock_eta, e.new_restock_eta,
+		e.old_queue_full, e.new_queue_full, e.old_launch_date, e.new_launch_date
 	FROM events e
 	JOIN products p ON p.region = e.region AND p.id = e.product_id
 	JOIN variants v ON v.region = e.region AND v.id = e.variant_id`
@@ -1069,7 +1152,8 @@ func scanEvents(rows *sql.Rows) ([]Event, error) {
 			&e.VariantID, &e.VariantSKU, &e.VariantTitle, &e.Kind, &e.OldStatus, &e.NewStatus,
 			&e.OldPriceCents, &e.NewPriceCents, &e.OldRegularPriceCents, &e.NewRegularPriceCents,
 			&e.Currency, &notified, &failed, &e.OldTotalCents, &e.NewTotalCents, &oldTypes, &newTypes,
-			&e.VariantCount, &prevStatusTS, &firstSeen, &e.Context, &e.Inferred, &e.OldRestockETA, &e.NewRestockETA); err != nil {
+			&e.VariantCount, &prevStatusTS, &firstSeen, &e.Context, &e.Inferred, &e.OldRestockETA, &e.NewRestockETA,
+			&e.OldQueueFull, &e.NewQueueFull, &e.OldLaunchDate, &e.NewLaunchDate); err != nil {
 			return nil, err
 		}
 		e.OldSurchargeTypes, e.NewSurchargeTypes = parseTypes(oldTypes), parseTypes(newTypes)
@@ -1145,7 +1229,8 @@ func (s *Store) Events(ctx context.Context, region string, sinceID int64, limit 
 func (s *Store) Variants(ctx context.Context, region string) ([]VariantState, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT v.region, v.product_id, p.slug, p.title, p.short_title, p.group_title, p.techspecs_url, p.category, p.tags, p.collection, v.id, n.num, v.sku, v.title, v.status, v.price_cents,
-			v.regular_price_cents, v.surcharge_price_cents, p.surcharge_types, v.currency, v.restock_eta, v.last_checked, v.last_changed, v.first_seen, v.delisted_at != ''
+			v.regular_price_cents, v.surcharge_price_cents, p.surcharge_types, v.currency, v.restock_eta, v.last_checked, v.last_changed, v.first_seen, v.delisted_at != '',
+			v.preorder_launch_date, COALESCE(v.preorder_customer_cap, 0), COALESCE(v.preorder_window_hours, 0), v.preorder_queue_full
 		FROM variants v
 		JOIN products p ON p.region = v.region AND p.id = v.product_id
 		JOIN variant_numbers n ON n.region = v.region AND n.variant_id = v.id
@@ -1160,10 +1245,14 @@ func (s *Store) Variants(ctx context.Context, region string) ([]VariantState, er
 	for rows.Next() {
 		var v VariantState
 		var checked, changed, first, tags, surcharges string
+		var pre unistore.PreOrder
 		if err := rows.Scan(&v.Region, &v.ProductID, &v.ProductSlug, &v.ProductTitle, &v.ProductShortTitle, &v.ProductGroup, &v.ProductTechSpecsURL, &v.ProductCategory, &tags, &v.ProductCollection, &v.VariantID, &v.Num, &v.SKU,
 			&v.VariantTitle, &v.Status, &v.PriceCents, &v.RegularPriceCents, &v.PriceWithSurchargesCents, &surcharges, &v.Currency, &v.RestockETA,
-			&checked, &changed, &first, &v.Delisted); err != nil {
+			&checked, &changed, &first, &v.Delisted, &pre.LaunchDate, &pre.CustomerCap, &pre.WindowHours, &pre.QueueFull); err != nil {
 			return nil, err
+		}
+		if pre != (unistore.PreOrder{}) {
+			v.PreOrder = &pre
 		}
 		v.ProductTags = []string{}
 		if tags != "" {

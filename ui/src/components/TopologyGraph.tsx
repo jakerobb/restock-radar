@@ -28,7 +28,7 @@ function Box({ node, hot, onHot }: { node: TopoNode; hot: boolean; onHot: (n: To
       <Row left={node.uplink && `Uplink: ${node.uplink.label}`} leftClass={node.uplink?.slow ? 'text-warn' : 'text-muted'} right={node.spare !== undefined ? `${plural(node.spare, 'spare port', 'spare ports')}` : undefined} />
       {poe && <Row left={`PoE: ${watts(poe.usedW)}${poe.budgetW !== null ? ` / ${poe.budgetW}` : ''} W`} leftClass={near ? 'text-warn' : 'text-muted'} right={plural(poe.sparePorts, 'spare PoE port', 'spare PoE ports')} />}
       <Row left={node.rack === undefined ? undefined : node.rack === 'desktop' ? 'Desktop' : `${node.rack}U rack`} right={node.outlets === undefined ? undefined : plural(node.outlets, 'AC outlet', 'AC outlets')} />
-      <Row left={node.problem} leftClass="text-bad" right={node.stock && (node.stock === 'out' ? 'Out of stock' : 'Coming soon')} rightClass={node.stock === 'out' ? 'text-bad' : 'text-warn'} />
+      <Row left={node.problem} leftClass="text-bad" right={node.stock && (node.stock === 'out' ? 'Out of stock' : node.stock === 'preorder' ? 'Pre-order only' : 'Coming soon')} rightClass={node.stock === 'out' ? 'text-bad' : node.stock === 'preorder' ? 'text-info' : 'text-warn'} />
     </div>
   )
 }

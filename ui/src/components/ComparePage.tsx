@@ -2,7 +2,7 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { Fragment, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useDerived, useProducts, useSpecsOf } from '../api/queries'
 import type { Product } from '../api/types'
-import { buildCatalog, type CatalogRow } from '../lib/catalog'
+import { buildCatalog, stockInfo, type CatalogRow } from '../lib/catalog'
 import { useComparison } from '../hooks/useComparison'
 import { useRegion } from '../hooks/useRegion'
 import { buildComparison, cleanRefs, MAX_COMPARE, productRef } from '../lib/compare'
@@ -12,7 +12,6 @@ import { decodeComparison, encodeComparison } from '../lib/compareShare'
 import { matchesQuery, nameHasPhrase, typeOf } from '../lib/filter'
 import { regionName } from '../lib/region'
 import { buildSpecSections, withSpecs } from '../lib/specCompare'
-import { statusInfo } from '../lib/status'
 import { AddToPlan } from './AddToPlan'
 import { PageTitle } from './PageTitle'
 import { Flag } from './RegionPicker'
@@ -309,7 +308,7 @@ export default function ComparePage() {
                       {slots.map((slot) => {
                         const r = slot.shown
                         if (!r) return <UnavailableHeader key={slot.ref} slot={slot} region={region} regions={productData.regions} products={productData.products} onRemove={shared ? undefined : () => setRefs(refs.filter((x) => x !== slot.ref))} />
-                        const status = r.price.stock === 'in' ? statusInfo('Available') : r.price.stock === 'soon' ? statusInfo('ComingSoon') : statusInfo('SoldOut')
+                        const status = stockInfo(r.price.stock)
                         return (
                           <th key={productRef(r.product)} scope="col" className="min-w-44 px-3 py-3 text-left font-normal">
                             <Link to="/p/$region/$slug" params={{ region: r.product.region, slug: r.product.slug }} className="font-semibold text-accent underline-offset-2 hover:underline">

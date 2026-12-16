@@ -26,7 +26,7 @@ export interface TopoNode {
   /** Wall outlets all the box's units take. */
   outlets?: number
   /** Set when the product can't be had now. */
-  stock?: 'out' | 'soon'
+  stock?: 'out' | 'soon' | 'preorder'
   /** Set when the box has nothing to plug into: what is missing. It is drawn where it would have gone. */
   problem?: string
   /** The checks (by id) that have something to say about the box, so that it and they can be shown together. */
@@ -84,8 +84,8 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
     return {
       ...(rackOf.has(k) ? { rack: u === null || u === undefined ? ('desktop' as const) : u * count } : {}),
       ...(outletsOf.has(k) ? { outlets: Math.min(count, outletsOf.get(k)!) } : {}),
-      ...(state === 'out' || state === 'soon' ? { stock: state } : {}),
-      checks: [...(state === 'out' || state === 'soon' ? ['stock'] : []), ...(rackOf.has(k) ? ['rack'] : []), ...(trace.rackFit && typeof u === 'number' ? ['rack-fit'] : []), ...(outletsOf.has(k) ? ['outlets'] : [])],
+      ...(state === 'out' || state === 'soon' || state === 'preorder' ? { stock: state } : {}),
+      checks: [...(state === 'out' || state === 'soon' || state === 'preorder' ? ['stock'] : []), ...(rackOf.has(k) ? ['rack'] : []), ...(trace.rackFit && typeof u === 'number' ? ['rack-fit'] : []), ...(outletsOf.has(k) ? ['outlets'] : [])],
     }
   }
 

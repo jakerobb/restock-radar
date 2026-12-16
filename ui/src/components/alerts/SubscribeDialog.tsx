@@ -17,9 +17,9 @@ import { Turnstile } from './Turnstile'
 
 /** The events a subscription can choose, in the order they are offered. */
 export const EVENT_LABELS: [keyof AlertEvents, string][] = [
-  ['restock', 'Back in stock'],
+  ['restock', 'Back in stock or open for pre-order'],
   ['price_drop', 'Price drops'],
-  ['sold_out', 'Sold out'],
+  ['sold_out', 'Sold out or pre-orders full'],
   ['other_status', 'Other stock changes (coming soon and the like)'],
   ['price_increase', 'Price increases'],
 ]

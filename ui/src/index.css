@@ -19,10 +19,13 @@
   --bad-soft: #fde8e6;
   --warn: #8a5a00;
   --warn-soft: #fff3d6;
+  --info: #5b3fb5;
+  --info-soft: #eee8fb;
   /* Chart backdrops are the same in dark mode: they're data, not chrome. */
   --stock-in: #aaffaa;
   --stock-out: #ffaaaa;
   --stock-soon: #ffffaa;
+  --stock-preorder: #ccccff;
   --chart-empty: #ffffff;
   --chart-ink: #1c2330;
 }
@@ -42,6 +45,8 @@
     --bad-soft: #3a1a18;
     --warn: #f2c14e;
     --warn-soft: #36290a;
+    --info: #b9a6ff;
+    --info-soft: #261d42;
   }
 }
 
@@ -59,9 +64,12 @@
   --color-bad-soft: var(--bad-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
   --color-stock-in: var(--stock-in);
   --color-stock-out: var(--stock-out);
   --color-stock-soon: var(--stock-soon);
+  --color-stock-preorder: var(--stock-preorder);
   --color-chart-empty: var(--chart-empty);
   --color-chart-ink: var(--chart-ink);
 }

@@ -1,4 +1,4 @@
-import { buildCatalog, columnById, defaultColumns, COLUMNS, sortRows, summarizePrice } from './catalog'
+import { buildCatalog, columnById, defaultColumns, COLUMNS, sortRows, stockInfo, summarizePrice } from './catalog'
 import { derived, port, product, variant } from '../test/fixtures'
 
 describe('summarizePrice', () => {
@@ -21,6 +21,12 @@ describe('summarizePrice', () => {
   it('reports coming soon, and no price when none is shown', () => {
     const p = product({ variants: [variant({ status: 'ComingSoon', price_cents: null })] })
     expect(summarizePrice(p)).toMatchObject({ cents: null, stock: 'soon', buyable: false })
+  })
+
+  it('reports pre-orders ahead of coming soon, and neither as buyable', () => {
+    const p = product({ variants: [variant({ id: 'a', status: 'ComingSoon' }), variant({ id: 'b', status: 'PreOrderRegister' })] })
+    expect(summarizePrice(p)).toMatchObject({ stock: 'preorder', buyable: false })
+    expect(stockInfo('preorder')).toEqual({ label: 'Available for pre-order', tone: 'info' })
   })
 
   it('copes with a product without variants', () => {

@@ -1,7 +1,7 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useDerived, useProducts } from '../api/queries'
-import { buildCatalog, columnById, defaultColumns, COLUMNS, NAME_SORT, PRICE_SORT, sortRows, type CatalogRow } from '../lib/catalog'
+import { buildCatalog, columnById, defaultColumns, COLUMNS, NAME_SORT, PRICE_SORT, sortRows, stockInfo, type CatalogRow } from '../lib/catalog'
 import { useRegion } from '../hooks/useRegion'
 import { inRegion } from '../lib/region'
 import { MAX_COMPARE, productRef } from '../lib/compare'
@@ -10,7 +10,6 @@ import { matchesQuery, typeCounts, typeOf } from '../lib/filter'
 import { formatPrice } from '../lib/format'
 import { linesFor, rackGear, rackHolds } from '../lib/rackFinder'
 import { describeRequirement, judge, parseRequirements, serializeRequirement, type HoldsRequirement, type Judgement, type Requirement } from '../lib/requirements'
-import { statusInfo } from '../lib/status'
 import { AddToPlan } from './AddToPlan'
 import { PageTitle } from './PageTitle'
 import { RequirementChips, RequirementForm, withRequirement } from './RequirementForm'
@@ -100,7 +99,7 @@ function ResultTable({ rows, columns, sort, dir, onSort, reqs, titleOf, picked, 
         <tbody>
           {rows.map(({ row, judgement }) => {
             const { product, price } = row
-            const status = price.stock === 'in' ? statusInfo('Available') : price.stock === 'soon' ? statusInfo('ComingSoon') : statusInfo('SoldOut')
+            const status = stockInfo(price.stock)
             return (
               <tr key={productRef(product)} className="border-b border-line align-top last:border-0">
                 <td className="px-2 py-2">

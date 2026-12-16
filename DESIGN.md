@@ -22,10 +22,15 @@ Requests ask for gzip or deflate (`Accept-Encoding`), which shrinks the JSON abo
   `{"notFound":true}` means the buildId is stale: refetch it and retry once.
 - **Product endpoint.** `/_next/data/{buildId}/us/en/products/{slug}.json`.
   `pageProps.currentProductId` picks the product out of `collection.products`.
-  Each variant carries `status` (`Available`, `SoldOut`, `ComingSoon`, ...),
-  `displayPrice`, `displayRegularPrice` (set when discounted), `restockEtaAt`,
-  and `soldOutAt` (when it last sold out, to the millisecond; null while in
-  stock, and on some variants that sold out long ago). Prices are in minor units.
+  Each variant carries `status` (`Available`, `SoldOut`, `ComingSoon`,
+  `PreOrderRegister`, ...), `displayPrice`, `displayRegularPrice` (set when
+  discounted), `restockEtaAt`, `soldOutAt` (when it last sold out, to the
+  millisecond; null while in stock, and on some variants that sold out long
+  ago), and its pre-order terms (see Pre-orders). Prices are in minor units.
+  A product's tags can say when a variant is expected
+  (`available:<region>:<sku>:<date|week|month|quarter>:<date>`), which the
+  store's page shows while the date is still to come ("Available Dec 21",
+  "Available Q1 2027"), and the UI beside the variant's status.
 - **Category endpoint.** `/_next/data/{buildId}/us/en/category/{id}.json`, where
   `id` is a leaf category (the one in `pageProps.category.currentCategory.id` of
   a product page; parent categories redirect home). `pageProps.subCategories[]`
@@ -97,8 +102,9 @@ the design assumes failure is normal and loud (see Failure handling).
   selling out, and 77% within a day. Some last only minutes, less than the time between cycles. So
   between cycles, once a minute, the poller reads the category pages of
   products likely to restock soon: those out of stock that sold out within the
-  last 24 hours, or whose published restock date has come (within the last 7
-  days, so a date the store never cleared doesn't keep a product hot for ever).
+  last 24 hours, or whose published restock or pre-order launch date has come
+  (within the last 7 days, so a date the store never cleared doesn't keep a
+  product hot for ever).
   Only the 10 pages with the most such products are read (ties go to the most
   recent sell-out), in any region, and none the cycle or an earlier page in
   the same pass read within the last minute. Each read is conditional
@@ -139,6 +145,21 @@ the design assumes failure is normal and loud (see Failure handling).
   notified or pushed, left out of the stock and price history, and not counted
   as the variant's last change. The first sight of a variant is its baseline,
   as for stock and price, and a restock usually clears the date in the same read.
+- **Pre-orders.** The store first took pre-orders in December 2026, for the
+  UniFi Remote KVM: status `PreOrderRegister`. A pre-order is a place in line
+  with no payment; when the buyer's unit is ready the store emails them, and
+  they have `preOrderPurchaseWindowHours` (36) to buy it. A variant also
+  carries `preOrderLaunchDate`, `preOrderCustomerCap` (the most one customer
+  may pre-order, 2) and `isPreOrderQueueFull`, all kept on the variant. The
+  line filling up or making room again, with the status unchanged, is a
+  `preorder_queue` event, notified and pushed like a sell-out or a restock; a
+  status event records whether the line was full before and after it. A new
+  launch date is a `preorder_launch` event, history only like a restock date.
+  The store's code names more statuses than we have seen (`PreOrderUnlock`,
+  `Backorder`, `RegionNotAvailable`, `Unavailable`). Those the app has no
+  meaning for are shown as the store words them, and the first sight of each
+  sends one ntfy warning, so it can be given one (`unknown_statuses` keeps
+  which have been warned of).
 - **Missed restocks.** A restock can come and go between two reads: in
   December 2026 the SuperLink Gateway came back with a batch of US restocks and
   sold out about two minutes later, before the next read. The store's
@@ -430,7 +451,7 @@ cross-site form can't send, and refuses a foreign `Origin` or
 | `GET /health` | liveness; includes time of last completed poll |
 | `GET /v1/history?days=` | the status and price timelines over the last `days` (default 30, max 365) of the listed variants that changed in that window, rebuilt from the window's `events` by undoing them from the current state. A variant that didn't change is left out, since all there is to draw is its current state, which `/v1/products` has with `first_seen` and `last_checked`; the UI draws it from there, from its last change on if that came after the history was read. That keeps the response to the few hundred variants that moved rather than every one (in December 2026, the 30-day window went from 1.66 MB, 184 KB gzipped, to 435 KB, 41 KB). There's no region filter: the UI reads one response for all regions, which suits the fixed files of the [static publish plan](docs/static-publish-plan.md); a price change carries `price_reason` (sale started or ended, surcharge added or removed) where one applies. The window (`since`, `until`) ends at the latest variant check, not the time of the request, so the response, and its ETag, stay the same until the poller reads something; the UI keeps the window's length and ends it at its own clock, so the chart still moves with time |
 | `GET /v1/variants?region=` | latest state of every variant |
-| `GET /v1/events?region=&since=&limit=` | changes with `id > since`, oldest first, each with its `context` where it has one, and `inferred: true` on a restock and sell-out no read saw (see Missed restocks); a `restock_eta` event carries `old_restock_eta` and `new_restock_eta` (see Restock dates). Ids are in the order events were recorded, so an inferred pair comes after events with later timestamps |
+| `GET /v1/events?region=&since=&limit=` | changes with `id > since`, oldest first, each with its `context` where it has one, and `inferred: true` on a restock and sell-out no read saw (see Missed restocks); a `restock_eta` event carries `old_restock_eta` and `new_restock_eta` (see Restock dates); a `status` or `preorder_queue` event carries `old_queue_full` and `new_queue_full`, and a `preorder_launch` event `old_launch_date` and `new_launch_date` (see Pre-orders). Ids are in the order events were recorded, so an inferred pair comes after events with later timestamps |
 | `GET /v1/products/{region}/{slug}/specs` | a product's effective specification (origin of each entry, published value beside an overridden one), its overrides with their status, and what is derived from it |
 | `POST /v1/products/{region}/{slug}/refresh` | fetch one tracked product from the store now, instead of waiting for the next read, and record what it finds as a poll would: price and stock, group, specification (re-derived if it changed). Returns `{region, slug, title, variants, spec_entries, specs_changed, events}`. `404` for a product we don't track, `400` if the store no longer has it or has given the slug to another product, `502` if the store can't be reached. Notifications for any change it finds go out with the next poll. |
 | `GET /v1/derived?region=` | what is derived for every product: ports, PoE budgets, radios, numbers, rack, size |
@@ -608,8 +629,12 @@ reasons. It is off unless the `push:` section enables it.
   Subscribers are known by the service's own key for them, never their ID.
 - **Matching.** Every 5 seconds, events after the last one matched are
   matched against the copy: subscriptions for the product (by its id, the
-  same in every region), for the variant (by SKU) or for any region. A
-  restock, sold out or other status change is queued at once, one alert per
+  same in every region), for the variant (by SKU) or for any region. What
+  a subscriber wants to know is when they can get one, so a restock is
+  anything that opens a variant to buying or to pre-ordering with room in
+  the line, and a sell-out anything that closes it: pre-orders opening, or
+  a full line making room, is a restock, and the line filling up a sell-out.
+  A restock, sold out or other status change is queued at once, one alert per
   subscriber however many of their subscriptions match. A price change is
   held for the subscriber (`push_held`), and when their oldest held one is
   10 minutes old, everything held goes as one alert ("Price dropped on 14 of
@@ -718,6 +743,8 @@ a cart link.
   `failure_alert_after` consecutive failures for one item, send one ntfy
   alert; send one more when it recovers.
 - **ntfy down:** events stay pending and are retried.
+- **A status the app doesn't know** (see Pre-orders): one ntfy warning the
+  first time any variant has it, retried at the next read if it can't be sent.
 - **Subscriber service unreachable:** the copy stays as it was, matching and
   sending go on from it, and the sync is tried again 15 seconds later; reports
   wait in the database. A device's alerts are retried as above until they

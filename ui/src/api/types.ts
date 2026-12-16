@@ -6,7 +6,7 @@ export interface Variant {
   num: number
   sku: string
   title: string
-  /** Store status: Available, SoldOut, ComingSoon, ... */
+  /** Store status: Available, SoldOut, ComingSoon, PreOrderRegister, ... */
   status: string
   /** Minor units (cents); null when the store shows no price. */
   price_cents: number | null
@@ -18,6 +18,10 @@ export interface Variant {
   surcharge_types: string[]
   currency: string
   restock_eta?: string
+  /** How the store takes pre-orders for it; absent when the store says nothing of pre-orders. */
+  preorder?: PreOrder
+  /** When the store expects it to be available, from its product's tags; absent when they don't say. */
+  available_from?: Availability
   last_checked: string
   last_changed: string
   /** What happened at last_changed ("Back in stock", "Price increased"); absent when unknown. */
@@ -32,6 +36,27 @@ export interface Variant {
   tags?: string[]
   /** Client-side only: the slug of the member product this variant came from, set when products are grouped by collection. */
   slug?: string
+}
+
+/**
+ * How the store takes pre-orders for a variant whose status is PreOrderRegister: a place in line, paid for only when the buyer's unit is ready,
+ * when they have window_hours to buy it.
+ */
+export interface PreOrder {
+  /** The date the store expects it to be available ("2027-01-31"); absent when none. */
+  launch_date?: string
+  /** How many one customer may pre-order; absent when the store doesn't say. */
+  customer_cap?: number
+  /** How long a buyer has to complete the purchase once theirs is ready; absent when the store doesn't say. */
+  window_hours?: number
+  /** Every place in line is taken. */
+  queue_full: boolean
+}
+
+/** When the store expects a variant to be available: the last day of a span ("2027-01-31") as wide as precision says ("date", "quarter"). */
+export interface Availability {
+  date: string
+  precision: string
 }
 
 /** A spell in stock: from when a variant came back into stock to when it went out again. */
