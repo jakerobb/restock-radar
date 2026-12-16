@@ -14,6 +14,14 @@ function Row({ left, leftClass = 'text-muted', right, rightClass = 'text-muted' 
   )
 }
 
+/** What a box says of a product that can't be bought now. */
+const STOCK_NOTE: Record<NonNullable<TopoNode['stock']>, { text: string; className: string }> = {
+  out: { text: 'Out of stock', className: 'text-bad' },
+  soon: { text: 'Coming soon', className: 'text-warn' },
+  preorder: { text: 'Pre-order only', className: 'text-info' },
+  distributors: { text: 'Distributors only', className: 'text-muted' },
+}
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 const watts = (w: number) => Math.round(w * 10) / 10
 
@@ -28,7 +36,7 @@ function Box({ node, hot, onHot }: { node: TopoNode; hot: boolean; onHot: (n: To
       <Row left={node.uplink && `Uplink: ${node.uplink.label}`} leftClass={node.uplink?.slow ? 'text-warn' : 'text-muted'} right={node.spare !== undefined ? `${plural(node.spare, 'spare port', 'spare ports')}` : undefined} />
       {poe && <Row left={`PoE: ${watts(poe.usedW)}${poe.budgetW !== null ? ` / ${poe.budgetW}` : ''} W`} leftClass={near ? 'text-warn' : 'text-muted'} right={plural(poe.sparePorts, 'spare PoE port', 'spare PoE ports')} />}
       <Row left={node.rack === undefined ? undefined : node.rack === 'desktop' ? 'Desktop' : `${node.rack}U rack`} right={node.outlets === undefined ? undefined : plural(node.outlets, 'AC outlet', 'AC outlets')} />
-      <Row left={node.problem} leftClass="text-bad" right={node.stock && (node.stock === 'out' ? 'Out of stock' : node.stock === 'preorder' ? 'Pre-order only' : 'Coming soon')} rightClass={node.stock === 'out' ? 'text-bad' : node.stock === 'preorder' ? 'text-info' : 'text-warn'} />
+      <Row left={node.problem} leftClass="text-bad" right={node.stock && STOCK_NOTE[node.stock].text} rightClass={node.stock && STOCK_NOTE[node.stock].className} />
     </div>
   )
 }

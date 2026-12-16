@@ -156,10 +156,17 @@ the design assumes failure is normal and loud (see Failure handling).
   status event records whether the line was full before and after it. A new
   launch date is a `preorder_launch` event, history only like a restock date.
   The store's code names more statuses than we have seen (`PreOrderUnlock`,
-  `Backorder`, `RegionNotAvailable`, `Unavailable`). Those the app has no
-  meaning for are shown as the store words them, and the first sight of each
-  sends one ntfy warning, so it can be given one (`unknown_statuses` keeps
-  which have been warned of).
+  `Backorder`, `Unavailable`). Those the app has no meaning for are shown as
+  the store words them, and the first sight of each sends one ntfy warning,
+  so it can be given one (`unknown_statuses` keeps which have been warned of).
+- **Distributors only.** `RegionNotAvailable` is the first status that warning
+  turned up: a product the region's store lists but doesn't sell, whose page
+  has a "Find a Distributor" button to Ubiquiti's stock locator in place of
+  Add to Cart. In December 2026 it was on five Singapore products and one in
+  the UK, none of which had had another status. The UI calls it "Distributors
+  only", in the neutral tone (blank in the history chart), and a product all
+  of whose variants have it is a stock state of its own rather than sold out.
+  Alerts treat it like any status that isn't `Available`.
 - **Missed restocks.** A restock can come and go between two reads: in
   December 2026 the SuperLink Gateway came back with a batch of US restocks and
   sold out about two minutes later, before the next read. The store's

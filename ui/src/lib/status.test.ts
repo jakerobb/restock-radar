@@ -7,6 +7,7 @@ describe('statusInfo', () => {
     expect(statusInfo('SoldOut')).toEqual({ label: 'Sold out', tone: 'bad' })
     expect(statusInfo('ComingSoon')).toEqual({ label: 'Coming soon', tone: 'warn' })
     expect(statusInfo('PreOrderRegister')).toEqual({ label: 'Available for pre-order', tone: 'info' })
+    expect(statusInfo('RegionNotAvailable')).toEqual({ label: 'Distributors only', tone: 'neutral' })
   })
   it('passes unknown statuses through as a warning', () => {
     expect(statusInfo('Backordered')).toEqual({ label: 'Backordered', tone: 'warn' })

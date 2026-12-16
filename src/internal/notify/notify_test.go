@@ -119,6 +119,21 @@ func TestFromEventPreOrder(t *testing.T) {
 	}
 }
 
+func TestFromEventDistributorsOnly(t *testing.T) {
+	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+	price := int64(63900)
+	e := store.Event{Kind: store.KindStatus, Timestamp: now, Currency: "USD", ProductTitle: "Redundant Power",
+		OldStatus: "Available", NewStatus: "RegionNotAvailable", OldPriceCents: &price, NewPriceCents: &price,
+		PreviousStateSince: now.Add(-3 * 24 * time.Hour)}
+	if m := FromEvent(e, ""); m.Title != "Redundant Power is sold only through distributors" || m.Body != "Was available for 3 days." {
+		t.Errorf("to distributors only: %q / %q", m.Title, m.Body)
+	}
+	e.OldStatus, e.NewStatus = "RegionNotAvailable", "Available"
+	if m := FromEvent(e, ""); m.Title != "Redundant Power is in stock" || m.Body != "Was sold only through distributors for 3 days. Still $639.00." {
+		t.Errorf("from distributors only: %q / %q", m.Title, m.Body)
+	}
+}
+
 func TestFromEventPriceChange(t *testing.T) {
 	p := func(c int64) *int64 { return &c }
 	base := store.Event{

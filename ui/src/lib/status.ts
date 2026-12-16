@@ -20,6 +20,9 @@ export function statusInfo(status: string): StatusInfo {
       return { label: 'Coming soon', tone: 'warn' }
     case 'PreOrderRegister':
       return { label: 'Available for pre-order', tone: 'info' }
+    // Listed in the region but not sold there: the store's page sends buyers to a distributor instead.
+    case 'RegionNotAvailable':
+      return { label: 'Distributors only', tone: 'neutral' }
     default:
       return { label: status, tone: 'warn' }
   }

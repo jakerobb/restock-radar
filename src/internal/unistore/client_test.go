@@ -483,7 +483,7 @@ func TestConvertProductPreOrder(t *testing.T) {
 }
 
 func TestKnownStatus(t *testing.T) {
-	for _, s := range []string{"Available", "SoldOut", "ComingSoon", "PreOrderRegister"} {
+	for _, s := range []string{"Available", "SoldOut", "ComingSoon", "PreOrderRegister", "RegionNotAvailable"} {
 		if !KnownStatus(s) {
 			t.Errorf("%s isn't known", s)
 		}

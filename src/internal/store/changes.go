@@ -113,6 +113,8 @@ func describeStatusChange(e Event) string {
 			return "Pre-orders reopened"
 		}
 		return "Available for pre-order"
+	case unistore.StatusRegionNotAvailable:
+		return "Distributors only"
 	}
 	return "Status changed"
 }

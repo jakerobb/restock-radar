@@ -51,6 +51,7 @@ import type { Tone } from './ui/tone'
 const STATE: Record<LineState, { label: string; tone: Tone }> = {
   in: statusInfo('Available'),
   preorder: statusInfo('PreOrderRegister'),
+  distributors: statusInfo('RegionNotAvailable'),
   soon: statusInfo('ComingSoon'),
   out: statusInfo('SoldOut'),
   unlisted: { label: 'Variant no longer listed', tone: 'bad' },

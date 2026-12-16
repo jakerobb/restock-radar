@@ -1,9 +1,13 @@
-import { lineKey } from './plan'
+import { lineKey, type LineState } from './plan'
 import { isDescribed } from './devices'
 import { planChecks, type DerivedLine, type Link, type Trace, type UnitRef } from './planChecks'
 import type { Hosting } from './roles'
 import { isGatewayLine, isSwitchLine } from './roles'
 import type { Powering } from './powering'
+
+/** The states of a line the store has but won't sell now, which the graph marks on its box. */
+const UNBUYABLE = ['out', 'soon', 'preorder', 'distributors'] as const
+const isUnbuyable = (state: LineState): state is (typeof UNBUYABLE)[number] => (UNBUYABLE as readonly string[]).includes(state)
 
 /** A box in the plan drawn as a graph: a gateway, a switch, or devices of one product plugged into the same one. */
 export interface TopoNode {
@@ -26,7 +30,7 @@ export interface TopoNode {
   /** Wall outlets all the box's units take. */
   outlets?: number
   /** Set when the product can't be had now. */
-  stock?: 'out' | 'soon' | 'preorder'
+  stock?: (typeof UNBUYABLE)[number]
   /** Set when the box has nothing to plug into: what is missing. It is drawn where it would have gone. */
   problem?: string
   /** The checks (by id) that have something to say about the box, so that it and they can be shown together. */
@@ -84,8 +88,8 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
     return {
       ...(rackOf.has(k) ? { rack: u === null || u === undefined ? ('desktop' as const) : u * count } : {}),
       ...(outletsOf.has(k) ? { outlets: Math.min(count, outletsOf.get(k)!) } : {}),
-      ...(state === 'out' || state === 'soon' || state === 'preorder' ? { stock: state } : {}),
-      checks: [...(state === 'out' || state === 'soon' || state === 'preorder' ? ['stock'] : []), ...(rackOf.has(k) ? ['rack'] : []), ...(trace.rackFit && typeof u === 'number' ? ['rack-fit'] : []), ...(outletsOf.has(k) ? ['outlets'] : [])],
+      ...(isUnbuyable(state) ? { stock: state } : {}),
+      checks: [...(isUnbuyable(state) ? ['stock'] : []), ...(rackOf.has(k) ? ['rack'] : []), ...(trace.rackFit && typeof u === 'number' ? ['rack-fit'] : []), ...(outletsOf.has(k) ? ['outlets'] : [])],
     }
   }
 
