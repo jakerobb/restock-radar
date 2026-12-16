@@ -418,6 +418,8 @@ var migrations = []string{
 	ALTER TABLE events ADD COLUMN new_restock_eta TEXT NOT NULL DEFAULT '';`,
 	// The subscriptions the push sender keeps for the owner's watch list (owner.go).
 	ownerMigration,
+	// Which settings each of those was made with (owner.go).
+	ownerSettingsMigration,
 }
 
 type Store struct {

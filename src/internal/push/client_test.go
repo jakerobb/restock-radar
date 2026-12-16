@@ -152,7 +152,7 @@ func TestClientAsSubscriber(t *testing.T) {
 
 	want := []string{
 		"GET /api/v1/subscriber Bearer " + id + " ",
-		"POST /api/v1/subscriptions Bearer " + id + ` {"product":"p2","sku":null,"region":"eu","events":{"restock":true,"price_drop":true,"sold_out":false,"other_status":false,"price_increase":false},"price_drop_min":null,"paused":false}`,
+		"POST /api/v1/subscriptions Bearer " + id + ` {"product":"p2","sku":null,"region":"eu","events":{"restock":true,"price_drop":true,"sold_out":true,"other_status":true,"price_increase":true},"price_drop_min":null,"paused":false}`,
 		"DELETE /api/v1/subscriptions/gone Bearer " + id + " ",
 		"DELETE /api/v1/subscriptions/other Bearer " + id + " ",
 	}

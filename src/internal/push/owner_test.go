@@ -28,6 +28,12 @@ func (f *fakeOwnerAPI) Subscriptions(context.Context) ([]OwnedSubscription, erro
 
 func (f *fakeOwnerAPI) Subscribe(_ context.Context, product, region string) (string, error) {
 	f.calls = append(f.calls, "subscribe "+region+"/"+product)
+	// Subscribing again to the same thing replaces its settings, as the real one does.
+	for _, s := range f.subs {
+		if s.Product == product && s.SKU == nil && s.Region != nil && *s.Region == region {
+			return s.ID, nil
+		}
+	}
 	if f.limit > 0 && len(f.subs) >= f.limit {
 		return "", &APIError{Status: http.StatusConflict, Code: "subscription_limit"}
 	}
@@ -208,5 +214,55 @@ func TestANewOwnerIDStartsAfresh(t *testing.T) {
 	h.svc.KeepOwner(t.Context())
 	if got, want := fresh.take(), []string{"list", "subscribe us/" + widget}; !slices.Equal(got, want) {
 		t.Errorf("calls %v, want %v", got, want)
+	}
+}
+
+func TestOwnersOlderSubscriptionsAreBroughtUpToDate(t *testing.T) {
+	h, api := ownerHarness(t)
+	us := "us"
+	api.subs = []OwnedSubscription{
+		{ID: "old", Product: widget, Region: &us},
+		{ID: "theirs", Product: gadget, Region: &us},
+		{ID: "remade", Product: "p4", Region: &us},
+	}
+	for _, o := range []store.OwnerSubscription{
+		// Made with the first settings, and still there.
+		{WatchedProduct: store.WatchedProduct{Region: us, Product: widget}, Subscription: "old"},
+		// Adopted: its settings are the owner's.
+		{WatchedProduct: store.WatchedProduct{Region: us, Product: gadget}, Subscription: "theirs", Adopted: true},
+		// Removed in the web app.
+		{WatchedProduct: store.WatchedProduct{Region: us, Product: "p3"}, Subscription: "gone"},
+		// Removed in the web app and made again there, with the owner's settings.
+		{WatchedProduct: store.WatchedProduct{Region: us, Product: "p4"}, Subscription: "was"},
+	} {
+		if err := h.st.RecordOwnerSubscription(t.Context(), h.svc.ownerKey, o); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.watch(us, "widget", store.SourceConfig, widget)
+	h.watch(us, "gadget", store.SourceConfig, gadget)
+	h.watch(us, "p3", store.SourceConfig, "p3")
+	h.watch(us, "p4", store.SourceConfig, "p4")
+
+	h.svc.KeepOwner(t.Context())
+	if got, want := api.take(), []string{"list", "subscribe us/" + widget}; !slices.Equal(got, want) {
+		t.Errorf("calls %v, want %v", got, want)
+	}
+	kept, err := h.st.OwnerSubscriptions(t.Context(), h.svc.ownerKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range kept {
+		if want := !k.Adopted; (k.Settings == ownerSettings) != want {
+			t.Errorf("%s: settings %d", k.Product, k.Settings)
+		}
+	}
+	if len(api.subs) != 3 {
+		t.Errorf("subscriptions %v, want the same three", api.subs)
+	}
+
+	h.svc.KeepOwner(t.Context())
+	if got := api.take(); len(got) != 0 {
+		t.Errorf("brought up to date twice: %v", got)
 	}
 }
