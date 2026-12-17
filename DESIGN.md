@@ -797,8 +797,8 @@ Removing products from the UI, alerts on anything but a tracked product or
 variant (saved searches, new products, plans), APNs/FCM tokens for store apps,
 anti-scalper measures (jitter, rate limits, device attestation), Live
 Activities, trend analysis, and the six regions that only redirect. The event
-history already stores what trend analysis would need. Per-user build plans and
-saved-search alerts are described in [docs/ui-roadmap.md](docs/ui-roadmap.md).
+history already stores what trend analysis would need. Saved-search and
+whole-plan alerts are described in [docs/ui-roadmap.md](docs/ui-roadmap.md).
 
 ## Open questions
 
