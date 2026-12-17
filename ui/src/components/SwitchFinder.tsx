@@ -107,13 +107,16 @@ export function SwitchFinder({ plan, replacing, covered = false, products, deriv
   const heading = old ? `Switches to replace ${oldName}` : 'Switches that would cover it'
 
   return (
-    <Card className="mt-5" aria-label={heading}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">{heading}</h2>
+    <Card
+      className="mt-5"
+      title={heading}
+      titleClassName="text-lg"
+      aside={
         <button type="button" className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={onClose}>
           Close
         </button>
-      </div>
+      }
+    >
       <PlanRegionNotice refs={plan.map((l) => l.view.line.ref)} />
       <p className="mt-1 text-sm text-muted">
         {old

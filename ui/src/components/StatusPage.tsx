@@ -424,11 +424,7 @@ function StatsTab({ s }: { s: StatusResponse }) {
         <p className="mt-2 text-sm text-muted">Latest change: {s.latest_event ? <RelativeTime iso={s.latest_event} /> : 'none yet'}</p>
       </Card>
 
-      <Card aria-label="Catalogue">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-semibold">Catalogue</h2>
-          {canAdd && <AddProductDialog regions={s.by_region.map((r) => r.region)} />}
-        </div>
+      <Card title="Catalogue" aside={canAdd && <AddProductDialog regions={s.by_region.map((r) => r.region)} />}>
         <dl className="mt-2 grid grid-cols-2 gap-3">
           <Stat label="Watched from config">{nf.format(s.watched_from_config)}</Stat>
           <Stat label="Watched from the UI">{nf.format(s.watched_from_ui)}</Stat>
@@ -466,10 +462,15 @@ function CategoriesCard({ categories: all, uncategorized, multiRegion }: { categ
   const showRegion = multiRegion && region === null
   const pinned = categories.filter((c) => c.pinned)
   return (
-    <Card aria-label="Categories" className="sm:col-span-2">
-      <h2 className="font-semibold">
-        Enrolled categories <span className="font-normal text-muted">({categories.length})</span>
-      </h2>
+    <Card
+      aria-label="Categories"
+      className="sm:col-span-2"
+      title={
+        <>
+          Enrolled categories <span className="font-normal text-muted">({categories.length})</span>
+        </>
+      }
+    >
       {regions.length > 1 && <RegionFilter regions={regions} total={all.length} region={region} onChange={setPicked} />}
       {(canPin || pinned.length > 0) && (
         <p className="mt-1 text-sm text-muted">

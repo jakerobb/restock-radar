@@ -74,13 +74,16 @@ export function InjectorFinder({ plan, replacing, products, derived, powering, o
   const heading = replacing ? `PoE injectors to replace ${oldName}` : `PoE injectors that would power ${found.devices === 1 ? 'it' : 'them'}`
 
   return (
-    <Card className="mt-5" aria-label={heading}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">{heading}</h2>
+    <Card
+      className="mt-5"
+      title={heading}
+      titleClassName="text-lg"
+      aside={
         <button type="button" className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={onClose}>
           Close
         </button>
-      </div>
+      }
+    >
       <PlanRegionNotice refs={plan.map((l) => l.view.line.ref)} />
       {replacing && <p className="mt-1 text-sm text-muted">Each is checked against the rest of the plan, as if {oldName} weren't in it.</p>}
       {(!replacing || found.devices > 0) && <p className="mt-1 text-sm text-muted">

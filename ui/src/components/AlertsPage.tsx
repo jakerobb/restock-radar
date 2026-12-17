@@ -123,13 +123,15 @@ function Subscriptions({ id, subscriptions, limit }: { id: string; subscriptions
   const { busy, error, run } = useAction()
   const [confirm, setConfirm] = useState(false)
   return (
-    <Card aria-label="Your alerts">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">Your alerts</h2>
+    <Card
+      title="Your alerts"
+      titleClassName="text-lg"
+      aside={
         <span className="text-sm text-muted">
           {subscriptions.length} of {limit}
         </span>
-      </div>
+      }
+    >
       {subscriptions.length === 0 ? (
         <p className="mt-2 text-muted">
           None. Open a product and choose Get alerts. <Link to="/" className="text-accent underline-offset-2 hover:underline">Products</Link>
@@ -219,15 +221,17 @@ function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
 
 function PlanWatches({ id, watches, limit }: { id: string; watches: PlanWatch[]; limit: number | undefined }) {
   return (
-    <Card aria-label="Plans you watch">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">Plans you watch</h2>
-        {limit !== undefined && (
+    <Card
+      title="Plans you watch"
+      titleClassName="text-lg"
+      aside={
+        limit !== undefined && (
           <span className="text-sm text-muted">
             {watches.length} of {limit}
           </span>
-        )}
-      </div>
+        )
+      }
+    >
       {watches.length === 0 ? (
         <p className="mt-2 text-muted">
           None. Open a plan and choose Watch this plan.{' '}
@@ -295,13 +299,15 @@ function Devices({ id, targets, limit }: { id: string; targets: AlertTarget[]; l
   const endpoint = useThisDeviceEndpoint().data
   const { busy, error, run } = useAction()
   return (
-    <Card aria-label="Devices">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">Devices your alerts go to</h2>
+    <Card
+      title="Devices your alerts go to"
+      titleClassName="text-lg"
+      aside={
         <span className="text-sm text-muted">
           {targets.length} of {limit}
         </span>
-      </div>
+      }
+    >
       {targets.length === 0 ? (
         <p className="mt-2 text-muted">None, so no alerts are sent.</p>
       ) : (
@@ -431,8 +437,7 @@ export default function AlertsPage() {
       <PageTitle>Alerts</PageTitle>
       {offer && <Adopt linked={linked} current={id} onDone={() => setLinked(null)} />}
       {id === null ? (
-        <Card>
-          <h2 className="mb-2 text-lg font-semibold">You have no alerts yet</h2>
+        <Card title="You have no alerts yet" titleClassName="mb-2 text-lg">
           <p>
             Open a product and choose Get alerts to hear when it's back in stock or its price drops.{' '}
             <Link to="/" className="text-accent underline-offset-2 hover:underline">

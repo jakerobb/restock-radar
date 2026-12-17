@@ -160,13 +160,16 @@ export function DeviceFinder({ kind, plan, products, derived, hosting, powering,
   const heading = `${kind === 'ap' ? 'Access points' : 'Cameras'} to add`
 
   return (
-    <Card className="mt-5" aria-label={heading}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">{heading}</h2>
+    <Card
+      className="mt-5"
+      title={heading}
+      titleClassName="text-lg"
+      aside={
         <button type="button" className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={onClose}>
           Close
         </button>
-      </div>
+      }
+    >
       <PlanRegionNotice refs={plan.map((l) => l.view.line.ref)} />
       <p className="mt-1 text-sm text-muted">
         Each is tried in the plan, as many as you ask for, and says whether the plan takes {qty === 1 ? 'it' : 'them'} as it is or what it would then fall short on

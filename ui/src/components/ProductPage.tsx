@@ -153,8 +153,7 @@ function SpecTable({ specs, region, slug, overrides, canEdit }: { specs: SpecEnt
   return (
     <div className="space-y-4">
       {sections.map(([section, entries]) => (
-        <Card key={section} aria-label={section}>
-          <h3 className="mb-1 font-semibold">{section}</h3>
+        <Card key={section} title={section} titleLevel={3} titleClassName="mb-1">
           <dl className="divide-y divide-line text-sm">
             {entries.map((e, i) =>
               e.kind === 'group' ? (
