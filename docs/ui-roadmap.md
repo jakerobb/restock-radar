@@ -1,8 +1,9 @@
 # UI roadmap
 
 What is not built yet. What exists is in [README.md](../README.md#web-ui),
-[DESIGN.md](../DESIGN.md) and [the build plan](build-plan.md); the plans for
-alerts are in [docs/todo](todo/README.md).
+[DESIGN.md](../DESIGN.md) and [the build plan](build-plan.md); how alerts
+work is in [subscriptions](subscriptions-plan.md), and what is left of them in
+[docs/todo](todo/README.md).
 
 The goal is to turn the collected data into something people can use: find
 products by what they must do, plan a system from them, and be told when they

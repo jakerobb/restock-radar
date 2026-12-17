@@ -5,8 +5,8 @@ what public alerts need and nothing else: anonymous subscriber IDs (only their
 hashes), each ID's devices (web push subscriptions) and what it subscribes to.
 The home server pulls those from it and sends the pushes; the Worker never
 sends a push and never reaches the home network. The design is in
-[plan-accounts.md](../docs/todo/plan-accounts.md); what can be subscribed to is
-in [plan-subscriptions.md](../docs/todo/plan-subscriptions.md).
+[accounts-plan.md](../docs/accounts-plan.md); what can be subscribed to is
+in [subscriptions-plan.md](../docs/subscriptions-plan.md).
 
 Who owns what:
 
@@ -185,7 +185,7 @@ Rotating either: put the new value with `wrangler secret put` (and, for
 
 ## Limits
 
-The Workers Free plan (see [plan-accounts.md](../docs/todo/plan-accounts.md#plan-and-limits)).
+The Workers Free plan (see [accounts-plan.md](../docs/accounts-plan.md#plan-and-limits)).
 The home server's poll every 15 seconds is about 5,800 requests a day, and an
 empty poll reads almost no rows. Every write to a target or subscription costs
 a second row in `changes`.

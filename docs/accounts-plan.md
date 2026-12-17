@@ -1,15 +1,16 @@
-# Plan: accounts without identity
+# Accounts without identity
 
-Status: the subscriber service is built ([`worker/`](../../worker/README.md),
-December 2026): registration with Turnstile and a rate limit, devices,
-subscriptions, rotation, deletion, expiry, and the change feed and reports
-for the home server. It is live on `restock-radar.dev/api` since December
-2026. The home server's sync and push sender are built
-too ([DESIGN.md](../../DESIGN.md#push-alerts)), and so is the web app that
-subscribes ([static publish plan](../static-publish-plan.md#6-public-ui-build)):
+Status: built, December 2026. The subscriber service
+([`worker/`](../worker/README.md)) has registration with Turnstile and a rate
+limit, devices, subscriptions, rotation, deletion, expiry, and the change feed
+and reports for the home server, and is live on `restock-radar.dev/api`. The
+home server's sync and push sender are built
+([DESIGN.md](../DESIGN.md#push-alerts)), and so is the web app that
+subscribes ([static publish plan](static-publish-plan.md#6-public-ui-build)):
 the ID in the browser's storage, the recovery link and QR code, rotation and
-deletion. The privacy note's
-wording is the owner's, before launch.
+deletion. What is left is in [docs/todo](todo/README.md): the
+[privacy note](todo/privacy-note.md), and the ID's storage and attestation in
+the [store apps](todo/store-apps.md).
 
 What building it settled, beyond what is below:
 
@@ -37,14 +38,14 @@ What building it settled, beyond what is below:
   gets a 410 and starts again from 0. IDs with no devices and no use expire
   after 90 days.
 
-Today identity comes only from the proxy: the server trusts Authelia's
+Before this, identity came only from the proxy: the server trusts Authelia's
 identity headers on the LAN (DESIGN.md, Access control), and principals hold
-permissions such as `overrides:write`. Visitors have no accounts; plans live
-in the browser's local storage. Several later features need a subscriber the
-server can tell apart from others and deliver to:
-[alert subscriptions](plan-subscriptions.md),
-[stock watch for a plan](plan-stock-watch.md) and
-[notifications](plan-notifications.md).
+permissions such as `overrides:write`. Visitors had no accounts; plans live
+in the browser's local storage. Alerts needed a subscriber the server can
+tell apart from others and deliver to:
+[alert subscriptions](subscriptions-plan.md),
+[stock watch for a plan](todo/plan-stock-watch.md) and
+[notifications](notifications-plan.md).
 
 ## Direction: an anonymous subscriber ID
 
@@ -68,10 +69,10 @@ server holds only what it needs to send them alerts.
 
 - The ID's hash, and a random key of the subscriber's own that the home
   server knows it by.
-- Its [delivery targets](plan-notifications.md#delivery-targets): web push
+- Its [delivery targets](notifications-plan.md#delivery-targets): web push
   subscriptions, APNs and FCM tokens.
-- Its [subscriptions](plan-subscriptions.md), including any plan being
-  [watched](plan-stock-watch.md), stored as the encoded plan the share link
+- Its [subscriptions](subscriptions-plan.md), including any plan being
+  [watched](todo/plan-stock-watch.md), stored as the encoded plan the share link
   already uses (`encodePlan`).
 - When it was created and last used, for expiry.
 
@@ -81,22 +82,10 @@ a watch.
 ### Where the ID and plans live on each platform
 
 None of these involve the server or anything the owner runs; each platform's
-own account carries the data.
+own account carries the data. The store apps' storage is in
+[store apps](todo/store-apps.md#the-id-and-plans-on-each-platform).
 
-- **iOS app:** the iCloud key-value store (`NSUbiquitousKeyValueStore`,
-  1 MB, syncs across the user's Apple devices with no sign-in prompt) for the
-  ID and saved plans. CloudKit's private database if plans outgrow it.
-- **Android app:** there is no equal of iCloud's key-value sync.
-  - **Block Store** (Google Play services) keeps a small secret tied to the
-    user's Google account, encrypted end to end, and gives it back after a
-    reinstall or on a new phone. It is meant for exactly this: the ID goes
-    here.
-  - **Auto Backup** saves app data (up to 25 MB) to the user's Google Drive
-    and restores it on reinstall or a new phone. It is restore, not live sync
-    between two devices. Saved plans go here.
-  - Live sync between Android devices would need Google Drive's app data
-    folder, which means a Google sign-in. Not worth it to start.
-- **Web app** ([phase 1](plan-notifications.md#phase-1-installable-web-app-with-web-push)):
+- **Web app** ([phase 1](notifications-plan.md#phase-1-installable-web-app-with-web-push)):
   browser storage only. Clearing site data loses the ID, and on iOS a
   home-screen web app's storage is separate from Safari's. Recovery is manual
   (below).
@@ -141,7 +130,7 @@ A subscriber ID is another principal source, with a member role and no
 permissions beyond its own subscriptions. The
 owner's admin permissions stay with Authelia on the LAN and are never
 reachable from a subscriber ID. The owner's own alerts become a subscriber
-ID like anyone's ([subscriptions](plan-subscriptions.md#the-owners-alerts)).
+ID like anyone's ([subscriptions](subscriptions-plan.md#the-owners-alerts)).
 It is the one exception to the home server never seeing an ID: the server
 holds the owner's (`push.owner_id`) to keep their subscriptions in step with
 the watch list, and uses it only through the routes any device uses.
@@ -149,10 +138,10 @@ the watch list, and uses it only through the routes any device uses.
 ## Where it runs: a Cloudflare Worker with D1
 
 The subscriber service is a Cloudflare Worker with a D1 database, beside the
-static site on R2 ([static publish plan](../static-publish-plan.md)). It holds
+static site on R2 ([static publish plan](static-publish-plan.md)). It holds
 what is listed under [What the server stores per ID](#what-the-server-stores-per-id)
 and nothing else. It never sends a push (the home server does, see "Who
-sends" in [notifications](plan-notifications.md)) and never reaches the home
+sends" in [notifications](notifications-plan.md)) and never reaches the home
 LAN.
 
 ### Domain and routes
@@ -196,7 +185,7 @@ for abuse controls, the Turnstile secret.
 
 ### Deployment
 
-- The Worker's code lives in this repo under [`worker/`](../../worker/README.md)
+- The Worker's code lives in this repo under [`worker/`](../worker/README.md)
   (TypeScript), with its D1 migrations, and `worker-deploy.yml` deploys it
   with `wrangler` on merge to main, on the cluster's runners so its token can
   be limited to the home IP address.
@@ -242,26 +231,12 @@ With no sign-up, nothing but these stops a script making IDs. For phase 1
   rate-limiting rule on the route, or counted in the Worker if the plan
   doesn't include one.
 - **Caps per ID:** about 100 subscriptions
-  ([subscriptions](plan-subscriptions.md#limits)) and about 10 delivery
+  ([subscriptions](subscriptions-plan.md#limits)) and about 10 delivery
   targets. The Worker refuses beyond them.
 
-With the store apps, App Attest (iOS) and Play Integrity (Android) take
-Turnstile's place there, so only the real apps can register. Checking them
-may not fit in the Free plan's 10 ms of CPU (see
-[plan and limits](#plan-and-limits)).
+With the store apps, App Attest and Play Integrity would take Turnstile's
+place there ([store apps](todo/store-apps.md#attestation)).
 
 That is enough because an ID costs a few rows, and a delivery target must be
 a real push subscription or token: the home server prunes any the push
 service rejects.
-
-## Before launch
-
-- **Privacy note.** A short page saying what is stored (above), that Apple
-  and Google see the delivery of each push, and how to delete. The wording
-  is the owner's.
-
-## Static publish
-
-The subscriber service is outside the static tier by definition; the static
-site and the apps call it directly. Both are on `restock-radar.dev`: the site
-from R2, the service under `/api/`.

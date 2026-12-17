@@ -1,23 +1,21 @@
-# Plan: alert subscriptions
+# Alert subscriptions
 
-Status: the subscriber service stores them (built December 2026, see
-[`worker/`](../../worker/README.md#api)), and the home server matches them and
-sends the alerts, grouping price alerts as below (December 2026, see
-[DESIGN.md](../../DESIGN.md#push-alerts)). The public web app subscribes
-and manages them (December 2026, see the
-[static publish plan](../static-publish-plan.md#6-public-ui-build)). A subscription to a product the store
-drops is removed, and its subscriber told (December 2026, see
-[DESIGN.md](../../DESIGN.md#push-alerts)). The first version is alerts on specific products and
-variants; their events, matching and limits are chosen below. A subscription
+Status: built, December 2026. The subscriber service stores them (see
+[`worker/`](../worker/README.md#api)), and the home server matches them and
+sends the alerts, grouping price alerts as below (see
+[DESIGN.md](../DESIGN.md#push-alerts)). The public web app subscribes and
+manages them (see the
+[static publish plan](static-publish-plan.md#6-public-ui-build)). A
+subscription to a product the store drops is removed, and its subscriber
+told. The first version is alerts on specific products and variants; their
+events, matching and limits are below. A subscription
 names a product by its id, the same in every region, and a variant by its
 SKU, since a variant's id differs between regions.
 
-What a user can ask to be alerted about. Today the owner's alerts are config
-(one ntfy topic for every event; see [notifications](plan-notifications.md)),
-and visitors can't subscribe to anything. This doc is about *what* is
-subscribed to; [notifications](plan-notifications.md) is about how alerts are
-delivered, [accounts](plan-accounts.md) about the subscriber ID that holds the
-subscriptions, and [stock watch for a plan](plan-stock-watch.md) about the
+What a user can ask to be alerted about. This doc is about *what* is
+subscribed to; [notifications](notifications-plan.md) is about how alerts are
+delivered, [accounts](accounts-plan.md) about the subscriber ID that holds the
+subscriptions, and [stock watch for a plan](todo/plan-stock-watch.md) about the
 whole-plan case.
 
 ## Direction
@@ -31,12 +29,12 @@ stock, their price or both:
 - **A variant**: one of them. Variants are often colors (access points,
   cameras), and for many people the wrong color is no use, so an alert for a
   color they won't buy is noise.
-Later, each its own design:
+Later, each its own design (see [docs/todo](todo/README.md)):
 
-- **[Saved searches](plan-saved-searches.md)**: requirements plus optional
+- **[Saved searches](todo/plan-saved-searches.md)**: requirements plus optional
   limits, alerting on any product that fits a need rather than a named one.
-- **New products** in a category or region.
-- **[A whole plan](plan-stock-watch.md).**
+- **[New products](todo/new-product-alerts.md)** in a category or region.
+- **[A whole plan](todo/plan-stock-watch.md).**
 
 ### Events
 
@@ -67,7 +65,7 @@ the same product in another.
 ### Where subscriptions live
 
 On the server only, under the subscriber ID
-([accounts](plan-accounts.md#what-the-server-stores-per-id)). The device reads
+([accounts](accounts-plan.md#what-the-server-stores-per-id)). The device reads
 the list from there; there is no copy on the device to keep in sync.
 
 ### Where they are matched
@@ -78,8 +76,8 @@ subscriptions and delivery targets, grouped by each subscriber's own key, are re
 service, and the home server pulls them from it: its connections stay
 outbound only, and the LAN stays closed. The cost is a copy of that data on
 the home server. How the pull works is under
-[sync with the home server](plan-accounts.md#sync-with-the-home-server).
-This settles "Who sends" in [notifications](plan-notifications.md): the home
+[sync with the home server](accounts-plan.md#sync-with-the-home-server).
+This settles "Who sends" in [notifications](notifications-plan.md): the home
 server sends.
 
 ### Grouping
@@ -100,12 +98,12 @@ change reaches each of them as one alert about what they follow.
 - A subscription to a product the store drops is removed, and its subscriber
   told once.
 - No expiry for single subscriptions; an ID expires as a whole
-  ([accounts](plan-accounts.md#expiry-and-deletion)).
+  ([accounts](accounts-plan.md#expiry-and-deletion)).
 
 ### Limits
 
 About 100 subscriptions per ID, and about 10 delivery targets
-([abuse controls](plan-accounts.md#abuse-controls)). At the cap, the
+([abuse controls](accounts-plan.md#abuse-controls)). At the cap, the
 subscribe button says so and links to the subscription list, to remove some
 first.
 
@@ -113,22 +111,16 @@ first.
 
 The owner becomes a subscriber like anyone else: the watch list becomes
 product subscriptions under the owner's ID. Alerts for every new product wait
-for new-product subscriptions (later); until then the ntfy topic carries
-them. It stays alongside for now as a sanity check anyway, sending what it
+for [new-product subscriptions](todo/new-product-alerts.md); until then the
+ntfy topic carries them. It stays alongside for now as a sanity check anyway, sending what it
 sends today; when it goes is a separate decision.
 
-Built (December 2026, see [DESIGN.md](../../DESIGN.md#push-alerts)): the home
+Built (December 2026, see [DESIGN.md](../DESIGN.md#push-alerts)): the home
 server holds the owner's ID (`push.owner_id`) and keeps the products the
 owner put on the watch list (config or web UI, not discovered ones)
 subscribed under it, adding and removing subscriptions as the list changes.
 What the owner changes in the web app wins. That makes the owner's the one
 ID the home server sees (see
-[accounts](plan-accounts.md#the-owners-access-stays-separate)); the owner
+[accounts](accounts-plan.md#the-owners-access-stays-separate)); the owner
 chose that over subscribing by hand, so a product added on the LAN is
 subscribed with nothing more to do.
-
-## Static publish
-
-The static site and the apps show the subscribe controls and read the data;
-storing subscriptions is the public service's, and matching and sending the
-home server's.

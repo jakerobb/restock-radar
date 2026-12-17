@@ -1,24 +1,28 @@
 # Public site via static snapshots: implementation plan
 
-Status: draft, refreshed December 2026 against the code and against the
-[accounts](todo/plan-accounts.md), [subscriptions](todo/plan-subscriptions.md)
-and [notifications](todo/plan-notifications.md) plans. Steps 1 to 6 and 8 of the
-[implementation order](#implementation-order) are built
-(`src/internal/publish`, the `publish:` config section, publishing from the
-server, its metrics and alert, `restock-radar snapshot` for a local
-preview or a one-off publish to a bucket, the R2 hosting, checked end to
-end with a preview bucket (see [what the check found](#preview-check-december-2026)),
-the public UI build, and the docs in DESIGN.md and the README), and step 7,
-the installable web app and subscribing, is built too. The site is live, read-only, at
-`restock-radar.dev` since December 2026 (see
-[going live](#going-live-december-2026)).
+Status: built, December 2026. Every step of the
+[implementation order](#implementation-order) is done: `src/internal/publish`,
+the `publish:` config section, publishing from the server, its metrics and
+alert, `restock-radar snapshot` for a local preview or a one-off publish to a
+bucket, the R2 hosting (checked end to end with a preview bucket, see
+[what the check found](#preview-check-december-2026)), the public UI build,
+the installable web app with subscribing, and the docs in DESIGN.md and the
+README. The site has been live at `restock-radar.dev` since December 2026 (see
+[going live](#going-live-december-2026)), with alerts by web push. The current
+design is in [DESIGN.md](../DESIGN.md#public-site); this plan keeps the
+reasoning and what the checks measured.
+
+Nothing in it is left to build. The store apps
+([notifications phase 2](todo/store-apps.md))
+would reuse the public build, and the bucket's CORS already allows them, but
+they come only if the web app falls short.
 
 ## Decisions
 
 - **Hosting: Cloudflare R2**, S3 API, with Cloudflare serving it on a custom
   domain: `restock-radar.dev`, registered with Cloudflare. The subscriber
   service shares it under `/api/` (see
-  [accounts](todo/plan-accounts.md#where-it-runs-a-cloudflare-worker-with-d1)).
+  [accounts](accounts-plan.md#where-it-runs-a-cloudflare-worker-with-d1)).
 - **Excluded from the public snapshot:** override notes, source URLs and
   reasons, `created_by`/`updated_by`, and override history. Effective values
   (the published value beside an overridden one) are public.
@@ -28,7 +32,7 @@ the installable web app and subscribing, is built too. The site is live, read-on
 - **The public UI is an installable web app**, not only a read-only one: the
   catalogue is read from the snapshots, and subscribing goes to the
   subscriber service. It is phase 1 of
-  [notifications](todo/plan-notifications.md#phase-1-installable-web-app-with-web-push).
+  [notifications](notifications-plan.md#phase-1-installable-web-app-with-web-push).
 - **Alerts don't go through the snapshot.** The home server matches events
   and sends pushes itself, so the snapshot carries nothing for delivery.
 
@@ -61,11 +65,12 @@ hosting, including how `/api/` reaches the subscriber service.
 Out (stays private, LAN only): `POST /v1/items`, `PUT`/`DELETE
 /v1/overrides`, `GET /v1/overrides` (its notes and sources are private),
 `GET /v1/overrides/history`, `PUT`/`DELETE /v1/specs/not-expected`,
-`POST .../refresh`, `GET /v1/debug/poller`, `/metrics`, `/health`, `/v1/me`.
+`POST .../refresh`, `PUT`/`DELETE /v1/categories/{region}/{id}/pin`,
+`GET /v1/debug/poller`, `/metrics`, `/health`, `/v1/me`.
 
-Planned elsewhere: the subscriber service ([accounts](todo/plan-accounts.md)),
-what can be subscribed to ([subscriptions](todo/plan-subscriptions.md)) and
-sending ([notifications](todo/plan-notifications.md)).
+Designed elsewhere: the subscriber service ([accounts](accounts-plan.md)),
+what can be subscribed to ([subscriptions](subscriptions-plan.md)) and
+sending ([notifications](notifications-plan.md)).
 
 ## Design
 
@@ -195,15 +200,17 @@ redacting the private view.
   and the pointer after every object.
 - Triggers (`publish.Runner`): after a completed poll cycle; after a hot pass
   that read a changed page; after a product is added or refreshed; after an
-  override is set or removed, or a product is marked or unmarked as having no
-  specs to expect. Every trigger waits 5 seconds for more (a burst of override
+  override is set or removed; after a product is marked or unmarked as having
+  no specs to expect; after a category is pinned or unpinned. Every trigger waits 5 seconds for more (a burst of override
   edits is one publish), triggers that come meanwhile or during a publish are
   coalesced into one more, and publishes start at most once a minute. At
   startup, a publish is due if the last one (`latest.json`'s `generated_at`)
-  is older than the poll interval. Nothing is published until the poller has
-  finished a cycle since the server started, since before then `status.json`
-  would say it has never polled; the cycle's own trigger does the startup
-  publish.
+  is older than the poll interval, or if another build made it (its web UI,
+  schema or allowlist isn't this binary's), so a new UI goes out without
+  waiting for a poll. Nothing is published until the poller knows when it
+  last finished a cycle, since before then `status.json` would say it has
+  never polled. It keeps that in the database, so after a restart it knows
+  at once.
 - Failure handling follows `dbcopy`: log, retry after 1 minute, doubling to
   15, never block the poller (triggers don't wait). A failed publish leaves
   the old snapshot serving. One publish may take 10 minutes before it is
@@ -249,7 +256,8 @@ Built (step 6, and the installable app and subscribing in step 7):
 - Owner controls are hidden by permission, as on the LAN for somebody who
   may do nothing: the public build answers `/v1/me` itself with no
   permissions, and refuses anything but a read. That hides add item,
-  refresh, the override editor and its history, and "no specs expected";
+  refresh, the override editor and its history, "no specs expected" and
+  pinning categories;
   the status page's Spec overrides tab is left out by name, since it lists
   every override to anyone.
 - Freshness: the products page's "Last synced" already comes from
@@ -270,6 +278,9 @@ Built (step 6, and the installable app and subscribing in step 7):
   from `index.html`, and the publisher sends them `no-cache` with the rest of
   the root. Offline use isn't a goal: the data is large and changes every few
   minutes.
+- **New builds:** an open page checks `index.html` for a newer build every
+  five minutes and when brought back to the front, and offers a reload when it
+  finds one (`NewBuildNotice`). The LAN build does the same.
 - **On iOS** web push works only once the site is added to the home screen,
   so before subscribing, Safari on iOS shows how to add it.
 - **Subscribing:** "Get alerts" on the product page, for the product or one
@@ -277,7 +288,7 @@ Built (step 6, and the installable app and subscribing in step 7):
   price drop counts. The Alerts page lists subscriptions (change, pause,
   remove, remove all), the devices alerts go to, the recovery link and its QR
   code, a new link, and "delete everything". All of it calls `/api/` with the
-  subscriber ID ([accounts](todo/plan-accounts.md)), kept in the browser's
+  subscriber ID ([accounts](accounts-plan.md)), kept in the browser's
   storage; opening a recovery link offers to use its alerts on that device.
   The first subscription registers the ID behind a Turnstile check (the
   site's CSP allows `challenges.cloudflare.com` for it). The VAPID public key
@@ -287,8 +298,8 @@ Built (step 6, and the installable app and subscribing in step 7):
   with the live site's snapshot and `/api/` sent to `npm run dev` in `worker/`
   (Turnstile's test keys pass every check). Push itself needs a real browser
   with a push service.
-- **The store apps** (notifications phase 2) bundle this same build. There
-  the data comes from `https://restock-radar.dev` by absolute URL, not the
+- **The store apps**, if notifications phase 2 is ever built, would bundle
+  this same build. There the data would come from `https://restock-radar.dev` by absolute URL, not the
   page's own origin.
 - The LAN build is unchanged and keeps the full API.
 
@@ -453,9 +464,10 @@ The alert, "Restock Radar publish stale", fires after an hour with no
 successful publish: `publish_stale` in the homelab repo's
 `terraform/signoz/alert-restock-radar.tf`, beside the fetch and backup rules.
 Like the backup rule it doesn't fire on absent data, since the metric exists
-only with publishing on. After a restart nothing publishes until a poll cycle
-finishes, so a poller that can't reach the store trips this as well as
-"Restock Radar stalled".
+only with publishing on. A server that has never finished a poll cycle
+publishes nothing, so a new deployment whose poller can't reach the store
+trips this as well as "Restock Radar stalled"; after a restart it publishes
+from the cycle recorded in the database.
 
 ## Implementation order
 
@@ -479,8 +491,7 @@ finishes, so a poller that can't reach the store trips this as well as
 8. Docs: DESIGN.md section and update README/ops notes. Done: DESIGN.md's
    Public site, the README's Public site, and a row in the debug skill.
 
-Steps 1 and 2 are independently useful (they give a local static preview) and
-can land first.
+All eight are built.
 
 ## Risks and open questions
 

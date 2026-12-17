@@ -1,7 +1,7 @@
 # Plan: stock watch for a full plan
 
 Status: needs a plan, **lower priority**: whole-plan watches come after the
-first version of [alert subscriptions](plan-subscriptions.md), which alerts
+first version of [alert subscriptions](../subscriptions-plan.md), which alerts
 on specific products and variants. The other plans settle where a watch
 lives, where it is evaluated and how it is delivered (below); what triggers
 an alert and substitutes are open.
@@ -21,15 +21,15 @@ only while the page is open.
   now" could allow swaps, labelled as such.
 - **Where the plan lives.** Settled: in the subscription, as the encoded
   plan the share link already uses (`encodePlan`), under the subscriber ID
-  ([accounts](plan-accounts.md#what-the-server-stores-per-id)). Saved plans
+  ([accounts](../accounts-plan.md#what-the-server-stores-per-id)). Saved plans
   stay on the device.
 - **Where it is evaluated.** Settled: on the home server, which matches every
   subscription as events arrive
-  ([subscriptions](plan-subscriptions.md#where-they-are-matched)).
+  ([subscriptions](../subscriptions-plan.md#where-they-are-matched)).
 - **What a plan watch costs to run.** Evaluating each watch on every event is
   cheap at small scale; check how it grows.
 - **How it is delivered.** Settled: as any alert, by push
-  ([notifications](plan-notifications.md)).
+  ([notifications](../notifications-plan.md)).
 
 It sits beside [saved-search alerts](plan-saved-searches.md): a saved search
 is a requirement set, a plan watch is a set of products.
