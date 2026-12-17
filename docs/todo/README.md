@@ -8,7 +8,7 @@ read static JSON, not this server.
 
 Features:
 
-- [Publish a static snapshot](static-publish.md)
+- [Publish a static snapshot](static-publish.md) (built)
 - [Third-party equipment: what's left](third-party-equipment.md)
 
 Planned, for public alerts:
