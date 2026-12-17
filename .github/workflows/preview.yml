@@ -1,0 +1,103 @@
+name: Preview
+
+# A preview of each pull request, running on the homelab cluster: this builds
+# the PR's image, labels the PR `preview`, and keeps one comment on it with the
+# links. The homelab repo's restock-radar-preview ApplicationSet deploys every
+# open PR with that label, and removes the preview when the PR closes or the
+# label comes off. See docs/pr-previews.md.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+# One build per PR at a time; a newer push makes an older build pointless.
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Not for forks (their token can't push images or label), nor Renovate's
+    # dependency bumps, which CI checks well enough.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !startsWith(github.head_ref, 'renovate/')
+    # Docker builds need a GitHub-hosted runner: the ARC pods have no daemon.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      issues: write
+      pull-requests: write
+
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Tagged with the PR's head commit, which is what the ApplicationSet
+      # deploys. A separate repository from Docker Hub's keeps these tags away
+      # from the homelab's Renovate, which bumps the production image.
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/restock-radar-preview:pr-${{ env.PR }}-${{ env.SHA }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ env.SHA }}
+          cache-from: type=gha,scope=preview
+          cache-to: type=gha,mode=max,scope=preview
+
+      # The label is what the ApplicationSet looks for. Taking it off the PR
+      # takes the preview down; the next push puts it back.
+      - name: Label the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create preview --repo "$GITHUB_REPOSITORY" --color 1b5fd6 \
+            --description "Deployed as a preview on the homelab cluster" 2>/dev/null || true
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label preview
+
+      # One comment, kept up to date on every push.
+      - name: Comment the links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          marker='<!-- restock-radar-preview -->'
+          body="$marker
+          ### Preview
+
+          | | |
+          |---|---|
+          | Web UI | https://pr${PR}-restock-radar.jakerobb.org |
+          | Public site | https://pr${PR}-restock-radar-dev.jakerobb.org |
+          | Commit | \`${SHA:0:7}\` |
+
+          Both are behind Authelia. The image is built; the cluster picks it up within a couple of minutes, so a page may show the previous commit until then.
+
+          It runs this PR's code on a copy of last night's database backup, offline: it doesn't poll the store, publish, or send alerts, and its changes are thrown away when it restarts. Subscribing doesn't work on the public site preview. It goes away when the PR is merged or closed."
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty" | head -n1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
+          else
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$body"
+          fi

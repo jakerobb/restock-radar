@@ -193,8 +193,16 @@ func (p *Poller) LastCycle() time.Time {
 // poll interval plus or minus jitter, doubled (up to 8x) while the store is
 // blocking or rate limiting us, and never shorter than the store asked for.
 // Hot category pages are read every minute during the wait (see idle).
+//
+// An offline poller (config.Offline) loads its state, so status still says when
+// the copied database was last polled, and then waits for ctx without polling.
 func (p *Poller) Run(ctx context.Context) {
 	p.loadState(ctx)
+	if p.cfg.Offline {
+		slog.Info("offline: not polling the store")
+		<-ctx.Done()
+		return
+	}
 	backoff := 1
 	for {
 		started := time.Now()
@@ -911,6 +919,9 @@ type AddResult struct {
 // state as the baseline. Errors from parsing and from a missing product are
 // safe to show to users; others are not.
 func (p *Poller) Add(ctx context.Context, input, regionID string) (*AddResult, error) {
+	if p.cfg.Offline {
+		return nil, &UserError{offlineMsg}
+	}
 	region, slug, err := p.cfg.ParseItem(input, regionID)
 	if err != nil {
 		return nil, &UserError{err.Error()}
@@ -971,6 +982,9 @@ func countDiscovered(items []store.Item) int {
 	return n
 }
 
+// offlineMsg is what Add and Refresh say when the server is offline.
+const offlineMsg = "this server is offline (a preview, say) and doesn't contact the store"
+
 // UserError is an error whose message is meant to be shown to the user.
 type UserError struct{ Msg string }
 
@@ -1005,6 +1019,9 @@ type RefreshResult struct {
 // failures that raise an alert (a person asked, and sees the error), and
 // leaves notifying to the next poll, which keeps one goroutine sending them.
 func (p *Poller) Refresh(ctx context.Context, regionID, slug string) (*RefreshResult, error) {
+	if p.cfg.Offline {
+		return nil, &UserError{offlineMsg}
+	}
 	region, ok := p.cfg.RegionByID(regionID)
 	if !ok {
 		return nil, &UserError{fmt.Sprintf("there is no region %q", regionID)}

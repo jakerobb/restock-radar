@@ -68,6 +68,7 @@ func main() {
 		"publish_endpoint", cfg.Publish.Endpoint,
 		"publish_bucket", cfg.Publish.Bucket,
 		"publish_prefix", cfg.Publish.Prefix,
+		"offline", cfg.Offline,
 		"push", cfg.Push.Enabled,
 		"push_api_url", cfg.Push.APIURL,
 	)
@@ -79,16 +80,23 @@ func main() {
 	}
 	defer util.CloseCleanly(st)
 
-	keys := make([]store.ItemKey, len(cfg.Items))
-	for i, it := range cfg.Items {
-		keys[i] = store.ItemKey{Region: it.Region, Slug: it.Slug}
+	// An offline server runs on a copy of another's database, so its watch list
+	// is that one's: syncing it to this config (which names no items) would
+	// empty it.
+	if cfg.Offline {
+		slog.Info("offline: watch list left as the database has it")
+	} else {
+		keys := make([]store.ItemKey, len(cfg.Items))
+		for i, it := range cfg.Items {
+			keys[i] = store.ItemKey{Region: it.Region, Slug: it.Slug}
+		}
+		added, removed, err := st.SyncConfigItems(context.Background(), keys, time.Now())
+		if err != nil {
+			slog.Error("failed to sync watch list from config", "err", err)
+			os.Exit(1)
+		}
+		slog.Info("watch list synced from config", "added", added, "removed", removed)
 	}
-	added, removed, err := st.SyncConfigItems(context.Background(), keys, time.Now())
-	if err != nil {
-		slog.Error("failed to sync watch list from config", "err", err)
-		os.Exit(1)
-	}
-	slog.Info("watch list synced from config", "added", added, "removed", removed)
 
 	// Products whose specifications were stored before the current derivation
 	// (or before anything was derived) are derived from what is stored; nothing

@@ -258,6 +258,10 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 // model codes in a console's support file or backup into products. It holds nothing about the user: the import
 // reads their file in the browser and only ever asks for this.
 func (srv *Server) handleUnifiDevices(w http.ResponseWriter, r *http.Request) {
+	if srv.cfg.Offline {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "the UniFi device list is unavailable on an offline server"})
+		return
+	}
 	devices, err := srv.devices.Devices(r.Context())
 	if err != nil {
 		slog.Error("failed to read the UniFi device list", "err", err)

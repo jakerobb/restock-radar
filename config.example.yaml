@@ -9,6 +9,7 @@ http_port: 8080
 db_path: /data/restock-radar.db
 # failure_alert_after: 3   # consecutive failed checks of one item before an ntfy alert
 # max_items: 200           # cap on the watch list (config items plus ones added in the UI)
+# offline: true            # contact nothing outside: for a copy of the database (a PR preview, say)
 
 # Database backups: a consistent copy of the SQLite file every backup_interval,
 # keeping the newest backup_keep. Point backup_dir at a volume that isn't the one

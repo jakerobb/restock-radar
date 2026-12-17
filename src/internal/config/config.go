@@ -66,6 +66,13 @@ type Config struct {
 	Push                 Push          `yaml:"push"`
 	Regions              []Region      `yaml:"regions"`
 	Items                []Item        `yaml:"items"`
+	// Offline keeps the server from contacting anything outside: it never polls
+	// the store, and refreshing or adding a product is refused. It is for a
+	// preview running on a copy of the database, beside the real server (see
+	// docs/pr-previews.md). Publishing and push alerts can't be on with it, and
+	// ntfy isn't needed, since nothing is sent. The watch list isn't synced to
+	// the config's items: it stays as the copied database has it.
+	Offline bool `yaml:"offline"`
 }
 
 // Auth says who may change things. By default (mode "open") every request is
@@ -329,6 +336,12 @@ func validate(cfg *Config) error {
 	if err := validateAuth(&cfg.Auth); err != nil {
 		return err
 	}
+	if cfg.Offline && cfg.Publish.Enabled {
+		return fmt.Errorf("publish can't be enabled when offline")
+	}
+	if cfg.Offline && cfg.Push.Enabled {
+		return fmt.Errorf("push can't be enabled when offline")
+	}
 	if err := validatePublish(&cfg.Publish); err != nil {
 		return err
 	}
@@ -336,11 +349,13 @@ func validate(cfg *Config) error {
 		return err
 	}
 
-	if cfg.Ntfy.URL == "" {
-		return fmt.Errorf("ntfy.url is required")
-	}
-	if cfg.Ntfy.Topic == "" {
-		return fmt.Errorf("ntfy.topic is required")
+	if !cfg.Offline {
+		if cfg.Ntfy.URL == "" {
+			return fmt.Errorf("ntfy.url is required")
+		}
+		if cfg.Ntfy.Topic == "" {
+			return fmt.Errorf("ntfy.topic is required")
+		}
 	}
 
 	if len(cfg.Regions) == 0 {
