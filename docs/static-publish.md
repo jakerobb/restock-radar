@@ -30,7 +30,7 @@ they come only if the web app falls short.
   imagery, earns nothing, and helps customers buy the right products. This is
   settled; if it ever becomes commercial, revisit.
 - **The public UI is an installable web app**, not only a read-only one: the
-  catalogue is read from the snapshots, and subscribing goes to the
+  catalog is read from the snapshots, and subscribing goes to the
   subscriber service. It is phase 1 of
   [notifications](notifications.md#phase-1-installable-web-app-with-web-push).
 - **Alerts don't go through the snapshot.** The home server matches events

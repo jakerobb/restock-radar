@@ -199,7 +199,7 @@ export default function ComparePage() {
   const mine = useComparison()
 
   const shared = slug !== undefined || search.p !== undefined
-  // Numbers in a link mean something only next to the catalogue, so a shared comparison waits for it.
+  // Numbers in a link mean something only next to the catalog, so a shared comparison waits for it.
   const decoded = useMemo(() => (slug === undefined || !productData ? undefined : decodeComparison(slug, productData.products)), [slug, productData])
   const refs = useMemo(() => (slug !== undefined ? (decoded?.refs ?? []) : (search.p ?? mine.refs)), [slug, decoded, search.p, mine.refs])
   const catalog = useMemo(() => buildCatalog(productData?.products ?? [], derived ?? []), [productData?.products, derived])
@@ -219,7 +219,7 @@ export default function ComparePage() {
 
   const setRefs = mine.setRefs
   const leaveShared = () => void navigate({ to: '/compare', replace: true })
-  // The link holds what is shown: a product the catalogue doesn't have is left out of it.
+  // The link holds what is shown: a product the catalog doesn't have is left out of it.
   const shareSlug = encodeComparison(refs, productData?.products ?? [])
 
   return (
@@ -228,7 +228,7 @@ export default function ComparePage() {
       <p className="mt-1 text-sm text-muted">Products side by side. Corrections to the published specifications are included.</p>
 
       {isPending && <p className="py-8 text-center text-muted">Loading…</p>}
-      {(isError || derivedError) && <Notice tone="bad" className="mt-4">Couldn't load the catalogue.</Notice>}
+      {(isError || derivedError) && <Notice tone="bad" className="mt-4">Couldn't load the catalog.</Notice>}
       {missing.length > 0 && (
         <Notice tone="bad" className="mt-4">
           Not tracking {missing.map((m) => m).join(', ')}.{' '}

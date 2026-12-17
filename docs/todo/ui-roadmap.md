@@ -26,7 +26,7 @@ what is left.
 - **Published values stay visible.** Wherever an override changes a value, the
   published value is shown beside it.
 - **The browser filters; the API stays light.** The UI fetches the whole
-  derived catalogue once and matches locally; the public site reads the same
+  derived catalog once and matches locally; the public site reads the same
   data from a static snapshot. A server-side `/v1/find` is added only if a
   non-browser client needs it.
 - **Live price and stock is the edge.** Static design tools can't say "this

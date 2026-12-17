@@ -36,7 +36,7 @@ export interface NvrSuggestions {
 }
 
 /**
- * Tries each NVR in the catalogue added to the plan, one of it (several NVRs share no facial recognition data or
+ * Tries each NVR in the catalog added to the plan, one of it (several NVRs share no facial recognition data or
  * alarm settings, so they aren't suggested), and keeps those after which the plan's NVR check finds room for every
  * camera (so an NVR already in the plan counts, and so does the PoE one with built-in ports, which takes part in
  * the plan's PoE checks like any switch). Offers the cheapest in stock and a cheaper one that isn't in stock (or,

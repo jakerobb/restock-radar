@@ -90,7 +90,7 @@ export interface Fits {
 /**
  * With `free`, the plan must also be left with that many ports of each kind free, for devices that aren't in it yet.
  *
- * Tries each PoE switch in the catalogue added to the plan, one at a time and then a few of the same,
+ * Tries each PoE switch in the catalog added to the plan, one at a time and then a few of the same,
  * and keeps those after which the plan's PoE power and ports check out (worked out by the same placement
  * the plan page uses, so each switch's own budget counts). Suggests the cheapest that is in stock, the
  * cheapest that runs every device at full speed, and the one with the most room to spare, when those differ.

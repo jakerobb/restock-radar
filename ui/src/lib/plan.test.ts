@@ -22,7 +22,7 @@ describe('serialising lines', () => {
 })
 
 describe('plan slugs', () => {
-  const catalogue = [
+  const catalog = [
     product({ region: 'us', slug: 'usw-pro-max-24-poe', variants: [variant({ num: 12, sku: 'USW-Pro-Max-24-PoE' })] }),
     product({ region: 'us', slug: 'u7-pro', variants: [variant({ num: 130, sku: 'U7-Pro-W' }), variant({ num: 131, sku: 'U7-Pro-B' })] }),
     product({ region: 'eu', slug: 'odd', variants: [variant({ num: 20000, sku: 'A B/C:D' })] }),
@@ -34,40 +34,40 @@ describe('plan slugs', () => {
   ]
 
   it('round-trips, in order, without the price, and is URL-safe', () => {
-    const slug = encodePlan(lines, catalogue)
+    const slug = encodePlan(lines, catalog)
     expect(slug).toMatch(/^[A-Za-z0-9_-]+$/)
-    expect(decodePlan(slug, catalogue)).toEqual({ lines: lines.map((l) => ({ ...l, addedCents: null })), unknown: 0, hosting: {}, powering: {}, devices: [], name: 'My Plan' })
+    expect(decodePlan(slug, catalog)).toEqual({ lines: lines.map((l) => ({ ...l, addedCents: null })), unknown: 0, hosting: {}, powering: {}, devices: [], name: 'My Plan' })
   })
 
   it('takes two bytes a line while numbers are small', () => {
     // 12 and 2: 2 bytes. 131 and 5: 3 (131 needs two). 20000 and 99: 4 (20000 needs three). 9 bytes = 12 characters.
-    expect(encodePlan(lines, catalogue)).toHaveLength(12)
-    expect(encodePlan(lines.slice(0, 1), catalogue)).toHaveLength(3)
+    expect(encodePlan(lines, catalog)).toHaveLength(12)
+    expect(encodePlan(lines.slice(0, 1), catalog)).toHaveLength(3)
   })
 
-  it('leaves out lines that are not in the catalogue, and counts the ones it cannot place', () => {
-    const slug = encodePlan([...lines, { ref: 'us/gone', sku: 'G', qty: 1, addedCents: null }], catalogue)
-    expect(decodePlan(slug, catalogue)!.lines).toHaveLength(3)
-    expect(decodePlan(slug, catalogue.slice(0, 2))).toEqual({ lines: lines.slice(0, 2).map((l) => ({ ...l, addedCents: null })), unknown: 1, hosting: {}, powering: {}, devices: [], name: 'My Plan' })
+  it('leaves out lines that are not in the catalog, and counts the ones it cannot place', () => {
+    const slug = encodePlan([...lines, { ref: 'us/gone', sku: 'G', qty: 1, addedCents: null }], catalog)
+    expect(decodePlan(slug, catalog)!.lines).toHaveLength(3)
+    expect(decodePlan(slug, catalog.slice(0, 2))).toEqual({ lines: lines.slice(0, 2).map((l) => ({ ...l, addedCents: null })), unknown: 1, hosting: {}, powering: {}, devices: [], name: 'My Plan' })
   })
 
   it('merges a repeated variant and holds an empty plan', () => {
     const once = { ...lines[0]!, qty: 1 }
-    expect(decodePlan(encodePlan([once, once], catalogue), catalogue)!.lines).toHaveLength(1)
-    expect(encodePlan([], catalogue)).toBe('')
+    expect(decodePlan(encodePlan([once, once], catalog), catalog)!.lines).toHaveLength(1)
+    expect(encodePlan([], catalog)).toBe('')
   })
 
   it('refuses what it did not make', () => {
     // A bare number with no quantity, a quantity of 0 or 100, a number of 0, and a number running off the end.
     const bad = ['', 'not a slug', '!!!!', 'a'.repeat(MAX_SLUG + 1), btoa('\x0c'), btoa('\x0c\x00'), btoa('\x0c\x64'), btoa('\x00\x01'), btoa('\x0c\x01\x80')].map((s) => s.replace(/=+$/, ''))
-    for (const slug of bad) expect(decodePlan(slug, catalogue), slug).toBeNull()
+    for (const slug of bad) expect(decodePlan(slug, catalog), slug).toBeNull()
   })
 
   it('carries the controllers run elsewhere in the slug, and nothing when there are none', () => {
-    const slug = encodePlan(lines, catalogue, { network: 'self', talk: 'self' })
-    expect(decodePlan(slug, catalogue)).toMatchObject({ lines: lines.map((l) => ({ ...l, addedCents: null })), unknown: 0, hosting: { network: 'self', talk: 'self' } })
-    expect(encodePlan(lines, catalogue, {})).toBe(encodePlan(lines, catalogue))
-    expect(decodePlan(encodePlan(lines, catalogue), catalogue)?.hosting).toEqual({})
+    const slug = encodePlan(lines, catalog, { network: 'self', talk: 'self' })
+    expect(decodePlan(slug, catalog)).toMatchObject({ lines: lines.map((l) => ({ ...l, addedCents: null })), unknown: 0, hosting: { network: 'self', talk: 'self' } })
+    expect(encodePlan(lines, catalog, {})).toBe(encodePlan(lines, catalog))
+    expect(decodePlan(encodePlan(lines, catalog), catalog)?.hosting).toEqual({})
   })
 })
 
@@ -219,7 +219,7 @@ describe('what to add for a product', () => {
   })
 })
 
-describe('pricing a plan against the catalogue', () => {
+describe('pricing a plan against the catalog', () => {
   const products = new Map([
     ['us/widget', product({ variants: [variant({ sku: 'SKU-1', price_cents: 12000, price_with_surcharges_cents: 12500 }), variant({ sku: 'SKU-2', status: 'SoldOut', price_cents: 8000 }), variant({ sku: 'SKU-3', status: 'ComingSoon', price_cents: null }), variant({ sku: 'SKU-4', status: 'PreOrderRegister', price_cents: 19900 }), variant({ sku: 'SKU-5', status: 'RegionNotAvailable', price_cents: 63900 })] })],
   ])

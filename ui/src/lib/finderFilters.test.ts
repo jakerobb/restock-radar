@@ -78,7 +78,7 @@ describe('finder filters', () => {
     expect(withMounts(10000, true, m).inStock).toBe(false)
   })
 
-  it('offers the throughputs in the catalogue, smallest first', () => {
+  it('offers the throughputs in the catalog, smallest first', () => {
     expect(idsSteps(s.rows)).toEqual([1000, 5000, 25000])
   })
 })

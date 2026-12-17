@@ -92,7 +92,7 @@ export function withMounts(cents: number | null, inStock: boolean, mounts: Mount
   }
 }
 
-/** The IDS/IPS throughputs on offer (Mbps), smallest first, from the catalogue itself. */
+/** The IDS/IPS throughputs on offer (Mbps), smallest first, from the catalog itself. */
 export function idsSteps(rows: CatalogRow[]): number[] {
   return [...new Set(rows.filter((r) => isGatewayProduct(r.product, r.derived)).map((r) => metric(r, 'ids_ips_throughput_mbps')).filter((v) => v > 0))].sort((a, b) => a - b)
 }

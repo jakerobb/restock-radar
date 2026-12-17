@@ -27,7 +27,7 @@ export type Requirement =
   | { kind: 'rack'; maxUnits?: number }
   /**
    * A rack that holds the equipment: products by slug (the region is the finder's), and equipment not sold here by its
-   * size. Judging it needs the catalogue, so `judge` is given a way to (see HoldsJudge).
+   * size. Judging it needs the catalog, so `judge` is given a way to (see HoldsJudge).
    */
   | {
       kind: 'holds'
@@ -183,7 +183,7 @@ function matchRack(r: Extract<Requirement, { kind: 'rack' }>, d: Derived): Outco
 
 export type HoldsRequirement = Extract<Requirement, { kind: 'holds' }>
 
-/** Judges a "holds" requirement, which needs the catalogue (the products to hold) and the product itself, not just its specs. */
+/** Judges a "holds" requirement, which needs the catalog (the products to hold) and the product itself, not just its specs. */
 export type HoldsJudge = (r: HoldsRequirement) => Outcome
 
 /** Judges one requirement against a product's derived specs. */

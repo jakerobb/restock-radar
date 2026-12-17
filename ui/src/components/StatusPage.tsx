@@ -424,7 +424,7 @@ function StatsTab({ s }: { s: StatusResponse }) {
         <p className="mt-2 text-sm text-muted">Latest change: {s.latest_event ? <RelativeTime iso={s.latest_event} /> : 'none yet'}</p>
       </Card>
 
-      <Card title="Catalogue" aside={canAdd && <AddProductDialog regions={s.by_region.map((r) => r.region)} />}>
+      <Card title="Catalog" aside={canAdd && <AddProductDialog regions={s.by_region.map((r) => r.region)} />}>
         <dl className="mt-2 grid grid-cols-2 gap-3">
           <Stat label="Watched from config">{nf.format(s.watched_from_config)}</Stat>
           <Stat label="Watched from the UI">{nf.format(s.watched_from_ui)}</Stat>

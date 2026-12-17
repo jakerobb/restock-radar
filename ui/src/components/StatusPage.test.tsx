@@ -81,7 +81,7 @@ describe('adding a product', () => {
   const open = async (permission: 'overrides:write' | 'watchlist:write') => {
     stubFetch({ 'GET /v1/me': { body: signedInMe('kim', [permission]) }, 'GET /v1/status': { body: status() } })
     renderWithClient(<StatusPage />)
-    return screen.findByRole('region', { name: 'Catalogue' })
+    return screen.findByRole('region', { name: 'Catalog' })
   }
 
   it('is not offered without permission to add products', async () => {

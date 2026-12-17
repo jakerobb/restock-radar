@@ -197,9 +197,9 @@ describe('FindPage', () => {
     expect(screen.getByLabelText('Power method')).toBeChecked()
   })
 
-  it('says so when the catalogue can’t be loaded', async () => {
+  it('says so when the catalog can’t be loaded', async () => {
     stubFetch({ 'GET /v1/products': { status: 500, body: { error: 'boom' } }, 'GET /v1/derived': { status: 500, body: { error: 'boom' } } })
     renderRoute('/find')
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load the catalogue.")
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load the catalog.")
   })
 })

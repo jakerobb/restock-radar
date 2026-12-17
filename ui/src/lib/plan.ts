@@ -154,7 +154,7 @@ export function variantsByNum(products: Iterable<Product>): Map<number, { ref: s
 }
 
 /**
- * A plan as a short URL-safe slug. Lines whose variant isn't in the catalogue have no number and
+ * A plan as a short URL-safe slug. Lines whose variant isn't in the catalog have no number and
  * are left out, so there may be nothing to share (an empty slug).
  */
 export function encodePlan(lines: PlanLine[], products: Iterable<Product>, hosting: Hosting = {}, powering: Powering = {}, name = '', devices: readonly PlanDevice[] = []): string {
@@ -306,7 +306,7 @@ function readDescribed(bytes: number[], at: number): { device: PlanDevice; next:
   }
 }
 
-/** What a slug holds: its lines, and how many of them name a variant the catalogue doesn't have. */
+/** What a slug holds: its lines, and how many of them name a variant the catalog doesn't have. */
 export interface DecodedPlan {
   /** What it is called; the default when the link doesn't say. */
   name: string
@@ -519,11 +519,11 @@ export function lineFor(p: Product, qty = 1): PlanLine | null {
   return v ? { ref: productRef(p), sku: v.sku, qty, addedCents: totalCents(v) } : null
 }
 
-// ---- Pricing a plan against the current catalogue ----
+// ---- Pricing a plan against the current catalog ----
 
 export type LineState = 'in' | 'preorder' | 'soon' | 'out' | 'distributors' | 'unlisted' | 'untracked'
 
-/** A line with what the catalogue says about it now. */
+/** A line with what the catalog says about it now. */
 export interface LineView {
   line: PlanLine
   product?: Product
