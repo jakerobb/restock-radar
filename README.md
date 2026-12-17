@@ -116,7 +116,7 @@ Other pages (client-side routes; the server falls back to `index.html` for them)
 
 The finder filters in the browser: it fetches `/v1/derived` and `/v1/products`
 once and matches locally (`ui/src/lib/requirements.ts`). The plan for what
-comes next is in [docs/ui-roadmap.md](docs/ui-roadmap.md).
+comes next is in [docs/todo/ui-roadmap.md](docs/todo/ui-roadmap.md).
 
 There is no login of its own: see [Access control](#access-control). Corrections
 to a product's specification are made on its page by anyone allowed to, and the
@@ -230,7 +230,7 @@ the web UI's public build, to the bucket after every poll cycle and every edit
 (at most once a minute). Visitors read only the bucket, through the CDN in
 front of it; nothing reaches the service. The design is in
 [DESIGN.md](DESIGN.md#public-site), the details and measurements in the
-[static publish plan](docs/static-publish-plan.md).
+[static publish](docs/static-publish.md).
 
 ```yaml
 publish:

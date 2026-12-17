@@ -1,6 +1,6 @@
 # Store apps
 
-Phase 2 of [notifications](../notifications-plan.md): iOS and Android apps,
+Phase 2 of [notifications](../notifications.md): iOS and Android apps,
 built only if the installable web app falls short: if the home-screen step
 on iOS turns out to be what keeps people from subscribing, or time-sensitive
 alerts are needed.
@@ -9,7 +9,7 @@ alerts are needed.
   than hand-written web views.
 - **The UI is bundled in the app**, not loaded from the live site: the React
   build only, the same static files the
-  [static publish](../static-publish-plan.md) produces. Product data is still
+  [static publish](../static-publish.md) produces. Product data is still
   fetched at run time. Apple rejects apps that only show a website
   (guideline 4.2, minimum functionality); a bundled app with native
   notifications is much less likely to be.
@@ -29,8 +29,8 @@ alerts are needed.
 
 APNs and FCM tokens become new kinds of delivery target in the subscriber
 service, beside web push subscriptions
-([delivery targets](../notifications-plan.md#delivery-targets)). The sender's
-expiry, collapsing and pruning ([robustness](../notifications-plan.md#robustness))
+([delivery targets](../notifications.md#delivery-targets)). The sender's
+expiry, collapsing and pruning ([robustness](../notifications.md#robustness))
 carry over: `apns-expiration` and FCM `ttl`, `apns-collapse-id` and FCM
 collapse keys, and pruning on APNs 410 and FCM `UNREGISTERED`.
 
@@ -38,7 +38,7 @@ collapse keys, and pruning on APNs 410 and FCM `UNREGISTERED`.
 
 None of these involve the server or anything the owner runs; each platform's
 own account carries the subscriber ID and saved plans
-([accounts](../accounts-plan.md#where-the-id-and-plans-live-on-each-platform)).
+([accounts](../accounts.md#where-the-id-and-plans-live-on-each-platform)).
 
 - **iOS app:** the iCloud key-value store (`NSUbiquitousKeyValueStore`,
   1 MB, syncs across the user's Apple devices with no sign-in prompt) for the
@@ -59,7 +59,7 @@ own account carries the subscriber ID and saved plans
 App Attest (iOS) and Play Integrity (Android) take Turnstile's place when an
 app registers an ID, so only the real apps can register. Checking them may not
 fit in the Workers Free plan's 10 ms of CPU per request (see
-[plan and limits](../accounts-plan.md#plan-and-limits)), which would be a
+[plan and limits](../accounts.md#plan-and-limits)), which would be a
 reason to move to the Paid plan.
 
 ## Already in place
@@ -68,4 +68,4 @@ The bucket's CORS policy and the Worker allow the apps' origins
 (`capacitor://localhost` on iOS, `https://localhost` on Android), and the
 public UI build is what the apps would bundle, with the data fetched from
 `https://restock-radar.dev` by absolute URL
-([static publish plan](../static-publish-plan.md#6-public-ui-build)).
+([static publish](../static-publish.md#6-public-ui-build)).

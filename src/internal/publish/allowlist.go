@@ -17,7 +17,7 @@ import (
 // the snapshot until it is added here, and the leak test fails until it is
 // either listed here or named in that test as private.
 //
-// Left out on purpose (see docs/static-publish-plan.md): an override's note,
+// Left out on purpose (see docs/static-publish.md): an override's note,
 // source_url and reason, and created_by/updated_by wherever they appear.
 // Effective values stay public: an effective spec entry keeps the published
 // value beside an overridden one, and its note, which is the footnote shown

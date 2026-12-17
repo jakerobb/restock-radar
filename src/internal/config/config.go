@@ -104,7 +104,7 @@ var AuthRoles = []string{"editor", "admin"}
 
 // Publish is where the public snapshot of the read API goes: an S3-compatible
 // bucket (Cloudflare R2), served to the public from there, so nobody reaches this
-// server (see docs/static-publish-plan.md). Off unless Enabled.
+// server (see docs/static-publish.md). Off unless Enabled.
 type Publish struct {
 	Enabled bool `yaml:"enabled"`
 	// Endpoint is the S3 API's URL, without the bucket:

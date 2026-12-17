@@ -1,9 +1,9 @@
 # UI roadmap
 
-What is not built yet. What exists is in [README.md](../README.md#web-ui),
-[DESIGN.md](../DESIGN.md) and [the build plan](build-plan.md); how alerts
-work is in [subscriptions](subscriptions-plan.md), and what is left of them in
-[docs/todo](todo/README.md).
+What is not built yet. What exists is in [README.md](../../README.md#web-ui),
+[DESIGN.md](../../DESIGN.md) and [the build plan](../build-plan.md); how alerts
+work is in [subscriptions](../subscriptions.md), and what is left of them in
+[docs/todo](README.md).
 
 The goal is to turn the collected data into something people can use: find
 products by what they must do, plan a system from them, and be told when they
@@ -37,12 +37,12 @@ what is left.
 
 Alerts on specific products and variants are built: public visitors subscribe
 from the web app under an anonymous subscriber ID and get web push
-([DESIGN.md](../DESIGN.md#push-alerts)). Plans stay in the browser.
+([DESIGN.md](../../DESIGN.md#push-alerts)). Plans stay in the browser.
 
 So are alerts for a whole plan: "tell me when everything in this build can be
 had", and optionally when any line comes back or its price drops. The watch
 holds the plan's lines still to buy and follows the plan as it is edited
-([stock watch for a full plan](stock-watch-plan.md)). A limit on the plan's
+([stock watch for a full plan](../build-plan-watch.md)). A limit on the plan's
 total and substitutes are left out.
 
 One kind of alert is left, lower priority and building on those
@@ -51,7 +51,7 @@ subscriptions:
 - **Saved searches:** a set of requirements plus optional limits ("under $X",
   "in stock") that alerts when a matching product becomes available or drops
   below the limit, which extends the radar's job from a watch list to needs.
-  A draft design is in [saved-search alerts](todo/plan-saved-searches.md).
+  A draft design is in [saved-search alerts](saved-search-alerts.md).
 
 ## Alternatives
 
@@ -63,7 +63,7 @@ plan, but a product page offers nothing like it.
 
 Rack space, depth, posts and rails are checked against the racks in a plan,
 "Find a rack" suggests one, and the finder takes "a rack that holds this
-equipment" as a requirement ([build plan](build-plan.md#rack-fit)). Width
+equipment" as a requirement ([build plan](../build-plan.md#rack-fit)). Width
 isn't checked, so a 10-inch rack isn't told apart from a 19-inch one. Adding it
 means a usable-width rule for 10-inch racks, checked against each product's
 sorted dimensions.
@@ -76,7 +76,7 @@ is the **engine**; a **bill-of-materials step** assembles the results.
 Much of it exists in another shape: the build plan checks PoE, ports, rack
 space, NVR storage and controllers, and each shortfall offers a finder that
 suggests the cheapest product that fits, the cheapest in stock, or the one with
-the most room ([build plan](build-plan.md#the-finders)). `/recommendations`
+the most room ([build plan](../build-plan.md#the-finders)). `/recommendations`
 offers starting sets, and devices that aren't store products (a NAS, wall
 drops) can be added to a plan. What is left is asking the questions and turning
 the answers into requirements:
@@ -105,7 +105,7 @@ lists its assumptions.
 The store publishes no camera bitrate, so the NVR check estimates one by
 resolution class (H.264: HD 3, 2K 6, 4K 12 Mbps, times the sensors). A camera
 with a "Recording Bitrate" fact added as an override uses that instead
-([DESIGN.md](../DESIGN.md#nvr-storage-and-retention)). What is left is tuning
+([DESIGN.md](../../DESIGN.md#nvr-storage-and-retention)). What is left is tuning
 the estimates against the UniFi capacity calculator by hand and recording the
 findings as such overrides, with a `source_url`, so they are visible, editable
 and attributable.

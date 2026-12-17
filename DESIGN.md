@@ -456,7 +456,7 @@ cross-site form can't send, and refuses a foreign `Origin` or
 | `GET /v1/debug/poller` | the poller's own state, which the metrics don't hold: when the process started, cycles finished, whether one is running and since when, the last one's duration and whether the store blocked it, the backoff factor, how long the store asked us to wait (`last_retry_after_seconds`), when the next is due, the hot reads between cycles (`hot_passes`, `last_hot_pass`, and the pages the last one read, `hot_read`, and found changed, `hot_changed`), and `failing`: every item with a failed fetch since its last success, including before a restart (most failures first) with the consecutive count, whether the alert has gone out, the last error (cut to 500 bytes) and its `fetches_total` result. Needs no permission, like the other reads: it names products and store error text, not people |
 | `GET /v1/status` | counts for the `/status` page: products, categories, specs and techspecs URL coverage, stock, activity, and `by_region`: each configured region's products, variants, in-stock count, ingested categories, newest and stalest check, how often it is read, and how many variants are overdue (unchecked for three read intervals) |
 | `GET /health` | liveness; includes time of last completed poll |
-| `GET /v1/history?days=` | the status and price timelines over the last `days` (default 30, max 365) of the listed variants that changed in that window, rebuilt from the window's `events` by undoing them from the current state. A variant that didn't change is left out, since all there is to draw is its current state, which `/v1/products` has with `first_seen` and `last_checked`; the UI draws it from there, from its last change on if that came after the history was read. That keeps the response to the few hundred variants that moved rather than every one (in December 2026, the 30-day window went from 1.66 MB, 184 KB gzipped, to 435 KB, 41 KB). There's no region filter: the UI reads one response for all regions, which suits the fixed files of the [static publish plan](docs/static-publish-plan.md); a price change carries `price_reason` (sale started or ended, surcharge added or removed) where one applies. The window (`since`, `until`) ends at the latest variant check, not the time of the request, so the response, and its ETag, stay the same until the poller reads something; the UI keeps the window's length and ends it at its own clock, so the chart still moves with time |
+| `GET /v1/history?days=` | the status and price timelines over the last `days` (default 30, max 365) of the listed variants that changed in that window, rebuilt from the window's `events` by undoing them from the current state. A variant that didn't change is left out, since all there is to draw is its current state, which `/v1/products` has with `first_seen` and `last_checked`; the UI draws it from there, from its last change on if that came after the history was read. That keeps the response to the few hundred variants that moved rather than every one (in December 2026, the 30-day window went from 1.66 MB, 184 KB gzipped, to 435 KB, 41 KB). There's no region filter: the UI reads one response for all regions, which suits the fixed files of the [static publish](docs/static-publish.md); a price change carries `price_reason` (sale started or ended, surcharge added or removed) where one applies. The window (`since`, `until`) ends at the latest variant check, not the time of the request, so the response, and its ETag, stay the same until the poller reads something; the UI keeps the window's length and ends it at its own clock, so the chart still moves with time |
 | `GET /v1/variants?region=` | latest state of every variant |
 | `GET /v1/events?region=&since=&limit=` | changes with `id > since`, oldest first, each with its `context` where it has one, and `inferred: true` on a restock and sell-out no read saw (see Missed restocks); a `restock_eta` event carries `old_restock_eta` and `new_restock_eta` (see Restock dates); a `status` or `preorder_queue` event carries `old_queue_full` and `new_queue_full`, and a `preorder_launch` event `old_launch_date` and `new_launch_date` (see Pre-orders). Ids are in the order events were recorded, so an inferred pair comes after events with later timestamps |
 | `GET /v1/products/{region}/{slug}/specs` | a product's effective specification (origin of each entry, published value beside an overridden one), its overrides with their status, and what is derived from it |
@@ -562,7 +562,7 @@ newest file's age, not process start, so crash-looping doesn't churn them.
 The public site is static files in a Cloudflare R2 bucket, served on
 `restock-radar.dev`, so visitors never reach the home LAN or the Go server and
 the server stays the single poller however many people visit. The
-[static publish plan](docs/static-publish-plan.md) has the full design and
+[static publish](docs/static-publish.md) has the full design and
 what the first publishes measured.
 
 - **What is published.** `internal/publish` calls the API's own handlers as
@@ -621,13 +621,13 @@ what the first publishes measured.
 The subscriber service for public alerts shares the domain under `/api/`: a
 Cloudflare Worker with D1 in [`worker/`](worker/README.md), which stores
 anonymous subscriber IDs, their devices and subscriptions, for the home server
-to pull (see [accounts](docs/accounts-plan.md)). Nothing for delivery goes
+to pull (see [accounts](docs/accounts.md)). Nothing for delivery goes
 through the snapshot.
 
 ### Push alerts
 
 Public subscribers' alerts are sent from this server, as web push, by
-`internal/push`; [notifications](docs/notifications-plan.md) has the
+`internal/push`; [notifications](docs/notifications.md) has the
 reasons. It is off unless the `push:` section enables it.
 
 - **The copy.** Every 15 seconds the server asks the subscriber service
@@ -815,7 +815,7 @@ variant or plan (saved searches, new products), APNs/FCM tokens for store apps,
 anti-scalper measures (jitter, rate limits, device attestation), Live
 Activities, trend analysis, and the six regions that only redirect. The event
 history already stores what trend analysis would need. Saved-search alerts
-are described in [docs/ui-roadmap.md](docs/ui-roadmap.md).
+are described in [docs/todo/ui-roadmap.md](docs/todo/ui-roadmap.md).
 
 ## Open questions
 
