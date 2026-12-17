@@ -47,14 +47,9 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/plan', component: PlanPage, validateSearch: validatePlanSearch }),
   createRoute({ getParentRoute: () => rootRoute, path: '/plan/$slug', component: PlanPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/p/$region/$slug', component: ProductPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/privacy', component: PrivacyPage }),
   // Alerts are the public site's: the subscriber service is at its /api/, and the LAN server has none.
-  // The privacy page is about them, so it is the public site's too.
-  ...(PUBLIC
-    ? [
-        createRoute({ getParentRoute: () => rootRoute, path: '/alerts', component: AlertsPage }),
-        createRoute({ getParentRoute: () => rootRoute, path: '/privacy', component: PrivacyPage }),
-      ]
-    : []),
+  ...(PUBLIC ? [createRoute({ getParentRoute: () => rootRoute, path: '/alerts', component: AlertsPage })] : []),
 ])
 
 /** The app's routes. Tests pass a memory history. */

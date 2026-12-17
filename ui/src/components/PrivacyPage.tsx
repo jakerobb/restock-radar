@@ -1,10 +1,25 @@
 import { Link } from '@tanstack/react-router'
+import { PUBLIC } from '../api/site'
 import { Card } from './ui/Card'
 
 const link = 'text-accent underline-offset-2 hover:underline'
 
+/** The public site's Alerts page. The LAN site has none, so there it links to the public one. */
+function AlertsLink() {
+  return PUBLIC ? (
+    <Link to="/alerts" className={link}>
+      Alerts page
+    </Link>
+  ) : (
+    <a href="https://restock-radar.dev/alerts" className={link}>
+      Alerts page
+    </a>
+  )
+}
+
 /**
- * What the public site keeps about a visitor, chiefly for alerts. It isn't in the navigation bar, so its heading is
+ * What the public site keeps about a visitor, chiefly for alerts. Both sites show it, since the LAN site's About page
+ * links to it. It isn't in the navigation bar, so its heading is
  * shown rather than left to PageTitle. Keep it in step with docs/accounts.md and the Worker's schema.
  */
 export default function PrivacyPage() {
@@ -82,9 +97,7 @@ export default function PrivacyPage() {
           <p className="mt-2">
             The recovery link holds your ID, and whoever has it can see and change your alerts. Keep it to yourself. If
             you shared it by mistake, make a new one on the{' '}
-            <Link to="/alerts" className={link}>
-              Alerts page
-            </Link>
+            <AlertsLink />
             : the old one stops working at once.
           </p>
         </Card>
@@ -93,9 +106,7 @@ export default function PrivacyPage() {
           <h2 className="font-semibold">Deleting it all</h2>
           <p className="mt-2">
             On the{' '}
-            <Link to="/alerts" className={link}>
-              Alerts page
-            </Link>
+            <AlertsLink />
             , the <strong className="font-medium">Delete everything</strong> button removes your ID, devices, alerts and
             watched plans from the alerts service at once, and from my server within a minute. The database&apos;s
             backups can hold them for up to 30 days after that. Clearing this browser&apos;s data only forgets the ID

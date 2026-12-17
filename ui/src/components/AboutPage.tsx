@@ -2,6 +2,8 @@ import {Link} from '@tanstack/react-router'
 import {PageTitle} from './PageTitle'
 import {Card} from './ui/Card'
 
+const link = 'text-accent underline-offset-2 hover:underline'
+
 /** Static page about the project. Each section is a Card with an h2; add or remove sections freely. */
 export default function AboutPage() {
   return (
@@ -12,8 +14,8 @@ export default function AboutPage() {
           <Card aria-label="What is Restock Radar?">
             <h2 className="font-semibold">What is Restock Radar?</h2>
             <p className="mt-2">
-              Restock Radar is a passion project by <a href="https://jakerobb.dev">Jake Robb</a>. It does cost
-              me a bit of money to operate, and I would appreciate anyone who wants to contribute. I do not
+              Restock Radar is a passion project by <a className={link} href="https://jakerobb.dev">Jake Robb</a>. It
+              does cost me a bit of money to operate, and I would appreciate anyone who wants to contribute. I do not
               currently have a way to accept money, but I will explore options at some point in the future.
             </p>
             <p className="mt-2">
@@ -44,7 +46,8 @@ export default function AboutPage() {
           <Card aria-label="Is it open source?">
             <h2 className="font-semibold">Is it open source?</h2>
             <p className="mt-2">
-              It sure is! Check it out here: <a href="https://github.com/jakerobb/restock-radar">https://github.com/jakerobb/restock-radar</a>
+              It sure is! Check it out here: <a className={link} href="https://github.com/jakerobb/restock-radar">
+              https://github.com/jakerobb/restock-radar</a>
             </p>
           </Card>
 
@@ -58,9 +61,9 @@ export default function AboutPage() {
             </p>
             <p className="mt-2">
               To Ubiquiti: if anyone is reading this and takes issue with what I&apos;m doing, please feel
-              free to reach out. I&apos;m <a href="https://www.reddit.com/user/itsjakerobb/">u/itsjakerobb on
-              Reddit</a>; DMs are open. I&apos;m also{' '}
-              <a href="https://community.ui.com/user/jakerobb2/4a08cd51-978d-4228-aa48-2d73343f05fa">
+              free to reach out. I&apos;m <a className={link} href="https://www.reddit.com/user/itsjakerobb/">
+              u/itsjakerobb on Reddit</a>; DMs are open. I&apos;m also{' '}
+              <a className={link} href="https://community.ui.com/user/jakerobb2/4a08cd51-978d-4228-aa48-2d73343f05fa">
                 jakerobb2 on the UI Community Forums
               </a>. Or, if you love what I&apos;m doing and want to talk about integrating it into your own
               offerings. Whatever &mdash; I&apos;m happy to discuss.
@@ -80,7 +83,8 @@ export default function AboutPage() {
               it&apos;s <em>much</em> faster for me to let an LLM write code and tests while I act as reviewer
               and product manager. I know what I want and how it should be done; I describe that to the model,
               review the output, and provide feedback if I have any. Repeat until it satisfies my desires and
-              meets my expectations.
+              meets my expectations. My expectations often involve the code itself and not just the user-facing
+              product; I&apos;m still very much a software engineer!
             </p>
             <p className="mt-2">
               It&apos;s a very different approach to building software than what I&apos;m used to, but
@@ -100,12 +104,15 @@ export default function AboutPage() {
               me, I would be hard-pressed to support my family, let alone continue to advocate for change. I
               can&apos;t say I&apos;m at peace with it, but I am doing my best and for me that&apos;s enough.
             </p>
+            <p className="mt-2">
+              Meanwhile, it also gives me the bandwidth to create cool apps like this one. I hope you love it.
+            </p>
           </Card>
 
-          <Card aria-label="What do you recommend?">
+          <Card aria-label="What products do you recommend?">
             <h2 className="font-semibold">What products do you recommend?</h2>
             <p className="mt-2">
-              I've put together{' '}
+              I&apos;ve put together{' '}
               <Link to="/recommendations" className="underline underline-offset-2">
                 several recommended setups
               </Link>{' '}
@@ -116,9 +123,9 @@ export default function AboutPage() {
           <Card aria-label="Do we really need to be so strict about PoE?">
             <h2 className="font-semibold">Do we really need to be so strict about PoE?</h2>
             <p className="mt-2">
-              The plan checker computes PoE usage based on maximum draw of each device, and complains if you exceed its
-              budget by even half a watt. In most cases, most devices rarely if ever actually draw their maximum, so
-              this seems like overkill &mdash; right? Well, kinda.
+              The plan checker computes PoE usage based on combined maximum draw of the connected devices, and complains
+              if you exceed its budget by even half a watt. In most cases, most devices rarely if ever actually draw
+              their maximum, so this seems like overkill &mdash; right? Well, kinda.
             </p>
             <p className="mt-2">
               Some PoE devices draw their maximum power right at startup time. Cameras with condensation mitigation
@@ -127,9 +134,9 @@ export default function AboutPage() {
               to every downstream PoE device is going to come on at about the same time.
             </p>
             <p className="mt-2">
-              It&apos;s not just a first-boot thing, either. If you have PoE cameras with infrared illuminators, those
-              are probably all going to turn on at the same time. PTZ cameras with overlapping coverage might all track
-              a subject at the same time.
+              Spikes aren&apos;t just a first-boot thing, either. If you have PoE cameras with infrared
+              illuminators, those are probably all going to turn on at the same time. PTZ cameras with overlapping
+              coverage might all track a subject at the same time.
             </p>
             <p className="mt-2">
               Cables incur voltage drop. Since power scales with voltage, this means that the switch has to
@@ -143,7 +150,18 @@ export default function AboutPage() {
               babysit them as they come online, reconnecting more devices as you make progress.
             </p>
             <p className="mt-2">
-              Given that, the most responsible thing is to be strict.
+              Given that, the most responsible thing is to be strict. I would hate for the plan builder to tell you
+              everything is fine on your build and for you to then experience issues on something it checked
+              specifically.
+            </p>
+          </Card>
+
+          <Card aria-label="Do you have a privacy policy?">
+            <h2 className="font-semibold">Do you have a privacy policy?</h2>
+            <p className="mt-2">
+              Of course. <Link to="/privacy" className={link} aria-label="You can find it here: the privacy policy">You
+              can find it here.</Link> Spoiler alert: I&apos;m working hard to avoid collecting your data wherever
+              possible.
             </p>
           </Card>
 
@@ -151,14 +169,11 @@ export default function AboutPage() {
             <h2 className="font-semibold">How can I send feedback?</h2>
             <p className="mt-2">
               Ideas, bugs, complaints, and questions are all welcome. Submit them{' '}
-              <a href="https://github.com/jakerobb/restock-radar/issues">on GitHub</a>. If you&apos;re up for it, fork
-              the project and address it yourself in a pull request. I can&apos;t promise promptness, but I’ll do my
-              best.
+              <a className={link} href="https://github.com/jakerobb/restock-radar/issues">on GitHub</a>. If you&apos;re
+              up for it, fork the project and address it yourself in a pull request. I can&apos;t promise promptness,
+              but I&apos;ll do my best to review and respond.
             </p>
           </Card>
-
-
-
         </div>
       </main>
   )
