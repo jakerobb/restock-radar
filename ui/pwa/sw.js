@@ -3,7 +3,7 @@
 // data changes every few minutes; the site works as it does without it.
 //
 // A push's payload is the home server's push.Payload (src/internal/push/match.go):
-// { v, kind, title, body, url, tag, region, product, slug, sku, subscriptions, at }.
+// { v, kind, title, body, url, tag, region, product, slug, sku, plan, subscriptions, at }.
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
@@ -33,6 +33,7 @@ function showAlert(data) {
       url: typeof p.url === 'string' ? p.url : '',
       region: typeof p.region === 'string' ? p.region : '',
       slug: typeof p.slug === 'string' ? p.slug : '',
+      plan: typeof p.plan === 'string' ? p.plan : '',
       kind: p.kind,
       subscriptions: Array.isArray(p.subscriptions) ? p.subscriptions : [],
     },
@@ -86,6 +87,8 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const data = event.notification.data || {}
   if (event.action === 'manage') return event.waitUntil(showPage(page('/alerts')))
+  // A watched plan's alert opens the plan, on the device that keeps it (elsewhere the plan page opens as it is).
+  if (typeof data.plan === 'string' && data.plan !== '') return event.waitUntil(showPage(page(`/plan?open=${encodeURIComponent(data.plan)}`)))
   const product = productPage(data)
   if (product) return event.waitUntil(showPage(product))
   const url = target(data.url || '/alerts')

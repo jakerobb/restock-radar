@@ -2,13 +2,23 @@
 import { hmac, newKey, newSubscriberID, sha256 } from './crypto'
 import { HttpError, bearer, json, noContent, readJSON } from './http'
 import { ipBucket } from './ip'
-import { type SubscriptionRow, type TargetRow, subscriptionJSON, targetJSON } from './rows'
+import { type PlanRow, type SubscriptionRow, type TargetRow, planEventsOf, planJSON, subscriptionJSON, targetJSON } from './rows'
 import { DAY, now } from './time'
 import { verifyTurnstile } from './turnstile'
-import { isSubscriberID, parseEvents, parsePriceDropMin, parseSubscription, parseTarget } from './validate'
+import {
+  isSubscriberID,
+  parseEvents,
+  parsePlan,
+  parsePlanEvents,
+  parsePriceDropMin,
+  parseSubscription,
+  parseTarget,
+} from './validate'
 
 export const MAX_TARGETS = 10
 export const MAX_SUBSCRIPTIONS = 100
+// As many plans as a device keeps.
+export const MAX_PLANS = 20
 export const REGISTRATIONS_PER_HOUR = 5
 
 interface Subscriber {
@@ -76,17 +86,19 @@ export async function register(request: Request, env: Env): Promise<Response> {
 // GET /api/v1/subscriber: what is stored for the ID.
 export async function read(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const { sid } = await authenticate(request, env, ctx)
-  const [sub, targets, subscriptions] = await env.DB.batch([
+  const [sub, targets, subscriptions, plans] = await env.DB.batch([
     env.DB.prepare('SELECT created_at FROM subscribers WHERE sid = ?').bind(sid),
     env.DB.prepare('SELECT * FROM targets WHERE sid = ? ORDER BY created_at, id').bind(sid),
     env.DB.prepare('SELECT * FROM subscriptions WHERE sid = ? ORDER BY created_at, id').bind(sid),
+    env.DB.prepare('SELECT * FROM plans WHERE sid = ? ORDER BY created_at, id').bind(sid),
   ])
   const createdAt = (sub?.results[0] as { created_at: number } | undefined)?.created_at ?? now()
   return json({
     created_at: new Date(createdAt * 1000).toISOString(),
-    limits: { targets: MAX_TARGETS, subscriptions: MAX_SUBSCRIPTIONS },
+    limits: { targets: MAX_TARGETS, subscriptions: MAX_SUBSCRIPTIONS, plans: MAX_PLANS },
     targets: ((targets?.results ?? []) as unknown as TargetRow[]).map(targetJSON),
     subscriptions: ((subscriptions?.results ?? []) as unknown as SubscriptionRow[]).map(subscriptionJSON),
+    plans: ((plans?.results ?? []) as unknown as PlanRow[]).map(planJSON),
   })
 }
 
@@ -245,9 +257,70 @@ export async function removeSubscription(
   return noContent()
 }
 
-// DELETE /api/v1/subscriptions: remove them all, keeping the ID and devices.
+// DELETE /api/v1/subscriptions: remove every alert, plan watches included,
+// keeping the ID and devices.
 export async function removeAllSubscriptions(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const { sid } = await authenticate(request, env, ctx)
-  await env.DB.prepare('DELETE FROM subscriptions WHERE sid = ?').bind(sid).run()
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM subscriptions WHERE sid = ?').bind(sid),
+    env.DB.prepare('DELETE FROM plans WHERE sid = ?').bind(sid),
+  ])
+  return noContent()
+}
+
+// POST /api/v1/plans: watch a plan, or update the watch for the plan with
+// this key (its lines, name, events and paused), as the device sends it again
+// whenever the plan changes.
+export async function addPlan(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const { sid } = await authenticate(request, env, ctx)
+  const p = parsePlan(await readJSON(request))
+  const t = now()
+  const e = p.events
+  const fields = [p.name, JSON.stringify(p.lines), bit(e.buyable), bit(e.line_back), bit(e.line_price_drop), bit(p.paused)]
+  const [, inserted, found] = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE plans SET name = ?1, lines = ?2, buyable = ?3, line_back = ?4, line_price_drop = ?5, paused = ?6, updated_at = ?7
+       WHERE sid = ?8 AND key = ?9`,
+    ).bind(...fields, t, sid, p.key),
+    env.DB.prepare(
+      `INSERT INTO plans (name, lines, buyable, line_back, line_price_drop, paused, created_at, updated_at, sid, key, id)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8, ?9, ?10
+       WHERE (SELECT COUNT(*) FROM plans WHERE sid = ?8) < ?11
+         AND NOT EXISTS (SELECT 1 FROM plans WHERE sid = ?8 AND key = ?9)`,
+    ).bind(...fields, t, sid, p.key, newKey(), MAX_PLANS),
+    env.DB.prepare('SELECT * FROM plans WHERE sid = ? AND key = ?').bind(sid, p.key),
+  ])
+  const row = found?.results[0] as PlanRow | undefined
+  if (!row) throw new HttpError(409, 'plan_limit', `An ID can watch at most ${MAX_PLANS} plans. Remove one first.`)
+  return json(planJSON(row), (inserted?.meta.changes ?? 0) > 0 ? 201 : 200)
+}
+
+// PATCH /api/v1/plans/{id}: change its events, or pause it. Its lines and name
+// change by sending the plan again.
+export async function updatePlan(request: Request, env: Env, ctx: ExecutionContext, id: string): Promise<Response> {
+  const { sid } = await authenticate(request, env, ctx)
+  const body = await readJSON(request)
+  const row = await env.DB.prepare('SELECT * FROM plans WHERE id = ? AND sid = ?').bind(id, sid).first<PlanRow>()
+  if (!row) throw new HttpError(404, 'not_found', 'No such plan watch.')
+  const events = parsePlanEvents(body.events, planEventsOf(row))
+  if (body.paused !== undefined && typeof body.paused !== 'boolean') {
+    throw new HttpError(400, 'invalid', 'paused must be true or false.')
+  }
+  const paused = typeof body.paused === 'boolean' ? body.paused : row.paused === 1
+  const updated = await env.DB.prepare(
+    `UPDATE plans SET buyable = ?, line_back = ?, line_price_drop = ?, paused = ?, updated_at = ?
+     WHERE id = ? AND sid = ? RETURNING *`,
+  )
+    .bind(bit(events.buyable), bit(events.line_back), bit(events.line_price_drop), bit(paused), now(), id, sid)
+    .first<PlanRow>()
+  if (!updated) throw new HttpError(404, 'not_found', 'No such plan watch.')
+  return json(planJSON(updated))
+}
+
+// DELETE /api/v1/plans/{id}
+export async function removePlan(request: Request, env: Env, ctx: ExecutionContext, id: string): Promise<Response> {
+  const { sid } = await authenticate(request, env, ctx)
+  const res = await env.DB.prepare('DELETE FROM plans WHERE id = ? AND sid = ? RETURNING id').bind(id, sid).run()
+  if (res.results.length === 0) throw new HttpError(404, 'not_found', 'No such plan watch.')
   return noContent()
 }

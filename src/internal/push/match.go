@@ -122,8 +122,9 @@ type Payload struct {
 	// V is the payload's version.
 	V int `json:"v"`
 	// Kind is restock, sold_out, status, price (one price event), prices
-	// (several, grouped) or dropped (the store no longer sells the product, so
-	// the subscriptions to it are removed).
+	// (several, grouped), dropped (the store no longer sells the product, so
+	// the subscriptions to it are removed) or plan (every line of a watched
+	// plan can be had).
 	Kind  string `json:"kind"`
 	Title string `json:"title"`
 	Body  string `json:"body"`
@@ -139,6 +140,9 @@ type Payload struct {
 	Product string `json:"product,omitempty"`
 	Slug    string `json:"slug,omitempty"`
 	SKU     string `json:"sku,omitempty"`
+	// Plan is the device's own id for a watched plan, for a plan alert, so the
+	// device that has it opens it.
+	Plan string `json:"plan,omitempty"`
 	// Subscriptions are the subscriber's subscriptions it is for, to change or
 	// remove them from the alert.
 	Subscriptions []string  `json:"subscriptions"`

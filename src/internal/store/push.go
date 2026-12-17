@@ -58,13 +58,15 @@ type PushChange struct {
 	ID           string
 	Target       *PushTarget
 	Subscription *PushSubscription
-	// Kind is "target" or "subscription".
+	Plan         *PushPlan
+	// Kind is "target", "subscription" or "plan".
 	Kind string
 }
 
 const (
 	PushChangeTarget       = "target"
 	PushChangeSubscription = "subscription"
+	PushChangePlan         = "plan"
 )
 
 // PushMessage is one alert for one subscriber; it goes to each of their targets.
@@ -184,6 +186,10 @@ func (s *Store) ApplyPushChanges(ctx context.Context, changes []PushChange, next
 				err = upsertPushSubscription(ctx, tx, *c.Subscription)
 			case c.Kind == PushChangeSubscription:
 				_, err = tx.ExecContext(ctx, `DELETE FROM push_subscriptions WHERE id = ?`, c.ID)
+			case c.Kind == PushChangePlan && c.Plan != nil:
+				err = upsertPushPlan(ctx, tx, *c.Plan)
+			case c.Kind == PushChangePlan:
+				err = deletePushPlan(ctx, tx, c.ID)
 			default:
 				err = fmt.Errorf("unknown change kind %q", c.Kind)
 			}
@@ -199,9 +205,10 @@ func (s *Store) ApplyPushChanges(ctx context.Context, changes []PushChange, next
 	})
 }
 
-// ReplacePushCopy makes the copy exactly targets and subs, as a full read of
-// the feed gave them, and records next. Targets that stay keep their outbox.
-func (s *Store) ReplacePushCopy(ctx context.Context, targets []PushTarget, subs []PushSubscription, next int64) error {
+// ReplacePushCopy makes the copy exactly targets, subs and plans, as a full
+// read of the feed gave them, and records next. Targets that stay keep their
+// outbox.
+func (s *Store) ReplacePushCopy(ctx context.Context, targets []PushTarget, subs []PushSubscription, plans []PushPlan, next int64) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		ids := make([]string, len(targets))
 		for i, t := range targets {
@@ -221,6 +228,16 @@ func (s *Store) ReplacePushCopy(ctx context.Context, targets []PushTarget, subs 
 			}
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM push_subscriptions WHERE id NOT IN (SELECT value FROM json_each(?))`, jsonArray(ids)); err != nil {
+			return err
+		}
+		ids = make([]string, len(plans))
+		for i, p := range plans {
+			ids[i] = p.ID
+			if err := upsertPushPlan(ctx, tx, p); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM push_plans WHERE id NOT IN (SELECT value FROM json_each(?))`, jsonArray(ids)); err != nil {
 			return err
 		}
 		if err := pruneDropped(ctx, tx); err != nil {
@@ -328,9 +345,12 @@ func (s *Store) Held(ctx context.Context, subscriber string) ([]PushHeld, error)
 }
 
 // ActivePushSubscriptions returns which of a subscriber's subscriptions exist
-// and aren't paused.
+// and aren't paused, with their plan watches that still want price drops.
 func (s *Store) ActivePushSubscriptions(ctx context.Context, subscriber string) (map[string]bool, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id FROM push_subscriptions WHERE subscriber = ? AND NOT paused`, subscriber)
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id FROM push_subscriptions WHERE subscriber = ?1 AND NOT paused
+		UNION ALL
+		SELECT id FROM push_plans WHERE subscriber = ?1 AND NOT paused AND line_price_drop`, subscriber)
 	if err != nil {
 		return nil, err
 	}

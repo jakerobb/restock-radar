@@ -34,6 +34,25 @@ type feedChange struct {
 	ID           string            `json:"id"`
 	Target       *feedTarget       `json:"target"`
 	Subscription *feedSubscription `json:"subscription"`
+	Plan         *feedPlan         `json:"plan"`
+}
+
+type feedPlan struct {
+	Subscriber string `json:"subscriber"`
+	Key        string `json:"key"`
+	Name       string `json:"name"`
+	Lines      []struct {
+		Product string `json:"product"`
+		SKU     string `json:"sku"`
+		Region  string `json:"region"`
+		Qty     int    `json:"qty"`
+	} `json:"lines"`
+	Events struct {
+		Buyable       bool `json:"buyable"`
+		LineBack      bool `json:"line_back"`
+		LinePriceDrop bool `json:"line_price_drop"`
+	} `json:"events"`
+	Paused bool `json:"paused"`
 }
 
 type feedTarget struct {
@@ -87,6 +106,16 @@ func (c feedChange) toStore() store.PushChange {
 			p.PriceDropPercent, p.PriceDropBelow = m.Percent, m.Below
 		}
 		out.Subscription = p
+	}
+	if p := c.Plan; p != nil {
+		plan := &store.PushPlan{
+			ID: c.ID, Subscriber: p.Subscriber, Key: p.Key, Name: p.Name,
+			Buyable: p.Events.Buyable, LineBack: p.Events.LineBack, LinePriceDrop: p.Events.LinePriceDrop, Paused: p.Paused,
+		}
+		for _, l := range p.Lines {
+			plan.Lines = append(plan.Lines, store.PushPlanLine{Product: l.Product, SKU: l.SKU, Region: l.Region, Qty: l.Qty})
+		}
+		out.Plan = plan
 	}
 	return out
 }
