@@ -79,6 +79,7 @@ by that user (in Kubernetes, `fsGroup: 65532`). Run a single replica.
 | `push.*` | off | send public subscribers their alerts as web push; see [Push alerts](#push-alerts) |
 | `regions[]` | US | `id`, optional `poll_every` (see below), and for a region the store doesn't list, `base_url` and `path` (e.g. `us/en`). Built in: `us`, `ca`, `eu`, `uk`, `jp`, `br`, `tw`, `sg`; a bare `{id: eu}` is enough |
 | `items[]` | | `slug`, optional `region`; may be empty if you add products in the UI |
+| `offline` | `false` | never contact anything outside: no polling, refreshing or adding products, and the watch list stays as the database has it rather than following `items[]`. For a copy of the database beside the real server; refused with `publish` or `push` on, and `ntfy` isn't needed. See [PR previews](docs/pr-previews.md) |
 
 The config is read from `CONFIG_PATH`, else `/etc/restock-radar/config.yaml`.
 `LOG_LEVEL=debug` turns on debug logging.

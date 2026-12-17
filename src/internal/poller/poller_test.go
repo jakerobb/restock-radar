@@ -1076,3 +1076,39 @@ func TestProductNotFoundStartsTheDropClock(t *testing.T) {
 		t.Fatal("not found didn't start the clock")
 	}
 }
+
+func TestOfflineNeverContactsTheStore(t *testing.T) {
+	ctx := context.Background()
+	p, f, n := setup(t)
+	p.cycle(ctx)
+	if err := p.store.SaveLastCycle(ctx, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	calls, cats, sent := f.productCalls, f.categoryCalls, len(n.sent)
+	p.cfg.Offline = true
+
+	var ue *UserError
+	if _, err := p.Add(ctx, "gadget", ""); !errors.As(err, &ue) {
+		t.Errorf("Add gave %v, want a user error", err)
+	}
+	if _, err := p.Refresh(ctx, "us", "widget"); !errors.As(err, &ue) {
+		t.Errorf("Refresh gave %v, want a user error", err)
+	}
+
+	runCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() { p.Run(runCtx); close(done) }()
+	time.Sleep(50 * time.Millisecond)
+	cancel()
+	<-done
+
+	if f.productCalls != calls || f.categoryCalls != cats {
+		t.Error("an offline poller asked the store")
+	}
+	if len(n.sent) != sent {
+		t.Errorf("an offline poller sent %d notifications", len(n.sent)-sent)
+	}
+	if p.LastCycle().IsZero() {
+		t.Error("the stored last cycle wasn't loaded")
+	}
+}

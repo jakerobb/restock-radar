@@ -568,3 +568,14 @@ func TestUnifiDevices(t *testing.T) {
 		t.Fatalf("status %d, want 502", rec.Code)
 	}
 }
+
+func TestUnifiDevicesOffline(t *testing.T) {
+	srv, _ := newTestServer(t)
+	srv.cfg.Offline = true
+	srv.devices = fakeDevices{err: errors.New("should not be asked")}
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/unifi-devices", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status %d, want 503", rec.Code)
+	}
+}

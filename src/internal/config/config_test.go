@@ -382,3 +382,21 @@ func TestPushValidationErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestOffline(t *testing.T) {
+	cfg, err := load(t, "offline: true\nitems:\n  - {slug: a}\n")
+	if err != nil {
+		t.Fatalf("offline without ntfy refused: %v", err)
+	}
+	if !cfg.Offline {
+		t.Error("offline not set")
+	}
+	for name, yaml := range map[string]string{
+		"publish": "offline: true\npublish: {enabled: true, bucket: b}\n",
+		"push":    "offline: true\npush: {enabled: true}\n",
+	} {
+		if _, err := load(t, yaml); err == nil || !strings.Contains(err.Error(), "offline") {
+			t.Errorf("%s: offline with it on gave %v, want an error naming offline", name, err)
+		}
+	}
+}
