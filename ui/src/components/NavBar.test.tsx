@@ -60,3 +60,21 @@ describe('NavBar', () => {
     expect(menu()).not.toBeInTheDocument()
   })
 })
+
+describe('NavBar in a PR preview', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('names the PR in place of the logo and name', async () => {
+    vi.stubEnv('VITE_PREVIEW_PR', '460')
+    await setup('/')
+    const home = screen.getByRole('link', { name: 'PR #460' })
+    expect(home).toHaveAttribute('href', '/')
+    expect(within(home).queryByRole('img', { hidden: true })).toBeNull()
+    expect(screen.queryByText('Restock Radar')).toBeNull()
+  })
+
+  it('shows the name outside a preview', async () => {
+    await setup('/')
+    expect(screen.getByRole('link', { name: 'Restock Radar' })).toBeInTheDocument()
+  })
+})

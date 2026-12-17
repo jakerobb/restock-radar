@@ -12,7 +12,7 @@ let resetSnapshot: typeof Snapshot.resetSnapshot
 
 beforeAll(async () => {
   vi.resetModules()
-  vi.doMock('../api/site', () => ({ PUBLIC: true }))
+  vi.doMock('../api/site', async (original: () => Promise<object>) => ({ ...(await original()), PUBLIC: true }))
   ;({ renderRoute } = await import('./render'))
   ;({ checkForNewSnapshot, resetSnapshot } = await import('../api/snapshot'))
 })

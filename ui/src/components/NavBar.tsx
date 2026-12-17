@@ -1,7 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useMe } from '../api/queries'
-import { PUBLIC } from '../api/site'
+import { previewPR, PUBLIC } from '../api/site'
 import { useComparison } from '../hooks/useComparison'
 import { usePlan } from '../hooks/usePlan'
 import { cn } from '../lib/cn'
@@ -34,6 +34,7 @@ function current(pathname: string, page: (typeof PAGES)[number]): 'page' | true 
  */
 export function NavBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const pr = previewPR()
   const me = useMe().data
   const planned = usePlan().lines.reduce((n, l) => n + l.qty, 0)
   const counts: Partial<Record<(typeof PAGES)[number]['to'], number>> = { '/compare': useComparison().refs.length, '/plan': planned }
@@ -70,10 +71,17 @@ export function NavBar() {
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface px-4 lg:gap-6">
       <Link to="/" activeProps={{ 'aria-current': undefined }} className="flex shrink-0 items-center gap-1.5 text-base font-bold whitespace-nowrap sm:gap-2 sm:text-lg">
-        {/* The favicon is the logo, so there is one drawing of it. */}
-        <img src="/favicon.svg" alt="" className="size-6 sm:size-7" />
-        {/* The logo stands alone where the name would crowd out the pages. */}
-        <span className="md:max-lg:sr-only">Restock Radar</span>
+        {pr ? (
+          // A PR preview says so in place of the logo and name, so it can't be mistaken for the real site.
+          <span className="rounded-md bg-warn-soft px-2 py-0.5 text-warn ring-1 ring-warn">PR #{pr}</span>
+        ) : (
+          <>
+            {/* The favicon is the logo, so there is one drawing of it. */}
+            <img src="/favicon.svg" alt="" className="size-6 sm:size-7" />
+            {/* The logo stands alone where the name would crowd out the pages. */}
+            <span className="md:max-lg:sr-only">Restock Radar</span>
+          </>
+        )}
       </Link>
       <nav aria-label="Pages" className="hidden self-stretch md:flex">
         {PAGES.map((page) => {
