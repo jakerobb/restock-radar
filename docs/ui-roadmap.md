@@ -1,12 +1,14 @@
 # UI roadmap
 
-What is not built yet. What exists is in [README.md](../README.md#web-ui) and
-[DESIGN.md](../DESIGN.md); the access-control design is under Access control
-there.
+What is not built yet. What exists is in [README.md](../README.md#web-ui),
+[DESIGN.md](../DESIGN.md) and [the build plan](build-plan.md); the plans for
+alerts are in [docs/todo](todo/README.md).
 
 The goal is to turn the collected data into something people can use: find
 products by what they must do, plan a system from them, and be told when they
-are available.
+are available. The finder, the build plan with its checks and finders, the
+recommended setups and alerts on specific products are built; what follows is
+what is left.
 
 ## Principles
 
@@ -23,88 +25,86 @@ are available.
 - **Published values stay visible.** Wherever an override changes a value, the
   published value is shown beside it.
 - **The browser filters; the API stays light.** The UI fetches the whole
-  derived catalogue once and matches locally. A server-side `/v1/find` is added
-  only if the builder or a non-browser client needs it.
+  derived catalogue once and matches locally; the public site reads the same
+  data from a static snapshot. A server-side `/v1/find` is added only if a
+  non-browser client needs it.
 - **Live price and stock is the edge.** Static design tools can't say "this
   build is in stock now for $X". Everything that recommends products shows
   current availability.
 
-## Saved searches and alerts
+## Saved searches and plan watches
 
-A saved search is a set of requirements plus optional limits ("under $X", "in
-stock"). It alerts through ntfy when a matching product becomes available or
-drops below the limit, which extends the radar's job from a hand-picked watch
-list to needs. It can also be a line in a build plan.
+Alerts on specific products and variants are built: public visitors subscribe
+from the web app under an anonymous subscriber ID and get web push
+([DESIGN.md](../DESIGN.md#push-alerts)). Plans stay in the browser.
 
-Alerts need to know where to send themselves, so they need accounts, and
-signed-in users need their build plans stored on the server. Anonymous visitors
-keep theirs in the browser. Per-user subscriptions are out of scope in
-DESIGN.md until this is built, together with per-user ntfy topics or another
-delivery channel.
+Two kinds of alert are left, both lower priority and both building on those
+subscriptions:
 
-A draft design, lower priority than alerts on specific products, is in
-[saved-search alerts](todo/plan-saved-searches.md).
+- **Saved searches:** a set of requirements plus optional limits ("under $X",
+  "in stock") that alerts when a matching product becomes available or drops
+  below the limit, which extends the radar's job from a watch list to needs.
+  A draft design is in [saved-search alerts](todo/plan-saved-searches.md).
+- **A whole plan:** "tell me when everything in this build is in stock", or
+  "when it is under $X". See [stock watch for a full plan](todo/plan-stock-watch.md).
 
 ## Alternatives
 
 On the product page: cheaper or in-stock products with similar derived specs.
+The plan's finders already replace a sold-out switch, rack or controller in a
+plan, but a product page offers nothing like it.
 
-## Rack planner
+## 10-inch racks
 
-Choose a 19" or 10" rack and a number of U; add products and shelves; the
-planner sums heights and checks width and depth. 10" fit is a query-time check
-against the sorted dimensions. Rack-mountable and shelf-mounted items are both
-handled. Rack plans can be added to the build plan.
+Rack space, depth, posts and rails are checked against the racks in a plan,
+"Find a rack" suggests one, and the finder takes "a rack that holds this
+equipment" as a requirement ([build plan](build-plan.md#rack-fit)). Width
+isn't checked, so a 10-inch rack isn't told apart from a 19-inch one. Adding it
+means a usable-width rule for 10-inch racks, checked against each product's
+sorted dimensions.
 
 ## System builder
 
 Not a monolithic wizard. The builder is a **requirement generator**; the finder
 is the **engine**; a **bill-of-materials step** assembles the results.
 
-Each question yields requirements in the shared language:
+Much of it exists in another shape: the build plan checks PoE, ports, rack
+space, NVR storage and controllers, and each shortfall offers a finder that
+suggests the cheapest product that fits, the cheapest in stock, or the one with
+the most room ([build plan](build-plan.md#the-finders)). `/recommendations`
+offers starting sets, and devices that aren't store products (a NAS, wall
+drops) can be added to a plan. What is left is asking the questions and turning
+the answers into requirements:
 
-- ISP speed and WAN type: gateway ports, IDS/IPS throughput at least the ISP
-  speed with IDS/IPS on (override-corrected where the rating understates real
-  performance).
-- Client devices: from a **catalogue picker** (cameras, doorbells, APs, etc.
-  taken from the product catalogue) plus a few generic types (laptop, TV).
-- PoE devices: total draw drives the switch PoE budget and port counts.
+- ISP speed and WAN type: gateway ports and an IDS/IPS throughput at least the
+  ISP speed. The gateway finder takes a minimum throughput, but nothing asks for
+  the ISP speed.
 - Wi-Fi coverage: area in sq ft or m² against AP `coverage_m2`, as a labelled
-  heuristic. No floor-plan or RF modelling; Ubiquiti has its own design tools.
-- Camera retention: cameras x estimated bitrate x days gives NVR storage.
-- Rack: units and width from the rack planner.
+  heuristic. The access point finder doesn't work coverage out. No floor-plan
+  or RF modelling; Ubiquiti has its own design tools.
+- Camera retention: a number of days that the NVR's storage must hold. Today the
+  NVR check says how many days the chosen drives hold, but takes no target.
+- Budget tiers for the whole system (cheapest that meets the need, balanced
+  with headroom, future-proof with 10G and 6 GHz), rather than per finder.
+- Curated rules the specs don't contain kept as data, not code. What a
+  rack-mount accessory holds, an open frame's posts and the hosted controller's
+  applications are stated in the code today, and SFP modules and cables aren't
+  matched: the plan notes a link that needs a module but doesn't add one.
 
 Roles (gateway, switches, APs, NVR) are mostly independent, so a greedy or
-brute-force pick per role is enough; no solver. Output is a few budget tiers:
-cheapest that meets the need, balanced with headroom, and future-proof (10G,
-6 GHz). Every pick explains itself and lists its assumptions. Curated rules the
-specs don't contain (SFP module and cable matching, accessory compatibility)
-are kept as data, not code.
-
-The smallest useful first slice is "which switch fits my PoE devices", which
-"Find a switch" already answers.
+brute-force pick per role is enough; no solver. Every pick explains itself and
+lists its assumptions.
 
 ## Camera bitrate
 
-The store publishes no camera bitrate, so the plan uses an estimate by
-resolution class. Tuning it means checking against the UniFi capacity
-calculator by hand and recording the findings as overrides (added metrics with
-a `source_url`), so they are visible, editable and attributable.
-
-## Access control for a public site
-
-The permission and principal seam, the proxy-header mode, and override
-attribution and history exist. A public site additionally needs:
-
-- Visitor accounts, if any, as a further principal source, with a member role
-  for server-side plans, saved searches and alerts.
-- Per-principal rate limits and caching of read endpoints.
-- Until then, the ingress or Authelia can protect write methods and the editor
-  route and leave reads open.
+The store publishes no camera bitrate, so the NVR check estimates one by
+resolution class (H.264: HD 3, 2K 6, 4K 12 Mbps, times the sensors). A camera
+with a "Recording Bitrate" fact added as an override uses that instead
+([DESIGN.md](../DESIGN.md#nvr-storage-and-retention)). What is left is tuning
+the estimates against the UniFi capacity calculator by hand and recording the
+findings as such overrides, with a `source_url`, so they are visible, editable
+and attributable.
 
 ## Open questions
 
-- Delivery for alerts when visitors are public: per-user ntfy topic, email, or
-  something else.
-- How accounts are created, if at all, beyond whoever Authelia already knows.
-- The usable-width rule for a 10" rack.
+- The usable-width rule for a 10-inch rack.

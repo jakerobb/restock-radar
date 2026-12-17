@@ -10,7 +10,7 @@ first version builds: the [subscriber ID](plan-accounts.md), the delivery
 targets and sending in [notifications](plan-notifications.md), and the
 matching on the home server. It counts as one subscription toward the cap,
 however many products it matches. The idea is in
-[ui-roadmap.md](../ui-roadmap.md#saved-searches-and-alerts).
+[ui-roadmap.md](../ui-roadmap.md#saved-searches-and-plan-watches).
 
 ## What one holds
 

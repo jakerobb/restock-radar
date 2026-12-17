@@ -138,7 +138,7 @@ An alert goes to all of them.
 ### The owner's access stays separate
 
 A subscriber ID is another principal source, with a member role and no
-permissions beyond its own subscriptions (ui-roadmap.md, Access control). The
+permissions beyond its own subscriptions. The
 owner's admin permissions stay with Authelia on the LAN and are never
 reachable from a subscriber ID. The owner's own alerts become a subscriber
 ID like anyone's ([subscriptions](plan-subscriptions.md#the-owners-alerts)).
