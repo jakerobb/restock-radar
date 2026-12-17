@@ -205,7 +205,7 @@ function Settings({
       {needsCheck && (
         <p className="text-sm text-muted">
           No account, name or email address.{' '}
-          <a href="/privacy" target="_blank" className="text-accent underline-offset-2 hover:underline">
+          <a href="/about/privacy" target="_blank" className="text-accent underline-offset-2 hover:underline">
             What alerts store
           </a>
         </p>
