@@ -10,7 +10,10 @@ COPY ui/package.json ui/package-lock.json ./
 RUN npm ci
 
 COPY ui/ .
-RUN npm run build && npm run build:public
+# A PR preview's number (preview.yml), which the UI shows in place of its name.
+# Empty for a release. Declared after npm ci so it doesn't invalidate that layer.
+ARG PREVIEW_PR=""
+RUN VITE_PREVIEW_PR="$PREVIEW_PR" npm run build && VITE_PREVIEW_PR="$PREVIEW_PR" npm run build:public
 
 # Builder runs natively on the build host and cross-compiles for each target
 # platform (no QEMU emulation needed for a CGO-free Go build).

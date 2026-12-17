@@ -11,13 +11,17 @@ when the PR is merged or closed:
 - `https://pr<N>-restock-radar-dev.jakerobb.org`: the public site, as at
   `restock-radar.dev`.
 
-Both are behind Authelia. A comment on the PR has the links.
+Both are behind Authelia. A comment on the PR has the links. A preview's page
+heading says "PR #<N>" in place of the logo and name, and its tab title starts
+with it, so it can't be mistaken for the real site.
 
 ## How it works
 
 1. [`preview.yml`](../.github/workflows/preview.yml) builds the PR's image on
    each push, to `ghcr.io/jakerobb/restock-radar-preview:pr-<N>-<head sha>`,
-   labels the PR `preview`, and adds or updates its comment.
+   labels the PR `preview`, and adds or updates its comment. It passes the
+   PR's number to the build as `PREVIEW_PR`, which both UI builds read as
+   `VITE_PREVIEW_PR` for the heading and title.
 2. The homelab repo's `restock-radar-preview` ApplicationSet lists the open
    PRs with that label every minute, and deploys each as an Application from
    `manifests/restock-radar-preview/app/`, with that image. A new head commit

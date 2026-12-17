@@ -60,6 +60,8 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/restock-radar-preview:pr-${{ env.PR }}-${{ env.SHA }}
+          # The UI shows "PR #<N>" in place of its name (the Dockerfile's PREVIEW_PR).
+          build-args: PREVIEW_PR=${{ env.PR }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ env.SHA }}

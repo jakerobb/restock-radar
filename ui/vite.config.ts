@@ -40,6 +40,14 @@ function installableApp(): Plugin {
   }
 }
 
+/** A PR preview's build (VITE_PREVIEW_PR, see src/api/site.ts) names the PR in the tab title too. */
+function previewTitle(pr: string | undefined): Plugin {
+  return {
+    name: 'restock-radar-preview-title',
+    transformIndexHtml: (html) => (pr && /^\d+$/.test(pr) ? html.replace('<title>Restock Radar</title>', `<title>PR #${pr} · Restock Radar</title>`) : html),
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const isPublic = mode === 'public'
   // `npm run dev:public` reads the live site's published snapshot, and sends /api/ to a local Worker (`npm run dev`
@@ -54,7 +62,7 @@ export default defineConfig(({ mode }) => {
       }
     : { '/v1': api, '/health': api }
   return {
-    plugins: [react(), tailwindcss(), ...(isPublic ? [installableApp()] : [])],
+    plugins: [react(), tailwindcss(), previewTitle(process.env.VITE_PREVIEW_PR), ...(isPublic ? [installableApp()] : [])],
     server: { proxy },
     build: { outDir: 'dist', emptyOutDir: true },
     test: {
