@@ -1,4 +1,4 @@
-# Public site via static snapshots: implementation plan
+# Public site via static snapshots
 
 Status: built, December 2026. Every step of the
 [implementation order](#implementation-order) is done: `src/internal/publish`,
@@ -9,7 +9,7 @@ bucket, the R2 hosting (checked end to end with a preview bucket, see
 the installable web app with subscribing, and the docs in DESIGN.md and the
 README. The site has been live at `restock-radar.dev` since December 2026 (see
 [going live](#going-live-december-2026)), with alerts by web push. The current
-design is in [DESIGN.md](../DESIGN.md#public-site); this plan keeps the
+design is in [DESIGN.md](../DESIGN.md#public-site); this doc keeps the
 reasoning and what the checks measured.
 
 Nothing in it is left to build. The store apps
@@ -22,7 +22,7 @@ they come only if the web app falls short.
 - **Hosting: Cloudflare R2**, S3 API, with Cloudflare serving it on a custom
   domain: `restock-radar.dev`, registered with Cloudflare. The subscriber
   service shares it under `/api/` (see
-  [accounts](accounts-plan.md#where-it-runs-a-cloudflare-worker-with-d1)).
+  [accounts](accounts.md#where-it-runs-a-cloudflare-worker-with-d1)).
 - **Excluded from the public snapshot:** override notes, source URLs and
   reasons, `created_by`/`updated_by`, and override history. Effective values
   (the published value beside an overridden one) are public.
@@ -32,7 +32,7 @@ they come only if the web app falls short.
 - **The public UI is an installable web app**, not only a read-only one: the
   catalogue is read from the snapshots, and subscribing goes to the
   subscriber service. It is phase 1 of
-  [notifications](notifications-plan.md#phase-1-installable-web-app-with-web-push).
+  [notifications](notifications.md#phase-1-installable-web-app-with-web-push).
 - **Alerts don't go through the snapshot.** The home server matches events
   and sends pushes itself, so the snapshot carries nothing for delivery.
 
@@ -68,9 +68,9 @@ Out (stays private, LAN only): `POST /v1/items`, `PUT`/`DELETE
 `POST .../refresh`, `PUT`/`DELETE /v1/categories/{region}/{id}/pin`,
 `GET /v1/debug/poller`, `/metrics`, `/health`, `/v1/me`.
 
-Designed elsewhere: the subscriber service ([accounts](accounts-plan.md)),
-what can be subscribed to ([subscriptions](subscriptions-plan.md)) and
-sending ([notifications](notifications-plan.md)).
+Designed elsewhere: the subscriber service ([accounts](accounts.md)),
+what can be subscribed to ([subscriptions](subscriptions.md)) and
+sending ([notifications](notifications.md)).
 
 ## Design
 
@@ -288,7 +288,7 @@ Built (step 6, and the installable app and subscribing in step 7):
   price drop counts. The Alerts page lists subscriptions (change, pause,
   remove, remove all), the devices alerts go to, the recovery link and its QR
   code, a new link, and "delete everything". All of it calls `/api/` with the
-  subscriber ID ([accounts](accounts-plan.md)), kept in the browser's
+  subscriber ID ([accounts](accounts.md)), kept in the browser's
   storage; opening a recovery link offers to use its alerts on that device.
   The first subscription registers the ID behind a Turnstile check (the
   site's CSP allows `challenges.cloudflare.com` for it). The VAPID public key

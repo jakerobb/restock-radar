@@ -1,16 +1,16 @@
-# Plan: saved-search alerts
+# Saved-search alerts
 
 Status: a draft design, **lower priority**. It comes after the first version
-of [alert subscriptions](../subscriptions-plan.md), which alerts on specific
+of [alert subscriptions](../subscriptions.md), which alerts on specific
 products and variants, and builds on it. Nothing here is scheduled.
 
 A saved search alerts on any product that fits a need ("a switch with eight
 10GbE ports and PoE+, under $600"), not on a named one. It uses what the
-first version builds: the [subscriber ID](../accounts-plan.md), the delivery
-targets and sending in [notifications](../notifications-plan.md), and the
+first version builds: the [subscriber ID](../accounts.md), the delivery
+targets and sending in [notifications](../notifications.md), and the
 matching on the home server. It counts as one subscription toward the cap,
 however many products it matches. The idea is in
-[ui-roadmap.md](../ui-roadmap.md#saved-searches-and-plan-watches).
+[ui-roadmap.md](ui-roadmap.md#saved-searches-and-plan-watches).
 
 ## What one holds
 
@@ -32,7 +32,7 @@ When a product **enters its results**: it meets every requirement, a variant
 is in stock in the region, and that variant is at or under the price limit,
 where just before the event none was. That covers a restock, a price drop
 below the limit and a new product. Entering its results is a saved search's
-one event; the event table in [alert subscriptions](../subscriptions-plan.md#events)
+one event; the event table in [alert subscriptions](../subscriptions.md#events)
 is for products and variants.
 
 It is checked only when a stock, price or new-product event arrives for that
@@ -48,7 +48,7 @@ now.
 **Grouping.** A match that a restock brought in goes out at once, as any
 restock does. Matches from a new product or a price drop are grouped with the
 subscriber's price events, over the same short window
-([grouping](../subscriptions-plan.md#grouping)).
+([grouping](../subscriptions.md#grouping)).
 
 ## Judging requirements in Go
 
@@ -75,7 +75,7 @@ searches that is trivial; nothing needs an index.
   good, under $X"; the product itself matches, so its own restock alerts too.
 - **Turning a product into requirements** is new code (a `requirementsFor`
   beside `judge`). The planned alternatives on the product page
-  ([ui-roadmap.md](../ui-roadmap.md#alternatives)) can use it too.
+  ([ui-roadmap.md](ui-roadmap.md#alternatives)) can use it too.
 - **Editing:** the app's subscription list shows each saved search by its
   name and description; opening one loads it into the Find page, and saving
   there updates it.

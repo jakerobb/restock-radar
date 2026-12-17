@@ -43,15 +43,15 @@ answers it while the page is closed.
   apart from the 100 subscriptions, and 100 lines per watch.
 - **Where it is evaluated.** On the home server, which matches every
   subscription as events arrive
-  ([subscriptions](subscriptions-plan.md#where-they-are-matched)).
+  ([subscriptions](subscriptions.md#where-they-are-matched)).
   Line alerts join the alert a subscriber gets for the event anyway, so a
   product subscription and a plan line never send two. Whether a plan can be
   bought is checked for the plans whose lines had a change of status, after
   each batch of events: a few queries per plan, cheap at this scale.
 - **How it is delivered.** As any alert, by push
-  ([notifications](notifications-plan.md)).
+  ([notifications](notifications.md)).
 
-It sits beside [saved-search alerts](todo/plan-saved-searches.md): a saved search
+It sits beside [saved-search alerts](todo/saved-search-alerts.md): a saved search
 is a requirement set, a plan watch is a set of products.
 
 ## Not yet

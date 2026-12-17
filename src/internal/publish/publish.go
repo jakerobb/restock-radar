@@ -1,6 +1,6 @@
 // Package publish writes the read-only API as static JSON snapshots, for a
 // public copy of the site served from object storage, so that the public never
-// reaches the home network (see docs/static-publish-plan.md).
+// reaches the home network (see docs/static-publish.md).
 //
 // Each document is the live handler's own response to an anonymous request,
 // made through httptest, then passed through the public-field allowlist

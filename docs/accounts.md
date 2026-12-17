@@ -6,7 +6,7 @@ limit, devices, subscriptions, rotation, deletion, expiry, and the change feed
 and reports for the home server, and is live on `restock-radar.dev/api`. The
 home server's sync and push sender are built
 ([DESIGN.md](../DESIGN.md#push-alerts)), and so is the web app that
-subscribes ([static publish plan](static-publish-plan.md#6-public-ui-build)):
+subscribes ([static publish](static-publish.md#6-public-ui-build)):
 the ID in the browser's storage, the recovery link and QR code, rotation and
 deletion. What is left is in [docs/todo](todo/README.md): the
 [privacy note](todo/privacy-note.md), and the ID's storage and attestation in
@@ -43,9 +43,9 @@ identity headers on the LAN (DESIGN.md, Access control), and principals hold
 permissions such as `overrides:write`. Visitors had no accounts; plans live
 in the browser's local storage. Alerts needed a subscriber the server can
 tell apart from others and deliver to:
-[alert subscriptions](subscriptions-plan.md),
-[stock watch for a plan](stock-watch-plan.md) and
-[notifications](notifications-plan.md).
+[alert subscriptions](subscriptions.md),
+[stock watch for a plan](build-plan-watch.md) and
+[notifications](notifications.md).
 
 ## Direction: an anonymous subscriber ID
 
@@ -69,10 +69,10 @@ server holds only what it needs to send them alerts.
 
 - The ID's hash, and a random key of the subscriber's own that the home
   server knows it by.
-- Its [delivery targets](notifications-plan.md#delivery-targets): web push
+- Its [delivery targets](notifications.md#delivery-targets): web push
   subscriptions, APNs and FCM tokens.
-- Its [subscriptions](subscriptions-plan.md), and any plan being
-  [watched](stock-watch-plan.md), stored as its name and the lines still to
+- Its [subscriptions](subscriptions.md), and any plan being
+  [watched](build-plan-watch.md), stored as its name and the lines still to
   buy, under the device's own id for the plan.
 - When it was created and last used, for expiry.
 
@@ -85,7 +85,7 @@ None of these involve the server or anything the owner runs; each platform's
 own account carries the data. The store apps' storage is in
 [store apps](todo/store-apps.md#the-id-and-plans-on-each-platform).
 
-- **Web app** ([phase 1](notifications-plan.md#phase-1-installable-web-app-with-web-push)):
+- **Web app** ([phase 1](notifications.md#phase-1-installable-web-app-with-web-push)):
   browser storage only. Clearing site data loses the ID, and on iOS a
   home-screen web app's storage is separate from Safari's. Recovery is manual
   (below).
@@ -130,7 +130,7 @@ A subscriber ID is another principal source, with a member role and no
 permissions beyond its own subscriptions. The
 owner's admin permissions stay with Authelia on the LAN and are never
 reachable from a subscriber ID. The owner's own alerts become a subscriber
-ID like anyone's ([subscriptions](subscriptions-plan.md#the-owners-alerts)).
+ID like anyone's ([subscriptions](subscriptions.md#the-owners-alerts)).
 It is the one exception to the home server never seeing an ID: the server
 holds the owner's (`push.owner_id`) to keep their subscriptions in step with
 the watch list, and uses it only through the routes any device uses.
@@ -138,10 +138,10 @@ the watch list, and uses it only through the routes any device uses.
 ## Where it runs: a Cloudflare Worker with D1
 
 The subscriber service is a Cloudflare Worker with a D1 database, beside the
-static site on R2 ([static publish plan](static-publish-plan.md)). It holds
+static site on R2 ([static publish](static-publish.md)). It holds
 what is listed under [What the server stores per ID](#what-the-server-stores-per-id)
 and nothing else. It never sends a push (the home server does, see "Who
-sends" in [notifications](notifications-plan.md)) and never reaches the home
+sends" in [notifications](notifications.md)) and never reaches the home
 LAN.
 
 ### Domain and routes
@@ -231,7 +231,7 @@ With no sign-up, nothing but these stops a script making IDs. For phase 1
   rate-limiting rule on the route, or counted in the Worker if the plan
   doesn't include one.
 - **Caps per ID:** about 100 subscriptions
-  ([subscriptions](subscriptions-plan.md#limits)) and about 10 delivery
+  ([subscriptions](subscriptions.md#limits)) and about 10 delivery
   targets. The Worker refuses beyond them.
 
 With the store apps, App Attest and Play Integrity would take Turnstile's

@@ -3,7 +3,7 @@
 Status: phase 1 is built, December 2026: the home server's web push sender
 (`src/internal/push`; see [DESIGN.md](../DESIGN.md#push-alerts)) and the
 installable web app that subscribes to it
-([static publish plan](static-publish-plan.md#6-public-ui-build)). Phase 2,
+([static publish](static-publish.md#6-public-ui-build)). Phase 2,
 the [store apps](todo/store-apps.md), comes only if phase 1 falls short.
 
 What building the sender settled, beyond what is below:
@@ -34,22 +34,22 @@ Before this, notifications went to the owner only: every event to one ntfy
 topic. That topic is a stopgap, so it isn't being refined (no filtering or
 batching on it). Users of the public site wanted their own alerts, for
 products first and later for saved searches and
-[plans](stock-watch-plan.md).
+[plans](build-plan-watch.md).
 
 ## Decisions
 
 - **Channels.** Decided: push to phones, through Apple's and Google's push
   services. See [Direction: push to phones](#direction-push-to-phones).
 - **What can be subscribed to** is its own question: see
-  [alert subscriptions](subscriptions-plan.md).
+  [alert subscriptions](subscriptions.md).
 - **Who sends.** Decided: the home server. It sees every event first and
   already has a durable, retried outbox, so restocks go out with no wait for
   a publish. It pulls subscriptions and delivery targets from the public
   service over outbound connections, so the LAN stays closed; the cost is a
   copy of that data at home. See
-  [where they are matched](subscriptions-plan.md#where-they-are-matched).
+  [where they are matched](subscriptions.md#where-they-are-matched).
 - **Identity.** Decided: no account. An anonymous subscriber ID holds the
-  delivery targets and subscriptions ([accounts](accounts-plan.md)).
+  delivery targets and subscriptions ([accounts](accounts.md)).
 - **Volume.** Store-wide changes come in bursts. When Black Friday ended
   (November 30 and December 1, 2026), 233 variants went back to the regular
   price across 5 regions, and a memory surcharge was added to 163 more across
@@ -58,21 +58,21 @@ products first and later for saved searches and
   span hours. Decided: price alerts are grouped for each subscriber over
   their own subscriptions, in a window of about 10 minutes ("Sale ended on
   14 of your products"), and restocks never wait for a group
-  ([grouping](subscriptions-plan.md#grouping)).
+  ([grouping](subscriptions.md#grouping)).
 - **Choosing what notifies.** Decided: each subscription chooses its
   events, with a minimum for price drops
-  ([events](subscriptions-plan.md#events)), and a region or any. The owner
+  ([events](subscriptions.md#events)), and a region or any. The owner
   becomes a subscriber like anyone else, with the ntfy topic kept alongside
   for now as a sanity check
-  ([the owner's alerts](subscriptions-plan.md#the-owners-alerts)).
+  ([the owner's alerts](subscriptions.md#the-owners-alerts)).
 - **Limits and fairness.** Decided: restocks go out at once, with a short
   expiry so a late one is dropped ([robustness](#robustness)); caps per ID
-  ([limits](subscriptions-plan.md#limits)); and every alert links to its
+  ([limits](subscriptions.md#limits)); and every alert links to its
   subscription, to change or remove it
-  ([managing them](subscriptions-plan.md#managing-them)).
+  ([managing them](subscriptions.md#managing-them)).
 - **Where registration runs.** Decided: a Cloudflare Worker with D1 on
   `restock-radar.dev/api/`, from which the home server pulls the targets; see
-  [where it runs](accounts-plan.md#where-it-runs-a-cloudflare-worker-with-d1).
+  [where it runs](accounts.md#where-it-runs-a-cloudflare-worker-with-d1).
 
 ## Direction: push to phones
 
