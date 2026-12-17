@@ -27,9 +27,9 @@ What building the sender settled, beyond what is below:
   offer its own page and the subscription instead.
 - **No push library:** the encryption (RFC 8291) and VAPID signing (RFC 8292)
   are the standard library's, checked against RFC 8291's example.
-- **Not yet:** telling a subscriber once when a product they follow is
-  dropped by the store, and removing that subscription
-  ([managing them](plan-subscriptions.md#managing-them)).
+- **A product the store drops** is told to each subscriber once, as an
+  alert of its own, and their subscriptions to it removed
+  ([DESIGN.md](../../DESIGN.md#push-alerts)).
 
 Notifications today go to the owner only: every event goes to one ntfy topic.
 That topic is a stopgap until this is designed, so it isn't being refined

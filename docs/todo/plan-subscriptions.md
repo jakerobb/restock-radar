@@ -5,8 +5,9 @@ Status: the subscriber service stores them (built December 2026, see
 sends the alerts, grouping price alerts as below (December 2026, see
 [DESIGN.md](../../DESIGN.md#push-alerts)). The public web app subscribes
 and manages them (December 2026, see the
-[static publish plan](../static-publish-plan.md#6-public-ui-build)). Removing a subscription to a product the store
-drops, and telling its subscriber, isn't built. The first version is alerts on specific products and
+[static publish plan](../static-publish-plan.md#6-public-ui-build)). A subscription to a product the store
+drops is removed, and its subscriber told (December 2026, see
+[DESIGN.md](../../DESIGN.md#push-alerts)). The first version is alerts on specific products and
 variants; their events, matching and limits are chosen below. A subscription
 names a product by its id, the same in every region, and a variant by its
 SKU, since a variant's id differs between regions.

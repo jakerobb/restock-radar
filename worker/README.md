@@ -123,7 +123,10 @@ home network.
 `POST /api/v1/sync/reports` with `{ "dead_targets": ["<id>", ...], "used": [{ "subscriber": "...", "at": "<ISO time>" }, ...] }`
 (each at most 1000): deletes targets the push service said are gone (404,
 410), and records when an alert last reached a subscriber, which counts as use
-for expiry. Answers `{ "deleted_targets": n, "used": n, "at": "..." }`.
+for expiry. An optional `"dead_subscriptions": ["<id>", ...]` (at most 1000)
+deletes subscriptions to products the store has dropped, whose subscribers the
+home server has told; they reach the feed as deletions. Answers
+`{ "deleted_targets": n, "deleted_subscriptions": n, "used": n, "at": "..." }`.
 
 ### Daily
 

@@ -325,6 +325,16 @@ said, its event ids and why, and counted in `push_dropped_total`. The ntfy
 topic gets one message saying how many: a minute after the first, so a burst
 is one message, and no sooner than 30 minutes after the last.
 
+When the store drops a product (its page has answered with a 404, or sent the
+reader to a category, for three days with no read finding it), each
+subscriber to it is told once and their subscriptions to it are deleted from
+the subscriber service, so they stop counting against the limit. A
+subscription for any region goes only once every region has dropped the
+product. The service logs `the store has dropped a product` and then
+`push: removing subscriptions to products the store has dropped`. Deploy the
+Worker before the server: until it knows of them, reports of these
+subscriptions fail and are retried.
+
 ## Metrics
 
 `/metrics` serves Prometheus metrics, all prefixed `restock_radar_`:

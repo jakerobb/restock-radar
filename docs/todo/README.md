@@ -48,7 +48,7 @@ Later, lower priority:
    2026; on once `push.owner_id` is set in the cluster.
 6. **Subscriptions to dropped products:** when the store drops a product,
    remove the subscriptions to it and tell each subscriber once
-   ([subscriptions](plan-subscriptions.md#managing-them)). Not built: until
-   it is, they stay, alert on nothing and count against the limit.
+   ([subscriptions](plan-subscriptions.md#managing-them)). Built, December
+   2026 ([DESIGN.md](../../DESIGN.md#push-alerts)).
 7. **Store apps**, only if phase 1 falls short
    ([notifications](plan-notifications.md#phase-2-store-apps-if-phase-1-falls-short)).

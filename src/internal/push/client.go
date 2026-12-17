@@ -224,24 +224,36 @@ func (c *Client) Changes(ctx context.Context, since int64) (changes []store.Push
 // MaxReport is how many of each kind one report may carry.
 const MaxReport = 1000
 
-// Report tells the service which targets are gone and when subscribers were
-// last reached.
+// Report tells the service which targets are gone, when subscribers were last
+// reached, and which subscriptions to delete, as their products were dropped.
 func (c *Client) Report(ctx context.Context, r store.PushReports) error {
 	type use struct {
 		Subscriber string `json:"subscriber"`
 		At         string `json:"at"`
 	}
 	body := struct {
-		DeadTargets []string `json:"dead_targets"`
-		Used        []use    `json:"used"`
-	}{DeadTargets: r.DeadTargets, Used: make([]use, len(r.Used))}
+		DeadTargets       []string `json:"dead_targets"`
+		Used              []use    `json:"used"`
+		DeadSubscriptions []string `json:"dead_subscriptions,omitempty"`
+	}{DeadTargets: r.DeadTargets, Used: make([]use, len(r.Used)), DeadSubscriptions: r.DeadSubscriptions}
 	if body.DeadTargets == nil {
 		body.DeadTargets = []string{}
 	}
 	for i, u := range r.Used {
 		body.Used[i] = use{u.Subscriber, u.At.UTC().Format(time.RFC3339)}
 	}
-	return c.do(ctx, http.MethodPost, "/v1/sync/reports", body, nil)
+	var out struct {
+		DeletedSubscriptions *int `json:"deleted_subscriptions"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/v1/sync/reports", body, &out); err != nil {
+		return err
+	}
+	// A service from before dead_subscriptions ignores them; they stay to be
+	// reported again rather than be taken as deleted.
+	if len(r.DeadSubscriptions) > 0 && out.DeletedSubscriptions == nil {
+		return errors.New("the subscriber service didn't delete the subscriptions to dropped products it was sent; it may need deploying")
+	}
+	return nil
 }
 
 func (c *Client) do(ctx context.Context, method, path string, in, out any) error {

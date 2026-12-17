@@ -214,11 +214,14 @@ func (s *Service) report(ctx context.Context) error {
 }
 
 // Deliver matches new events to subscriptions, releases price alerts whose
-// grouping window has closed, sends what is due, and tells the owner about
-// alerts dropped.
+// grouping window has closed, removes subscriptions to products the store has
+// dropped, sends what is due, and tells the owner about alerts dropped.
 func (s *Service) Deliver(ctx context.Context) {
 	if err := s.match(ctx); err != nil && ctx.Err() == nil {
 		slog.Error("push: failed to match events to subscriptions", "err", err)
+	}
+	if err := s.removeDropped(ctx); err != nil && ctx.Err() == nil {
+		slog.Error("push: failed to remove subscriptions to dropped products", "err", err)
 	}
 	if err := s.release(ctx); err != nil && ctx.Err() == nil {
 		slog.Error("push: failed to release held price alerts", "err", err)

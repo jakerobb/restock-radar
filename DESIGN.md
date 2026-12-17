@@ -709,6 +709,26 @@ reasons. It is off unless the `push:` section enables it.
   recovery link) is logged and tried again 15 minutes later. This is the
   only subscriber ID the server holds. The ntfy topic carries on as before
   alongside it.
+- **Dropped products.** A product page that answers with a 404, or that the
+  store sends to a category, is the store saying it has no such product
+  (`unistore.ErrNotFound`). The first time starts a clock on the product in
+  that region (`products.missing_since`); once it has said so for three days
+  (`dropAfter`), with no read finding the product in between, the product is
+  marked dropped there (`dropped_at`). Any read that finds it clears both. A
+  single read can't tell a dropped product from a passing fault, hence the
+  wait. A discovered product that leaves its category page is read on its own
+  only when its details are due, a week after the last, and about daily after
+  that, so it is found dropped some days later; that is soon enough for a
+  product that won't come back. Each subscription to a dropped product (in its
+  region; for any region, only once every region it is tracked in has dropped
+  it), paused ones included, is dealt with once: its subscriber gets one alert
+  per product ("WIDGET is no longer sold", kind `dropped`, for a day), and the
+  subscription is reported (`dead_subscriptions`) to the subscriber service,
+  which deletes it, all recorded in `push_dropped_subscriptions` so a
+  subscription is never told twice; the record goes when the deletion comes
+  back through the feed. A report the service doesn't answer for (one from
+  before this) is retried rather than taken as done. The owner's subscription
+  to a dropped watched product goes the same way, and isn't made again.
 - **The payload** is JSON for the web app's service worker (`push.Payload`):
   kind, title, body, the store's product page, a tag for replacing a shown
   notification, the product, SKU and region, and the subscriber's

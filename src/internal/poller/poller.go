@@ -45,6 +45,14 @@ const (
 // batch. It is kept in the database, so a restart doesn't end it early.
 const fetchSkipFor = 24 * time.Hour
 
+// dropAfter is how long a product's page must keep saying the store has no
+// such product, with no read finding it, before it is taken as dropped in that
+// region (store.ProductNotFound), and subscriptions to it are removed. A
+// discovered product that leaves its category page is read on its own only
+// when its details are due (detailRecheck), and then about daily
+// (fetchSkipFor), so it is found dropped some days after that.
+const dropAfter = 3 * 24 * time.Hour
+
 // techSpecsBatch is how many products a cycle checks for a tech specs page, and
 // techSpecsRecheck how long a result stands before the product is checked again
 // (UniFi moves these pages around, and some products never have one).
@@ -720,6 +728,9 @@ func (p *Poller) pollItem(ctx context.Context, region config.Region, it store.It
 		if ctx.Err() == nil {
 			slog.Error("fetch failed", "item", key, "err", err)
 			p.recordFailure(ctx, region, it, err)
+			if errors.Is(err, unistore.ErrNotFound) && it.ProductID != "" {
+				p.notFound(ctx, it)
+			}
 		}
 		return err
 	}
@@ -745,6 +756,19 @@ func (p *Poller) pollItem(ctx context.Context, region config.Region, it store.It
 
 // recordFailure alerts once when an item has failed several times in a row,
 // which usually means the store's JSON changed shape or the slug went away.
+// notFound records that the store says it has no product at a watched item's
+// page, and logs the product being taken as dropped.
+func (p *Poller) notFound(ctx context.Context, it store.Item) {
+	dropped, err := p.store.ProductNotFound(ctx, it.Region, it.ProductID, dropAfter, time.Now())
+	if err != nil {
+		slog.Error("failed to record a product not found", "item", itemKey(it), "err", err)
+		return
+	}
+	if dropped {
+		slog.Warn("the store has dropped a product", "item", itemKey(it), "product", it.ProductID, "after", dropAfter.String())
+	}
+}
+
 func (p *Poller) recordFailure(ctx context.Context, region config.Region, it store.Item, err error) {
 	key := itemKey(it)
 	p.diag.mu.Lock()

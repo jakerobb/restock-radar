@@ -119,15 +119,39 @@ describe('reports', () => {
       body: { dead_targets: [t.id, 'nosuchtarget'], used: [{ subscriber, at }] },
     })
     expect(res.status).toBe(200)
-    expect(await res.json()).toMatchObject({ deleted_targets: 1, used: 1 })
+    expect(await res.json()).toMatchObject({ deleted_targets: 1, deleted_subscriptions: 0, used: 1 })
     expect((await feed(start)).changes).toMatchObject([{ id: t.id, target: null }])
     const used = await env.DB.prepare('SELECT last_used_at FROM subscribers WHERE sid = ?').bind(subscriber).first<number>('last_used_at')
     // A time in the future is taken as now.
     expect(used).toBeLessThanOrEqual(now())
   })
 
+  it('deletes subscriptions to dropped products', async () => {
+    const id = await registered()
+    const gone = await subscribe(id)
+    const kept = await subscribe(id, { sku: 'KEPT-1' })
+    const start = await head()
+    const res = await call('/api/v1/sync/reports', {
+      method: 'POST',
+      token: HOME,
+      body: { dead_subscriptions: [gone.id, 'nosuchsubscription'] },
+    })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ deleted_targets: 0, deleted_subscriptions: 1 })
+    expect((await feed(start)).changes).toMatchObject([{ id: gone.id, subscription: null }])
+    const left = await (await call('/api/v1/subscriber', { id })).json<{ subscriptions: { id: string }[] }>()
+    expect(left.subscriptions.map((s) => s.id)).toEqual([kept.id])
+  })
+
   it('validates the report', async () => {
-    for (const body of [{ dead_targets: 'x' }, { dead_targets: [1] }, { used: [{ subscriber: 's' }] }, { used: {} }]) {
+    for (const body of [
+      { dead_targets: 'x' },
+      { dead_targets: [1] },
+      { used: [{ subscriber: 's' }] },
+      { used: {} },
+      { dead_subscriptions: 'x' },
+      { dead_subscriptions: [1] },
+    ]) {
       expect((await call('/api/v1/sync/reports', { method: 'POST', token: HOME, body })).status).toBe(400)
     }
   })

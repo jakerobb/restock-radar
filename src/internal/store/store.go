@@ -456,6 +456,9 @@ var migrations = []string{
 		id         INTEGER PRIMARY KEY CHECK (id = 1),
 		last_cycle TEXT NOT NULL
 	);`,
+	// Products the store has dropped, and the subscriptions to them the push
+	// sender has removed (dropped.go).
+	droppedMigration,
 }
 
 type Store struct {
@@ -797,6 +800,9 @@ func applyTx(ctx context.Context, tx *sql.Tx, region string, p *unistore.Product
 		region, p.ID, p.Slug, p.Name, p.Title, cat, tags, p.Collection, surcharges, p.ShortTitle, p.Group, detailedAt)
 	if err != nil {
 		return nil, fmt.Errorf("upserting product: %w", err)
+	}
+	if err := clearMissing(ctx, tx, region, p.ID); err != nil {
+		return nil, fmt.Errorf("clearing a missing mark: %w", err)
 	}
 	if p.Detailed {
 		if err := applySpecs(ctx, tx, region, p, now); err != nil {

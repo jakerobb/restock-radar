@@ -121,8 +121,9 @@ func ttlOf(c class) time.Duration {
 type Payload struct {
 	// V is the payload's version.
 	V int `json:"v"`
-	// Kind is restock, sold_out, status, price (one price event) or prices
-	// (several, grouped).
+	// Kind is restock, sold_out, status, price (one price event), prices
+	// (several, grouped) or dropped (the store no longer sells the product, so
+	// the subscriptions to it are removed).
 	Kind  string `json:"kind"`
 	Title string `json:"title"`
 	Body  string `json:"body"`

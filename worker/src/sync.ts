@@ -124,13 +124,19 @@ export async function changes(request: Request, env: Env): Promise<Response> {
 //   dead_targets: ids the push service said are gone (404 or 410); deleted.
 //   used: [{ subscriber, at }] when an alert last reached a subscriber, which
 //         counts as use for expiry.
+//   dead_subscriptions: ids of subscriptions to products the store has
+//         dropped, whose subscribers the home server has told; deleted.
 export async function reports(request: Request, env: Env): Promise<Response> {
   authorize(request, env)
   const body = await readJSON(request)
   const dead = body.dead_targets ?? []
   const used = body.used ?? []
+  const deadSubs = body.dead_subscriptions ?? []
   if (!Array.isArray(dead) || dead.length > MAX_REPORT || !dead.every((d) => typeof d === 'string')) {
     throw new HttpError(400, 'invalid', `dead_targets must be at most ${MAX_REPORT} ids.`)
+  }
+  if (!Array.isArray(deadSubs) || deadSubs.length > MAX_REPORT || !deadSubs.every((d) => typeof d === 'string')) {
+    throw new HttpError(400, 'invalid', `dead_subscriptions must be at most ${MAX_REPORT} ids.`)
   }
   if (!Array.isArray(used) || used.length > MAX_REPORT) {
     throw new HttpError(400, 'invalid', `used must be at most ${MAX_REPORT} entries.`)
@@ -144,8 +150,11 @@ export async function reports(request: Request, env: Env): Promise<Response> {
     }
     return { subscriber, at: Math.min(Math.floor(ms / 1000), t) }
   })
-  const [deleted, updated] = await env.DB.batch([
+  const [deleted, deletedSubs, updated] = await env.DB.batch([
     env.DB.prepare('DELETE FROM targets WHERE id IN (SELECT value FROM json_each(?)) RETURNING id').bind(JSON.stringify(dead)),
+    env.DB.prepare('DELETE FROM subscriptions WHERE id IN (SELECT value FROM json_each(?)) RETURNING id').bind(
+      JSON.stringify(deadSubs),
+    ),
     env.DB.prepare(
       `UPDATE subscribers SET last_used_at = MAX(last_used_at, u.at)
        FROM (SELECT json_extract(value, '$.subscriber') AS sid, json_extract(value, '$.at') AS at FROM json_each(?)) AS u
@@ -153,5 +162,10 @@ export async function reports(request: Request, env: Env): Promise<Response> {
     ).bind(JSON.stringify(uses)),
   ])
   // meta.changes would count the feed's trigger rows too, so deletions are counted by what they return.
-  return json({ deleted_targets: deleted?.results.length ?? 0, used: updated?.meta.changes ?? 0, at: iso(t) })
+  return json({
+    deleted_targets: deleted?.results.length ?? 0,
+    deleted_subscriptions: deletedSubs?.results.length ?? 0,
+    used: updated?.meta.changes ?? 0,
+    at: iso(t),
+  })
 }

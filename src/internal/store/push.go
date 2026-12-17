@@ -111,13 +111,17 @@ type PushUse struct {
 }
 
 // PushReports is what the subscriber service hasn't been told yet: targets the
-// push service said are gone, and when alerts last reached each subscriber.
+// push service said are gone, when alerts last reached each subscriber, and
+// subscriptions to products the store has dropped, to be deleted.
 type PushReports struct {
-	DeadTargets []string
-	Used        []PushUse
+	DeadTargets       []string
+	Used              []PushUse
+	DeadSubscriptions []string
 }
 
-func (r PushReports) Empty() bool { return len(r.DeadTargets) == 0 && len(r.Used) == 0 }
+func (r PushReports) Empty() bool {
+	return len(r.DeadTargets) == 0 && len(r.Used) == 0 && len(r.DeadSubscriptions) == 0
+}
 
 // PushStats are counts for the metrics endpoint.
 type PushStats struct {
@@ -187,6 +191,9 @@ func (s *Store) ApplyPushChanges(ctx context.Context, changes []PushChange, next
 				return fmt.Errorf("applying change %d: %w", c.Seq, err)
 			}
 		}
+		if err := pruneDropped(ctx, tx); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `UPDATE push_state SET feed_seq = ? WHERE id = 1`, next)
 		return err
 	})
@@ -214,6 +221,9 @@ func (s *Store) ReplacePushCopy(ctx context.Context, targets []PushTarget, subs 
 			}
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM push_subscriptions WHERE id NOT IN (SELECT value FROM json_each(?))`, jsonArray(ids)); err != nil {
+			return err
+		}
+		if err := pruneDropped(ctx, tx); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `UPDATE push_state SET feed_seq = ? WHERE id = 1`, next)
@@ -439,7 +449,15 @@ func (s *Store) PendingPushReports(ctx context.Context, limit int) (PushReports,
 		u.At, _ = time.Parse(time.RFC3339, at)
 		r.Used = append(r.Used, u)
 	}
-	return r, rows.Err()
+	if err := rows.Err(); err != nil {
+		return r, err
+	}
+	rows, err = s.db.QueryContext(ctx, `SELECT id FROM push_dropped_subscriptions WHERE reported = 0 ORDER BY told_at, id LIMIT ?`, limit)
+	if err != nil {
+		return r, err
+	}
+	r.DeadSubscriptions, err = scanStrings(rows)
+	return r, err
 }
 
 // ClearPushReports forgets reports that were sent. A use recorded since then
@@ -457,7 +475,12 @@ func (s *Store) ClearPushReports(ctx context.Context, r PushReports) error {
 				return err
 			}
 		}
-		return nil
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE push_dropped_subscriptions SET reported = 1 WHERE id IN (SELECT value FROM json_each(?))`,
+			jsonArray(r.DeadSubscriptions)); err != nil {
+			return err
+		}
+		return pruneDropped(ctx, tx)
 	})
 }
 
