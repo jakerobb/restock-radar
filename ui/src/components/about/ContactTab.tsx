@@ -13,11 +13,18 @@ export default function ContactTab() {
           <a className={link} href="https://www.reddit.com/user/itsjakerobb/">
             u/itsjakerobb on Reddit
           </a>
-          ; DMs are open. I&apos;m also{' '}
+          ; DMs are open.
+        </p>
+        <p className="mt-2">
+          I&apos;m also{' '}
           <a className={link} href="https://community.ui.com/user/jakerobb2/4a08cd51-978d-4228-aa48-2d73343f05fa">
             jakerobb2 on the UI Community Forums
           </a>
           .
+        </p>
+        <p className="mt-2">
+          To learn more about me and my other projects, visit my personal website at{' '}
+          <a className={link} href="https://jakerobb.dev">jakerobb.dev</a>.
         </p>
       </Card>
 

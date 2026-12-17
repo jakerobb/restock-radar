@@ -147,11 +147,11 @@ export default function PrivacyTab() {
           <Link to="/about/contact" className={link}>
             Get in touch
           </Link>{' '}
-          with any question. The code is all{' '}
+          with any questions. The code is all{' '}
           <a href="https://github.com/jakerobb/restock-radar" className={link}>
             open source
           </a>
-          , so you can check any of this.
+          , so feel free to check any of this yourself, or ask your favorite LLM to see if I&apos;m telling the truth.
         </p>
       </Card>
     </>
