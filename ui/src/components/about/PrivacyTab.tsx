@@ -45,7 +45,7 @@ export default function PrivacyTab() {
         <p>
           When you turn on your first alert, your browser makes a random ID. The alerts service stores, for that ID:
         </p>
-        <ul className="mt-2 list-disc space-y-1 pl-6">
+        <ul className="list-disc space-y-1 pl-6">
           <li>a hash of the ID, not the ID itself, and a random key of its own that alerts are sent by;</li>
           <li>
             the devices your alerts go to: for each, the push address and encryption keys your browser made for it,
@@ -65,7 +65,7 @@ export default function PrivacyTab() {
       </Card>
 
       <Card title="Who else sees what">
-        <ul className="mt-2 list-disc space-y-1 pl-6">
+        <ul className="list-disc space-y-1 pl-6">
           <li>
             <strong className="font-medium">Cloudflare</strong> hosts the site and the alerts service, so it handles
             every request, as any host would. When you make an ID, its Turnstile check makes sure you&apos;re not a

@@ -246,8 +246,7 @@ function NoSpecsCard() {
     </li>
   )
   return (
-    <Card aria-label="Products with no tech specs">
-      <h2 className="font-semibold">Products with no usable tech specs</h2>
+    <Card title="Products with no usable tech specs">
       {regions.length > 1 && <RegionFilter regions={regions} total={new Set(read.map((g) => baseSlug(g.slug))).size} region={region} onChange={setPicked} />}
       <p className="mt-2 text-sm text-muted">
         {region !== null && `In ${regionName(region)}, `}
@@ -282,8 +281,7 @@ function IssuesCard() {
   if (rows.length === 0) return <p className="py-4 text-muted">No parser issues.</p>
   const total = rows.reduce((n, d) => n + d.issues.length, 0)
   return (
-    <Card aria-label="Spec issues">
-      <h2 className="font-semibold">Specs the parsers couldn't read or had doubts about</h2>
+    <Card title="Specs the parsers couldn't read or had doubts about">
       <p className="mt-1 text-sm text-muted">
         {nf.format(total)} {total === 1 ? 'issue' : 'issues'} in {nf.format(rows.length)} {rows.length === 1 ? 'product' : 'products'}. The checks use what could be read; a correction or a parser fix clears one.
       </p>
@@ -394,8 +392,7 @@ function StatsTab({ s }: { s: StatusResponse }) {
         notCheckedLabel="not checked yet"
       />
 
-      <Card aria-label="Stock">
-        <h2 className="font-semibold">Variants by stock status</h2>
+      <Card title="Variants by stock status">
         <ul className="mt-2">
           {variantStatuses.map(([status, n]) => (
             <li key={status} className="flex justify-between border-b border-line py-1.5">

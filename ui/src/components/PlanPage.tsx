@@ -874,8 +874,7 @@ export default function PlanPage() {
           </Card>
           )
           const checksCard = checks.length > 0 && (
-            <Card className="mt-4" aria-label="Checks">
-              <h2 className="text-lg font-semibold">Does it add up?</h2>
+            <Card className="mt-4" title="Does it add up?" titleClassName="text-lg">
               {answer && (
                 <p className={`mt-1 mb-2 text-4xl font-bold ${VERDICT_TONE[answer.tone]}`} aria-label={`Answer: ${answer.word}`}>
                   {answer.word} <span aria-hidden>{answer.emoji}</span>

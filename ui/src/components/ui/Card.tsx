@@ -9,7 +9,7 @@ type CardProps = ComponentProps<'section'> & {
 }
 
 /**
- * A bordered surface. Paragraphs directly inside it are spaced apart on their own (see .card in index.css);
+ * A bordered surface. Paragraphs and lists directly inside it are spaced apart on their own (see .card in index.css);
  * any other layout inside it is the caller's business.
  */
 export function Card({ title, titleClassName, className, children, ...props }: CardProps) {

@@ -306,13 +306,12 @@ function describeChange(c: OverrideChange): string {
 export function OverrideHistory({ region, slug }: { region: string; slug: string }) {
   const { data, isError, isPending } = useOverrideHistory(region, slug, true)
   return (
-    <Card aria-label="Correction history">
-      <h2 className="mb-1 text-lg font-semibold">History of corrections</h2>
-      {isPending && <p className="text-sm text-muted">Loading…</p>}
-      {isError && <p className="text-sm text-bad">Couldn't load the history.</p>}
-      {data && data.length === 0 && <p className="text-sm text-muted">No corrections have been made to this product.</p>}
+    <Card title="History of corrections" titleClassName="mb-1 text-lg">
+      {isPending && <p className="mt-1 text-sm text-muted">Loading…</p>}
+      {isError && <p className="mt-1 text-sm text-bad">Couldn't load the history.</p>}
+      {data && data.length === 0 && <p className="mt-1 text-sm text-muted">No corrections have been made to this product.</p>}
       {data && data.length > 0 && (
-        <ol className="space-y-1.5 text-sm">
+        <ol className="mt-1 space-y-1.5 text-sm">
           {data.map((c) => (
             <li key={c.id}>
               <time dateTime={c.at} className="text-muted">

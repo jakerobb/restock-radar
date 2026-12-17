@@ -90,12 +90,12 @@ describe('Find an NVR', () => {
     const user = userEvent.setup()
     setPlan([line({ ref: 'us/cam', sku: 'CAM-1', qty: 4, addedCents: 15000 })])
     renderRoute('/plan')
-    expect(await screen.findByLabelText('Checks')).toHaveTextContent('4 cameras in the plan, and no NVR (Protect controller) to record them.')
+    expect(await screen.findByLabelText('Does it add up?')).toHaveTextContent('4 cameras in the plan, and no NVR (Protect controller) to record them.')
     await user.click(screen.getByRole('button', { name: 'Find an NVR' }))
-    const finder = await screen.findByLabelText('Find an NVR')
+    const finder = await screen.findByLabelText('NVRs that would cover it')
     expect(finder).toHaveTextContent('Cheapest that fits')
     await user.click(within(finder).getByRole('button', { name: 'Add The NVR to the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('4 cameras use 22% of the NVR’s capacity.'))
+    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('4 cameras use 22% of the NVR’s capacity.'))
     expect(screen.queryByRole('button', { name: 'Find an NVR' })).not.toBeInTheDocument()
   })
 
@@ -104,7 +104,7 @@ describe('Find an NVR', () => {
     const user = userEvent.setup()
     setPlan([line({ ref: 'us/cam', sku: 'CAM-1', qty: 4, addedCents: 15000 })])
     renderRoute('/plan')
-    await screen.findByLabelText('Checks')
+    await screen.findByLabelText('Does it add up?')
     const order = ['Find an access point', 'Find a camera', 'Find a gateway', 'Find a controller', 'Find an NVR', 'Find a switch', 'Find a PoE injector', 'Find a rack']
     const rank = (name: string) => order.findIndex((o) => name.startsWith(o))
     const names = () => screen.getAllByRole('button', { name: /^Find / }).map((b) => b.textContent ?? '')
@@ -116,7 +116,7 @@ describe('Find an NVR', () => {
     const nvr = screen.getByRole('button', { name: 'Find an NVR' })
     expect(nvr).toHaveAttribute('aria-pressed', 'false')
     await user.click(nvr)
-    expect(await screen.findByLabelText('Find an NVR')).toHaveTextContent('Cheapest that fits')
+    expect(await screen.findByLabelText('NVRs that would cover it')).toHaveTextContent('Cheapest that fits')
     expect(screen.getByRole('button', { name: 'Find an NVR' })).toHaveAttribute('aria-pressed', 'true')
     expect(names()).toEqual(shown)
     await user.click(screen.getByRole('button', { name: 'Find an NVR' }))
@@ -156,11 +156,11 @@ describe('Find an access point or a camera', () => {
     const user = userEvent.setup()
     setPlan([line({})])
     renderRoute('/plan')
-    await screen.findByLabelText('Checks')
+    await screen.findByLabelText('Does it add up?')
     // Nothing falls short: the switch finder is offered regardless, but nothing that only a shortfall brings.
     expect(screen.queryByRole('button', { name: 'Find a PoE injector' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Find an access point' }))
-    const finder = await screen.findByLabelText('Find an access point')
+    const finder = await screen.findByLabelText('Access points to add')
     expect(finder).toHaveTextContent('Cheapest that fits the plan')
     expect(finder).toHaveTextContent('Cheaper, but the plan would need more')
     expect(finder).toHaveTextContent('fall short on: PoE power')
@@ -169,7 +169,7 @@ describe('Find an access point or a camera', () => {
     await user.clear(count)
     await user.type(count, '3')
     await user.click(within(finder).getAllByRole('button', { name: 'Add 3 × Access Point to the plan' })[0]!)
-    await waitFor(() => expect(screen.queryByLabelText('Find an access point')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByLabelText('Access points to add')).not.toBeInTheDocument())
     expect(stored('lines')).toEqual(['us/switch:SW-8:1:20000', 'us/ap:AP-1:3:15000'])
   })
 
@@ -179,11 +179,11 @@ describe('Find an access point or a camera', () => {
     setPlan([line({})])
     renderRoute('/plan')
     await user.click(await screen.findByRole('button', { name: 'Find a camera' }))
-    const finder = await screen.findByLabelText('Find a camera')
+    const finder = await screen.findByLabelText('Cameras to add')
     expect(finder).toHaveTextContent('4K (8 MP) · Dome or turret · PoE')
     expect(finder).toHaveTextContent('The plan takes it as it is.')
     await user.click(within(finder).getByRole('button', { name: 'Add Dome Camera to the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('1 camera in the plan, and no NVR'))
+    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('1 camera in the plan, and no NVR'))
     expect(screen.getByRole('button', { name: 'Find an NVR' })).toBeInTheDocument()
   })
 })
@@ -202,13 +202,13 @@ describe('Find a gateway or controller', () => {
     const user = userEvent.setup()
     setPlan([line({ ref: 'us/ap', sku: 'AP-1', qty: 1, addedCents: 15000 })])
     renderRoute('/plan')
-    expect(await screen.findByLabelText('Checks')).toHaveTextContent('No gateway in the plan')
-    expect(screen.getByLabelText('Checks')).toHaveTextContent('No Network controller in the plan')
+    expect(await screen.findByLabelText('Does it add up?')).toHaveTextContent('No gateway in the plan')
+    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('No Network controller in the plan')
     await user.click(screen.getByRole('button', { name: 'Find a gateway or controller' }))
-    const finder = await screen.findByLabelText('Find a gateway or controller')
+    const finder = await screen.findByLabelText(/^What would fill /)
     await user.click(within(finder).getByRole('button', { name: 'Add The Gateway to the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('The Gateway is the gateway.'))
-    expect(screen.getByLabelText('Checks')).toHaveTextContent('The Gateway runs UniFi Network.')
+    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('The Gateway is the gateway.'))
+    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('The Gateway runs UniFi Network.')
     expect(screen.queryByRole('button', { name: /Find a gateway/ })).not.toBeInTheDocument()
   })
 })
@@ -232,19 +232,19 @@ describe('Running a controller elsewhere', () => {
     const user = userEvent.setup()
     renderRoute('/plan')
     await user.click(await screen.findByRole('button', { name: 'Find a gateway or controller' }))
-    const finder = await screen.findByLabelText('Find a gateway or controller')
+    const finder = await screen.findByLabelText(/^What would fill /)
     // The product's name is in the link, not repeated in the gray line under it.
     expect(within(finder).getAllByText(/The Gateway/)).toHaveLength(1)
     expect(finder).toHaveTextContent('5 Gbps gateway')
     await user.click(within(finder).getByRole('button', { name: 'Self-host UniFi Network' }))
-    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('Self-hosted: you run UniFi Network yourself'))
+    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Self-hosted: you run UniFi Network yourself'))
     expect(stored('hosting')).toEqual({ network: 'self' })
     // Only the gateway is still missing, and it can't be run elsewhere.
-    expect(within(screen.getByLabelText('Find a gateway or controller')).queryByRole('button', { name: /Self-host/ })).not.toBeInTheDocument()
+    expect(within(screen.getByLabelText(/^What would fill /)).queryByRole('button', { name: /Self-host/ })).not.toBeInTheDocument()
     // It is an entry in the plan, not just a note in the checks.
     expect(screen.getByLabelText('Plan')).toHaveTextContent('Self-hosted UniFi Network')
     await user.click(screen.getByRole('button', { name: 'Remove self-hosted UniFi Network from the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('No Network controller in the plan'))
+    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('No Network controller in the plan'))
   })
 })
 
@@ -258,7 +258,7 @@ describe('Sharing a plan with a self-hosted controller', () => {
     const slug = encodePlan([line({ ref: 'us/ap', sku: 'AP-1', qty: 1, addedCents: null })], [ap], { network: 'self' })
     renderRoute(`/plan/${slug}`)
     expect(await screen.findByLabelText('Plan')).toHaveTextContent('Self-hosted UniFi Network')
-    expect(screen.getByLabelText('Checks')).toHaveTextContent('Self-hosted: you run UniFi Network yourself')
+    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Self-hosted: you run UniFi Network yourself')
     expect(screen.queryByRole('button', { name: /Remove self-hosted/ })).not.toBeInTheDocument()
   })
 })
@@ -327,7 +327,7 @@ describe('PlanPage', () => {
     const totals = screen.getByLabelText('Totals')
     expect(totals).toHaveTextContent('Total $600') // 400 + 150 + 50
     expect(totals).not.toHaveTextContent('in stock')
-    const checks = screen.getByLabelText('Checks')
+    const checks = screen.getByLabelText('Does it add up?')
     expect(checks).toHaveTextContent("The following items aren't in stock:")
     expect(checks).toHaveTextContent('Sold Out Thing')
   })
@@ -592,14 +592,14 @@ describe('PlanPage', () => {
     const totals = screen.getByLabelText('Totals')
     expect(totals).toHaveTextContent('Total $200')
     expect(totals).toHaveTextContent('1 line has no price and isn\'t counted.')
-    expect(screen.getByLabelText('Checks')).toHaveTextContent("The following items aren't in stock:")
+    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent("The following items aren't in stock:")
   })
 
   it('works out whether the PoE devices fit, from the derived specs', async () => {
     catalog()
     setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 6, addedCents: 15000 })])
     renderRoute('/plan')
-    const checks = await screen.findByLabelText('Checks')
+    const checks = await screen.findByLabelText('Does it add up?')
     expect(checks).toHaveTextContent('Devices can draw up to 120 W, over the 100 W the plan supplies.')
     expect(checks).toHaveTextContent('6 PoE+ devices for 8 PoE+ ports.')
   })
@@ -611,11 +611,11 @@ describe('PlanPage', () => {
     setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 6, addedCents: 15000 })])
     renderRoute('/plan')
     await user.click(await screen.findByRole('button', { name: 'Find a switch' }))
-    const finder = await screen.findByLabelText('Find a switch')
+    const finder = await screen.findByLabelText('Switches that would cover it')
     expect(finder).toHaveTextContent('Cheapest that fits')
     await user.click(within(finder).getByRole('button', { name: /^Add .*PoE Switch to the plan$/ }))
-    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('of the 200 W supplied'))
-    expect(screen.queryByLabelText('Find a switch')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('of the 200 W supplied'))
+    expect(screen.queryByLabelText('Switches that would cover it')).not.toBeInTheDocument()
   })
 
   it('offers a PoE injector for the device the switch has no power left for, and adds the one chosen', async () => {
@@ -636,12 +636,12 @@ describe('PlanPage', () => {
     setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 6, addedCents: 15000 })])
     renderRoute('/plan')
     await user.click(await screen.findByRole('button', { name: 'Find a PoE injector' }))
-    const finder = await screen.findByLabelText('Find a PoE injector')
+    const finder = await screen.findByLabelText(/^PoE injectors that would power /)
     expect(finder).toHaveTextContent('Cheapest that fits')
     expect(finder).toHaveTextContent('PoE+ Injector')
     expect(finder).not.toHaveTextContent('1 × PoE Injector') // too low a class for a PoE+ device
     await user.click(within(finder).getByRole('button', { name: 'Add PoE+ Injector to the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('Devices draw up to 120 W of the 130 W supplied.'))
+    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Devices draw up to 120 W of the 130 W supplied.'))
     expect(screen.queryByRole('button', { name: 'Find a PoE injector' })).not.toBeInTheDocument()
   })
 
@@ -651,7 +651,7 @@ describe('PlanPage', () => {
     setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 6, addedCents: 15000 })])
     renderRoute('/plan')
     await user.click(await screen.findByRole('button', { name: 'Find a switch' }))
-    const finder = await screen.findByLabelText('Find a switch')
+    const finder = await screen.findByLabelText('Switches that would cover it')
     expect(within(finder).getByRole('checkbox', { name: 'AC' })).toBeChecked()
     expect(within(finder).getByRole('checkbox', { name: 'PoE' })).toBeChecked()
     expect(within(finder).getByRole('checkbox', { name: 'DC' })).not.toBeChecked()
@@ -667,7 +667,7 @@ describe('PlanPage', () => {
     setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 2, addedCents: 15000 })])
     renderRoute('/plan')
     await user.click(await screen.findByRole('button', { name: 'Find a switch' }))
-    const finder = await screen.findByLabelText('Find a switch')
+    const finder = await screen.findByLabelText('Switches that would cover it')
     expect(finder).toHaveTextContent('The plan already has the PoE power and switch ports its devices need.')
     expect(finder).not.toHaveTextContent('No switch we track')
   })
@@ -676,7 +676,7 @@ describe('PlanPage', () => {
     catalog()
     renderRoute('/plan')
     expect(await screen.findByText(/Nothing in the plan yet/)).toBeInTheDocument()
-    expect(screen.queryByLabelText('Checks')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Does it add up?')).not.toBeInTheDocument()
   })
 
   it('clears the plan only after being asked twice', async () => {
@@ -734,8 +734,8 @@ describe('the topology', () => {
     expect(screen.getByRole('button', { name: 'Reset zoom' })).toHaveTextContent('75%')
     await user.click(screen.getByRole('button', { name: 'Reset zoom' }))
     expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeDisabled()
-    const labels = [...document.querySelectorAll('[aria-label="Plan"],[aria-label="Topology"],[aria-label="Checks"]')].map((e) => e.getAttribute('aria-label'))
-    expect(labels).toEqual(['Plan', 'Topology', 'Checks'])
+    const labels = [...document.querySelectorAll('[aria-label="Plan"],[aria-label="Topology"],[aria-label="Does it add up?"]')].map((e) => e.getAttribute('aria-label'))
+    expect(labels).toEqual(['Plan', 'Topology', 'Does it add up?'])
   })
 })
 
@@ -1031,14 +1031,14 @@ describe('replacing a switch', () => {
     renderRoute('/plan')
 
     await user.click(await screen.findByRole('button', { name: 'Replace Old Switch' }))
-    const finder = within(await screen.findByLabelText('Replace a switch'))
+    const finder = within(await screen.findByLabelText(/^Switches to replace /))
     expect(finder.getByRole('heading', { name: 'Switches to replace Old Switch' })).toBeInTheDocument()
     expect(finder.queryByRole('link', { name: 'Old Switch' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Replace Access Point' })).not.toBeInTheDocument()
 
     await user.click(finder.getByRole('button', { name: 'Replace Old Switch with New Switch' }))
     await waitFor(() => expect(stored('lines')).toEqual(['us/new:NEW:1:20000', 'us/ap:AP-1:1:15000']))
-    expect(screen.queryByLabelText('Replace a switch')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Switches to replace /)).not.toBeInTheDocument()
   })
 
   it('says when nothing else needs a switch', async () => {
@@ -1103,32 +1103,32 @@ describe('replacing other kinds of product', () => {
 
   it('swaps a gateway for another', async () => {
     const user = await open([held('gw-a', 20000), held('sw', 10000)], 'Gateway A')
-    const finder = within(await screen.findByLabelText('Replace a gateway or controller'))
+    const finder = within(await screen.findByLabelText(/^What could replace /))
     expect(finder.queryByRole('link', { name: 'Gateway A' })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Replace an NVR')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^NVRs to replace /)).not.toBeInTheDocument()
     await user.click(finder.getAllByRole('button', { name: 'Replace Gateway A with Gateway B' })[0]!)
     await waitFor(() => expect(refs()).toEqual(['us/gw-b', 'us/sw']))
   })
 
   it('keeps the gateway line when self-hosting does not cover everything it does', async () => {
     const user = await open([held('gw-a', 20000), held('sw', 10000)], 'Gateway A')
-    const finder = within(await screen.findByLabelText('Replace a gateway or controller'))
+    const finder = within(await screen.findByLabelText(/^What could replace /))
     await user.click(finder.getByRole('button', { name: 'Self-host UniFi Network' }))
     // The gateway role is still to be filled, so the line and the finder stay.
     expect(refs()).toEqual(['us/gw-a', 'us/sw'])
-    expect(screen.getByLabelText('Replace a gateway or controller')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^What could replace /)).toBeInTheDocument()
   })
 
   it('removes a controller that is self-hosted instead', async () => {
     const user = await open([held('router', 9000), held('key', 18000), held('sw', 10000)], 'Controller Key')
-    const finder = within(await screen.findByLabelText('Replace a gateway or controller'))
+    const finder = within(await screen.findByLabelText(/^What could replace /))
     await user.click(finder.getByRole('button', { name: 'Self-host UniFi Network' }))
     await waitFor(() => expect(refs()).toEqual(['us/router', 'us/sw']))
   })
 
   it('swaps an NVR for another', async () => {
     const user = await open([held('cam', 15000), held('nvr-a', 30000)], 'Recorder A')
-    const finder = within(await screen.findByLabelText('Replace an NVR'))
+    const finder = within(await screen.findByLabelText(/^NVRs to replace /))
     expect(finder.queryByRole('link', { name: 'Recorder A' })).not.toBeInTheDocument()
     await user.click(finder.getAllByRole('button', { name: 'Replace Recorder A with Recorder B' })[0]!)
     await waitFor(() => expect(refs()).toEqual(['us/cam', 'us/nvr-b']))
@@ -1136,13 +1136,13 @@ describe('replacing other kinds of product', () => {
 
   it('opens both finders for a console doing both jobs', async () => {
     await open([held('console', 50000), held('cam', 15000), held('sw', 10000)], 'Big Console')
-    expect(await screen.findByLabelText('Replace a gateway or controller')).toBeInTheDocument()
-    expect(screen.getByLabelText('Replace an NVR')).toBeInTheDocument()
+    expect(await screen.findByLabelText(/^What could replace /)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^NVRs to replace /)).toBeInTheDocument()
   })
 
   it('swaps a PoE injector for another', async () => {
     const user = await open([held('sw', 10000), held('ap', 15000), held('inj-a', 1500)], 'Injector A')
-    const finder = within(await screen.findByLabelText('Replace a PoE injector'))
+    const finder = within(await screen.findByLabelText(/^PoE injectors to replace /))
     expect(finder.queryByRole('link', { name: 'Injector A' })).not.toBeInTheDocument()
     await user.click(finder.getAllByRole('button', { name: 'Replace Injector A with Injector B' })[0]!)
     await waitFor(() => expect(refs()).toEqual(['us/sw', 'us/ap', 'us/inj-b']))
@@ -1176,7 +1176,7 @@ describe('Devices and drops', () => {
     expect(plan).toHaveTextContent('Wall drops')
     expect(plan).toHaveTextContent('RJ45 1 GbE; your own, not a store product')
     // Five ports, one of them the switch's uplink, can't take eight drops.
-    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent(/4 of 9 ports needed can't be had \(Wall drops\)/))
+    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent(/4 of 9 ports needed can't be had \(Wall drops\)/))
     expect(stored('devices')).toEqual([expect.objectContaining({ name: 'Wall drops', media: 'rj45', speedMbps: 1000, count: 8 })])
 
     await user.click(screen.getByRole('button', { name: 'Change Wall drops' }))
@@ -1184,7 +1184,7 @@ describe('Devices and drops', () => {
     await user.clear(within(edit).getByLabelText('How many'))
     await user.type(within(edit).getByLabelText('How many'), '2')
     await user.click(within(edit).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('2 devices (Wall drops) and 1 switch uplink need a port'))
+    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('2 devices (Wall drops) and 1 switch uplink need a port'))
 
     await user.click(screen.getByRole('button', { name: 'Remove Wall drops from the plan' }))
     await waitFor(() => expect(screen.getByLabelText('Plan')).not.toHaveTextContent('Wall drops'))
@@ -1213,7 +1213,7 @@ describe('Devices and drops', () => {
     const slug = encodePlan([line({ ref: 'us/sw', sku: 'SW-5', qty: 1, addedCents: null })], [sw], {}, {}, '', [{ kind: 'device', id: 'x', name: 'NAS', media: 'rj45', speedMbps: 10000, poe: '', count: 1 }])
     renderRoute(`/plan/${slug}`)
     expect(await screen.findByLabelText('Plan')).toHaveTextContent('NAS')
-    expect(screen.getByLabelText('Checks')).toHaveTextContent('NAS (runs at 1 GbE)')
+    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('NAS (runs at 1 GbE)')
     expect(screen.queryByRole('button', { name: /Remove NAS/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add device or drop' })).not.toBeInTheDocument()
   })
@@ -1239,7 +1239,7 @@ describe('Third-party gear', () => {
 
     expect(screen.getByLabelText('Plan')).toHaveTextContent('Third-party switch: 8 × RJ45 1 GbE PoE+, 2 × SFP+ 10 GbE; 50 W PoE budget; 1U rack-mount')
     // Three 20 W access points on a 50 W budget.
-    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('Devices can draw up to 60 W, over the 50 W the plan supplies.'))
+    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Devices can draw up to 60 W, over the 50 W the plan supplies.'))
     expect(stored('devices')).toEqual([expect.objectContaining({ kind: 'switch', name: 'MikroTik', budgetW: 50 })])
 
     await user.click(screen.getByRole('button', { name: 'Change MikroTik' }))
@@ -1248,7 +1248,7 @@ describe('Third-party gear', () => {
     await user.clear(within(edit).getByLabelText('PoE budget, watts'))
     await user.type(within(edit).getByLabelText('PoE budget, watts'), '90')
     await user.click(within(edit).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByLabelText('Checks')).toHaveTextContent('Devices draw up to 60 W of the 90 W supplied.'))
+    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Devices draw up to 60 W of the 90 W supplied.'))
   })
 
   it('adds a rack, which asks for its height, posts and depth instead of ports', async () => {

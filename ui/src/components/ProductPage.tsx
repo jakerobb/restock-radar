@@ -369,9 +369,8 @@ export default function ProductPage() {
         <div className="max-w-4xl space-y-5">
           {specs.data?.derived && <DerivedSummary d={specs.data.derived} />}
           {specs.data && specs.data.overrides.length > 0 && (
-            <Card aria-label="Overrides">
-              <h2 className="mb-1 text-lg font-semibold">Corrections to the published specification</h2>
-              <ul className="space-y-2 text-sm">
+            <Card title="Corrections to the published specification" titleClassName="mb-1 text-lg">
+              <ul className="mt-1 space-y-2 text-sm">
                 {specs.data.overrides.map((o) => (
                   <li key={o.id}>
                     <strong>{o.label}</strong>: {o.action === 'hide' ? 'hidden' : o.value}

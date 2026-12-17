@@ -98,10 +98,12 @@ export function RoleFinder({ plan, replacing, products, derived, hosting, onAdd,
   const extra = found.all.length - found.options.length
   const what = found.missing.map((r) => ROLE_LABEL[r]).join(', ')
 
+  const heading = replacing ? `What could replace ${oldName}` : `What would fill ${what || 'the gaps'}`
+
   return (
-    <Card className="mt-5" aria-label={replacing ? 'Replace a gateway or controller' : 'Find a gateway or controller'}>
+    <Card className="mt-5" aria-label={heading}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">{replacing ? `What could replace ${oldName}` : `What would fill ${what || 'the gaps'}`}</h2>
+        <h2 className="text-lg font-semibold">{heading}</h2>
         <button type="button" className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={onClose}>
           Close
         </button>

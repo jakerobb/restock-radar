@@ -74,10 +74,12 @@ export function NvrFinder({ plan, replacing, products, derived, onAdd, onClose }
   const unneeded = !!replacing && !needsNvr(planWithout(plan, replacing))
   const extra = found.all.length - found.options.length
 
+  const heading = replacing ? `NVRs to replace ${oldName}` : 'NVRs that would cover it'
+
   return (
-    <Card className="mt-5" aria-label={replacing ? 'Replace an NVR' : 'Find an NVR'}>
+    <Card className="mt-5" aria-label={heading}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">{replacing ? `NVRs to replace ${oldName}` : 'NVRs that would cover it'}</h2>
+        <h2 className="text-lg font-semibold">{heading}</h2>
         <button type="button" className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={onClose}>
           Close
         </button>

@@ -136,7 +136,7 @@ function Subscriptions({ id, subscriptions, limit }: { id: string; subscriptions
         </p>
       ) : (
         <>
-          <ul className="divide-y divide-line">
+          <ul className="mt-0 divide-y divide-line">
             {subscriptions.map((s) => (
               <SubscriptionRow key={s.id} id={id} s={s} product={productFor(s, products, region)} />
             ))}
@@ -219,7 +219,7 @@ function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
 
 function PlanWatches({ id, watches, limit }: { id: string; watches: PlanWatch[]; limit: number | undefined }) {
   return (
-    <Card aria-label="Your plan watches">
+    <Card aria-label="Plans you watch">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold">Plans you watch</h2>
         {limit !== undefined && (
@@ -236,7 +236,7 @@ function PlanWatches({ id, watches, limit }: { id: string; watches: PlanWatch[];
           </Link>
         </p>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="mt-0 divide-y divide-line">
           {watches.map((w) => (
             <PlanWatchRow key={w.id} id={id} w={w} />
           ))}
@@ -305,7 +305,7 @@ function Devices({ id, targets, limit }: { id: string; targets: AlertTarget[]; l
       {targets.length === 0 ? (
         <p className="mt-2 text-muted">None, so no alerts are sent.</p>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="mt-0 divide-y divide-line">
           {targets.map((t) => (
             <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>
@@ -389,8 +389,7 @@ function Keeping({ id }: { id: string }) {
 function Adopt({ linked, current, onDone }: { linked: string; current: string | null; onDone: () => void }) {
   const { busy, error, run } = useAction()
   return (
-    <Card aria-label="Recovery link">
-      <h2 className="mb-2 text-lg font-semibold">Use the alerts from this link?</h2>
+    <Card title="Use the alerts from this link?" titleClassName="mb-2 text-lg">
       {current && <p className="mb-2">This device follows other alerts now. Keep their recovery link first if you want them back.</p>}
       <div className="flex flex-wrap gap-2">
         <Button

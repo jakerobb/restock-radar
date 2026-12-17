@@ -71,10 +71,12 @@ export function InjectorFinder({ plan, replacing, products, derived, powering, o
   const oldName = replacing && lineName(replacing)
   const extra = found.all.length - found.options.length
 
+  const heading = replacing ? `PoE injectors to replace ${oldName}` : `PoE injectors that would power ${found.devices === 1 ? 'it' : 'them'}`
+
   return (
-    <Card className="mt-5" aria-label={replacing ? 'Replace a PoE injector' : 'Find a PoE injector'}>
+    <Card className="mt-5" aria-label={heading}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">{replacing ? `PoE injectors to replace ${oldName}` : `PoE injectors that would power ${found.devices === 1 ? 'it' : 'them'}`}</h2>
+        <h2 className="text-lg font-semibold">{heading}</h2>
         <button type="button" className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={onClose}>
           Close
         </button>

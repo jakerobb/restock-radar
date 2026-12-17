@@ -104,10 +104,12 @@ export function SwitchFinder({ plan, replacing, covered = false, products, deriv
   const toggle = (m: PowerMethod) => setMethods((cur) => new Set(cur.has(m) ? [...cur].filter((x) => x !== m) : [...cur, m]))
   const extra = found.all.length - found.options.length
 
+  const heading = old ? `Switches to replace ${oldName}` : 'Switches that would cover it'
+
   return (
-    <Card className="mt-5" aria-label={old ? 'Replace a switch' : 'Find a switch'}>
+    <Card className="mt-5" aria-label={heading}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">{old ? `Switches to replace ${oldName}` : 'Switches that would cover it'}</h2>
+        <h2 className="text-lg font-semibold">{heading}</h2>
         <button type="button" className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={onClose}>
           Close
         </button>

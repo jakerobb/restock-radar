@@ -86,11 +86,11 @@
 }
 
 /*
- * A Card's paragraphs, spaced from whatever comes before them. In the components layer, so a margin utility
+ * A Card's paragraphs and lists, spaced from whatever comes before them. In the components layer, so a margin utility
  * on the element itself still wins.
  */
 @layer components {
-  .card > p:not(:first-child) {
+  .card > :is(p, ul, ol):not(:first-child) {
     margin-top: 0.5rem;
   }
 }
