@@ -8,9 +8,10 @@ home server's sync and push sender are built
 ([DESIGN.md](../DESIGN.md#push-alerts)), and so is the web app that
 subscribes ([static publish](static-publish.md#6-public-ui-build)):
 the ID in the browser's storage, the recovery link and QR code, rotation and
-deletion. What is left is in [docs/todo](todo/README.md): the
-[privacy note](todo/privacy-note.md), and the ID's storage and attestation in
-the [store apps](todo/store-apps.md).
+deletion, and the privacy policy (the About page's `/about/privacy`, linked
+from the Alerts page and the first subscription) that says what is stored. What is left is in
+[docs/todo](todo/README.md): the ID's storage and attestation in the
+[store apps](todo/store-apps.md).
 
 What building it settled, beyond what is below:
 

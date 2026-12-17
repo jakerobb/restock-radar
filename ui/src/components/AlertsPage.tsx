@@ -456,6 +456,12 @@ export default function AlertsPage() {
           <Keeping id={id} />
         </>
       )}
+      <p className="text-sm text-muted">
+        No account, name or email address.{' '}
+        <Link to="/about/privacy" className="text-accent underline-offset-2 hover:underline">
+          What alerts store
+        </Link>
+      </p>
     </main>
   )
 }

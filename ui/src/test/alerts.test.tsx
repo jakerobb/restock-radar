@@ -215,6 +215,7 @@ describe('alerts on the public site', () => {
     renderRoute('/p/us/widget')
     await user.click(await screen.findByRole('button', { name: /Get alerts/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Alerts for Widget' })
+    expect(within(dialog).getByRole('link', { name: 'What alerts store' })).toHaveAttribute('href', '/about/privacy')
     const turnOn = within(dialog).getByRole('button', { name: 'Turn on alerts' })
     await waitFor(() => expect(turnOn).toBeEnabled())
     await user.click(turnOn)
@@ -361,6 +362,15 @@ describe('alerts on the public site', () => {
     expect(await screen.findByText('You have no alerts yet')).toBeInTheDocument()
     expect(service.has(ID)).toBe(false)
     expect(subscriber.readSubscriberId()).toBeNull()
+  })
+
+  it('says what alerts store, on a page linked from the Alerts page', async () => {
+    const user = userEvent.setup()
+    renderRoute('/alerts')
+    await user.click(await screen.findByRole('link', { name: 'What alerts store' }))
+    expect(await screen.findByRole('heading', { name: 'Deleting it all' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getAllByRole('link', { name: 'Alerts page' })[0]).toHaveAttribute('href', '/alerts')
   })
 
   describe('plan watches', () => {

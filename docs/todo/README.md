@@ -10,7 +10,6 @@ Features:
 
 For public alerts:
 
-- [Privacy note](privacy-note.md)
 - [New-product alerts](new-product-alerts.md)
 
 Later, lower priority:

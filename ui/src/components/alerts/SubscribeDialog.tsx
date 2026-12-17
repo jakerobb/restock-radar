@@ -202,6 +202,14 @@ function Settings({
         </fieldset>
       )}
       {needsCheck && <Turnstile key={check} onToken={setToken} onError={setCheckError} />}
+      {needsCheck && (
+        <p className="text-sm text-muted">
+          No account, name or email address.{' '}
+          <a href="/about/privacy" target="_blank" className="text-accent underline-offset-2 hover:underline">
+            What alerts store
+          </a>
+        </p>
+      )}
       {checkError && <Notice tone="bad">{checkError}. Reload the page and try again.</Notice>}
       {invalid && <p className="text-sm text-bad">{invalid}</p>}
       {error && <Notice tone="bad">{error}</Notice>}
