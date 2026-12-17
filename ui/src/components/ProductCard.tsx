@@ -30,9 +30,10 @@ export function ProductCard({ product, showRegion, history, onPage = false, regi
   const detailsHref = !onPage && !merged ? pageOf(product.slug) : undefined
   const variantHref = !onPage && merged ? (v: Variant) => (v.slug ? pageOf(v.slug) : undefined) : undefined
   return (
-    <Card aria-label={product.title}>
-      <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h2 className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1 text-lg font-semibold">
+    <Card
+      aria-label={product.title}
+      title={
+        <>
           {/* With no details page to go to, the title is plain text: the Store link is right there. */}
           {detailsHref ? (
             <a className="text-accent underline-offset-2 hover:underline" href={detailsHref}>
@@ -44,8 +45,11 @@ export function ProductCard({ product, showRegion, history, onPage = false, regi
           {/* With one variant its row says the same. */}
           {product.variants.length > 1 && <Badge tone={tone}>{label}</Badge>}
           {showRegion && <span className="text-sm font-normal text-muted">{product.region}</span>}
-        </h2>
-        <div className="flex shrink-0 items-baseline gap-3 text-sm">
+        </>
+      }
+      titleClassName="mb-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-lg"
+      aside={
+        <div className="flex items-baseline gap-3 text-sm">
           <AddToPlan product={product} />
           <a className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline" href={product.url} target="_blank" rel="noopener noreferrer">
             Store
@@ -58,7 +62,8 @@ export function ProductCard({ product, showRegion, history, onPage = false, regi
             </a>
           )}
         </div>
-      </div>
+      }
+    >
       {history && (
         <div className="mb-1">
           <HistoryLegend days={history.days} />
