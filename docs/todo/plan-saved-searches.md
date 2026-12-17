@@ -1,13 +1,13 @@
 # Plan: saved-search alerts
 
 Status: a draft design, **lower priority**. It comes after the first version
-of [alert subscriptions](plan-subscriptions.md), which alerts on specific
+of [alert subscriptions](../subscriptions-plan.md), which alerts on specific
 products and variants, and builds on it. Nothing here is scheduled.
 
 A saved search alerts on any product that fits a need ("a switch with eight
 10GbE ports and PoE+, under $600"), not on a named one. It uses what the
-first version builds: the [subscriber ID](plan-accounts.md), the delivery
-targets and sending in [notifications](plan-notifications.md), and the
+first version builds: the [subscriber ID](../accounts-plan.md), the delivery
+targets and sending in [notifications](../notifications-plan.md), and the
 matching on the home server. It counts as one subscription toward the cap,
 however many products it matches. The idea is in
 [ui-roadmap.md](../ui-roadmap.md#saved-searches-and-alerts).
@@ -32,7 +32,7 @@ When a product **enters its results**: it meets every requirement, a variant
 is in stock in the region, and that variant is at or under the price limit,
 where just before the event none was. That covers a restock, a price drop
 below the limit and a new product. Entering its results is a saved search's
-one event; the event table in [alert subscriptions](plan-subscriptions.md#events)
+one event; the event table in [alert subscriptions](../subscriptions-plan.md#events)
 is for products and variants.
 
 It is checked only when a stock, price or new-product event arrives for that
@@ -48,7 +48,7 @@ now.
 **Grouping.** A match that a restock brought in goes out at once, as any
 restock does. Matches from a new product or a price drop are grouped with the
 subscriber's price events, over the same short window
-([grouping](plan-subscriptions.md#grouping)).
+([grouping](../subscriptions-plan.md#grouping)).
 
 ## Judging requirements in Go
 

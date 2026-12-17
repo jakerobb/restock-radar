@@ -1,11 +1,10 @@
-# Plan: notifications for users
+# Notifications for users
 
-Status: the home server's web push sender is built (December 2026,
-`src/internal/push`; see [DESIGN.md](../../DESIGN.md#push-alerts)), and so
-is the installable web app that subscribes to it
-([static publish plan](../static-publish-plan.md#6-public-ui-build)). The channel (push to
-phones, below), who sends, grouping and the owner's alerts are chosen. The
-store apps are phase 2, only if phase 1 falls short.
+Status: phase 1 is built, December 2026: the home server's web push sender
+(`src/internal/push`; see [DESIGN.md](../DESIGN.md#push-alerts)) and the
+installable web app that subscribes to it
+([static publish plan](static-publish-plan.md#6-public-ui-build)). Phase 2,
+the [store apps](todo/store-apps.md), comes only if phase 1 falls short.
 
 What building the sender settled, beyond what is below:
 
@@ -29,30 +28,28 @@ What building the sender settled, beyond what is below:
   are the standard library's, checked against RFC 8291's example.
 - **A product the store drops** is told to each subscriber once, as an
   alert of its own, and their subscriptions to it removed
-  ([DESIGN.md](../../DESIGN.md#push-alerts)).
+  ([DESIGN.md](../DESIGN.md#push-alerts)).
 
-Notifications today go to the owner only: every event goes to one ntfy topic.
-That topic is a stopgap until this is designed, so it isn't being refined
-(no filtering or batching on it); those questions belong here. Users of a
-public site would want their own alerts for products, saved searches and
-[plans](plan-stock-watch.md). DESIGN.md lists per-user subscriptions, device
-tokens and APNs/FCM as out of scope until this is designed, and ui-roadmap.md
-leaves delivery as an open question.
+Before this, notifications went to the owner only: every event to one ntfy
+topic. That topic is a stopgap, so it isn't being refined (no filtering or
+batching on it). Users of the public site wanted their own alerts, for
+products first and later for saved searches and
+[plans](todo/plan-stock-watch.md).
 
 ## Decisions
 
 - **Channels.** Decided: push to phones, through Apple's and Google's push
   services. See [Direction: push to phones](#direction-push-to-phones).
 - **What can be subscribed to** is its own question: see
-  [alert subscriptions](plan-subscriptions.md).
+  [alert subscriptions](subscriptions-plan.md).
 - **Who sends.** Decided: the home server. It sees every event first and
   already has a durable, retried outbox, so restocks go out with no wait for
   a publish. It pulls subscriptions and delivery targets from the public
   service over outbound connections, so the LAN stays closed; the cost is a
   copy of that data at home. See
-  [where they are matched](plan-subscriptions.md#where-they-are-matched).
+  [where they are matched](subscriptions-plan.md#where-they-are-matched).
 - **Identity.** Decided: no account. An anonymous subscriber ID holds the
-  delivery targets and subscriptions ([accounts](plan-accounts.md)).
+  delivery targets and subscriptions ([accounts](accounts-plan.md)).
 - **Volume.** Store-wide changes come in bursts. When Black Friday ended
   (November 30 and December 1, 2026), 233 variants went back to the regular
   price across 5 regions, and a memory surcharge was added to 163 more across
@@ -61,21 +58,21 @@ leaves delivery as an open question.
   span hours. Decided: price alerts are grouped for each subscriber over
   their own subscriptions, in a window of about 10 minutes ("Sale ended on
   14 of your products"), and restocks never wait for a group
-  ([grouping](plan-subscriptions.md#grouping)).
+  ([grouping](subscriptions-plan.md#grouping)).
 - **Choosing what notifies.** Decided: each subscription chooses its
   events, with a minimum for price drops
-  ([events](plan-subscriptions.md#events)), and a region or any. The owner
+  ([events](subscriptions-plan.md#events)), and a region or any. The owner
   becomes a subscriber like anyone else, with the ntfy topic kept alongside
   for now as a sanity check
-  ([the owner's alerts](plan-subscriptions.md#the-owners-alerts)).
+  ([the owner's alerts](subscriptions-plan.md#the-owners-alerts)).
 - **Limits and fairness.** Decided: restocks go out at once, with a short
   expiry so a late one is dropped ([robustness](#robustness)); caps per ID
-  ([limits](plan-subscriptions.md#limits)); and every alert links to its
+  ([limits](subscriptions-plan.md#limits)); and every alert links to its
   subscription, to change or remove it
-  ([managing them](plan-subscriptions.md#managing-them)).
+  ([managing them](subscriptions-plan.md#managing-them)).
 - **Where registration runs.** Decided: a Cloudflare Worker with D1 on
   `restock-radar.dev/api/`, from which the home server pulls the targets; see
-  [where it runs](plan-accounts.md#where-it-runs-a-cloudflare-worker-with-d1).
+  [where it runs](accounts-plan.md#where-it-runs-a-cloudflare-worker-with-d1).
 
 ## Direction: push to phones
 
@@ -94,35 +91,13 @@ mark an alert time-sensitive, so Focus modes hold it. Sending uses VAPID keys.
 
 ### Phase 2: store apps, if phase 1 falls short
 
-Store apps come only if the home-screen step on iOS turns out to be what
-keeps people from subscribing, or time-sensitive alerts are needed.
-
-- **Capacitor wrappers** for iOS and Android, with its push plugins, rather
-  than hand-written web views.
-- **The UI is bundled in the app**, not loaded from the live site: the React
-  build only, the same static files the
-  [static publish](../static-publish-plan.md) produces. Product data is still
-  fetched at run time. Apple rejects apps that only show a website
-  (guideline 4.2, minimum functionality); a bundled app with native
-  notifications is much less likely to be.
-- **Sending** goes to APNs directly (token auth with a `.p8` key) and to FCM
-  (HTTP v1). FCM can reach iOS too, but going direct keeps iPhones off
-  Google's service.
-- **Send settings:** `apns-priority: 10` with the time-sensitive interruption
-  level (needs the entitlement) on iOS; high priority on FCM, since normal
-  priority can wait out Doze for minutes.
-- **Cost and friction:** Apple's developer program is $99 a year; Google's is
-  $25 once, but a new personal account must run a closed test (about 12
-  testers for 14 days) before publishing. Two release pipelines, and review
-  on every release.
+Not built: see [store apps](todo/store-apps.md).
 
 ### Delivery targets
 
-The backend keeps a list of delivery targets per subscriber: a web push
-subscription, an APNs token, an FCM token, or an ntfy topic. An alert goes to
-each of them, so phase 2 adds target kinds and changes nothing upstream. A
-target is enough to deliver to, so subscriptions could start without
-[accounts](plan-accounts.md), each target carrying its own list.
+The subscriber service keeps a list of delivery targets per subscriber, web
+push subscriptions only for now. An alert goes to each of them, so phase 2
+adds target kinds (APNs and FCM tokens) and changes nothing upstream.
 
 ### Robustness
 
@@ -140,10 +115,3 @@ target is enough to deliver to, so subscriptions could start without
   to from the home network. The subscriber service accepts only the browsers'
   push services, and the sender checks again before sending.
 - **Deep links** to the product page or the store's buy link.
-
-## Static publish
-
-Delivery is outside the static tier: the home server sends, and the
-snapshot carries nothing for it. The installable
-web app (phase 1) and the bundled app UI (phase 2) are both the static UI
-build.

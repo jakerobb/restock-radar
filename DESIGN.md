@@ -621,13 +621,13 @@ what the first publishes measured.
 The subscriber service for public alerts shares the domain under `/api/`: a
 Cloudflare Worker with D1 in [`worker/`](worker/README.md), which stores
 anonymous subscriber IDs, their devices and subscriptions, for the home server
-to pull (see [docs/todo](docs/todo/README.md)). Nothing for delivery goes
+to pull (see [accounts](docs/accounts-plan.md)). Nothing for delivery goes
 through the snapshot.
 
 ### Push alerts
 
 Public subscribers' alerts are sent from this server, as web push, by
-`internal/push`; [notifications](docs/todo/plan-notifications.md) has the
+`internal/push`; [notifications](docs/notifications-plan.md) has the
 reasons. It is off unless the `push:` section enables it.
 
 - **The copy.** Every 15 seconds the server asks the subscriber service
