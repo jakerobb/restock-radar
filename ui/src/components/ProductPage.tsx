@@ -51,8 +51,7 @@ function DerivedSummary({ d }: { d: Derived }) {
   // A fact the specs don't state gets no row, and with no rows there is no card.
   if (!d.known.ports && !d.known.rack && !hasDims && [d.poe_budget, d.radios, d.power, d.metrics].every((l) => l.length === 0)) return null
   return (
-    <Card aria-label="At a glance">
-      <h2 className="mb-1 text-lg font-semibold">At a glance</h2>
+    <Card title="At a glance" titleClassName="mb-1 text-lg">
       <dl className="divide-y divide-line">
         {d.known.ports && (
           <Fact label="Ports">

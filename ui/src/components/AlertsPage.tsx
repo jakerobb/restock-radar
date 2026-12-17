@@ -284,8 +284,7 @@ function ThisDevice({ id, targets }: { id: string; targets: AlertTarget[] }) {
     )
   }
   return (
-    <Card aria-label="This device">
-      <h2 className="mb-2 text-lg font-semibold">This device</h2>
+    <Card title="This device" titleClassName="mb-2 text-lg">
       {body}
       {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
     </Card>
@@ -337,8 +336,7 @@ function Keeping({ id }: { id: string }) {
   const [rotated, setRotated] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   return (
-    <Card aria-label="Your recovery link">
-      <h2 className="mb-2 text-lg font-semibold">Your recovery link</h2>
+    <Card title="Your recovery link" titleClassName="mb-2 text-lg">
       <p className="mb-3">Open it on another device to get your alerts there too, or here again if this browser's data is cleared.</p>
       {rotated && <Notice tone="ok" className="mb-3">This is your new link. The old one no longer works.</Notice>}
       <RecoveryLink key={id} id={id} />

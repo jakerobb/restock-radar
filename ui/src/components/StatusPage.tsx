@@ -71,8 +71,7 @@ function RegionsCard({ regions }: { regions: StatusRegion[] }) {
   const oldestCheck = extreme((r) => r.oldest_check, false)
   const overdue = sum((r) => r.overdue_variants)
   return (
-    <Card aria-label="Regions" className="overflow-x-auto sm:col-span-2">
-      <h2 className="font-semibold">Regions</h2>
+    <Card title="Regions" className="overflow-x-auto sm:col-span-2">
       <table className="mt-2 w-full min-w-max border-collapse text-sm">
         <thead>
           <tr className="border-b border-line text-left text-muted">
@@ -143,8 +142,7 @@ function PresenceCard({ title, data, withLabel, withoutLabel, notCheckedLabel }:
   const total = data.with + data.without
   const pct = total === 0 ? 0 : Math.round((data.with / total) * 100)
   return (
-    <Card aria-label={title}>
-      <h2 className="font-semibold">{title}</h2>
+    <Card title={title}>
       <div
         className="my-3 h-2 overflow-hidden rounded-full bg-line"
         role="meter"
@@ -408,8 +406,7 @@ function StatsTab({ s }: { s: StatusResponse }) {
         </ul>
       </Card>
 
-      <Card aria-label="Freshness">
-        <h2 className="font-semibold">Freshness</h2>
+      <Card title="Freshness">
         <dl className="mt-2 grid grid-cols-2 gap-3">
           <Stat label="Stalest variant check">
             <Time iso={s.oldest_check} />
@@ -420,8 +417,7 @@ function StatsTab({ s }: { s: StatusResponse }) {
         </dl>
       </Card>
 
-      <Card aria-label="Activity">
-        <h2 className="font-semibold">Activity</h2>
+      <Card title="Activity">
         <dl className="mt-2 grid grid-cols-2 gap-3">
           <Stat label="Changes, 24 hours">{nf.format(s.events_24h)}</Stat>
           <Stat label="Changes, 7 days">{nf.format(s.events_7d)}</Stat>

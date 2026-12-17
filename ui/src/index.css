@@ -85,6 +85,16 @@
   }
 }
 
+/*
+ * A Card's paragraphs, spaced from whatever comes before them. In the components layer, so a margin utility
+ * on the element itself still wins.
+ */
+@layer components {
+  .card > p:not(:first-child) {
+    margin-top: 0.5rem;
+  }
+}
+
 /* The topology graph: a family tree of nested lists, joined by lines. */
 .topo,
 .topo ul {

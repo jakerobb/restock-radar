@@ -185,9 +185,8 @@ export function AddFact({ region, slug, sections }: { region: string; slug: stri
     setGroup('')
   }
   return (
-    <Card aria-label="Add a fact">
-      <h2 className="mb-1 text-lg font-semibold">Add a fact</h2>
-      <p className="mb-3 text-sm text-muted">For something the store doesn't publish for this product. It is kept as an override, beside the published specification.</p>
+    <Card title="Add a fact" titleClassName="mb-1 text-lg">
+      <p className="mt-1 mb-3 text-sm text-muted">For something the store doesn't publish for this product. It is kept as an override, beside the published specification.</p>
       <form
         className="space-y-3"
         onSubmit={(e) => {
