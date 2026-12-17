@@ -24,7 +24,7 @@ however many products it matches. The idea is in
 Not the Find page's sort, columns or compare list. The region is the
 subscriber's home region, or any, as for other subscriptions. "A rack that
 holds this equipment" (`holds`) isn't allowed at first: judging it needs the
-whole catalogue, and it belongs to plans more than to searches.
+whole catalog, and it belongs to plans more than to searches.
 
 ## When it alerts
 

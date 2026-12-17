@@ -70,7 +70,7 @@ the design assumes failure is normal and loud (see Failure handling).
   already ingested (the `categories` table), the product is new to the store and
   a `new` event is queued, so it is announced like any other change; otherwise
   it is adopted silently, so the first look at a category doesn't announce the
-  catalogue. Discovered products don't count toward `max_items`.
+  catalog. Discovered products don't count toward `max_items`.
 - **Category discovery.** Once a day (hourly after a failure) each region's
   home page is read for category links, and the `_app-*.js` bundle it loads for
   the category enum. Neither is an official list: an empty one raises an alert.
@@ -369,7 +369,7 @@ tables that can be queried:
 | `product_derived` | product | rack mount and U height, size in mm, which facts were found, issues, what overrides changed |
 
 Things worth knowing about how it reads the text, each found by testing against
-the whole real catalogue:
+the whole real catalog:
 
 - Only the standard sections are read; the grid overview is a summary of them.
   Text is normalised first (non-breaking spaces and hyphens, a fullwidth `<`,
@@ -838,7 +838,7 @@ The drives of an NVR are plan lines like any product (`uacc-hdd-*`, the store's 
 - A **support file** (a gzipped tar) is streamed through `DecompressionStream`; every entry but `*/unifi/devices.json` is skipped without being kept, and reading stops at that one, so even a gigabyte support file costs little. It has the console's `shortname` ("U7PROXGS") and system id for each device.
 - A **UniFi Network backup** (`.unf`) is AES-128-CBC under a key and IV that are the same for everyone and public. WebCrypto insists on PKCS#7 padding that the file lacks, so a block of valid padding is made (encrypting nothing with the last ciphertext block as the IV) and added. The result is a zip, read by its central directory, whose `db-config.jsonl.gz` holds the configuration as `table` lines (name, columns) each followed by that table's `row` lines; only the `device` table is read. Backups of versions before the move to PostgreSQL (a Mongo `db.gz`) and the whole-console UniFi OS backup (`.unifi`) are refused with a message saying so.
 
-A console reports its own codes ("UAPA6A4", "USMINI"), not store SKUs. `/v1/unifi-devices` serves Ubiquiti's list of devices, and `match.ts` resolves each device by, in turn: the model among a device's names (`shortnames`, which is how the older codes are found), the support file's short name, the support file's system id, and the last four hex digits of the model (a newer model code ends in its system id: `UAPA6A4` is `a6a4`); the first to name exactly one device wins. The device's SKU (then its other names, regional suffixes dropped) is matched to a product's slug or a variant's SKU, letters and digits only, in the region's catalogue: the variant whose SKU is the device's if there is one, else the usual default. Devices of one kind are one row with a count, a quantity capped at what a plan line holds. A device Ubiquiti knows that the store doesn't list, one nothing identifies, and one that more than one product answers to are listed as not added, and the owner adds them from the page. The review lets rows be unticked, and "Create a plan" makes a new plan ("UniFi import", made unique), leaving the others alone; powering choices and controller hosting are not inferred.
+A console reports its own codes ("UAPA6A4", "USMINI"), not store SKUs. `/v1/unifi-devices` serves Ubiquiti's list of devices, and `match.ts` resolves each device by, in turn: the model among a device's names (`shortnames`, which is how the older codes are found), the support file's short name, the support file's system id, and the last four hex digits of the model (a newer model code ends in its system id: `UAPA6A4` is `a6a4`); the first to name exactly one device wins. The device's SKU (then its other names, regional suffixes dropped) is matched to a product's slug or a variant's SKU, letters and digits only, in the region's catalog: the variant whose SKU is the device's if there is one, else the usual default. Devices of one kind are one row with a count, a quantity capped at what a plan line holds. A device Ubiquiti knows that the store doesn't list, one nothing identifies, and one that more than one product answers to are listed as not added, and the owner adds them from the page. The review lets rows be unticked, and "Create a plan" makes a new plan ("UniFi import", made unique), leaving the others alone; powering choices and controller hosting are not inferred.
 
 ### Equipment already owned
 

@@ -46,7 +46,7 @@ const refOf = (r: CatalogRow) => `${r.product.region}/${r.product.slug}`
 
 /**
  * Finds what the plan lacks of the roles it needs (a gateway, a Network controller, an Access or Talk
- * controller; Protect is the NVR check's): each product in the catalogue added to the plan, and pairs of
+ * controller; Protect is the NVR check's): each product in the catalog added to the plan, and pairs of
  * products that fill them between them (a gateway with no controller and a Cloud Key, say), which can undercut
  * the consoles that do both. A product in the plan that can't be bought now, or manages fewer devices than the
  * plan has, doesn't count, and is replaced. The controllers that are still missing can also be run somewhere

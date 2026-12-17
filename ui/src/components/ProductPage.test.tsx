@@ -83,7 +83,7 @@ describe('ProductPage', () => {
     // The grid overview repeats other sections, so it isn't shown again.
     expect(screen.queryByText('should not show')).not.toBeInTheDocument()
 
-    const overrides = screen.getByRole('region', { name: 'Overrides' })
+    const overrides = screen.getByRole('region', { name: 'Corrections to the published specification' })
     expect(overrides).toHaveTextContent('Measured in a teardown')
     expect(within(overrides).getByRole('link', { name: 'source' })).toHaveAttribute('href', 'https://example.com/teardown')
   })

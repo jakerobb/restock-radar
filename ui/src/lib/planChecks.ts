@@ -837,7 +837,7 @@ export function lacksSpecs(l: DerivedLine): boolean {
 /**
  * Says which products have no tech specs to check against. The other checks can only judge what the specs state, so
  * a product without them is left out of them (it may need PoE, a port, rack space or an outlet, or be a controller
- * or recorder, and the plan won't know). That is common for newly announced products, and for a catalogue just
+ * or recorder, and the plan won't know). That is common for newly announced products, and for a catalog just
  * collected from the store. A product that has none and shouldn't is not named (see `SpecsGap`).
  */
 function specsCheck(lines: DerivedLine[]): PlanCheck[] {

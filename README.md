@@ -38,9 +38,9 @@ subcategory or collection, and of the products in it. You're alerted if the stor
 
 Products the store sells with another (a gateway's SSDs) are tracked too, from the category page, and the plan offers them on the product's row.
 
-Each cycle also fetches up to five products that have never been read from their own product page, to learn the store's grouping for them (category pages don't carry it). A large catalogue fills in over a day or two.
+Each cycle also fetches up to five products that have never been read from their own product page, to learn the store's grouping for them (category pages don't carry it). A large catalog fills in over a day or two.
 
-Every configured region is asked about every category any region has, so each region's own catalogue is tracked without listing its products. A category a region has no page for is asked about again after a day. Notifications for a region other than the US start with its label (`[EU]`).
+Every configured region is asked about every category any region has, so each region's own catalog is tracked without listing its products. A category a region has no page for is asked about again after a day. Notifications for a region other than the US start with its label (`[EU]`).
 
 A region's `poll_every` (e.g. `1h`) rolls it: instead of reading the whole region each cycle, each cycle reads the share that has waited longest (with a 5-minute `poll_interval` and `poll_every: 1h`, a twelfth of its category pages). Left out, a region is read every cycle. After a restart a rolling region simply starts over from its least-recently-read pages.
 

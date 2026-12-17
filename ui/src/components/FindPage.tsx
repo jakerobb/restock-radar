@@ -218,7 +218,7 @@ export default function FindPage() {
       <p className="mt-1 text-sm text-muted">Say what you need; see which products can do it, with current price and stock.</p>
 
       {isPending && <p className="py-8 text-center text-muted">Loading…</p>}
-      {(isError || derivedError) && <Notice tone="bad" className="mt-4">Couldn't load the catalogue.</Notice>}
+      {(isError || derivedError) && <Notice tone="bad" className="mt-4">Couldn't load the catalog.</Notice>}
 
       {productData && (
         <>

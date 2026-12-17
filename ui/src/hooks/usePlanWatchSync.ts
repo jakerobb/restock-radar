@@ -21,7 +21,7 @@ export function usePlanWatchSync(): void {
   const watches = data?.plans
 
   useEffect(() => {
-    // Lines are named by product id, so nothing is judged before the catalogue is here.
+    // Lines are named by product id, so nothing is judged before the catalog is here.
     if (!id || !watches || watches.length === 0 || products.size === 0) return
     const steps = watchSteps(watches, plans, products, watchedHere())
     if (steps.length === 0) return

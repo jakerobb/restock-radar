@@ -6,7 +6,7 @@ import type { Outcome } from './requirements'
 import { depthOf, isRack, type OtherGear, type Rack, type RackItem } from './rackFit'
 import { NEEDS_RACK_MOUNT, panelUnits, RACK_MOUNTS, RACK_PANELS, RACK_UNITS } from './rackMounts'
 
-/** A rack the catalogue sells, in one of its heights. */
+/** A rack the catalog sells, in one of its heights. */
 export interface RackCandidate {
   row: CatalogRow
   line: PlanLine
@@ -20,7 +20,7 @@ const rowLine = (row: CatalogRow, line: PlanLine): DerivedLine => ({ view: viewL
 export const rowIsRack = (row: CatalogRow): boolean => !!row.derived?.metrics.some((m) => m.name === 'rack_posts' || m.name === 'rack_open_frame')
 
 /**
- * Each rack the catalogue sells, once for each height it comes in: a rack whose specs give no height but whose variants
+ * Each rack the catalog sells, once for each height it comes in: a rack whose specs give no height but whose variants
  * say one in their SKU ("...-VMB-4U") is a candidate in each. Otherwise its cheapest variant, as "Add to plan" would choose.
  */
 export function rackCandidates(rows: CatalogRow[]): RackCandidate[] {
@@ -134,7 +134,7 @@ export interface RackSuggestions {
 }
 
 /**
- * Tries each rack in the catalogue, in each height it comes in, added to the plan, and keeps those after which the
+ * Tries each rack in the catalog, in each height it comes in, added to the plan, and keeps those after which the
  * plan's rack fit check passes: everything that goes in a rack has room, is shallow enough, and has the posts it needs
  * (a rack already in the plan still counts, so a second one adds to it). With `free`, that many rack units must also be
  * left over; with `other`, equipment that isn't sold here must go in too. Offers the cheapest in stock and a cheaper one
@@ -194,7 +194,7 @@ export function rackNeeds(lines: DerivedLine[], other?: OtherGear): RackNeeds {
   }
 }
 
-/** Plan lines for products picked by slug, from `rows` (one region's catalogue); slugs it doesn't have are left out. */
+/** Plan lines for products picked by slug, from `rows` (one region's catalog); slugs it doesn't have are left out. */
 export function linesFor(items: readonly { slug: string; qty: number }[], rows: CatalogRow[]): DerivedLine[] {
   const bySlug = new Map(rows.map((r) => [r.product.slug, r]))
   return items.flatMap(({ slug, qty }) => {

@@ -25,7 +25,7 @@ export function searchProducts(products: Product[], query: string): Product[] {
     .map((x) => x.p)
 }
 
-/** A quick search over the catalogue; picking a result (click, or arrows and Enter) adds it to the plan. Esc closes it. */
+/** A quick search over the catalog; picking a result (click, or arrows and Enter) adds it to the plan. Esc closes it. */
 export function PlanSearch({ products, inPlan, refs, onAdd, onClose }: { products: Product[]; inPlan: (ref: string) => number; /** What the plan holds, "region/slug" each. */ refs: string[]; onAdd: (line: PlanLine) => void; onClose: () => void }) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)

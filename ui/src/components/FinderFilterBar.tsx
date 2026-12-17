@@ -6,7 +6,7 @@ import { Select } from './ui/Select'
 interface Props {
   filters: FinderFilters
   onChange: (next: FinderFilters) => void
-  /** The catalogue, for the throughputs on offer; given where gateways are among what is being found. */
+  /** The catalog, for the throughputs on offer; given where gateways are among what is being found. */
   gatewayRows?: CatalogRow[]
   /** Leave out the hot-swappable power supplies box, for a finder that puts it elsewhere. */
   hideHotSwap?: boolean

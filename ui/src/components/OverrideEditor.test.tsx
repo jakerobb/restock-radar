@@ -51,11 +51,11 @@ describe('a visitor who may not change anything', () => {
 
     const hardware = await screen.findByRole('region', { name: 'Performance' })
     expect(hardware).toHaveTextContent('8+ Gbps')
-    expect(screen.getByRole('region', { name: 'Overrides' })).toHaveTextContent('Measured in a teardown')
+    expect(screen.getByRole('region', { name: 'Corrections to the published specification' })).toHaveTextContent('Measured in a teardown')
     expect(screen.queryByRole('button', { name: /^Correct/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Make corrections' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Add a fact' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Correction history' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'History of corrections' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Remove the correction/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Refresh from store' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument()
@@ -64,7 +64,7 @@ describe('a visitor who may not change anything', () => {
   it('sees no one’s name', async () => {
     stubFetch(routes(anonymousMe(), { 'GET /v1/products/us/widget/specs': { body: specs({ overrides: [override({ created_by: undefined, updated_by: undefined })] }) } }))
     renderRoute('/p/us/widget')
-    await screen.findByRole('region', { name: 'Overrides' })
+    await screen.findByRole('region', { name: 'Corrections to the published specification' })
     expect(screen.queryByText(/By lee|Made by/)).not.toBeInTheDocument()
   })
 
@@ -83,7 +83,7 @@ describe('an editor', () => {
 
     expect(await screen.findByText(/Signed in as/)).toHaveTextContent('Signed in as kim')
     expect(await screen.findByText('Made by kim, last changed by lee, just now')).toBeInTheDocument()
-    const history = await screen.findByRole('region', { name: 'Correction history' })
+    const history = await screen.findByRole('region', { name: 'History of corrections' })
     await waitFor(() => expect(history).toHaveTextContent('changed “IDS/IPS Throughput”: 8 Gbps → 8+ Gbps'))
     expect(history).toHaveTextContent('lee')
     expect(history).toHaveTextContent('added set “IDS/IPS Throughput” to 8+ Gbps')

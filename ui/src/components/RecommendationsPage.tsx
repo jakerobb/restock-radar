@@ -75,8 +75,7 @@ function RecommendationCard({ recommendation, products, region }: { recommendati
   }
 
   return (
-    <Card aria-label={recommendation.title}>
-      <h2 className="text-lg font-semibold">{recommendation.title}</h2>
+    <Card title={recommendation.title} titleClassName="text-lg">
       {/* The styles put back what the page's reset takes from the elements Markdown makes. */}
       <div className="mt-2 space-y-2 [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_code]:font-mono [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
         <Markdown>{recommendation.text.join('\n\n')}</Markdown>

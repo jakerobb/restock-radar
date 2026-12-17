@@ -5,7 +5,7 @@ import { renderRoute, stubFetch } from '../test/render'
 
 afterEach(() => vi.unstubAllGlobals())
 
-const catalogue = [
+const catalog = [
   product({ id: 'p1', slug: 'switch-pro', title: 'Switch Pro' }),
   product({ id: 'p2', slug: 'switch-lite', title: 'Switch Lite' }),
   product({ id: 'p3', slug: 'camera', title: 'Camera' }),
@@ -15,7 +15,7 @@ const catalogue = [
 // jsdom applies no CSS, so the wide screen's box is always there; the magnifying glass opens a second one.
 const setup = async () => {
   stubFetch({
-    'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: catalogue }) },
+    'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: catalog }) },
     'GET /v1/derived': { body: [] },
   })
   const { router } = renderRoute('/about')

@@ -185,9 +185,8 @@ export function AddFact({ region, slug, sections }: { region: string; slug: stri
     setGroup('')
   }
   return (
-    <Card aria-label="Add a fact">
-      <h2 className="mb-1 text-lg font-semibold">Add a fact</h2>
-      <p className="mb-3 text-sm text-muted">For something the store doesn't publish for this product. It is kept as an override, beside the published specification.</p>
+    <Card title="Add a fact" titleClassName="mb-1 text-lg">
+      <p className="mt-1 mb-3 text-sm text-muted">For something the store doesn't publish for this product. It is kept as an override, beside the published specification.</p>
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -307,13 +306,12 @@ function describeChange(c: OverrideChange): string {
 export function OverrideHistory({ region, slug }: { region: string; slug: string }) {
   const { data, isError, isPending } = useOverrideHistory(region, slug, true)
   return (
-    <Card aria-label="Correction history">
-      <h2 className="mb-1 text-lg font-semibold">History of corrections</h2>
-      {isPending && <p className="text-sm text-muted">Loading…</p>}
-      {isError && <p className="text-sm text-bad">Couldn't load the history.</p>}
-      {data && data.length === 0 && <p className="text-sm text-muted">No corrections have been made to this product.</p>}
+    <Card title="History of corrections" titleClassName="mb-1 text-lg">
+      {isPending && <p className="mt-1 text-sm text-muted">Loading…</p>}
+      {isError && <p className="mt-1 text-sm text-bad">Couldn't load the history.</p>}
+      {data && data.length === 0 && <p className="mt-1 text-sm text-muted">No corrections have been made to this product.</p>}
       {data && data.length > 0 && (
-        <ol className="space-y-1.5 text-sm">
+        <ol className="mt-1 space-y-1.5 text-sm">
           {data.map((c) => (
             <li key={c.id}>
               <time dateTime={c.at} className="text-muted">

@@ -433,7 +433,7 @@ describe('alerts on the public site', () => {
       permission = 'granted'
       const user = userEvent.setup()
       renderRoute('/alerts')
-      const card = await screen.findByRole('region', { name: 'Your plan watches' })
+      const card = await screen.findByRole('region', { name: 'Plans you watch' })
       expect(within(card).getByRole('link', { name: 'Office' })).toHaveAttribute('href', '/plan?open=plan1')
       expect(within(card).getByText(/kept on another device/)).toBeInTheDocument()
       const [office] = within(card).getAllByRole('listitem')

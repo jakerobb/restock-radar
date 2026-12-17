@@ -81,7 +81,7 @@ describe('adding a product', () => {
   const open = async (permission: 'overrides:write' | 'watchlist:write') => {
     stubFetch({ 'GET /v1/me': { body: signedInMe('kim', [permission]) }, 'GET /v1/status': { body: status() } })
     renderWithClient(<StatusPage />)
-    return screen.findByRole('region', { name: 'Catalogue' })
+    return screen.findByRole('region', { name: 'Catalog' })
   }
 
   it('is not offered without permission to add products', async () => {
@@ -284,7 +284,7 @@ describe('products with no tech specs', () => {
     })
     renderRoute('/status')
     await userEvent.click(await screen.findByRole('tab', { name: 'Products without tech specs' }))
-    const card = await screen.findByRole('region', { name: 'Products with no tech specs' })
+    const card = await screen.findByRole('region', { name: 'Products with no usable tech specs' })
     expect(within(card).getAllByRole('listitem')).toHaveLength(3) // the cable (both regions), the tie and the panels; not the one yet to be read
     expect(within(card).queryByText('Soon')).not.toBeInTheDocument()
     expect(card).toHaveTextContent('2 of 3 products are not marked')
@@ -311,7 +311,7 @@ describe('products with no tech specs', () => {
     })
     renderRoute('/status')
     await userEvent.click(await screen.findByRole('tab', { name: 'Products without tech specs' }))
-    const card = await screen.findByRole('region', { name: 'Products with no tech specs' })
+    const card = await screen.findByRole('region', { name: 'Products with no usable tech specs' })
     const filter = within(card).getByRole('group', { name: 'Region' })
     expect(within(filter).getAllByRole('button').map((b) => b.textContent)).toEqual(['All regions 2', 'Europe 1', 'United States 2'])
     expect(within(filter).getByRole('button', { name: /All regions/ })).toHaveAttribute('aria-pressed', 'true')
@@ -340,7 +340,7 @@ describe('products with no tech specs', () => {
     })
     renderRoute('/status')
     await userEvent.click(await screen.findByRole('tab', { name: 'Parser issues' }))
-    const card = await screen.findByRole('region', { name: 'Spec issues' })
+    const card = await screen.findByRole('region', { name: "Specs the parsers couldn't read or had doubts about" })
     expect(card).toHaveTextContent('3 issues in 2 products')
     const items = within(card).getAllByRole('link').map((a) => a.textContent)
     expect(items).toEqual(['A Switch', 'PoE+ Adapter']) // by name; the clean one isn't listed
@@ -353,7 +353,7 @@ describe('products with no tech specs', () => {
     renderRoute('/status')
     await userEvent.click(await screen.findByRole('tab', { name: 'Parser issues' }))
     expect(await screen.findByText('No parser issues.')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Spec issues' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: "Specs the parsers couldn't read or had doubts about" })).not.toBeInTheDocument()
   })
 
   it('splits the page into three tabs, showing only the stats at first', async () => {
@@ -362,7 +362,7 @@ describe('products with no tech specs', () => {
     expect((await screen.findAllByRole('tab')).map((t) => t.textContent)).toEqual(['Stats', 'Products without tech specs', 'Parser issues', 'Spec overrides'])
     expect(screen.getByRole('tab', { name: 'Stats' })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByRole('region', { name: 'Overview' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Products with no tech specs' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Products with no usable tech specs' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('tab', { name: 'Parser issues' }))
     expect(screen.queryByRole('region', { name: 'Overview' })).not.toBeInTheDocument()

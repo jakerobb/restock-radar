@@ -75,7 +75,7 @@ func TestEveryRegionIsAskedAboutTheCategoriesOthersHave(t *testing.T) {
 		t.Fatalf("EU should be tracking what its own page lists: %v", eu)
 	}
 	if len(n.sent) != 0 {
-		t.Fatalf("adopting a region's catalogue must be silent: %+v", n.sent)
+		t.Fatalf("adopting a region's catalog must be silent: %+v", n.sent)
 	}
 
 	// c3 is asked of the EU store once, found missing, and left alone after that.

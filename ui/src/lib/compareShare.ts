@@ -8,7 +8,7 @@ import { fromBase64Url, readVarint, toBase64Url, variantsByNum, writeVarint } fr
 /** Longest slug we'll read; MAX_COMPARE numbers need well under this. */
 const MAX_SLUG = 100
 
-/** A comparison as a short URL-safe slug. A product that isn't in the catalogue is left out, so the slug may be empty. */
+/** A comparison as a short URL-safe slug. A product that isn't in the catalog is left out, so the slug may be empty. */
 export function encodeComparison(refs: string[], products: Iterable<Product>): string {
   const byRef = new Map<string, number>()
   for (const p of products) {
@@ -23,7 +23,7 @@ export function encodeComparison(refs: string[], products: Iterable<Product>): s
   return toBase64Url(bytes)
 }
 
-/** The inverse, with how many of its numbers the catalogue doesn't have. Null when the slug isn't one we made. */
+/** The inverse, with how many of its numbers the catalog doesn't have. Null when the slug isn't one we made. */
 export function decodeComparison(slug: string, products: Iterable<Product>): { refs: string[]; unknown: number } | null {
   if (slug === '' || slug.length > MAX_SLUG || !/^[A-Za-z0-9_-]+$/.test(slug)) return null
   let bytes: number[]

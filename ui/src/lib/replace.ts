@@ -15,7 +15,7 @@ export const lineName = (l: DerivedLine): string => l.label ?? l.view.product?.t
 /** The plan as if the line being replaced weren't in it. */
 export const planWithout = (plan: DerivedLine[], old?: DerivedLine): DerivedLine[] => (old ? plan.filter((l) => lineKey(l.view.line) !== lineKey(old.view.line)) : plan)
 
-/** The catalogue without the product being replaced, which is no replacement for itself. */
+/** The catalog without the product being replaced, which is no replacement for itself. */
 export const rowsWithout = (rows: CatalogRow[], old?: DerivedLine): CatalogRow[] => (old ? rows.filter((r) => productRef(r.product) !== old.view.line.ref) : rows)
 
 /** Whether the plan has cameras for an NVR to record. */

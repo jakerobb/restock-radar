@@ -123,20 +123,22 @@ function Subscriptions({ id, subscriptions, limit }: { id: string; subscriptions
   const { busy, error, run } = useAction()
   const [confirm, setConfirm] = useState(false)
   return (
-    <Card aria-label="Your alerts">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">Your alerts</h2>
+    <Card
+      title="Your alerts"
+      titleClassName="text-lg"
+      aside={
         <span className="text-sm text-muted">
           {subscriptions.length} of {limit}
         </span>
-      </div>
+      }
+    >
       {subscriptions.length === 0 ? (
         <p className="mt-2 text-muted">
           None. Open a product and choose Get alerts. <Link to="/" className="text-accent underline-offset-2 hover:underline">Products</Link>
         </p>
       ) : (
         <>
-          <ul className="divide-y divide-line">
+          <ul className="mt-0 divide-y divide-line">
             {subscriptions.map((s) => (
               <SubscriptionRow key={s.id} id={id} s={s} product={productFor(s, products, region)} />
             ))}
@@ -219,15 +221,17 @@ function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
 
 function PlanWatches({ id, watches, limit }: { id: string; watches: PlanWatch[]; limit: number | undefined }) {
   return (
-    <Card aria-label="Your plan watches">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">Plans you watch</h2>
-        {limit !== undefined && (
+    <Card
+      title="Plans you watch"
+      titleClassName="text-lg"
+      aside={
+        limit !== undefined && (
           <span className="text-sm text-muted">
             {watches.length} of {limit}
           </span>
-        )}
-      </div>
+        )
+      }
+    >
       {watches.length === 0 ? (
         <p className="mt-2 text-muted">
           None. Open a plan and choose Watch this plan.{' '}
@@ -236,7 +240,7 @@ function PlanWatches({ id, watches, limit }: { id: string; watches: PlanWatch[];
           </Link>
         </p>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="mt-0 divide-y divide-line">
           {watches.map((w) => (
             <PlanWatchRow key={w.id} id={id} w={w} />
           ))}
@@ -284,8 +288,7 @@ function ThisDevice({ id, targets }: { id: string; targets: AlertTarget[] }) {
     )
   }
   return (
-    <Card aria-label="This device">
-      <h2 className="mb-2 text-lg font-semibold">This device</h2>
+    <Card title="This device" titleClassName="mb-2 text-lg">
       {body}
       {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
     </Card>
@@ -296,17 +299,19 @@ function Devices({ id, targets, limit }: { id: string; targets: AlertTarget[]; l
   const endpoint = useThisDeviceEndpoint().data
   const { busy, error, run } = useAction()
   return (
-    <Card aria-label="Devices">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">Devices your alerts go to</h2>
+    <Card
+      title="Devices your alerts go to"
+      titleClassName="text-lg"
+      aside={
         <span className="text-sm text-muted">
           {targets.length} of {limit}
         </span>
-      </div>
+      }
+    >
       {targets.length === 0 ? (
         <p className="mt-2 text-muted">None, so no alerts are sent.</p>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="mt-0 divide-y divide-line">
           {targets.map((t) => (
             <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>
@@ -337,8 +342,7 @@ function Keeping({ id }: { id: string }) {
   const [rotated, setRotated] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   return (
-    <Card aria-label="Your recovery link">
-      <h2 className="mb-2 text-lg font-semibold">Your recovery link</h2>
+    <Card title="Your recovery link" titleClassName="mb-2 text-lg">
       <p className="mb-3">Open it on another device to get your alerts there too, or here again if this browser's data is cleared.</p>
       {rotated && <Notice tone="ok" className="mb-3">This is your new link. The old one no longer works.</Notice>}
       <RecoveryLink key={id} id={id} />
@@ -391,8 +395,7 @@ function Keeping({ id }: { id: string }) {
 function Adopt({ linked, current, onDone }: { linked: string; current: string | null; onDone: () => void }) {
   const { busy, error, run } = useAction()
   return (
-    <Card aria-label="Recovery link">
-      <h2 className="mb-2 text-lg font-semibold">Use the alerts from this link?</h2>
+    <Card title="Use the alerts from this link?" titleClassName="mb-2 text-lg">
       {current && <p className="mb-2">This device follows other alerts now. Keep their recovery link first if you want them back.</p>}
       <div className="flex flex-wrap gap-2">
         <Button
@@ -434,8 +437,7 @@ export default function AlertsPage() {
       <PageTitle>Alerts</PageTitle>
       {offer && <Adopt linked={linked} current={id} onDone={() => setLinked(null)} />}
       {id === null ? (
-        <Card>
-          <h2 className="mb-2 text-lg font-semibold">You have no alerts yet</h2>
+        <Card title="You have no alerts yet" titleClassName="mb-2 text-lg">
           <p>
             Open a product and choose Get alerts to hear when it's back in stock or its price drops.{' '}
             <Link to="/" className="text-accent underline-offset-2 hover:underline">

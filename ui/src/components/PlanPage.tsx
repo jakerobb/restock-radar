@@ -554,7 +554,7 @@ export default function PlanPage() {
   const [saving, setSaving] = useState(false)
 
   const shared = slug !== undefined
-  // Numbers in a link mean something only next to the catalogue, so a shared plan waits for it.
+  // Numbers in a link mean something only next to the catalog, so a shared plan waits for it.
   const decoded = useMemo(() => (slug === undefined || !productData ? undefined : decodePlan(slug, productData.products)), [slug, productData])
   const lines = useMemo(() => (shared ? (decoded?.lines ?? []) : mine.lines), [shared, decoded, mine.lines])
   const products = useMemo(() => new Map((productData?.products ?? []).map((p) => [`${p.region}/${p.slug}`, p])), [productData?.products])
@@ -783,7 +783,7 @@ export default function PlanPage() {
         />
       )}
       {isPending && <p className="py-8 text-center text-muted">Loading…</p>}
-      {isError && <Notice tone="bad" className="mt-4">Couldn't load the catalogue.</Notice>}
+      {isError && <Notice tone="bad" className="mt-4">Couldn't load the catalog.</Notice>}
 
       {productData && empty && (
         <p className="py-8 text-muted">
@@ -874,8 +874,7 @@ export default function PlanPage() {
           </Card>
           )
           const checksCard = checks.length > 0 && (
-            <Card className="mt-4" aria-label="Checks">
-              <h2 className="text-lg font-semibold">Does it add up?</h2>
+            <Card className="mt-4" title="Does it add up?" titleClassName="text-lg">
               {answer && (
                 <p className={`mt-1 mb-2 text-4xl font-bold ${VERDICT_TONE[answer.tone]}`} aria-label={`Answer: ${answer.word}`}>
                   {answer.word} <span aria-hidden>{answer.emoji}</span>

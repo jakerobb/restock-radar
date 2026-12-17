@@ -71,8 +71,7 @@ function RegionsCard({ regions }: { regions: StatusRegion[] }) {
   const oldestCheck = extreme((r) => r.oldest_check, false)
   const overdue = sum((r) => r.overdue_variants)
   return (
-    <Card aria-label="Regions" className="overflow-x-auto sm:col-span-2">
-      <h2 className="font-semibold">Regions</h2>
+    <Card title="Regions" className="overflow-x-auto sm:col-span-2">
       <table className="mt-2 w-full min-w-max border-collapse text-sm">
         <thead>
           <tr className="border-b border-line text-left text-muted">
@@ -143,8 +142,7 @@ function PresenceCard({ title, data, withLabel, withoutLabel, notCheckedLabel }:
   const total = data.with + data.without
   const pct = total === 0 ? 0 : Math.round((data.with / total) * 100)
   return (
-    <Card aria-label={title}>
-      <h2 className="font-semibold">{title}</h2>
+    <Card title={title}>
       <div
         className="my-3 h-2 overflow-hidden rounded-full bg-line"
         role="meter"
@@ -248,8 +246,7 @@ function NoSpecsCard() {
     </li>
   )
   return (
-    <Card aria-label="Products with no tech specs">
-      <h2 className="font-semibold">Products with no usable tech specs</h2>
+    <Card title="Products with no usable tech specs">
       {regions.length > 1 && <RegionFilter regions={regions} total={new Set(read.map((g) => baseSlug(g.slug))).size} region={region} onChange={setPicked} />}
       <p className="mt-2 text-sm text-muted">
         {region !== null && `In ${regionName(region)}, `}
@@ -284,8 +281,7 @@ function IssuesCard() {
   if (rows.length === 0) return <p className="py-4 text-muted">No parser issues.</p>
   const total = rows.reduce((n, d) => n + d.issues.length, 0)
   return (
-    <Card aria-label="Spec issues">
-      <h2 className="font-semibold">Specs the parsers couldn't read or had doubts about</h2>
+    <Card title="Specs the parsers couldn't read or had doubts about">
       <p className="mt-1 text-sm text-muted">
         {nf.format(total)} {total === 1 ? 'issue' : 'issues'} in {nf.format(rows.length)} {rows.length === 1 ? 'product' : 'products'}. The checks use what could be read; a correction or a parser fix clears one.
       </p>
@@ -396,8 +392,7 @@ function StatsTab({ s }: { s: StatusResponse }) {
         notCheckedLabel="not checked yet"
       />
 
-      <Card aria-label="Stock">
-        <h2 className="font-semibold">Variants by stock status</h2>
+      <Card title="Variants by stock status">
         <ul className="mt-2">
           {variantStatuses.map(([status, n]) => (
             <li key={status} className="flex justify-between border-b border-line py-1.5">
@@ -408,8 +403,7 @@ function StatsTab({ s }: { s: StatusResponse }) {
         </ul>
       </Card>
 
-      <Card aria-label="Freshness">
-        <h2 className="font-semibold">Freshness</h2>
+      <Card title="Freshness">
         <dl className="mt-2 grid grid-cols-2 gap-3">
           <Stat label="Stalest variant check">
             <Time iso={s.oldest_check} />
@@ -420,8 +414,7 @@ function StatsTab({ s }: { s: StatusResponse }) {
         </dl>
       </Card>
 
-      <Card aria-label="Activity">
-        <h2 className="font-semibold">Activity</h2>
+      <Card title="Activity">
         <dl className="mt-2 grid grid-cols-2 gap-3">
           <Stat label="Changes, 24 hours">{nf.format(s.events_24h)}</Stat>
           <Stat label="Changes, 7 days">{nf.format(s.events_7d)}</Stat>
@@ -431,11 +424,7 @@ function StatsTab({ s }: { s: StatusResponse }) {
         <p className="mt-2 text-sm text-muted">Latest change: {s.latest_event ? <RelativeTime iso={s.latest_event} /> : 'none yet'}</p>
       </Card>
 
-      <Card aria-label="Catalogue">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-semibold">Catalogue</h2>
-          {canAdd && <AddProductDialog regions={s.by_region.map((r) => r.region)} />}
-        </div>
+      <Card title="Catalog" aside={canAdd && <AddProductDialog regions={s.by_region.map((r) => r.region)} />}>
         <dl className="mt-2 grid grid-cols-2 gap-3">
           <Stat label="Watched from config">{nf.format(s.watched_from_config)}</Stat>
           <Stat label="Watched from the UI">{nf.format(s.watched_from_ui)}</Stat>
@@ -473,10 +462,15 @@ function CategoriesCard({ categories: all, uncategorized, multiRegion }: { categ
   const showRegion = multiRegion && region === null
   const pinned = categories.filter((c) => c.pinned)
   return (
-    <Card aria-label="Categories" className="sm:col-span-2">
-      <h2 className="font-semibold">
-        Enrolled categories <span className="font-normal text-muted">({categories.length})</span>
-      </h2>
+    <Card
+      aria-label="Categories"
+      className="sm:col-span-2"
+      title={
+        <>
+          Enrolled categories <span className="font-normal text-muted">({categories.length})</span>
+        </>
+      }
+    >
       {regions.length > 1 && <RegionFilter regions={regions} total={all.length} region={region} onChange={setPicked} />}
       {(canPin || pinned.length > 0) && (
         <p className="mt-1 text-sm text-muted">

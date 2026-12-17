@@ -121,8 +121,7 @@ export function SpecOverridesTab() {
   const total = data?.length ?? 0
 
   return (
-    <Card aria-label="Spec overrides">
-      <h2 className="font-semibold">Spec overrides</h2>
+    <Card title="Spec overrides">
       {isPending && <p className="mt-1 text-muted">Loading…</p>}
       {isError && <p role="alert" className="mt-1 text-bad">Couldn't load the overrides.</p>}
       {data && (

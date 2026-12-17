@@ -51,8 +51,7 @@ function DerivedSummary({ d }: { d: Derived }) {
   // A fact the specs don't state gets no row, and with no rows there is no card.
   if (!d.known.ports && !d.known.rack && !hasDims && [d.poe_budget, d.radios, d.power, d.metrics].every((l) => l.length === 0)) return null
   return (
-    <Card aria-label="At a glance">
-      <h2 className="mb-1 text-lg font-semibold">At a glance</h2>
+    <Card title="At a glance" titleClassName="mb-1 text-lg">
       <dl className="divide-y divide-line">
         {d.known.ports && (
           <Fact label="Ports">
@@ -154,8 +153,7 @@ function SpecTable({ specs, region, slug, overrides, canEdit }: { specs: SpecEnt
   return (
     <div className="space-y-4">
       {sections.map(([section, entries]) => (
-        <Card key={section} aria-label={section}>
-          <h3 className="mb-1 font-semibold">{section}</h3>
+        <Card key={section} title={section} titleLevel={3} titleClassName="mb-1">
           <dl className="divide-y divide-line text-sm">
             {entries.map((e, i) =>
               e.kind === 'group' ? (
@@ -370,9 +368,8 @@ export default function ProductPage() {
         <div className="max-w-4xl space-y-5">
           {specs.data?.derived && <DerivedSummary d={specs.data.derived} />}
           {specs.data && specs.data.overrides.length > 0 && (
-            <Card aria-label="Overrides">
-              <h2 className="mb-1 text-lg font-semibold">Corrections to the published specification</h2>
-              <ul className="space-y-2 text-sm">
+            <Card title="Corrections to the published specification" titleClassName="mb-1 text-lg">
+              <ul className="mt-1 space-y-2 text-sm">
                 {specs.data.overrides.map((o) => (
                   <li key={o.id}>
                     <strong>{o.label}</strong>: {o.action === 'hide' ? 'hidden' : o.value}
