@@ -1,6 +1,7 @@
-import { Link, useNavigate, useParams } from '@tanstack/react-router'
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useDerived, useProducts, useSpecsGaps } from '../api/queries'
+import { PUBLIC } from '../api/site'
 import type { Derived, Product } from '../api/types'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { usePlan } from '../hooks/usePlan'
@@ -36,6 +37,7 @@ import { PlanSearch } from './PlanSearch'
 import { RegionBanner } from './RegionBanner'
 import { ShareLink } from './ShareLink'
 import { AddToStoreCart } from './AddToStoreCart'
+import { PlanWatchButton } from './alerts/PlanWatchDialog'
 import { ConvertPlan } from './ConvertPlan'
 import { ImportUnifi } from './ImportUnifi'
 import { NamePlanDialog } from './NamePlanDialog'
@@ -526,10 +528,22 @@ function PlanSwitcher() {
   )
 }
 
+/** /plan?open=<id> opens one of this device's plans by its id, as a plan watch's alert does. */
+export function validatePlanSearch(search: Record<string, unknown>): { open?: string } {
+  return typeof search.open === 'string' && search.open !== '' ? { open: search.open } : {}
+}
+
 export default function PlanPage() {
   const { slug } = useParams({ strict: false }) as { slug?: string }
+  const { open } = useSearch({ strict: false }) as { open?: string }
   const navigate = useNavigate()
   const mine = usePlan()
+  const { select } = mine
+  useEffect(() => {
+    if (open === undefined) return
+    select(open)
+    void navigate({ to: '/plan', search: {}, replace: true })
+  }, [open, select, navigate])
   const { data: productData, isPending, isError } = useProducts()
   const { data: derived } = useDerived()
   const { data: gaps } = useSpecsGaps()
@@ -685,6 +699,7 @@ export default function PlanPage() {
             suggested={lines.some((l) => !l.ref.startsWith(`${region}/`)) ? region : (productData.regions.find((r) => r !== region) ?? region)}
           />
           <AddToStoreCart name={shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name} views={views} region={region} />
+          {PUBLIC && !shared && <PlanWatchButton plan={{ id: mine.activeId, name: mine.name, lines: mine.lines }} products={products} />}
           {shareSlug !== '' && <ShareLink what="plan" url={`${window.location.origin}/plan/${shareSlug}`} />}
         </div>
       )}

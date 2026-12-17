@@ -74,6 +74,7 @@ export interface Feed {
     id: string
     target?: Record<string, unknown> | null
     subscription?: Record<string, unknown> | null
+    plan?: Record<string, unknown> | null
   }>
   next: number
   more: boolean

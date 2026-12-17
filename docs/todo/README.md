@@ -15,5 +15,4 @@ For public alerts:
 Later, lower priority:
 
 - [Saved-search alerts](plan-saved-searches.md)
-- [Stock watch for a full plan](plan-stock-watch.md)
 - [Store apps](store-apps.md), only if the installable web app falls short

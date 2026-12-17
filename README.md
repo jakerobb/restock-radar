@@ -325,6 +325,11 @@ said, its event ids and why, and counted in `push_dropped_total`. The ntfy
 topic gets one message saying how many: a minute after the first, so a burst
 is one message, and no sooner than 30 minutes after the last.
 
+A visitor can also watch a whole plan: an alert when everything still to buy
+can be had at once (in stock, or open for pre-order), and, if they choose, when
+any line comes back or its price drops. The watch follows the plan as it is
+edited on the device that keeps it.
+
 When the store drops a product (its page has answered with a 404, or sent the
 reader to a category, for three days with no read finding it), each
 subscriber to it is told once and their subscriptions to it are deleted from

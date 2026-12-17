@@ -34,7 +34,7 @@ Before this, notifications went to the owner only: every event to one ntfy
 topic. That topic is a stopgap, so it isn't being refined (no filtering or
 batching on it). Users of the public site wanted their own alerts, for
 products first and later for saved searches and
-[plans](todo/plan-stock-watch.md).
+[plans](stock-watch-plan.md).
 
 ## Decisions
 

@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { AlertSubscription, AlertTarget } from '../api/alerts'
+import type { AlertSubscription, AlertTarget, PlanWatch } from '../api/alerts'
 import type * as Snapshot from '../api/snapshot'
+import type * as PlanStore from '../lib/planStore'
 import type * as Subscriber from '../lib/subscriber'
 import { VAPID_PUBLIC_KEY } from '../lib/push'
 import { historyResponse, product, productsResponse, variant, derived } from './fixtures'
@@ -12,6 +13,7 @@ import type * as Render from './render'
 let renderRoute: typeof Render.renderRoute
 let resetSnapshot: typeof Snapshot.resetSnapshot
 let subscriber: typeof Subscriber
+let planStore: typeof PlanStore
 
 beforeAll(async () => {
   vi.resetModules()
@@ -19,6 +21,7 @@ beforeAll(async () => {
   ;({ renderRoute } = await import('./render'))
   ;({ resetSnapshot } = await import('../api/snapshot'))
   subscriber = await import('../lib/subscriber')
+  planStore = await import('../lib/planStore')
 })
 
 afterAll(() => {
@@ -56,6 +59,7 @@ function snapshotFiles(): Record<string, unknown> {
 interface Held {
   targets: AlertTarget[]
   subscriptions: AlertSubscription[]
+  plans?: PlanWatch[]
 }
 let service: Map<string, Held>
 let calls: { key: string; auth?: string; body?: unknown }[]
@@ -70,7 +74,25 @@ function api(key: string, auth: string | undefined, body: unknown): { status: nu
     return { status: 201, body: { created: true } }
   }
   if (!held) return { status: 401, body: { error: 'unknown_id', message: 'unknown' } }
-  if (key === 'GET /api/v1/subscriber') return { status: 200, body: { created_at: '2026-12-16T00:00:00Z', limits: { targets: 10, subscriptions: 100 }, ...held } }
+  if (key === 'GET /api/v1/subscriber') {
+    return { status: 200, body: { created_at: '2026-12-16T00:00:00Z', limits: { targets: 10, subscriptions: 100, plans: 20 }, ...held, plans: held.plans ?? [] } }
+  }
+  if (key === 'POST /api/v1/plans') {
+    const b = body as PlanWatch
+    const was = held.plans?.find((p) => p.key === b.key)
+    const p = { ...b, id: was?.id ?? `w${(held.plans?.length ?? 0) + 1}`, created_at: 'x', updated_at: 'x' }
+    held.plans = [...(held.plans ?? []).filter((x) => x.key !== b.key), p]
+    return { status: was ? 200 : 201, body: p }
+  }
+  if (key.startsWith('PATCH /api/v1/plans/')) {
+    const p = held.plans!.find((x) => x.id === key.split('/').pop())!
+    Object.assign(p, body)
+    return { status: 200, body: p }
+  }
+  if (key.startsWith('DELETE /api/v1/plans/')) {
+    held.plans = held.plans!.filter((p) => p.id !== key.split('/').pop())
+    return { status: 204 }
+  }
   if (key === 'DELETE /api/v1/subscriber') {
     service.delete(id)
     return { status: 204 }
@@ -180,6 +202,7 @@ afterEach(() => {
   resetSnapshot()
   // This file's copy of the module, loaded again for the public build, isn't the one the test setup resets.
   subscriber.resetSubscriberId()
+  planStore.resetPlanStore()
 })
 
 /** The changes sent to the service, in order (the reads the pages make as they go left out). */
@@ -338,5 +361,77 @@ describe('alerts on the public site', () => {
     expect(await screen.findByText('You have no alerts yet')).toBeInTheDocument()
     expect(service.has(ID)).toBe(false)
     expect(subscriber.readSubscriberId()).toBeNull()
+  })
+
+  describe('plan watches', () => {
+    /** One plan on this device: three of the black widget, one of them owned already. */
+    function storePlan(qty = 3) {
+      localStorage.setItem('restock-radar.plans', JSON.stringify({ active: 'plan1', plans: [{ id: 'plan1', name: 'Office', lines: [`us/widget:W-BLK:${qty}:10900:1`] }] }))
+    }
+    const watch = (over: Partial<PlanWatch> = {}): PlanWatch => ({
+      id: 'w1',
+      key: 'plan1',
+      name: 'Office',
+      lines: [{ product: 'p1', sku: 'W-BLK', region: 'us', qty: 2 }],
+      events: { buyable: true, line_back: false, line_price_drop: false },
+      paused: false,
+      created_at: 'x',
+      updated_at: 'x',
+      ...over,
+    })
+
+    it('watches the plan: what is still to buy, with the default events', async () => {
+      storePlan()
+      const user = userEvent.setup()
+      renderRoute('/plan')
+      await user.click(await screen.findByRole('button', { name: /Watch this plan/ }))
+      const dialog = await screen.findByRole('dialog', { name: 'Alerts for Office' })
+      expect(within(dialog).getByText(/Watches the item still to buy/)).toBeInTheDocument()
+      const go = within(dialog).getByRole('button', { name: 'Watch this plan' })
+      await waitFor(() => expect(go).toBeEnabled())
+      await user.click(go)
+      expect(await within(dialog).findByText(/This plan is watched/)).toBeInTheDocument()
+      expect(apiCalls()).toEqual(['POST /api/v1/subscriber', 'POST /api/v1/targets', 'POST /api/v1/plans'])
+      expect(changes().at(-1)!.body).toEqual({
+        key: 'plan1',
+        name: 'Office',
+        lines: [{ product: 'p1', sku: 'W-BLK', region: 'us', qty: 2 }],
+        events: { buyable: true, line_back: false, line_price_drop: false },
+        paused: false,
+      })
+      await user.click(within(dialog).getByRole('button', { name: 'Done' }))
+      expect(await screen.findByRole('button', { name: /Watching/ })).toBeInTheDocument()
+    })
+
+    it('follows the plan as it changes, and goes when the plan is deleted here', async () => {
+      storePlan(5)
+      localStorage.setItem('restock-radar.watched-plans', JSON.stringify(['plan1', 'gone']))
+      service.set(ID, { targets: [], subscriptions: [], plans: [watch(), watch({ id: 'w2', key: 'gone', name: 'Old' }), watch({ id: 'w3', key: 'elsewhere', name: 'Theirs' })] })
+      subscriber.storeSubscriberId(ID)
+      permission = 'granted'
+      renderRoute('/plan')
+      await waitFor(() => expect(apiCalls()).toEqual(['POST /api/v1/plans', 'DELETE /api/v1/plans/w2']), { timeout: 4000 })
+      expect(changes()[0]!.body).toMatchObject({ key: 'plan1', lines: [{ product: 'p1', sku: 'W-BLK', region: 'us', qty: 4 }] })
+      // A watch of a plan another device keeps is left alone.
+      expect(service.get(ID)!.plans!.map((p) => p.key)).toEqual(['elsewhere', 'plan1'])
+    })
+
+    it('lists, pauses and removes plan watches on the Alerts page', async () => {
+      storePlan()
+      service.set(ID, { targets: [], subscriptions: [], plans: [watch(), watch({ id: 'w2', key: 'elsewhere', name: 'Theirs' })] })
+      subscriber.storeSubscriberId(ID)
+      permission = 'granted'
+      const user = userEvent.setup()
+      renderRoute('/alerts')
+      const card = await screen.findByRole('region', { name: 'Your plan watches' })
+      expect(within(card).getByRole('link', { name: 'Office' })).toHaveAttribute('href', '/plan?open=plan1')
+      expect(within(card).getByText(/kept on another device/)).toBeInTheDocument()
+      const [office] = within(card).getAllByRole('listitem')
+      await user.click(within(office!).getByRole('button', { name: 'Pause' }))
+      expect(await within(card).findByText('Paused')).toBeInTheDocument()
+      await user.click(within(office!).getByRole('button', { name: 'Remove' }))
+      await waitFor(() => expect(within(card).queryByText('Office')).not.toBeInTheDocument())
+      expect(apiCalls()).toEqual(['PATCH /api/v1/plans/w1', 'DELETE /api/v1/plans/w1'])
+    })
   })
 })

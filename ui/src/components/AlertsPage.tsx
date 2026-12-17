@@ -1,6 +1,20 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { AlertsError, changeSubscription, deleteAllSubscriptions, deleteSubscriber, deleteSubscription, deleteTarget, getSubscriber, rotate, type AlertSubscription, type AlertTarget } from '../api/alerts'
+import {
+  AlertsError,
+  changePlanWatch,
+  changeSubscription,
+  deleteAllSubscriptions,
+  deletePlanWatch,
+  deleteSubscriber,
+  deleteSubscription,
+  deleteTarget,
+  getSubscriber,
+  rotate,
+  type AlertSubscription,
+  type AlertTarget,
+  type PlanWatch,
+} from '../api/alerts'
 import { useProducts } from '../api/queries'
 import type { Product } from '../api/types'
 import { useRefreshAlerts, useSubscriber, useThisDeviceEndpoint } from '../hooks/useAlerts'
@@ -10,9 +24,12 @@ import { formatPrice, formatRelative } from '../lib/format'
 import { askPermission, pushServiceName, pushSupport } from '../lib/push'
 import { regionName } from '../lib/region'
 import { variantName } from '../lib/status'
+import { getPlans } from '../lib/planStore'
+import { unmarkWatchedHere } from '../lib/planWatch'
 import { idFromHash, storeSubscriberId } from '../lib/subscriber'
 import { AddToHomeScreen } from './alerts/AddToHomeScreen'
 import { RecoveryLink } from './alerts/RecoveryLink'
+import { PLAN_EVENT_LABELS } from './alerts/PlanWatchDialog'
 import { alertsErrorMessage, EVENT_LABELS, SubscribeDialog } from './alerts/SubscribeDialog'
 import { Dialog } from './Dialog'
 import { PageTitle } from './PageTitle'
@@ -132,7 +149,7 @@ function Subscriptions({ id, subscriptions, limit }: { id: string; subscriptions
       {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
       {confirm && (
         <Dialog title="Remove all your alerts?" onClose={() => setConfirm(false)}>
-          <p>Your devices and recovery link stay, so you can add alerts again.</p>
+          <p>Your plan watches go too. Your devices and recovery link stay, so you can add alerts again.</p>
           <div className="mt-4 flex gap-2">
             <Button
               onClick={() => {
@@ -147,6 +164,83 @@ function Subscriptions({ id, subscriptions, limit }: { id: string; subscriptions
             </Button>
           </div>
         </Dialog>
+      )}
+    </Card>
+  )
+}
+
+function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
+  const { busy, error, run } = useAction()
+  // A watch's plan is kept on the device it was made on.
+  const here = getPlans().some((p) => p.id === w.key)
+  const units = w.lines.reduce((n, l) => n + l.qty, 0)
+  const events = PLAN_EVENT_LABELS.filter(([k]) => w.events[k]).map(([, label]) => label)
+  return (
+    <li className="py-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="min-w-0">
+          {here ? (
+            <Link to="/plan" search={{ open: w.key }} className="font-medium text-accent underline-offset-2 hover:underline">
+              {w.name}
+            </Link>
+          ) : (
+            <span className="font-medium">{w.name}</span>
+          )}
+          <span className="text-muted">
+            {' '}
+            · {units === 1 ? '1 item' : `${units} items`} to buy{here ? '' : ' · kept on another device'}
+          </span>
+          {w.paused && <span className="ml-2 text-sm text-warn">Paused</span>}
+          <p className="mt-1 text-sm text-muted">{events.length ? events.join(' · ') : 'Nothing'}</p>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Button variant="secondary" className="px-3 py-1 text-sm" disabled={busy} onClick={() => void run(() => changePlanWatch(id, w.id, { paused: !w.paused }))}>
+            {w.paused ? 'Resume' : 'Pause'}
+          </Button>
+          <Button
+            variant="secondary"
+            className="px-3 py-1 text-sm"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await deletePlanWatch(id, w.id)
+                unmarkWatchedHere(w.key)
+              })
+            }
+          >
+            Remove
+          </Button>
+        </div>
+      </div>
+      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
+    </li>
+  )
+}
+
+function PlanWatches({ id, watches, limit }: { id: string; watches: PlanWatch[]; limit: number | undefined }) {
+  return (
+    <Card aria-label="Your plan watches">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold">Plans you watch</h2>
+        {limit !== undefined && (
+          <span className="text-sm text-muted">
+            {watches.length} of {limit}
+          </span>
+        )}
+      </div>
+      {watches.length === 0 ? (
+        <p className="mt-2 text-muted">
+          None. Open a plan and choose Watch this plan.{' '}
+          <Link to="/plan" className="text-accent underline-offset-2 hover:underline">
+            Plan
+          </Link>
+        </p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {watches.map((w) => (
+            <PlanWatchRow key={w.id} id={id} w={w} />
+          ))}
+        </ul>
       )}
     </Card>
   )
@@ -357,6 +451,7 @@ export default function AlertsPage() {
         <>
           <ThisDevice id={id} targets={data.targets} />
           <Subscriptions id={id} subscriptions={data.subscriptions} limit={data.limits.subscriptions} />
+          {data.plans && <PlanWatches id={id} watches={data.plans} limit={data.limits.plans} />}
           <Devices id={id} targets={data.targets} limit={data.limits.targets} />
           <Keeping id={id} />
         </>

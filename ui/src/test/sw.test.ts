@@ -70,7 +70,14 @@ describe('the service worker', () => {
     const { title, options } = sw.shown[0]!
     expect(title).toBe('Widget is in stock')
     expect(options).toMatchObject({ body: '$109', tag: 'rABC', renotify: true, icon: '/icon-192.png', timestamp: Date.parse('2026-12-16T12:00:00Z') })
-    expect(options.data).toEqual({ url: 'https://store.ui.com/us/en/products/widget', region: 'us', slug: 'widget', kind: 'restock', subscriptions: ['s1'] })
+    expect(options.data).toEqual({ url: 'https://store.ui.com/us/en/products/widget', region: 'us', slug: 'widget', plan: '', kind: 'restock', subscriptions: ['s1'] })
+  })
+
+  it('opens the watched plan when its alert is tapped', async () => {
+    const sw = load()
+    await sw.fire('push', { data: data(JSON.stringify({ kind: 'plan', title: 'Office: everything is available', url: '', plan: 'abc123', subscriptions: ['w1'] })) })
+    await sw.fire('notificationclick', { notification: { close: () => {}, data: sw.shown[0]!.options.data }, action: '' })
+    expect(sw.opened).toEqual(['https://restock-radar.dev/plan?open=abc123'])
   })
 
   it("still shows something for a payload it can't read", async () => {

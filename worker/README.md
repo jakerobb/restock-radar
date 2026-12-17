@@ -63,7 +63,34 @@ stores its SHA-256 only. An unknown or malformed ID gets 401 (`unknown_id`,
 | `POST /api/v1/subscriptions` | Subscribe (below). 201, or 200 when the same product, SKU and region was subscribed already, whose settings it replaces. At most 100 per ID: 409 `subscription_limit` |
 | `PATCH /api/v1/subscriptions/{id}` | Change `events` (only the ones given), `price_drop_min` or `paused`. What it is subscribed to can't change |
 | `DELETE /api/v1/subscriptions/{id}` | Remove one. 204, or 404 |
-| `DELETE /api/v1/subscriptions` | Remove them all, keeping the ID and its devices. 204 |
+| `DELETE /api/v1/subscriptions` | Remove them all, plan watches included, keeping the ID and its devices. 204 |
+| `POST /api/v1/plans` | Watch a plan (below). 201, or 200 when a plan with that `key` is watched already: it is replaced (lines, name, events, paused), which is how the web app keeps a watch in step with its plan. At most 20 per ID, apart from subscriptions: 409 `plan_limit` |
+| `PATCH /api/v1/plans/{id}` | Change `events` (only the ones given) or `paused` |
+| `DELETE /api/v1/plans/{id}` | Stop watching it. 204, or 404 |
+
+A plan watch:
+
+```json
+{
+  "id": "z8x7...",
+  "key": "k3j9d2mfq1a0",
+  "name": "Office",
+  "lines": [{ "product": "d309d375-e84e-41f1-8f21-5ff63968910f", "sku": "U7-PRO", "region": "us", "qty": 2 }],
+  "events": { "buyable": true, "line_back": false, "line_price_drop": false },
+  "paused": false,
+  "created_at": "2026-12-16T22:43:06.000Z",
+  "updated_at": "2026-12-16T22:43:06.000Z"
+}
+```
+
+- `key` is the device's own id for the plan (lower-case letters and digits,
+  at most 40), so a device finds the watch for a plan it keeps.
+- `lines` are what is still to buy: 1 to 100, each a variant (by SKU) of a
+  product in one region, with a quantity from 1 to 999, none twice.
+- `events`: `buyable`, every line can be had at once; `line_back`, any line
+  comes back; `line_price_drop`, any line's price drops. They default as
+  shown. `GET /api/v1/subscriber` lists them under `plans`, and `limits` has
+  `plans`.
 
 A subscription:
 
@@ -110,7 +137,9 @@ change, in order:
 }
 ```
 
-A `null` target or subscription was deleted. Keep `next` and ask from it; ask
+A plan watch comes as `{ "kind": "plan", "plan": { "subscriber", "key",
+"name", "lines", "events", "paused" } }`. A `null` target, subscription or plan
+was deleted. Keep `next` and ask from it; ask
 again at once while `more` is true. `subscriber` is the subscriber's own key,
 not its ID or hash: alerts are grouped by it, and rotating an ID doesn't change
 it. Start from 0 for a full copy. A 410 `resync` means `since` is older than the
@@ -139,8 +168,9 @@ floor that makes `since` below it a 410), and drops old rate-limit counts.
 
 [`migrations/`](migrations) has the schema, with comments. In short:
 `subscribers` (a random `sid`, the ID's hash, created and last used),
-`targets`, `subscriptions`, `changes` (the feed, written by triggers on every
-insert, update and delete of a target or subscription, cascades included),
+`targets`, `subscriptions`, `plans` (plan watches, their lines as JSON),
+`changes` (the feed, written by triggers on every insert, update and delete of
+a target, subscription or plan, cascades included),
 `feed_floor`, and `registrations` (counts per address per hour, keyed by an
 HMAC of the address, kept two hours).
 

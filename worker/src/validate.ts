@@ -142,3 +142,84 @@ export function parseSubscription(body: Record<string, unknown>): SubscriptionIn
     paused: paused === true,
   }
 }
+
+// A plan watch's events: the whole plan can be bought, a line comes back, a
+// line's price drops.
+export interface PlanEvents {
+  buyable: boolean
+  line_back: boolean
+  line_price_drop: boolean
+}
+
+export const DEFAULT_PLAN_EVENTS: PlanEvents = { buyable: true, line_back: false, line_price_drop: false }
+
+export interface PlanLine {
+  product: string
+  sku: string
+  region: string
+  qty: number
+}
+
+export interface PlanInput {
+  key: string
+  name: string
+  lines: PlanLine[]
+  events: PlanEvents
+  paused: boolean
+}
+
+export const MAX_PLAN_LINES = 100
+const MAX_QTY = 999
+const MAX_PLAN_NAME = 50
+const PLAN_KEY = /^[a-z0-9]{1,40}$/
+
+export function parsePlanEvents(value: unknown, base: PlanEvents): PlanEvents {
+  if (value === undefined) return { ...base }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw bad('events must be an object.')
+  const out = { ...base }
+  for (const [k, v] of Object.entries(value)) {
+    if (!(k in out)) throw bad(`events.${k} isn't an event.`)
+    if (typeof v !== 'boolean') throw bad(`events.${k} must be true or false.`)
+    out[k as keyof PlanEvents] = v
+  }
+  return out
+}
+
+function parsePlanLines(value: unknown): PlanLine[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_PLAN_LINES) {
+    throw bad(`lines must be 1 to ${MAX_PLAN_LINES} lines.`)
+  }
+  const seen = new Set<string>()
+  return value.map((raw, i) => {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw bad(`lines[${i}] must be an object.`)
+    const { product, sku, region, qty } = raw as Record<string, unknown>
+    if (typeof product !== 'string' || !UUID.test(product)) throw bad(`lines[${i}].product must be a product's id (a UUID).`)
+    if (typeof sku !== 'string' || !SKU.test(sku)) throw bad(`lines[${i}].sku must be a SKU.`)
+    if (typeof region !== 'string' || !REGION.test(region)) throw bad(`lines[${i}].region must be a region id.`)
+    if (typeof qty !== 'number' || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) {
+      throw bad(`lines[${i}].qty must be a whole number from 1 to ${MAX_QTY}.`)
+    }
+    const k = `${region}/${product}/${sku}`
+    if (seen.has(k)) throw bad(`lines[${i}] repeats an earlier line.`)
+    seen.add(k)
+    return { product, sku, region, qty }
+  })
+}
+
+// parsePlan reads a plan watch: the device's key for the plan, its name, the
+// lines still to buy, and the events.
+export function parsePlan(body: Record<string, unknown>): PlanInput {
+  const { key, name, paused } = body
+  if (typeof key !== 'string' || !PLAN_KEY.test(key)) throw bad("key must be the device's id for the plan.")
+  if (typeof name !== 'string' || /\p{Cc}/u.test(name)) throw bad('name must be text on one line.')
+  const n = name.trim()
+  if (n === '' || Array.from(n).length > MAX_PLAN_NAME) throw bad(`name must be 1 to ${MAX_PLAN_NAME} characters.`)
+  if (paused !== undefined && typeof paused !== 'boolean') throw bad('paused must be true or false.')
+  return {
+    key,
+    name: n,
+    lines: parsePlanLines(body.lines),
+    events: parsePlanEvents(body.events, DEFAULT_PLAN_EVENTS),
+    paused: paused === true,
+  }
+}

@@ -162,6 +162,7 @@ func (s *Service) pull(ctx context.Context) error {
 func (s *Service) resync(ctx context.Context) error {
 	targets := map[string]store.PushTarget{}
 	subs := map[string]store.PushSubscription{}
+	plans := map[string]store.PushPlan{}
 	var since int64
 	for {
 		changes, next, more, err := s.feed.Changes(ctx, since)
@@ -171,6 +172,10 @@ func (s *Service) resync(ctx context.Context) error {
 		for _, c := range changes {
 			delete(targets, c.ID)
 			delete(subs, c.ID)
+			delete(plans, c.ID)
+			if c.Plan != nil {
+				plans[c.ID] = *c.Plan
+			}
 			if c.Target != nil {
 				targets[c.ID] = *c.Target
 			}
@@ -191,8 +196,12 @@ func (s *Service) resync(ctx context.Context) error {
 	for _, p := range subs {
 		ss = append(ss, p)
 	}
-	slog.Info("push: read the subscriber service's copy again", "targets", len(ts), "subscriptions", len(ss))
-	return s.store.ReplacePushCopy(ctx, ts, ss, since)
+	ps := make([]store.PushPlan, 0, len(plans))
+	for _, p := range plans {
+		ps = append(ps, p)
+	}
+	slog.Info("push: read the subscriber service's copy again", "targets", len(ts), "subscriptions", len(ss), "plans", len(ps))
+	return s.store.ReplacePushCopy(ctx, ts, ss, ps, since)
 }
 
 func (s *Service) report(ctx context.Context) error {
@@ -219,6 +228,9 @@ func (s *Service) report(ctx context.Context) error {
 func (s *Service) Deliver(ctx context.Context) {
 	if err := s.match(ctx); err != nil && ctx.Err() == nil {
 		slog.Error("push: failed to match events to subscriptions", "err", err)
+	}
+	if err := s.checkNewPlans(ctx); err != nil && ctx.Err() == nil {
+		slog.Error("push: failed to check new plan watches", "err", err)
 	}
 	if err := s.removeDropped(ctx); err != nil && ctx.Err() == nil {
 		slog.Error("push: failed to remove subscriptions to dropped products", "err", err)
@@ -255,6 +267,8 @@ func (s *Service) match(ctx context.Context) error {
 		if err != nil || len(events) == 0 {
 			return err
 		}
+		// Plans with a line whose status changed, to check once the batch is recorded.
+		touched := map[string]bool{}
 		now := s.now()
 		var msgs []store.PushMessage
 		var held []store.PushHeld
@@ -273,11 +287,29 @@ func (s *Service) match(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
+			plans, err := s.store.PushPlansFor(ctx, e.ProductID, e.VariantSKU, e.Region)
+			if err != nil {
+				return err
+			}
 			// One alert per subscriber, however many of their subscriptions match.
 			var order []string
 			bySub := map[string][]string{}
 			for _, p := range subs {
 				if !wants(p, e, c) {
+					continue
+				}
+				if _, ok := bySub[p.Subscriber]; !ok {
+					order = append(order, p.Subscriber)
+				}
+				bySub[p.Subscriber] = append(bySub[p.Subscriber], p.ID)
+			}
+			// A plan's line alerts as a subscription to the variant would, and
+			// joins the subscriber's one alert for the event.
+			for _, p := range plans {
+				if c.status() {
+					touched[p.ID] = true
+				}
+				if !wantsLine(p, c) {
 					continue
 				}
 				if _, ok := bySub[p.Subscriber]; !ok {
@@ -304,6 +336,9 @@ func (s *Service) match(ctx context.Context) error {
 		}
 		if len(msgs)+len(held) > 0 {
 			slog.Info("push: queued alerts", "alerts", len(msgs), "held_price_events", len(held), "through_event", after)
+		}
+		if err := s.checkPlans(ctx, touched); err != nil {
+			return err
 		}
 		if len(events) < batch {
 			return nil

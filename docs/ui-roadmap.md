@@ -39,15 +39,19 @@ Alerts on specific products and variants are built: public visitors subscribe
 from the web app under an anonymous subscriber ID and get web push
 ([DESIGN.md](../DESIGN.md#push-alerts)). Plans stay in the browser.
 
-Two kinds of alert are left, both lower priority and both building on those
+So are alerts for a whole plan: "tell me when everything in this build can be
+had", and optionally when any line comes back or its price drops. The watch
+holds the plan's lines still to buy and follows the plan as it is edited
+([stock watch for a full plan](stock-watch-plan.md)). A limit on the plan's
+total and substitutes are left out.
+
+One kind of alert is left, lower priority and building on those
 subscriptions:
 
 - **Saved searches:** a set of requirements plus optional limits ("under $X",
   "in stock") that alerts when a matching product becomes available or drops
   below the limit, which extends the radar's job from a watch list to needs.
   A draft design is in [saved-search alerts](todo/plan-saved-searches.md).
-- **A whole plan:** "tell me when everything in this build is in stock", or
-  "when it is under $X". See [stock watch for a full plan](todo/plan-stock-watch.md).
 
 ## Alternatives
 

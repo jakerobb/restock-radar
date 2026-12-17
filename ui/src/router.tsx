@@ -8,16 +8,24 @@ import ComparePage, { validateCompareSearch } from './components/ComparePage'
 import FindPage, { validateFindSearch } from './components/FindPage'
 import { NavBar } from './components/NavBar'
 import { NewBuildNotice } from './components/NewBuildNotice'
-import PlanPage from './components/PlanPage'
+import PlanPage, { validatePlanSearch } from './components/PlanPage'
 import ProductPage from './components/ProductPage'
 import RecommendationsPage from './components/RecommendationsPage'
 import StatusPage from './components/StatusPage'
+import { usePlanWatchSync } from './hooks/usePlanWatchSync'
 import { validateRecommendationsSearch } from './lib/recommendations'
+
+/** Keeps plan watches in step with the plans here; the public site alone has alerts. */
+function PlanWatchSync() {
+  usePlanWatchSync()
+  return null
+}
 
 function Root() {
   useSnapshotUpdates()
   return (
     <>
+      {PUBLIC && <PlanWatchSync />}
       <NavBar />
       <Outlet />
       <NewBuildNotice />
@@ -35,7 +43,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/find', component: FindPage, validateSearch: validateFindSearch }),
   createRoute({ getParentRoute: () => rootRoute, path: '/compare', component: ComparePage, validateSearch: validateCompareSearch }),
   createRoute({ getParentRoute: () => rootRoute, path: '/compare/$slug', component: ComparePage }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/plan', component: PlanPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/plan', component: PlanPage, validateSearch: validatePlanSearch }),
   createRoute({ getParentRoute: () => rootRoute, path: '/plan/$slug', component: PlanPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/p/$region/$slug', component: ProductPage }),
   // Alerts are the public site's: the subscriber service is at its /api/, and the LAN server has none.

@@ -24,7 +24,7 @@ export const EVENT_LABELS: [keyof AlertEvents, string][] = [
   ['price_increase', 'Price increases'],
 ]
 
-const BLOCKED = `Notifications are blocked for this site. Allow them in your browser's settings for ${window.location.host}, then try again.`
+export const BLOCKED = `Notifications are blocked for this site. Allow them in your browser's settings for ${window.location.host}, then try again.`
 
 /** What a refusal means for somebody subscribing, in words they can act on. */
 export function alertsErrorMessage(err: unknown): string {
@@ -40,6 +40,8 @@ export function alertsErrorMessage(err: unknown): string {
     switch (err.code) {
       case 'subscription_limit':
         return 'You have as many alerts as one ID can hold. Remove some on the Alerts page first.'
+      case 'plan_limit':
+        return 'You watch as many plans as one ID can. Stop watching one on the Alerts page first.'
       case 'target_limit':
         return 'Your alerts already go to as many devices as they can. Remove one on the Alerts page first.'
       case 'too_many_registrations':

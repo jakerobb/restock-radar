@@ -38,6 +38,12 @@ const routes: Route[] = [
     methods: { PATCH: device.updateSubscription, DELETE: device.removeSubscription },
     cors: true,
   },
+  { pattern: /^\/api\/v1\/plans$/, methods: { POST: device.addPlan }, cors: true },
+  {
+    pattern: new RegExp(`^/api/v1/plans/${KEY}$`),
+    methods: { PATCH: device.updatePlan, DELETE: device.removePlan },
+    cors: true,
+  },
   { pattern: /^\/api\/v1\/sync\/changes$/, methods: { GET: sync.changes }, cors: false },
   { pattern: /^\/api\/v1\/sync\/reports$/, methods: { POST: sync.reports }, cors: false },
 ]

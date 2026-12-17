@@ -44,7 +44,7 @@ permissions such as `overrides:write`. Visitors had no accounts; plans live
 in the browser's local storage. Alerts needed a subscriber the server can
 tell apart from others and deliver to:
 [alert subscriptions](subscriptions-plan.md),
-[stock watch for a plan](todo/plan-stock-watch.md) and
+[stock watch for a plan](stock-watch-plan.md) and
 [notifications](notifications-plan.md).
 
 ## Direction: an anonymous subscriber ID
@@ -71,9 +71,9 @@ server holds only what it needs to send them alerts.
   server knows it by.
 - Its [delivery targets](notifications-plan.md#delivery-targets): web push
   subscriptions, APNs and FCM tokens.
-- Its [subscriptions](subscriptions-plan.md), including any plan being
-  [watched](todo/plan-stock-watch.md), stored as the encoded plan the share link
-  already uses (`encodePlan`).
+- Its [subscriptions](subscriptions-plan.md), and any plan being
+  [watched](stock-watch-plan.md), stored as its name and the lines still to
+  buy, under the device's own id for the plan.
 - When it was created and last used, for expiry.
 
 Nothing else. Saved plans stay on the device and are uploaded only as part of

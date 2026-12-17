@@ -38,12 +38,50 @@ export interface AlertTarget {
   created_at: string
 }
 
+/** What a plan watch alerts on: the whole plan can be bought, a line comes back, a line's price drops. */
+export interface PlanEvents {
+  buyable: boolean
+  line_back: boolean
+  line_price_drop: boolean
+}
+
+/** A line of a watched plan: a variant still to buy (owned units left out). */
+export interface PlanWatchLine {
+  /** The product's id, the same in every region. */
+  product: string
+  sku: string
+  region: string
+  qty: number
+}
+
+/** Alerts for a whole plan. key is this device's id for the plan (lib/planStore.ts), so it can find the watch for a plan it has. */
+export interface PlanWatch {
+  id: string
+  key: string
+  name: string
+  lines: PlanWatchLine[]
+  events: PlanEvents
+  paused: boolean
+  created_at: string
+  updated_at: string
+}
+
 export interface Subscriber {
   created_at: string
-  limits: { targets: number; subscriptions: number }
+  limits: { targets: number; subscriptions: number; plans?: number }
   targets: AlertTarget[]
   subscriptions: AlertSubscription[]
+  /** Absent from a service from before plan watches. */
+  plans?: PlanWatch[]
 }
+
+/** Watching a plan with a key that is watched already replaces it: its lines, name, events and paused. */
+export type NewPlanWatch = Pick<PlanWatch, 'key' | 'name' | 'lines' | 'events' | 'paused'>
+
+export type PlanWatchChange = Partial<Pick<PlanWatch, 'events' | 'paused'>>
+
+/** What a new plan watch is set to unless the visitor changes it. */
+export const DEFAULT_PLAN_EVENTS: PlanEvents = { buyable: true, line_back: false, line_price_drop: false }
 
 /** Subscribing to what is subscribed already replaces its settings, paused included. */
 export type NewSubscription = Pick<AlertSubscription, 'product' | 'sku' | 'region' | 'events' | 'price_drop_min' | 'paused'>
@@ -110,4 +148,12 @@ export const changeSubscription = (id: string, sub: string, change: Subscription
 
 export const deleteSubscription = (id: string, sub: string) => call<null>(id, `/subscriptions/${encodeURIComponent(sub)}`, { method: 'DELETE' })
 
+export const watchPlan = (id: string, p: NewPlanWatch) => call<PlanWatch>(id, '/plans', json('POST', p))
+
+export const changePlanWatch = (id: string, watch: string, change: PlanWatchChange) =>
+  call<PlanWatch>(id, `/plans/${encodeURIComponent(watch)}`, json('PATCH', change))
+
+export const deletePlanWatch = (id: string, watch: string) => call<null>(id, `/plans/${encodeURIComponent(watch)}`, { method: 'DELETE' })
+
+/** Removes every alert, plan watches included, keeping the ID and its devices. */
 export const deleteAllSubscriptions = (id: string) => call<null>(id, '/subscriptions', { method: 'DELETE' })

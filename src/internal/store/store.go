@@ -459,6 +459,8 @@ var migrations = []string{
 	// Products the store has dropped, and the subscriptions to them the push
 	// sender has removed (dropped.go).
 	droppedMigration,
+	// The push sender's copy of plan watches (pushplans.go).
+	pushPlansMigration,
 }
 
 type Store struct {

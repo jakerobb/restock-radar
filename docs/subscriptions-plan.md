@@ -15,7 +15,7 @@ SKU, since a variant's id differs between regions.
 What a user can ask to be alerted about. This doc is about *what* is
 subscribed to; [notifications](notifications-plan.md) is about how alerts are
 delivered, [accounts](accounts-plan.md) about the subscriber ID that holds the
-subscriptions, and [stock watch for a plan](todo/plan-stock-watch.md) about the
+subscriptions, and [stock watch for a plan](stock-watch-plan.md) about the
 whole-plan case.
 
 ## Direction
@@ -34,7 +34,7 @@ Later, each its own design (see [docs/todo](todo/README.md)):
 - **[Saved searches](todo/plan-saved-searches.md)**: requirements plus optional
   limits, alerting on any product that fits a need rather than a named one.
 - **[New products](todo/new-product-alerts.md)** in a category or region.
-- **[A whole plan](todo/plan-stock-watch.md).**
+- **[A whole plan](stock-watch-plan.md)**: built, December 2026.
 
 ### Events
 

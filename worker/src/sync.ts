@@ -2,7 +2,7 @@
 // subscriptions from, and its reports back. Guarded by HOME_TOKEN.
 import { sameSecret } from './crypto'
 import { HttpError, bearer, json, readJSON } from './http'
-import { type SubscriptionRow, eventsOf, priceDropMinOf } from './rows'
+import { type SubscriptionRow, eventsOf, planEventsOf, planLinesOf, priceDropMinOf } from './rows'
 import { iso, now } from './time'
 
 export const DEFAULT_PAGE = 500
@@ -27,7 +27,7 @@ function intParam(url: URL, name: string, fallback: number, min: number, max: nu
 
 interface FeedRow {
   seq: number
-  kind: 'target' | 'subscription'
+  kind: 'target' | 'subscription' | 'plan'
   key: string
   t_sid: string | null
   t_kind: string | null
@@ -46,6 +46,14 @@ interface FeedRow {
   other_status: number | null
   price_increase: number | null
   paused: number | null
+  p_sid: string | null
+  p_key: string | null
+  p_name: string | null
+  p_lines: string | null
+  p_buyable: number | null
+  p_line_back: number | null
+  p_line_price_drop: number | null
+  p_paused: number | null
 }
 
 // Each changed row once, under its latest change, in order. A row's state is
@@ -58,10 +66,13 @@ WITH latest AS (
 SELECT l.last AS seq, l.kind, l.key,
   t.sid AS t_sid, t.kind AS t_kind, t.endpoint, t.p256dh, t.auth,
   s.sid AS s_sid, s.product, s.sku, s.region, s.restock, s.price_drop, s.price_drop_percent, s.price_below,
-  s.sold_out, s.other_status, s.price_increase, s.paused
+  s.sold_out, s.other_status, s.price_increase, s.paused,
+  p.sid AS p_sid, p.key AS p_key, p.name AS p_name, p.lines AS p_lines, p.buyable AS p_buyable,
+  p.line_back AS p_line_back, p.line_price_drop AS p_line_price_drop, p.paused AS p_paused
 FROM latest l
 LEFT JOIN targets t ON l.kind = 'target' AND t.id = l.key
 LEFT JOIN subscriptions s ON l.kind = 'subscription' AND s.id = l.key
+LEFT JOIN plans p ON l.kind = 'plan' AND p.id = l.key
 ORDER BY l.last`
 
 function feedEntry(r: FeedRow) {
@@ -74,6 +85,23 @@ function feedEntry(r: FeedRow) {
         r.t_sid === null
           ? null
           : { subscriber: r.t_sid, kind: r.t_kind, endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } },
+    }
+  }
+  if (r.kind === 'plan') {
+    if (r.p_sid === null) return { seq: r.seq, kind: r.kind, id: r.key, plan: null }
+    const events = { buyable: r.p_buyable!, line_back: r.p_line_back!, line_price_drop: r.p_line_price_drop! }
+    return {
+      seq: r.seq,
+      kind: r.kind,
+      id: r.key,
+      plan: {
+        subscriber: r.p_sid,
+        key: r.p_key,
+        name: r.p_name,
+        lines: planLinesOf({ lines: r.p_lines! }),
+        events: planEventsOf(events),
+        paused: r.p_paused === 1,
+      },
     }
   }
   if (r.s_sid === null) return { seq: r.seq, kind: r.kind, id: r.key, subscription: null }
@@ -94,8 +122,8 @@ function feedEntry(r: FeedRow) {
   }
 }
 
-// GET /api/v1/sync/changes?since=N&limit=M: targets and subscriptions changed
-// after seq N. A null target or subscription means it was deleted. Ask again
+// GET /api/v1/sync/changes?since=N&limit=M: targets, subscriptions and plan
+// watches changed after seq N. A null one means it was deleted. Ask again
 // with since=next while more is true. 410 means since is too old: deletions
 // after it have been forgotten, so drop the copy and start again from 0.
 export async function changes(request: Request, env: Env): Promise<Response> {

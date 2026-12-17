@@ -49,6 +49,9 @@ func minorUnits(currency string) int {
 	return 2
 }
 
+// Money formats an amount in a currency's minor units, as alerts show prices.
+func Money(cents int64, currency string) string { return money(&cents, currency) }
+
 func money(cents *int64, currency string) string {
 	if cents == nil {
 		return "n/a"

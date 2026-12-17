@@ -1,5 +1,5 @@
 // Rows as D1 returns them, and as the API shows them.
-import type { Events, PriceDropMin } from './validate'
+import type { Events, PlanEvents, PlanLine, PriceDropMin } from './validate'
 import { iso } from './time'
 
 export interface SubscriptionRow {
@@ -75,4 +75,39 @@ export function subscriptionJSON(row: SubscriptionRow): Subscription {
 // A target as its own device sees it: not its keys, which the device has.
 export function targetJSON(row: TargetRow) {
   return { id: row.id, kind: row.kind, endpoint: row.endpoint, created_at: iso(row.created_at) }
+}
+
+export interface PlanRow {
+  id: string
+  sid: string
+  key: string
+  name: string
+  lines: string
+  buyable: number
+  line_back: number
+  line_price_drop: number
+  paused: number
+  created_at: number
+  updated_at: number
+}
+
+export function planEventsOf(row: Pick<PlanRow, 'buyable' | 'line_back' | 'line_price_drop'>): PlanEvents {
+  return { buyable: row.buyable === 1, line_back: row.line_back === 1, line_price_drop: row.line_price_drop === 1 }
+}
+
+export function planLinesOf(row: Pick<PlanRow, 'lines'>): PlanLine[] {
+  return JSON.parse(row.lines) as PlanLine[]
+}
+
+export function planJSON(row: PlanRow) {
+  return {
+    id: row.id,
+    key: row.key,
+    name: row.name,
+    lines: planLinesOf(row),
+    events: planEventsOf(row),
+    paused: row.paused === 1,
+    created_at: iso(row.created_at),
+    updated_at: iso(row.updated_at),
+  }
 }

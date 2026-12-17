@@ -600,8 +600,8 @@ what the first publishes measured.
   API and is offered no permissions, so it shows nothing that changes
   anything. The server embeds it beside the LAN build but doesn't serve it.
 - **Alerts in the web app.** Only the public build can subscribe: a "Get
-  alerts" button on each product page, an Alerts page that lists and changes
-  them, and the device's push subscription, all through the subscriber
+  alerts" button on each product page, "Watch this plan" on the plan page, an
+  Alerts page that lists and changes them, and the device's push subscription, all through the subscriber
   service below with the visitor's subscriber ID (in the browser's storage,
   carried to another device by a recovery link or its QR code). The build
   adds a web app manifest, icons and a service worker (`ui/pwa/`) at the
@@ -729,6 +729,23 @@ reasons. It is off unless the `push:` section enables it.
   back through the feed. A report the service doesn't answer for (one from
   before this) is retried rather than taken as done. The owner's subscription
   to a dropped watched product goes the same way, and isn't made again.
+- **Plan watches.** A subscriber's alerts for a whole plan come in the feed
+  as kind `plan`: the device's own id for the plan (`key`), its name, the lines
+  still to buy (product id, SKU, region, quantity) and three events, copied to
+  `push_plans` and `push_plan_lines`. A line coming back, or any drop in its
+  price, matches as a subscription to that variant would and joins the
+  subscriber's one alert for the event, so a product subscription and a plan
+  line never send two. After each batch of events, each plan with a line whose
+  status changed is checked: it can be bought when every line's variant is
+  still listed and open (in stock, or open for pre-order with room in the
+  line). Going from not buyable to buyable queues one alert (kind `plan`,
+  high urgency, five minutes like a restock, with the totals by currency and
+  the plan's key so the web app opens it); going back says nothing, so the
+  next time it becomes buyable alerts again. What a check finds is kept in
+  `push_plans.buyable`. A watch that is new or changed is checked once with no
+  alert (`buyable` is NULL until then), so it starts from how the plan stands
+  and an edit never alerts. A paused watch is still checked, so resuming it
+  doesn't alert on what happened meanwhile.
 - **The payload** is JSON for the web app's service worker (`push.Payload`):
   kind, title, body, the store's product page, a tag for replacing a shown
   notification, the product, SKU and region, and the subscriber's
@@ -793,12 +810,12 @@ a cart link.
 
 ## Not supported
 
-Removing products from the UI, alerts on anything but a tracked product or
-variant (saved searches, new products, plans), APNs/FCM tokens for store apps,
+Removing products from the UI, alerts on anything but a tracked product,
+variant or plan (saved searches, new products), APNs/FCM tokens for store apps,
 anti-scalper measures (jitter, rate limits, device attestation), Live
 Activities, trend analysis, and the six regions that only redirect. The event
-history already stores what trend analysis would need. Saved-search and
-whole-plan alerts are described in [docs/ui-roadmap.md](docs/ui-roadmap.md).
+history already stores what trend analysis would need. Saved-search alerts
+are described in [docs/ui-roadmap.md](docs/ui-roadmap.md).
 
 ## Open questions
 
