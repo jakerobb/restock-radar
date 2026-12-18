@@ -1,15 +1,15 @@
-import { Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
-import type { Derived, Product } from '../api/types'
-import { buildCatalog } from '../lib/catalog'
-import { productRef } from '../lib/compare'
-import { formatPrice } from '../lib/format'
-import { isFiltering, mountLines, NO_FILTERS } from '../lib/finderFilters'
-import { lineFor, type PlanLine } from '../lib/plan'
-import type { DerivedLine } from '../lib/planChecks'
-import { findRoles, type ListedRole } from '../lib/roleFinder'
-import { lineName, planWithout, rowsWithout, rolesLost } from '../lib/replace'
-import type { Hosting } from '../lib/roles'
+import { Link } from '@tanstack/react-router';
+import { useMemo, useState } from 'react';
+import type { Derived, Product } from '../api/types';
+import { buildCatalog } from '../lib/catalog';
+import { productRef } from '../lib/compare';
+import { formatPrice } from '../lib/format';
+import { isFiltering, mountLines, NO_FILTERS } from '../lib/finderFilters';
+import { lineFor, type PlanLine } from '../lib/plan';
+import type { DerivedLine } from '../lib/planChecks';
+import { findRoles, type ListedRole } from '../lib/roleFinder';
+import { lineName, planWithout, rowsWithout, rolesLost } from '../lib/replace';
+import type { Hosting } from '../lib/roles';
 import {
   APP_NAME,
   appsRun,
@@ -19,31 +19,31 @@ import {
   managedOf,
   ROLE_LABEL,
   type HostedRole,
-} from '../lib/roles'
-import { FinderFilterBar } from './FinderFilterBar'
-import { Badge } from './ui/Badge'
-import { Button } from './ui/Button'
-import { PlanRegionNotice } from './PlanRegionNotice'
-import { Card } from './ui/Card'
+} from '../lib/roles';
+import { FinderFilterBar } from './FinderFilterBar';
+import { Badge } from './ui/Badge';
+import { Button } from './ui/Button';
+import { PlanRegionNotice } from './PlanRegionNotice';
+import { Card } from './ui/Card';
 
-const APP_LABEL: Record<string, string> = { network: 'Network', protect: 'Protect', access: 'Access', talk: 'Talk' }
+const APP_LABEL: Record<string, string> = { network: 'Network', protect: 'Protect', access: 'Access', talk: 'Talk' };
 
 /** What a product does, one thing after another: "5 Gbps gateway, Network controller (50+ devices), Protect controller". */
 function roles(r: ListedRole['rows'][number], withName: boolean): string {
   const count = (name: string, noun: string) => {
-    const m = managedOf(r.product, r.derived, name)
-    return m ? ` (${m.value.toLocaleString('en-US')}${m.plus ? '+' : ''} ${noun})` : ''
-  }
+    const m = managedOf(r.product, r.derived, name);
+    return m ? ` (${m.value.toLocaleString('en-US')}${m.plus ? '+' : ''} ${noun})` : '';
+  };
   const parts = [
     isGatewayProduct(r.product, r.derived) ? gatewayLabel(r.derived) : null,
     ...appsRun(r.product, r.derived).map(
       (a) =>
         `${APP_LABEL[a]} controller${a === 'network' ? count('managed_devices', 'devices') : a === 'access' ? count('managed_access_hubs', 'hubs') : ''}`,
     ),
-  ]
-  const what = parts.filter(Boolean).join(', ') || 'no applications listed'
+  ];
+  const what = parts.filter(Boolean).join(', ') || 'no applications listed';
   // The name is already in the line above; it is only repeated to say which of two products does what.
-  return withName ? `${r.product.title}: ${what}` : what
+  return withName ? `${r.product.title}: ${what}` : what;
 }
 
 function RoleRow({
@@ -52,12 +52,12 @@ function RoleRow({
   replacing,
   onAdd,
 }: {
-  o: ListedRole
-  label?: string
-  /** The name of the line this would take the place of. */ replacing?: string
-  onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void
+  o: ListedRole;
+  label?: string;
+  /** The name of the line this would take the place of. */ replacing?: string;
+  onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void;
 }) {
-  const title = o.rows.map((r) => r.product.title).join(' and ')
+  const title = o.rows.map((r) => r.product.title).join(' and ');
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
       <div className="min-w-0 flex-1 basis-56 text-sm">
@@ -119,19 +119,19 @@ function RoleRow({
         className="shrink-0 py-1 text-sm"
         aria-label={replacing ? `Replace ${replacing} with ${title}` : `Add ${title} to the plan`}
         onClick={() => {
-          const lines = o.rows.flatMap((r) => lineFor(r.product, 1) ?? [])
+          const lines = o.rows.flatMap((r) => lineFor(r.product, 1) ?? []);
           if (lines.length === o.rows.length) {
             onAdd(
               [...lines, ...mountLines(o.mounts)],
               o.replaces.map((l) => l.view.line),
-            )
+            );
           }
         }}
       >
         {replacing ? 'Use this instead' : 'Add to plan'}
       </Button>
     </li>
-  )
+  );
 }
 
 /**
@@ -148,27 +148,27 @@ export function RoleFinder({
   onHost,
   onClose,
 }: {
-  plan: DerivedLine[]
-  replacing?: DerivedLine
-  products: Product[]
-  derived: Derived[]
-  hosting: Hosting
-  onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void
-  onHost: (role: HostedRole, only: boolean) => void
-  onClose: () => void
+  plan: DerivedLine[];
+  replacing?: DerivedLine;
+  products: Product[];
+  derived: Derived[];
+  hosting: Hosting;
+  onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void;
+  onHost: (role: HostedRole, only: boolean) => void;
+  onClose: () => void;
 }) {
-  const [filters, setFilters] = useState(NO_FILTERS)
-  const rows = useMemo(() => rowsWithout(buildCatalog(products, derived), replacing), [products, derived, replacing])
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const rows = useMemo(() => rowsWithout(buildCatalog(products, derived), replacing), [products, derived, replacing]);
   const found = useMemo(() => {
-    const byRef = new Map(products.map((p) => [productRef(p), p]))
-    return findRoles(planWithout(plan, replacing), rows, byRef, hosting, filters)
-  }, [plan, replacing, products, rows, hosting, filters])
-  const oldName = replacing && lineName(replacing)
-  const unneeded = !!replacing && rolesLost(replacing, found.missing).length === 0
-  const extra = found.all.length - found.options.length
-  const what = found.missing.map((r) => ROLE_LABEL[r]).join(', ')
+    const byRef = new Map(products.map((p) => [productRef(p), p]));
+    return findRoles(planWithout(plan, replacing), rows, byRef, hosting, filters);
+  }, [plan, replacing, products, rows, hosting, filters]);
+  const oldName = replacing && lineName(replacing);
+  const unneeded = !!replacing && rolesLost(replacing, found.missing).length === 0;
+  const extra = found.all.length - found.options.length;
+  const what = found.missing.map((r) => ROLE_LABEL[r]).join(', ');
 
-  const heading = replacing ? `What could replace ${oldName}` : `What would fill ${what || 'the gaps'}`
+  const heading = replacing ? `What could replace ${oldName}` : `What would fill ${what || 'the gaps'}`;
 
   return (
     <Card
@@ -256,5 +256,5 @@ export function RoleFinder({
         </>
       )}
     </Card>
-  )
+  );
 }

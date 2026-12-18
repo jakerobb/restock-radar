@@ -1,4 +1,4 @@
-import { TextInput } from './ui/TextInput'
+import { TextInput } from './ui/TextInput';
 
 /** Free-text search over product and variant names. */
 export function SearchBox({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -12,5 +12,5 @@ export function SearchBox({ value, onChange }: { value: string; onChange: (value
       aria-label="Search products and variants"
       autoComplete="off"
     />
-  )
+  );
 }

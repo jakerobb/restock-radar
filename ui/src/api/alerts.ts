@@ -5,91 +5,91 @@
  */
 
 export interface AlertEvents {
-  restock: boolean
-  price_drop: boolean
-  sold_out: boolean
-  other_status: boolean
-  price_increase: boolean
+  restock: boolean;
+  price_drop: boolean;
+  sold_out: boolean;
+  other_status: boolean;
+  price_increase: boolean;
 }
 
 /** A price drop alerts only when at least this big: a percentage, or a price at or below `below` (minor units, one region's currency). */
-export type PriceDropMin = { percent: number } | { below: number } | null
+export type PriceDropMin = { percent: number } | { below: number } | null;
 
 export interface AlertSubscription {
-  id: string
+  id: string;
   /** The product's id, the same in every region. */
-  product: string
+  product: string;
   /** One variant by its SKU, or null for all of them. */
-  sku: string | null
+  sku: string | null;
   /** A region id, or null for any region. */
-  region: string | null
-  events: AlertEvents
-  price_drop_min: PriceDropMin
-  paused: boolean
-  created_at: string
-  updated_at: string
+  region: string | null;
+  events: AlertEvents;
+  price_drop_min: PriceDropMin;
+  paused: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface AlertTarget {
-  id: string
-  kind: string
+  id: string;
+  kind: string;
   /** The device's push endpoint, which says which device it is. */
-  endpoint: string
-  created_at: string
+  endpoint: string;
+  created_at: string;
 }
 
 /** What a plan watch alerts on: the whole plan can be bought, a line comes back, a line's price drops. */
 export interface PlanEvents {
-  buyable: boolean
-  line_back: boolean
-  line_price_drop: boolean
+  buyable: boolean;
+  line_back: boolean;
+  line_price_drop: boolean;
 }
 
 /** A line of a watched plan: a variant still to buy (owned units left out). */
 export interface PlanWatchLine {
   /** The product's id, the same in every region. */
-  product: string
-  sku: string
-  region: string
-  qty: number
+  product: string;
+  sku: string;
+  region: string;
+  qty: number;
 }
 
 /** Alerts for a whole plan. key is this device's id for the plan (lib/planStore.ts), so it can find the watch for a plan it has. */
 export interface PlanWatch {
-  id: string
-  key: string
-  name: string
-  lines: PlanWatchLine[]
-  events: PlanEvents
-  paused: boolean
-  created_at: string
-  updated_at: string
+  id: string;
+  key: string;
+  name: string;
+  lines: PlanWatchLine[];
+  events: PlanEvents;
+  paused: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Subscriber {
-  created_at: string
-  limits: { targets: number; subscriptions: number; plans?: number }
-  targets: AlertTarget[]
-  subscriptions: AlertSubscription[]
+  created_at: string;
+  limits: { targets: number; subscriptions: number; plans?: number };
+  targets: AlertTarget[];
+  subscriptions: AlertSubscription[];
   /** Absent from a service from before plan watches. */
-  plans?: PlanWatch[]
+  plans?: PlanWatch[];
 }
 
 /** Watching a plan with a key that is watched already replaces it: its lines, name, events and paused. */
-export type NewPlanWatch = Pick<PlanWatch, 'key' | 'name' | 'lines' | 'events' | 'paused'>
+export type NewPlanWatch = Pick<PlanWatch, 'key' | 'name' | 'lines' | 'events' | 'paused'>;
 
-export type PlanWatchChange = Partial<Pick<PlanWatch, 'events' | 'paused'>>
+export type PlanWatchChange = Partial<Pick<PlanWatch, 'events' | 'paused'>>;
 
 /** What a new plan watch is set to unless the visitor changes it. */
-export const DEFAULT_PLAN_EVENTS: PlanEvents = { buyable: true, line_back: false, line_price_drop: false }
+export const DEFAULT_PLAN_EVENTS: PlanEvents = { buyable: true, line_back: false, line_price_drop: false };
 
 /** Subscribing to what is subscribed already replaces its settings, paused included. */
 export type NewSubscription = Pick<
   AlertSubscription,
   'product' | 'sku' | 'region' | 'events' | 'price_drop_min' | 'paused'
->
+>;
 
-export type SubscriptionChange = Partial<Pick<AlertSubscription, 'events' | 'price_drop_min' | 'paused'>>
+export type SubscriptionChange = Partial<Pick<AlertSubscription, 'events' | 'price_drop_min' | 'paused'>>;
 
 /** What a new subscription is set to unless the visitor changes it, as the service has it. */
 export const DEFAULT_EVENTS: AlertEvents = {
@@ -98,7 +98,7 @@ export const DEFAULT_EVENTS: AlertEvents = {
   sold_out: false,
   other_status: false,
   price_increase: false,
-}
+};
 
 /** A refusal from the subscriber service, with its code (unknown_id, subscription_limit, turnstile_failed, ...). */
 export class AlertsError extends Error {
@@ -107,69 +107,70 @@ export class AlertsError extends Error {
     readonly status: number,
     readonly code: string,
   ) {
-    super(message)
-    this.name = 'AlertsError'
+    super(message);
+    this.name = 'AlertsError';
   }
 }
 
 async function call<T>(id: string, path: string, init: RequestInit = {}): Promise<T> {
-  let res: Response
+  let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
       ...init,
       headers: { Authorization: `Bearer ${id}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}) },
-    })
+    });
   } catch {
-    throw new AlertsError("Couldn't reach the alerts service. Check your connection and try again.", 0, 'network')
+    throw new AlertsError("Couldn't reach the alerts service. Check your connection and try again.", 0, 'network');
   }
   if (res.status === 204) {
-    return null as T
+    return null as T;
   }
-  const body: unknown = await res.json().catch(() => null)
+  const body: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    const b = (typeof body === 'object' && body !== null ? body : {}) as { error?: unknown; message?: unknown }
-    const code = typeof b.error === 'string' ? b.error : 'http_' + res.status
-    const message = typeof b.message === 'string' ? b.message : `The alerts service answered ${res.status}.`
-    throw new AlertsError(message, res.status, code)
+    const b = (typeof body === 'object' && body !== null ? body : {}) as { error?: unknown; message?: unknown };
+    const code = typeof b.error === 'string' ? b.error : 'http_' + res.status;
+    const message = typeof b.message === 'string' ? b.message : `The alerts service answered ${res.status}.`;
+    throw new AlertsError(message, res.status, code);
   }
-  return body as T
+  return body as T;
 }
 
-const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
+const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
 /** Registers a new ID, with a Turnstile token. Registering one that exists already needs none and changes nothing. */
 export const register = (id: string, turnstile?: string) =>
-  call<{ created: boolean }>(id, '/subscriber', json('POST', turnstile ? { turnstile } : {}))
+  call<{ created: boolean }>(id, '/subscriber', json('POST', turnstile ? { turnstile } : {}));
 
-export const getSubscriber = (id: string) => call<Subscriber>(id, '/subscriber')
+export const getSubscriber = (id: string) => call<Subscriber>(id, '/subscriber');
 
-export const deleteSubscriber = (id: string) => call<null>(id, '/subscriber', { method: 'DELETE' })
+export const deleteSubscriber = (id: string) => call<null>(id, '/subscriber', { method: 'DELETE' });
 
 /** Replaces the ID with a new one, which it answers; the old one stops working at once. */
-export const rotate = (id: string) => call<{ id: string }>(id, '/subscriber/rotate', { method: 'POST' })
+export const rotate = (id: string) => call<{ id: string }>(id, '/subscriber/rotate', { method: 'POST' });
 
 /** Adds this device's push subscription, as PushSubscription.toJSON() gives it. */
-export const addTarget = (id: string, sub: PushSubscriptionJSON) => call<AlertTarget>(id, '/targets', json('POST', sub))
+export const addTarget = (id: string, sub: PushSubscriptionJSON) =>
+  call<AlertTarget>(id, '/targets', json('POST', sub));
 
 export const deleteTarget = (id: string, target: string) =>
-  call<null>(id, `/targets/${encodeURIComponent(target)}`, { method: 'DELETE' })
+  call<null>(id, `/targets/${encodeURIComponent(target)}`, { method: 'DELETE' });
 
 export const addSubscription = (id: string, s: NewSubscription) =>
-  call<AlertSubscription>(id, '/subscriptions', json('POST', s))
+  call<AlertSubscription>(id, '/subscriptions', json('POST', s));
 
 export const changeSubscription = (id: string, sub: string, change: SubscriptionChange) =>
-  call<AlertSubscription>(id, `/subscriptions/${encodeURIComponent(sub)}`, json('PATCH', change))
+  call<AlertSubscription>(id, `/subscriptions/${encodeURIComponent(sub)}`, json('PATCH', change));
 
 export const deleteSubscription = (id: string, sub: string) =>
-  call<null>(id, `/subscriptions/${encodeURIComponent(sub)}`, { method: 'DELETE' })
+  call<null>(id, `/subscriptions/${encodeURIComponent(sub)}`, { method: 'DELETE' });
 
-export const watchPlan = (id: string, p: NewPlanWatch) => call<PlanWatch>(id, '/plans', json('POST', p))
+export const watchPlan = (id: string, p: NewPlanWatch) => call<PlanWatch>(id, '/plans', json('POST', p));
 
 export const changePlanWatch = (id: string, watch: string, change: PlanWatchChange) =>
-  call<PlanWatch>(id, `/plans/${encodeURIComponent(watch)}`, json('PATCH', change))
+  call<PlanWatch>(id, `/plans/${encodeURIComponent(watch)}`, json('PATCH', change));
 
 export const deletePlanWatch = (id: string, watch: string) =>
-  call<null>(id, `/plans/${encodeURIComponent(watch)}`, { method: 'DELETE' })
+  call<null>(id, `/plans/${encodeURIComponent(watch)}`, { method: 'DELETE' });
 
 /** Removes every alert, plan watches included, keeping the ID and its devices. */
-export const deleteAllSubscriptions = (id: string) => call<null>(id, '/subscriptions', { method: 'DELETE' })
+export const deleteAllSubscriptions = (id: string) => call<null>(id, '/subscriptions', { method: 'DELETE' });

@@ -1,36 +1,36 @@
-import type { Product, Radio } from '../api/types'
-import { columnById, stockInfo, type CatalogRow, type Column } from './catalog'
-import { formatPrice, formatRelative, onSale } from './format'
+import type { Product, Radio } from '../api/types';
+import { columnById, stockInfo, type CatalogRow, type Column } from './catalog';
+import { formatPrice, formatRelative, onSale } from './format';
 
 /** The most products compared side by side; the table scrolls sideways where they don't fit. */
-export const MAX_COMPARE = 10
+export const MAX_COMPARE = 10;
 
 /** A product's name in the URL: "us/usw-pro-max-24-poe". */
-export const productRef = (p: Pick<Product, 'region' | 'slug'>): string => `${p.region}/${p.slug}`
+export const productRef = (p: Pick<Product, 'region' | 'slug'>): string => `${p.region}/${p.slug}`;
 
 /** Keeps the well-formed references, once each, up to the limit. */
 export function cleanRefs(list: string[]): string[] {
-  const ok = list.filter((r) => /^[^/\s]+\/[^/\s]+$/.test(r))
-  return [...new Set(ok)].slice(0, MAX_COMPARE)
+  const ok = list.filter((r) => /^[^/\s]+\/[^/\s]+$/.test(r));
+  return [...new Set(ok)].slice(0, MAX_COMPARE);
 }
 
 /** One row of the comparison: what each product has for it. */
 export interface CompareLine {
-  id: string
-  label: string
+  id: string;
+  label: string;
   /** The heading this line sits under, within its section. */
-  group?: string
+  group?: string;
   /** Per product, the lines of text to show, or null when it isn't known. */
-  cells: (string[] | null)[]
+  cells: (string[] | null)[];
   /** Per product, true where its number beats the others'. Only set for numbers that differ. */
-  best: boolean[]
+  best: boolean[];
   /** True unless every product reads the same (unknown counts as different from known). */
-  differs: boolean
+  differs: boolean;
 }
 
 export interface CompareSection {
-  title: string
-  lines: CompareLine[]
+  title: string;
+  lines: CompareLine[];
 }
 
 function line(
@@ -40,65 +40,65 @@ function line(
   numbers?: (number | null)[],
   lowerIsBetter = false,
 ): CompareLine {
-  const key = (c: string[] | null) => (c === null ? '?' : c.join('\n'))
-  const differs = new Set(cells.map(key)).size > 1
-  let best = cells.map(() => false)
-  const known = numbers?.filter((n): n is number => n !== null) ?? []
+  const key = (c: string[] | null) => (c === null ? '?' : c.join('\n'));
+  const differs = new Set(cells.map(key)).size > 1;
+  let best = cells.map(() => false);
+  const known = numbers?.filter((n): n is number => n !== null) ?? [];
   if (numbers && known.length >= 2 && new Set(known).size > 1) {
-    const top = lowerIsBetter ? Math.min(...known) : Math.max(...known)
-    best = numbers.map((n) => n === top)
+    const top = lowerIsBetter ? Math.min(...known) : Math.max(...known);
+    best = numbers.map((n) => n === top);
   }
-  return { id, label, cells, best, differs }
+  return { id, label, cells, best, differs };
 }
 
 /** A line from one of the finder's columns; null when no product has a value for it. */
 function fromColumn(c: Column, rows: CatalogRow[]): CompareLine | null {
-  const values = rows.map((r) => c.value(r))
+  const values = rows.map((r) => c.value(r));
   if (values.every((v) => v === null)) {
-    return null
+    return null;
   }
-  const cells = values.map((v, i) => (v === null ? null : [c.format(v, rows[i])]))
-  const numbers = values.map((v) => (typeof v === 'number' ? v : null))
-  return line(c.id, c.label, cells, numbers, c.lowerIsBetter)
+  const cells = values.map((v, i) => (v === null ? null : [c.format(v, rows[i])]));
+  const numbers = values.map((v) => (typeof v === 'number' ? v : null));
+  return line(c.id, c.label, cells, numbers, c.lowerIsBetter);
 }
 
 function columns(ids: string[], rows: CatalogRow[]): CompareLine[] {
   return ids.flatMap((id) => {
-    const c = columnById(id)
-    const l = c ? fromColumn(c, rows) : null
-    return l ? [l] : []
-  })
+    const c = columnById(id);
+    const l = c ? fromColumn(c, rows) : null;
+    return l ? [l] : [];
+  });
 }
 
 const portLines = (r: CatalogRow): string[] | null => {
-  const d = r.derived
+  const d = r.derived;
   if (!d?.known.ports) {
-    return null
+    return null;
   }
   const lines = d.ports
     .filter((p) => p.role === 'data')
     .map(
       (p) =>
         `${p.count} × ${p.label}${p.poe_class ? ` · ${p.poe_class}${p.poe_direction ? ` ${p.poe_direction}` : ''}` : ''}`,
-    )
-  return lines.length > 0 ? lines : ['none']
-}
+    );
+  return lines.length > 0 ? lines : ['none'];
+};
 
 /** The Wi-Fi bands compared one by one; any other radio (Bluetooth, 60 GHz, SuperLink) goes in the summary. */
-const WIFI_BANDS = ['2.4 GHz', '5 GHz', '6 GHz']
+const WIFI_BANDS = ['2.4 GHz', '5 GHz', '6 GHz'];
 
-const isBandRadio = (x: Radio): boolean => x.tech === 'wifi' && WIFI_BANDS.includes(x.band)
+const isBandRadio = (x: Radio): boolean => x.tech === 'wifi' && WIFI_BANDS.includes(x.band);
 
 /** A product's biggest value for a band's radios (a band can be listed twice, as in a dual-5 GHz AP); null when unknown. */
 const bandNumber = (r: CatalogRow, band: string, pick: (x: Radio) => number | null): number | null => {
   const values = (r.derived?.radios ?? [])
     .filter((x) => x.band === band)
     .map(pick)
-    .filter((n): n is number => n !== null && n > 0)
-  return values.length > 0 ? Math.max(...values) : null
-}
+    .filter((n): n is number => n !== null && n > 0);
+  return values.length > 0 ? Math.max(...values) : null;
+};
 
-const mbps = (v: number): string => (v >= 1000 ? `${Number((v / 1000).toFixed(2))} Gbps` : `${v} Mbps`)
+const mbps = (v: number): string => (v >= 1000 ? `${Number((v / 1000).toFixed(2))} Gbps` : `${v} Mbps`);
 
 /** The per-band lines (TX power, gain, data rate, streams) for each Wi-Fi band at least one product has. */
 function bandLines(rows: CatalogRow[]): CompareLine[] {
@@ -107,36 +107,36 @@ function bandLines(rows: CatalogRow[]): CompareLine[] {
     { id: 'gain', label: 'antenna gain', pick: (x) => x.antenna_gain_dbi, show: (n) => `${n} dBi` },
     { id: 'rate', label: 'max data rate', pick: (x) => x.max_rate_mbps, show: mbps },
     { id: 'streams', label: 'streams', pick: (x) => x.streams, show: String },
-  ]
+  ];
   return WIFI_BANDS.flatMap((band) => {
     if (!rows.some((r) => r.derived?.radios.some((x) => x.band === band))) {
-      return []
+      return [];
     }
     return measures.flatMap((m) => {
-      const numbers = rows.map((r) => bandNumber(r, band, m.pick))
+      const numbers = rows.map((r) => bandNumber(r, band, m.pick));
       const cells = rows.map((r, i) => {
         if (numbers[i] !== null) {
-          return [m.show(numbers[i]!)]
+          return [m.show(numbers[i]!)];
         }
         if (!r.derived?.known.radios) {
-          return null
+          return null;
         }
         // Known to have no such radio, or the radio is there but the store doesn't say.
-        return r.derived.radios.some((x) => x.band === band) ? null : ['none']
-      })
-      return cells.every((c) => c === null) ? [] : [line(`${band}_${m.id}`, `${band} ${m.label}`, cells, numbers)]
-    })
-  })
+        return r.derived.radios.some((x) => x.band === band) ? null : ['none'];
+      });
+      return cells.every((c) => c === null) ? [] : [line(`${band}_${m.id}`, `${band} ${m.label}`, cells, numbers)];
+    });
+  });
 }
 
 const radioLines = (r: CatalogRow): string[] | null => {
-  const d = r.derived
+  const d = r.derived;
   if (!d?.known.radios) {
-    return null
+    return null;
   }
-  const others = d.radios.filter((x) => !isBandRadio(x))
+  const others = d.radios.filter((x) => !isBandRadio(x));
   if (others.length === 0) {
-    return ['none']
+    return ['none'];
   }
   return others.map((x) =>
     [
@@ -147,63 +147,63 @@ const radioLines = (r: CatalogRow): string[] | null => {
     ]
       .filter(Boolean)
       .join(' · '),
-  )
-}
+  );
+};
 
 const dimsLine = (r: CatalogRow): string[] | null => {
-  const d = r.derived
-  return d?.known.dims && d.dims.max_mm > 0 ? [`${d.dims.min_mm} × ${d.dims.mid_mm} × ${d.dims.max_mm} mm`] : null
-}
+  const d = r.derived;
+  return d?.known.dims && d.dims.max_mm > 0 ? [`${d.dims.min_mm} × ${d.dims.mid_mm} × ${d.dims.max_mm} mm`] : null;
+};
 
 const rackLine = (r: CatalogRow): string[] | null => {
-  const d = r.derived
+  const d = r.derived;
   if (!d?.known.rack) {
-    return null
+    return null;
   }
-  return [d.rack.mountable ? `Rack-mount${d.rack.units ? `, ${d.rack.units}U` : ''}` : 'Not rack-mount']
-}
+  return [d.rack.mountable ? `Rack-mount${d.rack.units ? `, ${d.rack.units}U` : ''}` : 'Not rack-mount'];
+};
 
 const stockText = (r: CatalogRow): string => {
-  const { stock, inStock, variants } = r.price
+  const { stock, inStock, variants } = r.price;
   if (stock === 'in') {
-    return variants > 1 ? `${inStock} of ${variants} in stock` : 'In stock'
+    return variants > 1 ? `${inStock} of ${variants} in stock` : 'In stock';
   }
-  return stockInfo(stock).label
-}
+  return stockInfo(stock).label;
+};
 
 /** The sale on the variant behind the price: "20% off, was $349"; "none" when it isn't on sale. */
 const saleLines = (r: CatalogRow): string[] | null => {
-  const v = r.price.variant
+  const v = r.price.variant;
   if (!v) {
-    return null
+    return null;
   }
   if (!onSale(v)) {
-    return ['none']
+    return ['none'];
   }
-  const off = Math.round(((v.regular_price_cents! - v.price_cents!) / v.regular_price_cents!) * 100)
-  return [`${off}% off, was ${formatPrice(v.regular_price_cents, v.currency)}`]
-}
+  const off = Math.round(((v.regular_price_cents! - v.price_cents!) / v.regular_price_cents!) * 100);
+  return [`${off}% off, was ${formatPrice(v.regular_price_cents, v.currency)}`];
+};
 
 /** The store's own words for a change to the price or its surcharges; a stock change says nothing about price. */
-const isPriceChange = (what: string): boolean => /^price|surcharge/i.test(what)
+const isPriceChange = (what: string): boolean => /^price|surcharge/i.test(what);
 
-const NO_RECENT_CHANGE = 'no recent change'
+const NO_RECENT_CHANGE = 'no recent change';
 
 /** What the price last did, and when, if the variant's latest change was to its price. */
 const priceChangeLines = (r: CatalogRow): string[] | null => {
-  const v = r.price.variant
+  const v = r.price.variant;
   if (!v) {
-    return null
+    return null;
   }
   if (!v.last_change || !isPriceChange(v.last_change)) {
-    return [NO_RECENT_CHANGE]
+    return [NO_RECENT_CHANGE];
   }
-  return [`${v.last_change} ${formatRelative(v.last_changed)}`]
-}
+  return [`${v.last_change} ${formatRelative(v.last_changed)}`];
+};
 
 /** Leaves out a line nobody has anything to say about (a row of nothing but "none"). */
 const informative = (l: CompareLine | null): l is CompareLine =>
-  l !== null && l.cells.some((c) => c !== null && !(c.length === 1 && (c[0] === 'none' || c[0] === NO_RECENT_CHANGE)))
+  l !== null && l.cells.some((c) => c !== null && !(c.length === 1 && (c[0] === 'none' || c[0] === NO_RECENT_CHANGE)));
 
 /**
  * Lines up the products' prices, derived numbers, ports, radios and size for a side-by-side view. A line
@@ -211,7 +211,7 @@ const informative = (l: CompareLine | null): l is CompareLine =>
  */
 export function buildComparison(rows: CatalogRow[]): CompareSection[] {
   // A price nobody can pay now (last seen) isn't one to beat.
-  const prices = rows.map((r) => (r.price.buyable ? r.price.cents : null))
+  const prices = rows.map((r) => (r.price.buyable ? r.price.cents : null));
   const sections: CompareSection[] = [
     {
       title: 'Price and stock',
@@ -278,6 +278,6 @@ export function buildComparison(rows: CatalogRow[]): CompareSection[] {
         line('dims', 'Dimensions', rows.map(dimsLine)),
       ].filter(informative),
     },
-  ]
-  return sections.filter((s) => s.lines.length > 0)
+  ];
+  return sections.filter((s) => s.lines.length > 0);
 }

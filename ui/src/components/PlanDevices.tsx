@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState } from 'react';
 import {
   cleanDevice,
   DEVICE_MEDIA,
@@ -26,14 +26,14 @@ import {
   type PlanDevice,
   type PortGroup,
   type RackGear,
-} from '../lib/devices'
-import { POE_CLASSES } from '../lib/requirements'
-import { Dialog } from './Dialog'
-import { Button } from './ui/Button'
-import { Select } from './ui/Select'
-import { TextInput } from './ui/TextInput'
+} from '../lib/devices';
+import { POE_CLASSES } from '../lib/requirements';
+import { Dialog } from './Dialog';
+import { Button } from './ui/Button';
+import { Select } from './ui/Select';
+import { TextInput } from './ui/TextInput';
 
-const BLANK: Omit<EndDevice, 'id'> = { kind: 'device', name: '', media: 'rj45', speedMbps: 1000, poe: '', count: 1 }
+const BLANK: Omit<EndDevice, 'id'> = { kind: 'device', name: '', media: 'rj45', speedMbps: 1000, poe: '', count: 1 };
 
 /**
  * Adds a device or drop that isn't a store product to the plan, or changes one: what its port is (kind and speed), its PoE
@@ -44,26 +44,26 @@ export function DeviceDialog({
   onSave,
   onClose,
 }: {
-  /** The device to change; absent to add one. */ initial?: EndDevice
-  onSave: (d: PlanDevice) => void
-  onClose: () => void
+  /** The device to change; absent to add one. */ initial?: EndDevice;
+  onSave: (d: PlanDevice) => void;
+  onClose: () => void;
 }) {
-  const [form, setForm] = useState<Omit<EndDevice, 'id'>>(initial ?? BLANK)
-  const [count, setCount] = useState(String((initial ?? BLANK).count))
-  const [watts, setWatts] = useState(initial?.watts !== undefined ? String(initial.watts) : '')
-  const set = (patch: Partial<Omit<EndDevice, 'id'>>) => setForm((f) => ({ ...f, ...patch }))
-  const speeds = MEDIA_SPEEDS[form.media]
-  const max = form.poe ? POE_CLASS_WATTS[form.poe] : 0
-  const wattsNum = watts.trim() === '' ? undefined : Number(watts)
-  const wattsBad = form.poe !== '' && wattsNum !== undefined && !(wattsNum > 0 && wattsNum <= max)
-  const countNum = Number(count)
-  const countBad = !Number.isInteger(countNum) || countNum < 1 || countNum > MAX_DEVICE_COUNT
+  const [form, setForm] = useState<Omit<EndDevice, 'id'>>(initial ?? BLANK);
+  const [count, setCount] = useState(String((initial ?? BLANK).count));
+  const [watts, setWatts] = useState(initial?.watts !== undefined ? String(initial.watts) : '');
+  const set = (patch: Partial<Omit<EndDevice, 'id'>>) => setForm((f) => ({ ...f, ...patch }));
+  const speeds = MEDIA_SPEEDS[form.media];
+  const max = form.poe ? POE_CLASS_WATTS[form.poe] : 0;
+  const wattsNum = watts.trim() === '' ? undefined : Number(watts);
+  const wattsBad = form.poe !== '' && wattsNum !== undefined && !(wattsNum > 0 && wattsNum <= max);
+  const countNum = Number(count);
+  const countBad = !Number.isInteger(countNum) || countNum < 1 || countNum > MAX_DEVICE_COUNT;
   const device = cleanDevice({
     ...form,
     id: initial?.id ?? newDeviceId(),
     count: countNum,
     ...(form.poe && wattsNum !== undefined ? { watts: wattsNum } : {}),
-  })
+  });
   return (
     <Dialog title={initial ? 'Change device' : 'Add a device or drop'} onClose={onClose}>
       <p className="mb-3 text-sm text-muted">
@@ -78,8 +78,8 @@ export function DeviceDialog({
               type="button"
               className="cursor-pointer rounded-full border border-line px-2.5 py-0.5 text-xs hover:border-accent"
               onClick={() => {
-                setForm((f) => ({ ...p.device, count: f.count }))
-                setWatts('')
+                setForm((f) => ({ ...p.device, count: f.count }));
+                setWatts('');
               }}
             >
               {p.label}
@@ -90,9 +90,9 @@ export function DeviceDialog({
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
-          e.preventDefault()
+          e.preventDefault();
           if (device && !countBad && !wattsBad) {
-            onSave(device)
+            onSave(device);
           }
         }}
       >
@@ -127,8 +127,8 @@ export function DeviceDialog({
             <Select
               value={form.media}
               onChange={(e) => {
-                const media = e.target.value as DeviceMedia
-                const options = MEDIA_SPEEDS[media]
+                const media = e.target.value as DeviceMedia;
+                const options = MEDIA_SPEEDS[media];
                 set({
                   media,
                   speedMbps: options.includes(form.speedMbps)
@@ -137,7 +137,7 @@ export function DeviceDialog({
                       ? 1000
                       : options[0]!,
                   ...(media !== 'rj45' ? { poe: '' } : {}),
-                })
+                });
               }}
             >
               {DEVICE_MEDIA.map((m) => (
@@ -209,16 +209,16 @@ export function DeviceDialog({
         </div>
       </form>
     </Dialog>
-  )
+  );
 }
 
 const isWhole = (s: string, lo: number, hi: number): boolean =>
-  /^\d+$/.test(s.trim()) && Number(s) >= lo && Number(s) <= hi
+  /^\d+$/.test(s.trim()) && Number(s) >= lo && Number(s) <= hi;
 /** Blank, or a whole number from lo to hi. */
-const isOptional = (s: string, lo: number, hi: number): boolean => s.trim() === '' || isWhole(s, lo, hi)
-const optionalNum = (s: string): number | undefined => (s.trim() === '' ? undefined : Number(s))
+const isOptional = (s: string, lo: number, hi: number): boolean => s.trim() === '' || isWhole(s, lo, hi);
+const optionalNum = (s: string): number | undefined => (s.trim() === '' ? undefined : Number(s));
 
-const NEW_GROUP: PortGroup = { count: 8, media: 'rj45', speedMbps: 1000, poe: '' }
+const NEW_GROUP: PortGroup = { count: 8, media: 'rj45', speedMbps: 1000, poe: '' };
 const BLANK_GEAR: Record<GearKind, Omit<NetGear, 'id'> | Omit<RackGear, 'id'>> = {
   switch: {
     kind: 'switch',
@@ -229,7 +229,7 @@ const BLANK_GEAR: Record<GearKind, Omit<NetGear, 'id'> | Omit<RackGear, 'id'>> =
   },
   gateway: { kind: 'gateway', name: '', count: 1, ports: [{ ...NEW_GROUP, count: 4 }], rackUnits: 0 },
   rack: { kind: 'rack', name: '', count: 1, units: 12, posts: 4 },
-}
+};
 
 /** One run of alike ports in the gear form: how many, their kind and speed, and the PoE they give out. */
 function GroupRow({
@@ -238,12 +238,12 @@ function GroupRow({
   onChange,
   onRemove,
 }: {
-  group: { count: string } & Omit<PortGroup, 'count'>
-  n: number
-  onChange: (g: Partial<{ count: string } & Omit<PortGroup, 'count'>>) => void
-  onRemove?: () => void
+  group: { count: string } & Omit<PortGroup, 'count'>;
+  n: number;
+  onChange: (g: Partial<{ count: string } & Omit<PortGroup, 'count'>>) => void;
+  onRemove?: () => void;
 }) {
-  const speeds = MEDIA_SPEEDS[group.media]
+  const speeds = MEDIA_SPEEDS[group.media];
   return (
     <fieldset className="grid grid-cols-[4.5rem_1fr_1fr_1fr_auto] items-end gap-2" aria-label={`Ports ${n}`}>
       <label className="flex flex-col gap-1 text-xs">
@@ -263,8 +263,8 @@ function GroupRow({
         <Select
           value={group.media}
           onChange={(e) => {
-            const media = e.target.value as DeviceMedia
-            const options = MEDIA_SPEEDS[media]
+            const media = e.target.value as DeviceMedia;
+            const options = MEDIA_SPEEDS[media];
             onChange({
               media,
               speedMbps: options.includes(group.speedMbps)
@@ -273,7 +273,7 @@ function GroupRow({
                   ? 1000
                   : options[0]!,
               ...(media !== 'rj45' ? { poe: '' } : {}),
-            })
+            });
           }}
         >
           {DEVICE_MEDIA.map((m) => (
@@ -325,7 +325,7 @@ function GroupRow({
         <span />
       )}
     </fieldset>
-  )
+  );
 }
 
 /**
@@ -338,46 +338,46 @@ export function GearDialog({
   onSave,
   onClose,
 }: {
-  /** The equipment to change; absent to add some. */ initial?: NetGear | RackGear
-  onSave: (d: PlanDevice) => void
-  onClose: () => void
+  /** The equipment to change; absent to add some. */ initial?: NetGear | RackGear;
+  onSave: (d: PlanDevice) => void;
+  onClose: () => void;
 }) {
-  const [kind, setKind] = useState<GearKind>(initial?.kind ?? 'switch')
-  const start = (k: GearKind) => (initial?.kind === k ? initial : BLANK_GEAR[k])
-  const net = (k: GearKind) => start(k) as Omit<NetGear, 'id'>
-  const rack = (k: GearKind) => start(k) as Omit<RackGear, 'id'>
-  const [name, setName] = useState(initial?.name ?? '')
-  const [count, setCount] = useState(String(initial?.count ?? 1))
+  const [kind, setKind] = useState<GearKind>(initial?.kind ?? 'switch');
+  const start = (k: GearKind) => (initial?.kind === k ? initial : BLANK_GEAR[k]);
+  const net = (k: GearKind) => start(k) as Omit<NetGear, 'id'>;
+  const rack = (k: GearKind) => start(k) as Omit<RackGear, 'id'>;
+  const [name, setName] = useState(initial?.name ?? '');
+  const [count, setCount] = useState(String(initial?.count ?? 1));
   const [groups, setGroups] = useState(() =>
     (kind === 'rack' ? (BLANK_GEAR.switch as Omit<NetGear, 'id'>) : net(kind)).ports.map((g) => ({
       ...g,
       count: String(g.count),
     })),
-  )
+  );
   const [budget, setBudget] = useState(
     initial?.kind !== 'rack' && initial?.budgetW !== undefined ? String(initial.budgetW) : '',
-  )
-  const [rackUnits, setRackUnits] = useState(kind === 'rack' ? 1 : net(kind).rackUnits)
-  const [units, setUnits] = useState(String(kind === 'rack' ? rack(kind).units : 12))
-  const [posts, setPosts] = useState<2 | 4>(kind === 'rack' ? rack(kind).posts : 4)
-  const [depth, setDepth] = useState(initial?.depthMm !== undefined ? String(initial.depthMm) : '')
+  );
+  const [rackUnits, setRackUnits] = useState(kind === 'rack' ? 1 : net(kind).rackUnits);
+  const [units, setUnits] = useState(String(kind === 'rack' ? rack(kind).units : 12));
+  const [posts, setPosts] = useState<2 | 4>(kind === 'rack' ? rack(kind).posts : 4);
+  const [depth, setDepth] = useState(initial?.depthMm !== undefined ? String(initial.depthMm) : '');
   const switchKind = (k: GearKind) => {
-    setKind(k)
+    setKind(k);
     if (k !== 'rack') {
-      setGroups(net(k).ports.map((g) => ({ ...g, count: String(g.count) })))
-      setRackUnits(net(k).rackUnits)
+      setGroups(net(k).ports.map((g) => ({ ...g, count: String(g.count) })));
+      setRackUnits(net(k).rackUnits);
     }
-  }
-  const poe = groups.some((g) => g.poe)
+  };
+  const poe = groups.some((g) => g.poe);
   const bad = {
     count: !isWhole(count, 1, MAX_DEVICE_COUNT),
     groups: kind !== 'rack' && groups.some((g) => !isWhole(g.count, 1, MAX_GROUP_PORTS)),
     budget: kind !== 'rack' && poe && !isOptional(budget, 1, MAX_BUDGET_W),
     units: kind === 'rack' && !isWhole(units, 1, MAX_RACK_UNITS),
     depth: !isOptional(depth, 1, MAX_DEPTH_MM),
-  }
-  const invalid = Object.values(bad).some(Boolean)
-  const id = initial?.id ?? newDeviceId()
+  };
+  const invalid = Object.values(bad).some(Boolean);
+  const id = initial?.id ?? newDeviceId();
   const device = invalid
     ? null
     : cleanDevice(
@@ -393,8 +393,8 @@ export function GearDialog({
               rackUnits,
               depthMm: optionalNum(depth),
             },
-      )
-  const title = initial ? `Change ${KIND_LABEL[initial.kind].toLowerCase()}` : 'Add third-party gear'
+      );
+  const title = initial ? `Change ${KIND_LABEL[initial.kind].toLowerCase()}` : 'Add third-party gear';
   return (
     <Dialog title={title} size="wide" onClose={onClose}>
       <p className="mb-3 text-sm text-muted">
@@ -404,9 +404,9 @@ export function GearDialog({
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
-          e.preventDefault()
+          e.preventDefault();
           if (device) {
-            onSave(device)
+            onSave(device);
           }
         }}
       >
@@ -559,7 +559,7 @@ export function GearDialog({
         </div>
       </form>
     </Dialog>
-  )
+  );
 }
 
 /** A described device as a row of the plan's table: no price or stock, and, when it can be changed, ways to change or remove it. */
@@ -569,12 +569,12 @@ export function DeviceRow({
   onEdit,
   onRemove,
 }: {
-  device: PlanDevice
-  editable: boolean
-  onEdit: () => void
-  onRemove: () => void
+  device: PlanDevice;
+  editable: boolean;
+  onEdit: () => void;
+  onRemove: () => void;
 }) {
-  const title = deviceTitle(device)
+  const title = deviceTitle(device);
   return (
     <tr className="border-b border-line align-top last:border-0">
       <td className="px-2 py-2">
@@ -609,5 +609,5 @@ export function DeviceRow({
         </td>
       )}
     </tr>
-  )
+  );
 }

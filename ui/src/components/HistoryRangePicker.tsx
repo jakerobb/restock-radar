@@ -1,9 +1,9 @@
-import { HISTORY_RANGES } from '../lib/historyRange'
-import { cn } from '../lib/cn'
+import { HISTORY_RANGES } from '../lib/historyRange';
+import { cn } from '../lib/cn';
 
 interface HistoryRangePickerProps {
-  days: number
-  onChange: (days: number) => void
+  days: number;
+  onChange: (days: number) => void;
 }
 
 /** A row of toggle buttons choosing how many days of history the charts show. */
@@ -29,5 +29,5 @@ export function HistoryRangePicker({ days, onChange }: HistoryRangePickerProps) 
         ))}
       </div>
     </div>
-  )
+  );
 }

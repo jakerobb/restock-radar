@@ -1,50 +1,50 @@
-import { Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
-import type { Derived, Product } from '../api/types'
-import { buildCatalog } from '../lib/catalog'
-import { formatPrice } from '../lib/format'
-import type { PlanLine } from '../lib/plan'
-import type { DerivedLine } from '../lib/planChecks'
-import type { OtherGear } from '../lib/rackFit'
-import { findRacks, rackFacts, rackNeeds, type RackFit, type RackNeeds } from '../lib/rackFinder'
-import { lineName, planWithout, rowsWithout } from '../lib/replace'
-import { Badge } from './ui/Badge'
-import { Button } from './ui/Button'
-import { Card } from './ui/Card'
-import { TextInput } from './ui/TextInput'
-import { PlanRegionNotice } from './PlanRegionNotice'
+import { Link } from '@tanstack/react-router';
+import { useMemo, useState } from 'react';
+import type { Derived, Product } from '../api/types';
+import { buildCatalog } from '../lib/catalog';
+import { formatPrice } from '../lib/format';
+import type { PlanLine } from '../lib/plan';
+import type { DerivedLine } from '../lib/planChecks';
+import type { OtherGear } from '../lib/rackFit';
+import { findRacks, rackFacts, rackNeeds, type RackFit, type RackNeeds } from '../lib/rackFinder';
+import { lineName, planWithout, rowsWithout } from '../lib/replace';
+import { Badge } from './ui/Badge';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
+import { TextInput } from './ui/TextInput';
+import { PlanRegionNotice } from './PlanRegionNotice';
 
 /** What the rack fields hold as typed, before they are read as numbers. */
 export interface RackFieldValues {
-  units: string
-  depth: string
-  needs4: boolean
-  free: string
+  units: string;
+  depth: string;
+  needs4: boolean;
+  free: string;
 }
 
-export const EMPTY_RACK_FIELDS: RackFieldValues = { units: '', depth: '', needs4: false, free: '' }
+export const EMPTY_RACK_FIELDS: RackFieldValues = { units: '', depth: '', needs4: false, free: '' };
 
 const whole = (s: string): number | undefined => {
-  const n = Number(s)
-  return s.trim() !== '' && Number.isInteger(n) && n >= 0 ? n : undefined
-}
+  const n = Number(s);
+  return s.trim() !== '' && Number.isInteger(n) && n >= 0 ? n : undefined;
+};
 
 /** Reads the fields: equipment described by size (none without a height), and rack units to leave free; or what is wrong with them. */
 export function readRackFields(v: RackFieldValues): { other?: OtherGear; free?: number } | string {
   if (v.units.trim() !== '' && !whole(v.units)) {
-    return 'Other equipment must be a whole number of rack units.'
+    return 'Other equipment must be a whole number of rack units.';
   }
   if (v.depth.trim() !== '' && !whole(v.depth)) {
-    return 'Depth must be a whole number of millimetres.'
+    return 'Depth must be a whole number of millimetres.';
   }
   if (v.free.trim() !== '' && whole(v.free) === undefined) {
-    return 'Rack units to leave free must be a whole number.'
+    return 'Rack units to leave free must be a whole number.';
   }
   if (v.units.trim() === '' && (v.depth.trim() !== '' || v.needs4)) {
-    return 'Give the height of the other equipment too.'
+    return 'Give the height of the other equipment too.';
   }
-  const units = whole(v.units)
-  const free = whole(v.free)
+  const units = whole(v.units);
+  const free = whole(v.free);
   return {
     ...(units
       ? {
@@ -56,7 +56,7 @@ export function readRackFields(v: RackFieldValues): { other?: OtherGear; free?: 
         }
       : {}),
     ...(free ? { free } : {}),
-  }
+  };
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -65,7 +65,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <span className="text-muted">{label}</span>
       {children}
     </label>
-  )
+  );
 }
 
 /** Equipment not sold here, described by size, and rack units to leave free: asked by both rack finders. */
@@ -73,10 +73,10 @@ export function RackFields({
   values,
   onChange,
 }: {
-  values: RackFieldValues
-  onChange: (next: RackFieldValues) => void
+  values: RackFieldValues;
+  onChange: (next: RackFieldValues) => void;
 }) {
-  const set = (over: Partial<RackFieldValues>) => onChange({ ...values, ...over })
+  const set = (over: Partial<RackFieldValues>) => onChange({ ...values, ...over });
   return (
     <>
       <Field label="Other equipment (U)">
@@ -111,7 +111,7 @@ export function RackFields({
         />
       </Field>
     </>
-  )
+  );
 }
 
 /** "That's 7U, up to 420 mm deep, and needs a 4-post rack." */
@@ -122,8 +122,8 @@ export function describeNeeds(n: RackNeeds, free = 0): string {
       `${n.deepest.exact ? '' : 'at most '}${n.deepest.mm} mm deep${n.undepthed.length > 0 ? ` (not counting ${n.undepthed.join(', ')})` : ''}`,
     !n.deepest && n.undepthed.length > 0 && 'of unknown depth',
     n.needs4 && 'needs a 4-post rack',
-  ].filter(Boolean)
-  return `That's ${parts.join(', ')}${free > 0 ? `, with ${free}U to leave free` : ''}.`
+  ].filter(Boolean);
+  return `That's ${parts.join(', ')}${free > 0 ? `, with ${free}U to leave free` : ''}.`;
 }
 
 export function RackRow({
@@ -132,12 +132,12 @@ export function RackRow({
   replacing,
   onAdd,
 }: {
-  f: RackFit
-  label?: string
-  /** The name of the line this one would take the place of. */ replacing?: string
-  onAdd: (line: PlanLine) => void
+  f: RackFit;
+  label?: string;
+  /** The name of the line this one would take the place of. */ replacing?: string;
+  onAdd: (line: PlanLine) => void;
 }) {
-  const { row, line, title } = f.candidate
+  const { row, line, title } = f.candidate;
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
       <div className="min-w-0 flex-1 basis-56 text-sm">
@@ -180,7 +180,7 @@ export function RackRow({
         {replacing ? 'Use this instead' : 'Add to plan'}
       </Button>
     </li>
-  )
+  );
 }
 
 /** Racks that, added to the plan, hold what goes in a rack. With `replacing`, a rack in the plan, as if that line weren't in it. */
@@ -192,31 +192,31 @@ export function RackFinder({
   onAdd,
   onClose,
 }: {
-  plan: DerivedLine[]
-  replacing?: DerivedLine
-  products: Product[]
-  derived: Derived[]
-  onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void
-  onClose: () => void
+  plan: DerivedLine[];
+  replacing?: DerivedLine;
+  products: Product[];
+  derived: Derived[];
+  onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void;
+  onClose: () => void;
 }) {
-  const [fields, setFields] = useState(EMPTY_RACK_FIELDS)
-  const [inStock, setInStock] = useState(false)
-  const read = useMemo(() => readRackFields(fields), [fields])
-  const asked = useMemo(() => (typeof read === 'string' ? {} : read), [read])
-  const rest = useMemo(() => planWithout(plan, replacing), [plan, replacing])
-  const rows = useMemo(() => rowsWithout(buildCatalog(products, derived), replacing), [products, derived, replacing])
-  const found = useMemo(() => findRacks(rest, rows, { ...asked, inStock }), [rest, rows, asked, inStock])
-  const needs = useMemo(() => rackNeeds(rest, asked.other), [rest, asked])
-  const oldName = replacing && lineName(replacing)
+  const [fields, setFields] = useState(EMPTY_RACK_FIELDS);
+  const [inStock, setInStock] = useState(false);
+  const read = useMemo(() => readRackFields(fields), [fields]);
+  const asked = useMemo(() => (typeof read === 'string' ? {} : read), [read]);
+  const rest = useMemo(() => planWithout(plan, replacing), [plan, replacing]);
+  const rows = useMemo(() => rowsWithout(buildCatalog(products, derived), replacing), [products, derived, replacing]);
+  const found = useMemo(() => findRacks(rest, rows, { ...asked, inStock }), [rest, rows, asked, inStock]);
+  const needs = useMemo(() => rackNeeds(rest, asked.other), [rest, asked]);
+  const oldName = replacing && lineName(replacing);
   const add = (line: PlanLine) =>
     onAdd(
       [line],
       found.replaces.map((l) => l.view.line),
-    )
-  const extra = found.all.length - found.options.length
-  const empty = needs.units === 0 && needs.unsized.length === 0 && !asked.free
+    );
+  const extra = found.all.length - found.options.length;
+  const empty = needs.units === 0 && needs.unsized.length === 0 && !asked.free;
 
-  const heading = replacing ? `Racks to replace ${oldName}` : 'Racks that would hold it'
+  const heading = replacing ? `Racks to replace ${oldName}` : 'Racks that would hold it';
 
   return (
     <Card
@@ -294,5 +294,5 @@ export function RackFinder({
         </details>
       )}
     </Card>
-  )
+  );
 }

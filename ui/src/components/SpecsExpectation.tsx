@@ -1,7 +1,7 @@
-import { useCan, useSetSpecsNotExpected, useSpecsGaps } from '../api/queries'
-import { baseSlug } from '../lib/convertPlan'
-import { notExpectedSlugs } from '../lib/specsGaps'
-import { Button } from './ui/Button'
+import { useCan, useSetSpecsNotExpected, useSpecsGaps } from '../api/queries';
+import { baseSlug } from '../lib/convertPlan';
+import { notExpectedSlugs } from '../lib/specsGaps';
+import { Button } from './ui/Button';
 
 /**
  * Where a product has no tech specs: says so, and lets an editor say none are expected for it (a cable, a bracket),
@@ -10,17 +10,17 @@ import { Button } from './ui/Button'
  * read from the store yet (it may just not be collected).
  */
 export function SpecsExpectation({ region, slug }: { region: string; slug: string }) {
-  const { data } = useSpecsGaps()
-  const canEdit = useCan('overrides:write')
-  const { mark, unmark } = useSetSpecsNotExpected()
+  const { data } = useSpecsGaps();
+  const canEdit = useCan('overrides:write');
+  const { mark, unmark } = useSetSpecsNotExpected();
   if (!data) {
-    return null
+    return null;
   }
 
-  const marked = notExpectedSlugs(data).has(baseSlug(slug))
-  const gap = data.products.find((g) => g.region === region && g.slug === slug)
-  const entry = data.not_expected.find((e) => e.slug === baseSlug(slug))
-  const error = mark.error ?? unmark.error
+  const marked = notExpectedSlugs(data).has(baseSlug(slug));
+  const gap = data.products.find((g) => g.region === region && g.slug === slug);
+  const entry = data.not_expected.find((e) => e.slug === baseSlug(slug));
+  const error = mark.error ?? unmark.error;
 
   if (marked) {
     return (
@@ -46,10 +46,10 @@ export function SpecsExpectation({ region, slug }: { region: string; slug: strin
           </span>
         )}
       </div>
-    )
+    );
   }
   if (!gap || gap.fetched_at === null) {
-    return null
+    return null;
   }
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
@@ -76,5 +76,5 @@ export function SpecsExpectation({ region, slug }: { region: string; slug: strin
         </span>
       )}
     </div>
-  )
+  );
 }

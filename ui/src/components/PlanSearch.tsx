@@ -1,31 +1,31 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import type { Product } from '../api/types'
-import { productRef } from '../lib/compare'
-import { matchesQuery, typeOf } from '../lib/filter'
-import { formatPrice } from '../lib/format'
-import { defaultVariant, lineFor, type PlanLine } from '../lib/plan'
-import { cn } from '../lib/cn'
-import { Dialog } from './Dialog'
-import { PlanRegionNotice } from './PlanRegionNotice'
-import { Badge } from './ui/Badge'
-import { TextInput } from './ui/TextInput'
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import type { Product } from '../api/types';
+import { productRef } from '../lib/compare';
+import { matchesQuery, typeOf } from '../lib/filter';
+import { formatPrice } from '../lib/format';
+import { defaultVariant, lineFor, type PlanLine } from '../lib/plan';
+import { cn } from '../lib/cn';
+import { Dialog } from './Dialog';
+import { PlanRegionNotice } from './PlanRegionNotice';
+import { Badge } from './ui/Badge';
+import { TextInput } from './ui/TextInput';
 
 /** The most results listed; a longer list is a cue to type more. */
-const MAX_RESULTS = 30
+const MAX_RESULTS = 30;
 
 /** Products matching the words typed, those whose name has the whole phrase first, then those in stock. */
 export function searchProducts(products: Product[], query: string): Product[] {
-  const q = query.trim().toLowerCase()
+  const q = query.trim().toLowerCase();
   if (!q) {
-    return []
+    return [];
   }
   const rank = (p: Product) =>
-    (p.title.toLowerCase().includes(q) ? 0 : 2) + (p.variants.some((v) => v.status === 'Available') ? 0 : 1)
+    (p.title.toLowerCase().includes(q) ? 0 : 2) + (p.variants.some((v) => v.status === 'Available') ? 0 : 1);
   return products
     .filter((p) => matchesQuery(p, q))
     .map((p, i) => ({ p, i }))
     .sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i)
-    .map((x) => x.p)
+    .map((x) => x.p);
 }
 
 /** A quick search over the catalog; picking a result (click, or arrows and Enter) adds it to the plan. Esc closes it. */
@@ -36,52 +36,52 @@ export function PlanSearch({
   onAdd,
   onClose,
 }: {
-  products: Product[]
-  inPlan: (ref: string) => number
-  /** What the plan holds, "region/slug" each. */ refs: string[]
-  onAdd: (line: PlanLine) => void
-  onClose: () => void
+  products: Product[];
+  inPlan: (ref: string) => number;
+  /** What the plan holds, "region/slug" each. */ refs: string[];
+  onAdd: (line: PlanLine) => void;
+  onClose: () => void;
 }) {
-  const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
-  const [added, setAdded] = useState<string | null>(null)
-  const listRef = useRef<HTMLUListElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const matches = useMemo(() => searchProducts(products, query), [products, query])
-  const shown = matches.slice(0, MAX_RESULTS)
-  const current = Math.min(active, shown.length - 1)
-  const optionId = (i: number) => `plan-search-option-${i}`
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const [added, setAdded] = useState<string | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const matches = useMemo(() => searchProducts(products, query), [products, query]);
+  const shown = matches.slice(0, MAX_RESULTS);
+  const current = Math.min(active, shown.length - 1);
+  const optionId = (i: number) => `plan-search-option-${i}`;
 
   const pick = (p: Product) => {
-    const line = lineFor(p)
+    const line = lineFor(p);
     if (!line) {
-      return
+      return;
     }
-    onAdd(line)
-    setAdded(p.title)
-  }
+    onAdd(line);
+    setAdded(p.title);
+  };
   const move = (to: number) => {
-    setActive(to)
-    listRef.current?.children[to]?.scrollIntoView?.({ block: 'nearest' })
-  }
+    setActive(to);
+    listRef.current?.children[to]?.scrollIntoView?.({ block: 'nearest' });
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     if (shown.length === 0) {
-      return
+      return;
     }
     if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      move((current + 1) % shown.length)
+      e.preventDefault();
+      move((current + 1) % shown.length);
     } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      move((current - 1 + shown.length) % shown.length)
+      e.preventDefault();
+      move((current - 1 + shown.length) % shown.length);
     } else if (e.key === 'Enter') {
-      e.preventDefault()
-      const p = shown[current]
+      e.preventDefault();
+      const p = shown[current];
       if (p) {
-        pick(p)
+        pick(p);
       }
     }
-  }
+  };
 
   return (
     <Dialog title="Add a product" onClose={onClose}>
@@ -100,9 +100,9 @@ export function PlanSearch({
         autoComplete="off"
         value={query}
         onChange={(e) => {
-          setQuery(e.target.value)
-          setActive(0)
-          setAdded(null)
+          setQuery(e.target.value);
+          setActive(0);
+          setAdded(null);
         }}
         onKeyDown={onKeyDown}
       />
@@ -121,9 +121,9 @@ export function PlanSearch({
         className="mt-1 max-h-80 divide-y divide-line overflow-y-auto"
       >
         {shown.map((p, i) => {
-          const line = lineFor(p)
-          const count = inPlan(productRef(p))
-          const inStock = p.variants.some((v) => v.status === 'Available')
+          const line = lineFor(p);
+          const count = inPlan(productRef(p));
+          const inStock = p.variants.some((v) => v.status === 'Available');
           return (
             <li
               key={productRef(p)}
@@ -153,12 +153,12 @@ export function PlanSearch({
                 <Badge tone={inStock ? 'ok' : 'bad'}>{inStock ? 'In stock' : 'Not in stock'}</Badge>
               </span>
             </li>
-          )
+          );
         })}
       </ul>
       {matches.length > shown.length && (
         <p className="mt-2 text-xs text-muted">{matches.length - shown.length} more; type more to narrow it down.</p>
       )}
     </Dialog>
-  )
+  );
 }

@@ -1,5 +1,5 @@
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import {
   AlertsError,
   changePlanWatch,
@@ -14,75 +14,75 @@ import {
   type AlertSubscription,
   type AlertTarget,
   type PlanWatch,
-} from '../api/alerts'
-import { useProducts } from '../api/queries'
-import type { Product } from '../api/types'
-import { useRefreshAlerts, useSubscriber, useThisDeviceEndpoint } from '../hooks/useAlerts'
-import { useRegion } from '../hooks/useRegion'
-import { forgetThisDevice, readyThisDevice, stopThisDevice } from '../lib/alertsDevice'
-import { formatPrice, formatRelative } from '../lib/format'
-import { askPermission, pushServiceName, pushSupport } from '../lib/push'
-import { regionName } from '../lib/region'
-import { variantName } from '../lib/status'
-import { getPlans } from '../lib/planStore'
-import { unmarkWatchedHere } from '../lib/planWatch'
-import { idFromHash, storeSubscriberId } from '../lib/subscriber'
-import { AddToHomeScreen } from './alerts/AddToHomeScreen'
-import { RecoveryLink } from './alerts/RecoveryLink'
-import { PLAN_EVENT_LABELS } from './alerts/PlanWatchDialog'
-import { alertsErrorMessage, EVENT_LABELS, SubscribeDialog } from './alerts/SubscribeDialog'
-import { Dialog } from './Dialog'
-import { PageTitle } from './PageTitle'
-import { Button } from './ui/Button'
-import { Card } from './ui/Card'
-import { Notice } from './ui/Notice'
+} from '../api/alerts';
+import { useProducts } from '../api/queries';
+import type { Product } from '../api/types';
+import { useRefreshAlerts, useSubscriber, useThisDeviceEndpoint } from '../hooks/useAlerts';
+import { useRegion } from '../hooks/useRegion';
+import { forgetThisDevice, readyThisDevice, stopThisDevice } from '../lib/alertsDevice';
+import { formatPrice, formatRelative } from '../lib/format';
+import { askPermission, pushServiceName, pushSupport } from '../lib/push';
+import { regionName } from '../lib/region';
+import { variantName } from '../lib/status';
+import { getPlans } from '../lib/planStore';
+import { unmarkWatchedHere } from '../lib/planWatch';
+import { idFromHash, storeSubscriberId } from '../lib/subscriber';
+import { AddToHomeScreen } from './alerts/AddToHomeScreen';
+import { RecoveryLink } from './alerts/RecoveryLink';
+import { PLAN_EVENT_LABELS } from './alerts/PlanWatchDialog';
+import { alertsErrorMessage, EVENT_LABELS, SubscribeDialog } from './alerts/SubscribeDialog';
+import { Dialog } from './Dialog';
+import { PageTitle } from './PageTitle';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
+import { Notice } from './ui/Notice';
 
 /** Runs one change against the service, with its busy state and error, and reads everything again after it. */
 function useAction() {
-  const refresh = useRefreshAlerts()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string>()
+  const refresh = useRefreshAlerts();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
   const run = async (f: () => Promise<unknown>) => {
-    setBusy(true)
-    setError(undefined)
+    setBusy(true);
+    setError(undefined);
     try {
-      await f()
-      await refresh()
+      await f();
+      await refresh();
     } catch (err) {
-      setError(alertsErrorMessage(err))
+      setError(alertsErrorMessage(err));
     } finally {
-      setBusy(false)
+      setBusy(false);
     }
-  }
-  return { busy, error, run }
+  };
+  return { busy, error, run };
 }
 
 /** The listing a subscription is shown with: its own region's, or, for any region, the one in the picked store if it is sold there. */
 function productFor(s: AlertSubscription, products: Product[], chosen: string): Product | undefined {
-  const same = products.filter((p) => p.id === s.product)
-  return same.find((p) => p.region === (s.region ?? chosen)) ?? same[0]
+  const same = products.filter((p) => p.id === s.product);
+  return same.find((p) => p.region === (s.region ?? chosen)) ?? same[0];
 }
 
 /** What a subscription alerts on, in a few words. */
 function describe(s: AlertSubscription, product: Product | undefined): string {
   const parts = EVENT_LABELS.filter(([k]) => s.events[k]).map(([k, label]) => {
     if (k !== 'price_drop' || !s.price_drop_min) {
-      return label
+      return label;
     }
     if ('percent' in s.price_drop_min) {
-      return `${label} of at least ${s.price_drop_min.percent}%`
+      return `${label} of at least ${s.price_drop_min.percent}%`;
     }
-    const currency = product?.variants[0]?.currency ?? ''
-    return `${label} to ${formatPrice(s.price_drop_min.below, currency)} or less`
-  })
-  return parts.length ? parts.join(' · ') : 'Nothing'
+    const currency = product?.variants[0]?.currency ?? '';
+    return `${label} to ${formatPrice(s.price_drop_min.below, currency)} or less`;
+  });
+  return parts.length ? parts.join(' · ') : 'Nothing';
 }
 
 function SubscriptionRow({ id, s, product }: { id: string; s: AlertSubscription; product: Product | undefined }) {
-  const { busy, error, run } = useAction()
-  const [changing, setChanging] = useState(false)
-  const variant = s.sku ? product?.variants.find((v) => v.sku === s.sku) : undefined
-  const what = s.sku ? (variant ? variantName(variant).title : s.sku) : 'Any variant'
+  const { busy, error, run } = useAction();
+  const [changing, setChanging] = useState(false);
+  const variant = s.sku ? product?.variants.find((v) => v.sku === s.sku) : undefined;
+  const what = s.sku ? (variant ? variantName(variant).title : s.sku) : 'Any variant';
   return (
     <li className="py-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
@@ -143,7 +143,7 @@ function SubscriptionRow({ id, s, product }: { id: string; s: AlertSubscription;
         />
       )}
     </li>
-  )
+  );
 }
 
 function Subscriptions({
@@ -151,14 +151,14 @@ function Subscriptions({
   subscriptions,
   limit,
 }: {
-  id: string
-  subscriptions: AlertSubscription[]
-  limit: number
+  id: string;
+  subscriptions: AlertSubscription[];
+  limit: number;
 }) {
-  const products = useProducts().data?.products ?? []
-  const { region } = useRegion()
-  const { busy, error, run } = useAction()
-  const [confirm, setConfirm] = useState(false)
+  const products = useProducts().data?.products ?? [];
+  const { region } = useRegion();
+  const { busy, error, run } = useAction();
+  const [confirm, setConfirm] = useState(false);
   return (
     <Card
       title="Your alerts"
@@ -204,8 +204,8 @@ function Subscriptions({
           <div className="mt-4 flex gap-2">
             <Button
               onClick={() => {
-                setConfirm(false)
-                void run(() => deleteAllSubscriptions(id))
+                setConfirm(false);
+                void run(() => deleteAllSubscriptions(id));
               }}
             >
               Remove all
@@ -217,15 +217,15 @@ function Subscriptions({
         </Dialog>
       )}
     </Card>
-  )
+  );
 }
 
 function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
-  const { busy, error, run } = useAction()
+  const { busy, error, run } = useAction();
   // A watch's plan is kept on the device it was made on.
-  const here = getPlans().some((p) => p.id === w.key)
-  const units = w.lines.reduce((n, l) => n + l.qty, 0)
-  const events = PLAN_EVENT_LABELS.filter(([k]) => w.events[k]).map(([, label]) => label)
+  const here = getPlans().some((p) => p.id === w.key);
+  const units = w.lines.reduce((n, l) => n + l.qty, 0);
+  const events = PLAN_EVENT_LABELS.filter(([k]) => w.events[k]).map(([, label]) => label);
   return (
     <li className="py-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
@@ -263,8 +263,8 @@ function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
             disabled={busy}
             onClick={() =>
               void run(async () => {
-                await deletePlanWatch(id, w.id)
-                unmarkWatchedHere(w.key)
+                await deletePlanWatch(id, w.id);
+                unmarkWatchedHere(w.key);
               })
             }
           >
@@ -278,7 +278,7 @@ function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
         </Notice>
       )}
     </li>
-  )
+  );
 }
 
 function PlanWatches({ id, watches, limit }: { id: string; watches: PlanWatch[]; limit: number | undefined }) {
@@ -309,25 +309,25 @@ function PlanWatches({ id, watches, limit }: { id: string; watches: PlanWatch[];
         </ul>
       )}
     </Card>
-  )
+  );
 }
 
 /** Whether alerts come to this device, and a way to start or stop them. */
 function ThisDevice({ id, targets }: { id: string; targets: AlertTarget[] }) {
-  const endpoint = useThisDeviceEndpoint().data
-  const { busy, error, run } = useAction()
-  const support = pushSupport()
-  const mine = targets.find((t) => t.endpoint === endpoint)
-  let body: React.ReactNode
+  const endpoint = useThisDeviceEndpoint().data;
+  const { busy, error, run } = useAction();
+  const support = pushSupport();
+  const mine = targets.find((t) => t.endpoint === endpoint);
+  let body: React.ReactNode;
   if (support === 'ios-install') {
-    body = <AddToHomeScreen />
+    body = <AddToHomeScreen />;
   } else if (support === 'unsupported') {
     body = (
       <p>
         This browser can't receive push alerts. Open your recovery link in Chrome, Edge, Firefox or Safari to get them
         there.
       </p>
-    )
+    );
   } else if (mine) {
     body = (
       <div className="flex flex-wrap items-center gap-3">
@@ -341,7 +341,7 @@ function ThisDevice({ id, targets }: { id: string; targets: AlertTarget[] }) {
           Stop alerts here
         </Button>
       </div>
-    )
+    );
   } else {
     body = (
       <div className="flex flex-wrap items-center gap-3">
@@ -351,15 +351,15 @@ function ThisDevice({ id, targets }: { id: string; targets: AlertTarget[] }) {
           disabled={busy}
           onClick={() =>
             void run(async () => {
-              await askPermission()
-              await readyThisDevice(null)
+              await askPermission();
+              await readyThisDevice(null);
             })
           }
         >
           Send them here
         </Button>
       </div>
-    )
+    );
   }
   return (
     <Card title="This device" titleClassName="mb-2 text-lg">
@@ -370,12 +370,12 @@ function ThisDevice({ id, targets }: { id: string; targets: AlertTarget[] }) {
         </Notice>
       )}
     </Card>
-  )
+  );
 }
 
 function Devices({ id, targets, limit }: { id: string; targets: AlertTarget[]; limit: number }) {
-  const endpoint = useThisDeviceEndpoint().data
-  const { busy, error, run } = useAction()
+  const endpoint = useThisDeviceEndpoint().data;
+  const { busy, error, run } = useAction();
   return (
     <Card
       title="Devices your alerts go to"
@@ -417,14 +417,14 @@ function Devices({ id, targets, limit }: { id: string; targets: AlertTarget[]; l
         </Notice>
       )}
     </Card>
-  )
+  );
 }
 
 /** The recovery link, a new one for a link given away by mistake, and deleting everything. */
 function Keeping({ id }: { id: string }) {
-  const { busy, error, run } = useAction()
-  const [rotated, setRotated] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const { busy, error, run } = useAction();
+  const [rotated, setRotated] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   return (
     <Card title="Your recovery link" titleClassName="mb-2 text-lg">
       <p className="mb-3">
@@ -442,9 +442,9 @@ function Keeping({ id }: { id: string }) {
           disabled={busy}
           onClick={() =>
             void run(async () => {
-              const r = await rotate(id)
-              storeSubscriberId(r.id)
-              setRotated(true)
+              const r = await rotate(id);
+              storeSubscriberId(r.id);
+              setRotated(true);
             })
           }
         >
@@ -471,11 +471,11 @@ function Keeping({ id }: { id: string }) {
           <div className="mt-4 flex gap-2">
             <Button
               onClick={() => {
-                setConfirmDelete(false)
+                setConfirmDelete(false);
                 void run(async () => {
-                  await deleteSubscriber(id)
-                  await forgetThisDevice()
-                })
+                  await deleteSubscriber(id);
+                  await forgetThisDevice();
+                });
               }}
             >
               Delete everything
@@ -487,12 +487,12 @@ function Keeping({ id }: { id: string }) {
         </Dialog>
       )}
     </Card>
-  )
+  );
 }
 
 /** Offers to follow the alerts of a recovery link that was opened, in place of this device's own. */
 function Adopt({ linked, current, onDone }: { linked: string; current: string | null; onDone: () => void }) {
-  const { busy, error, run } = useAction()
+  const { busy, error, run } = useAction();
   return (
     <Card title="Use the alerts from this link?" titleClassName="mb-2 text-lg">
       {current && (
@@ -508,10 +508,10 @@ function Adopt({ linked, current, onDone }: { linked: string; current: string | 
               await getSubscriber(linked).catch((err: unknown) => {
                 throw err instanceof AlertsError && err.code === 'unknown_id'
                   ? new Error("The alerts in this link don't exist any more.")
-                  : err
-              })
-              storeSubscriberId(linked)
-              onDone()
+                  : err;
+              });
+              storeSubscriberId(linked);
+              onDone();
             })
           }
         >
@@ -527,21 +527,21 @@ function Adopt({ linked, current, onDone }: { linked: string; current: string | 
         </Notice>
       )}
     </Card>
-  )
+  );
 }
 
 export default function AlertsPage() {
-  const { id, data, isPending, error } = useSubscriber()
+  const { id, data, isPending, error } = useSubscriber();
   // A recovery link's ID is taken out of the address at once, so it isn't left in the history or a screenshot.
-  const hash = useRouterState({ select: (s) => s.location.hash })
-  const navigate = useNavigate()
-  const [linked, setLinked] = useState(() => idFromHash(hash))
+  const hash = useRouterState({ select: (s) => s.location.hash });
+  const navigate = useNavigate();
+  const [linked, setLinked] = useState(() => idFromHash(hash));
   useEffect(() => {
     if (hash) {
-      void navigate({ to: '/alerts', hash: '', replace: true })
+      void navigate({ to: '/alerts', hash: '', replace: true });
     }
-  }, [hash, navigate])
-  const offer = linked !== null && linked !== id
+  }, [hash, navigate]);
+  const offer = linked !== null && linked !== id;
 
   return (
     <main className="max-w-3xl space-y-5 px-4 pt-6 pb-12 md:pt-3">
@@ -576,5 +576,5 @@ export default function AlertsPage() {
         </Link>
       </p>
     </main>
-  )
+  );
 }

@@ -1,34 +1,34 @@
-import { Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
-import type { Derived, Product } from '../api/types'
-import { buildCatalog } from '../lib/catalog'
-import { productRef } from '../lib/compare'
-import { formatPrice } from '../lib/format'
-import { isFiltering, mountLines, NO_FILTERS } from '../lib/finderFilters'
-import { CLASS_LABEL } from '../lib/nvrChecks'
-import { findNvrs, type ListedNvr } from '../lib/nvrFinder'
-import { lineFor, type PlanLine } from '../lib/plan'
-import type { DerivedLine } from '../lib/planChecks'
-import { lineName, planWithout, rowsWithout, needsNvr } from '../lib/replace'
-import { FinderFilterBar } from './FinderFilterBar'
-import { Badge } from './ui/Badge'
-import { Button } from './ui/Button'
-import { PlanRegionNotice } from './PlanRegionNotice'
-import { Card } from './ui/Card'
+import { Link } from '@tanstack/react-router';
+import { useMemo, useState } from 'react';
+import type { Derived, Product } from '../api/types';
+import { buildCatalog } from '../lib/catalog';
+import { productRef } from '../lib/compare';
+import { formatPrice } from '../lib/format';
+import { isFiltering, mountLines, NO_FILTERS } from '../lib/finderFilters';
+import { CLASS_LABEL } from '../lib/nvrChecks';
+import { findNvrs, type ListedNvr } from '../lib/nvrFinder';
+import { lineFor, type PlanLine } from '../lib/plan';
+import type { DerivedLine } from '../lib/planChecks';
+import { lineName, planWithout, rowsWithout, needsNvr } from '../lib/replace';
+import { FinderFilterBar } from './FinderFilterBar';
+import { Badge } from './ui/Badge';
+import { Button } from './ui/Button';
+import { PlanRegionNotice } from './PlanRegionNotice';
+import { Card } from './ui/Card';
 
-const metric = (d: Derived | null, n: string) => d?.metrics.find((m) => m.name === n)?.value ?? null
+const metric = (d: Derived | null, n: string) => d?.metrics.find((m) => m.name === n)?.value ?? null;
 
 function facts(o: ListedNvr): string {
-  const poe = metric(o.row.derived, 'poe_budget_w')
+  const poe = metric(o.row.derived, 'poe_budget_w');
   const poePorts = (o.row.derived?.ports ?? [])
     .filter((p) => p.poe_class !== '' && p.poe_direction === 'out')
-    .reduce((n, p) => n + p.count, 0)
+    .reduce((n, p) => n + p.count, 0);
   return [
     `room for ${o.room} more ${CLASS_LABEL[o.benchmark]} camera${o.room === 1 ? '' : 's'}`,
     poe !== null && `has its own PoE switch: ${poe} W${poePorts > 0 ? ` over ${poePorts} ports` : ''}`,
   ]
     .filter(Boolean)
-    .join(' · ')
+    .join(' · ');
 }
 
 function NvrRow({
@@ -37,10 +37,10 @@ function NvrRow({
   replacing,
   onAdd,
 }: {
-  o: ListedNvr
-  label?: string
-  /** The name of the line this one would take the place of. */ replacing?: string
-  onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void
+  o: ListedNvr;
+  label?: string;
+  /** The name of the line this one would take the place of. */ replacing?: string;
+  onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void;
 }) {
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
@@ -88,19 +88,19 @@ function NvrRow({
           replacing ? `Replace ${replacing} with ${o.row.product.title}` : `Add ${o.row.product.title} to the plan`
         }
         onClick={() => {
-          const line = lineFor(o.row.product, 1)
+          const line = lineFor(o.row.product, 1);
           if (line) {
             onAdd(
               [line, ...mountLines(o.mounts)],
               o.replaces.map((l) => l.view.line),
-            )
+            );
           }
         }}
       >
         {replacing ? 'Use this instead' : 'Add to plan'}
       </Button>
     </li>
-  )
+  );
 }
 
 /** NVRs that, added to the plan, have room for its cameras. With `replacing`, a line of the plan, as if that line weren't in it. */
@@ -112,28 +112,28 @@ export function NvrFinder({
   onAdd,
   onClose,
 }: {
-  plan: DerivedLine[]
-  replacing?: DerivedLine
-  products: Product[]
-  derived: Derived[]
-  onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void
-  onClose: () => void
+  plan: DerivedLine[];
+  replacing?: DerivedLine;
+  products: Product[];
+  derived: Derived[];
+  onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void;
+  onClose: () => void;
 }) {
-  const [filters, setFilters] = useState(NO_FILTERS)
+  const [filters, setFilters] = useState(NO_FILTERS);
   const found = useMemo(() => {
-    const byRef = new Map(products.map((p) => [productRef(p), p]))
+    const byRef = new Map(products.map((p) => [productRef(p), p]));
     return findNvrs(
       planWithout(plan, replacing),
       rowsWithout(buildCatalog(products, derived), replacing),
       byRef,
       filters,
-    )
-  }, [plan, replacing, products, derived, filters])
-  const oldName = replacing && lineName(replacing)
-  const unneeded = !!replacing && !needsNvr(planWithout(plan, replacing))
-  const extra = found.all.length - found.options.length
+    );
+  }, [plan, replacing, products, derived, filters]);
+  const oldName = replacing && lineName(replacing);
+  const unneeded = !!replacing && !needsNvr(planWithout(plan, replacing));
+  const extra = found.all.length - found.options.length;
 
-  const heading = replacing ? `NVRs to replace ${oldName}` : 'NVRs that would cover it'
+  const heading = replacing ? `NVRs to replace ${oldName}` : 'NVRs that would cover it';
 
   return (
     <Card
@@ -182,5 +182,5 @@ export function NvrFinder({
         </details>
       )}
     </Card>
-  )
+  );
 }

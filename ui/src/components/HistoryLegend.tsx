@@ -1,7 +1,7 @@
-import { statusInfo } from '../lib/status'
-import { stockFill } from './HistoryChart'
+import { statusInfo } from '../lib/status';
+import { stockFill } from './HistoryChart';
 
-const STATUSES = ['Available', 'PreOrderRegister', 'ComingSoon', 'SoldOut']
+const STATUSES = ['Available', 'PreOrderRegister', 'ComingSoon', 'SoldOut'];
 
 /** What the chart backgrounds mean. */
 export function HistoryLegend({ days }: { days: number }) {
@@ -29,5 +29,5 @@ export function HistoryLegend({ days }: { days: number }) {
         Not listed or not tracked
       </li>
     </ul>
-  )
+  );
 }

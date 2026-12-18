@@ -1,7 +1,7 @@
-import { Link } from '@tanstack/react-router'
-import { Card } from '../ui/Card'
+import { Link } from '@tanstack/react-router';
+import { Card } from '../ui/Card';
 
-const link = 'text-accent underline-offset-2 hover:underline'
+const link = 'text-accent underline-offset-2 hover:underline';
 
 /** The About page's FAQ tab. Each section is a Card with a title; add or remove sections freely. */
 export default function FaqTab() {
@@ -155,5 +155,5 @@ export default function FaqTab() {
         </p>
       </Card>
     </>
-  )
+  );
 }

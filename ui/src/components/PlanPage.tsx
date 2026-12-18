@@ -1,24 +1,24 @@
-import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useDerived, useProducts, useSpecsGaps } from '../api/queries'
-import { PUBLIC } from '../api/site'
-import type { Derived, Product } from '../api/types'
-import { useMediaQuery } from '../hooks/useMediaQuery'
-import { usePlan } from '../hooks/usePlan'
-import { deviceLines, MAX_DEVICES, type PlanDevice } from '../lib/devices'
-import { DeviceDialog, DeviceRow, GearDialog } from './PlanDevices'
-import { useRegion } from '../hooks/useRegion'
-import { inRegion, regionName } from '../lib/region'
-import { planRegionState, refRegion } from '../lib/regionMismatch'
-import { convertPlan } from '../lib/convertPlan'
-import { productRef } from '../lib/compare'
-import { DRIVE_SIZES_TB, driveBays, driveOf } from '../lib/nvrStorage'
-import { cn } from '../lib/cn'
-import { formatPrice, totalCents } from '../lib/format'
-import { specsGapOf } from '../lib/specsGaps'
-import { replaceFinders } from '../lib/replace'
-import { groupAttached, listTitles } from '../lib/attached'
-import { shareDrives, type DriveNeed, type DriveShare } from '../lib/drives'
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useDerived, useProducts, useSpecsGaps } from '../api/queries';
+import { PUBLIC } from '../api/site';
+import type { Derived, Product } from '../api/types';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { usePlan } from '../hooks/usePlan';
+import { deviceLines, MAX_DEVICES, type PlanDevice } from '../lib/devices';
+import { DeviceDialog, DeviceRow, GearDialog } from './PlanDevices';
+import { useRegion } from '../hooks/useRegion';
+import { inRegion, regionName } from '../lib/region';
+import { planRegionState, refRegion } from '../lib/regionMismatch';
+import { convertPlan } from '../lib/convertPlan';
+import { productRef } from '../lib/compare';
+import { DRIVE_SIZES_TB, driveBays, driveOf } from '../lib/nvrStorage';
+import { cn } from '../lib/cn';
+import { formatPrice, totalCents } from '../lib/format';
+import { specsGapOf } from '../lib/specsGaps';
+import { replaceFinders } from '../lib/replace';
+import { groupAttached, listTitles } from '../lib/attached';
+import { shareDrives, type DriveNeed, type DriveShare } from '../lib/drives';
 import {
   decodePlan,
   DEFAULT_PLAN_NAME,
@@ -32,7 +32,7 @@ import {
   type LineState,
   type LineView,
   type PlanLine,
-} from '../lib/plan'
+} from '../lib/plan';
 import {
   budgetOf,
   includedScenario,
@@ -40,35 +40,42 @@ import {
   withSiblings,
   type PowerOption,
   type Powering,
-} from '../lib/powering'
-import { buildTopology, type TopoNode } from '../lib/topology'
-import { groupChecks, overall, planChecks, type CheckVerdict, type DerivedLine, type TreeNode } from '../lib/planChecks'
-import { APP_NAME, HOSTED_ROLES, type HostedRole, type Hosting } from '../lib/roles'
-import { availabilityNotes, statusInfo } from '../lib/status'
-import { MAX_PLANS, nameTaken, uniqueName } from '../lib/planStore'
-import { Dialog } from './Dialog'
-import { PageTitle } from './PageTitle'
-import { TopologyGraph } from './TopologyGraph'
-import { RoleFinder } from './RoleFinder'
-import { NvrFinder } from './NvrFinder'
-import { InjectorFinder } from './InjectorFinder'
-import { DeviceFinder, type DeviceKind } from './DeviceFinder'
-import { PlanSearch } from './PlanSearch'
-import { RegionBanner } from './RegionBanner'
-import { ShareLink } from './ShareLink'
-import { AddToStoreCart } from './AddToStoreCart'
-import { PlanWatchButton } from './alerts/PlanWatchDialog'
-import { ConvertPlan } from './ConvertPlan'
-import { ImportUnifi } from './ImportUnifi'
-import { NamePlanDialog } from './NamePlanDialog'
-import { SwitchFinder } from './SwitchFinder'
-import { RackFinder } from './RackFinder'
-import { Badge } from './ui/Badge'
-import { Button } from './ui/Button'
-import { Card } from './ui/Card'
-import { Notice } from './ui/Notice'
-import { Select } from './ui/Select'
-import type { Tone } from './ui/tone'
+} from '../lib/powering';
+import { buildTopology, type TopoNode } from '../lib/topology';
+import {
+  groupChecks,
+  overall,
+  planChecks,
+  type CheckVerdict,
+  type DerivedLine,
+  type TreeNode,
+} from '../lib/planChecks';
+import { APP_NAME, HOSTED_ROLES, type HostedRole, type Hosting } from '../lib/roles';
+import { availabilityNotes, statusInfo } from '../lib/status';
+import { MAX_PLANS, nameTaken, uniqueName } from '../lib/planStore';
+import { Dialog } from './Dialog';
+import { PageTitle } from './PageTitle';
+import { TopologyGraph } from './TopologyGraph';
+import { RoleFinder } from './RoleFinder';
+import { NvrFinder } from './NvrFinder';
+import { InjectorFinder } from './InjectorFinder';
+import { DeviceFinder, type DeviceKind } from './DeviceFinder';
+import { PlanSearch } from './PlanSearch';
+import { RegionBanner } from './RegionBanner';
+import { ShareLink } from './ShareLink';
+import { AddToStoreCart } from './AddToStoreCart';
+import { PlanWatchButton } from './alerts/PlanWatchDialog';
+import { ConvertPlan } from './ConvertPlan';
+import { ImportUnifi } from './ImportUnifi';
+import { NamePlanDialog } from './NamePlanDialog';
+import { SwitchFinder } from './SwitchFinder';
+import { RackFinder } from './RackFinder';
+import { Badge } from './ui/Badge';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
+import { Notice } from './ui/Notice';
+import { Select } from './ui/Select';
+import type { Tone } from './ui/tone';
 
 const STATE: Record<LineState, { label: string; tone: Tone }> = {
   in: statusInfo('Available'),
@@ -78,9 +85,9 @@ const STATE: Record<LineState, { label: string; tone: Tone }> = {
   out: statusInfo('SoldOut'),
   unlisted: { label: 'Variant no longer listed', tone: 'bad' },
   untracked: { label: 'No longer tracked', tone: 'bad' },
-}
+};
 
-const VERDICT_TONE = { ok: 'text-ok', warn: 'text-warn', bad: 'text-bad', unsure: 'text-muted' } as const
+const VERDICT_TONE = { ok: 'text-ok', warn: 'text-warn', bad: 'text-bad', unsure: 'text-muted' } as const;
 
 const VERDICT: Record<CheckVerdict, { mark: string; tone: string }> = {
   ok: { mark: '✓', tone: 'text-ok' },
@@ -88,14 +95,14 @@ const VERDICT: Record<CheckVerdict, { mark: string; tone: string }> = {
   warn: { mark: '!', tone: 'text-warn' },
   unknown: { mark: '?', tone: 'text-muted' },
   info: { mark: '•', tone: 'text-muted' },
-}
+};
 
 /** A quantity box you can clear and retype in: only a whole number from 1 to 99 changes the plan, and leaving the box shows the real quantity. */
 /** A numbered list when the order is the point (what goes in the rack, top to bottom), else bullets. */
 /** A nested list of points, each with what is under it. */
 function TreeList({ nodes, root }: { nodes: TreeNode[]; root?: boolean }) {
   if (nodes.length === 0) {
-    return null
+    return null;
   }
   return (
     <ul className={root ? 'mt-1 list-disc space-y-1 pl-5' : 'list-disc pl-5'}>
@@ -106,7 +113,7 @@ function TreeList({ nodes, root }: { nodes: TreeNode[]; root?: boolean }) {
         </li>
       ))}
     </ul>
-  )
+  );
 }
 
 function ListTag({ ordered, children }: { ordered?: boolean; children: React.ReactNode }) {
@@ -114,26 +121,26 @@ function ListTag({ ordered, children }: { ordered?: boolean; children: React.Rea
     <ol className="list-decimal pl-5 text-muted">{children}</ol>
   ) : (
     <ul className="list-disc pl-5 text-muted">{children}</ul>
-  )
+  );
 }
 
 function QtyInput({ qty, label, onChange }: { qty: number; label: string; onChange: (qty: number) => void }) {
-  const [draft, setDraft] = useState<string | null>(null)
-  const box = useRef<HTMLInputElement>(null)
+  const [draft, setDraft] = useState<string | null>(null);
+  const box = useRef<HTMLInputElement>(null);
   // Where the box was on screen before its change. A new quantity can resize the topology above the plan; scrolling by
   // however far the box moved keeps it under the pointer, so the next click on its arrows lands on it again.
-  const was = useRef<number | null>(null)
+  const was = useRef<number | null>(null);
   useLayoutEffect(() => {
-    const top = was.current
-    was.current = null
+    const top = was.current;
+    was.current = null;
     if (top === null || !box.current) {
-      return
+      return;
     }
-    const moved = box.current.getBoundingClientRect().top - top
+    const moved = box.current.getBoundingClientRect().top - top;
     if (moved !== 0) {
-      window.scrollBy({ top: moved, behavior: 'instant' })
+      window.scrollBy({ top: moved, behavior: 'instant' });
     }
-  }, [qty])
+  }, [qty]);
   return (
     <input
       ref={box}
@@ -144,48 +151,48 @@ function QtyInput({ qty, label, onChange }: { qty: number; label: string; onChan
       aria-label={label}
       value={draft ?? qty}
       onChange={(e) => {
-        setDraft(e.target.value)
-        const n = Number(e.target.value)
+        setDraft(e.target.value);
+        const n = Number(e.target.value);
         if (e.target.value !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_QTY && n !== qty) {
-          was.current = e.target.getBoundingClientRect().top
-          onChange(n)
+          was.current = e.target.getBoundingClientRect().top;
+          onChange(n);
         }
       }}
       onBlur={() => setDraft(null)}
     />
-  )
+  );
 }
 
 /** How a line's switch can be powered, when that is a choice, and what has been chosen. */
 interface PowerChoice {
-  options: PowerOption[]
+  options: PowerOption[];
   /** The option in effect: chosen, or the one in the box; null when nothing has been chosen. */
-  chosen: PowerOption | null
+  chosen: PowerOption | null;
   /** The name of the scenario that comes with the product. */
-  included: string | null
-  adapterProduct: (slug: string) => Product | null
+  included: string | null;
+  adapterProduct: (slug: string) => Product | null;
   /** A product of the range, by slug, for an option that is a matter of which product it is. */
-  sibling: (slug: string) => Product | null
+  sibling: (slug: string) => Product | null;
 }
 
 /** A hard drive the plan can put in an NVR's bays, and its size. */
 interface DriveOption {
-  product: Product
-  tb: number
+  product: Product;
+  tb: number;
 }
 
 /** The drive bays of an NVR line, and the drives the plan can fill them with. */
 interface DriveChoice {
-  bays: number
+  bays: number;
   /** Drives by size, smallest first. */
-  options: DriveOption[]
+  options: DriveOption[];
 }
 
 /** A drive's size in a picker, with its price each and its stock where it isn't in stock. */
 function driveLabel({ product, tb }: DriveOption, suffix: string): string {
-  const v = defaultVariant(product)
-  const cents = v ? totalCents(v) : null
-  return `${tb} TB${suffix}${cents !== null ? ` (+${formatPrice(cents, v!.currency)} each)` : ''}${v && v.status !== 'Available' ? ` — ${statusInfo(v.status).label.toLowerCase()}` : ''}`
+  const v = defaultVariant(product);
+  const cents = v ? totalCents(v) : null;
+  return `${tb} TB${suffix}${cents !== null ? ` (+${formatPrice(cents, v!.currency)} each)` : ''}${v && v.status !== 'Available' ? ` — ${statusInfo(v.status).label.toLowerCase()}` : ''}`;
 }
 
 function LineRow({
@@ -202,23 +209,23 @@ function LineRow({
   driveSizes,
   onReplace,
 }: {
-  view: LineView
-  editable: boolean
-  /** The titles of the lines this one belongs to (an NVR, for its drives), when it is shown under them. */ attachedTo?: string[]
+  view: LineView;
+  editable: boolean;
+  /** The titles of the lines this one belongs to (an NVR, for its drives), when it is shown under them. */ attachedTo?: string[];
   /** The line as the plan's own region sells it, when this one is from another and there is such a thing. */ replacement: {
-    line: PlanLine
-    region: string
-  } | null
-  linked: { product: Product; label?: string }[]
-  power: PowerChoice | null
-  drives: DriveChoice | null
-  /** The drives in the plan that are this line's (see shareDrives). */ driveShare?: DriveShare[]
-  /** Every NVR's drive bays, to share the drives among them. */ driveNeeds?: DriveNeed[]
+    line: PlanLine;
+    region: string;
+  } | null;
+  linked: { product: Product; label?: string }[];
+  power: PowerChoice | null;
+  drives: DriveChoice | null;
+  /** The drives in the plan that are this line's (see shareDrives). */ driveShare?: DriveShare[];
+  /** Every NVR's drive bays, to share the drives among them. */ driveNeeds?: DriveNeed[];
   /** How many of an adapter, by ref, the plan's other lines are powered by. */ adaptersElsewhere?: (
     ref: string,
-  ) => number
-  /** The sizes this line can be, when it is a drive. */ driveSizes: DriveOption[] | null
-  /** Looks for something to take this line's place; absent when no finder covers this kind of product. */ onReplace?: () => void
+  ) => number;
+  /** The sizes this line can be, when it is a drive. */ driveSizes: DriveOption[] | null;
+  /** Looks for something to take this line's place; absent when no finder covers this kind of product. */ onReplace?: () => void;
 }) {
   const {
     lines,
@@ -231,13 +238,13 @@ function LineRow({
     swapProduct,
     moveLine,
     power: choosePower,
-  } = usePlan()
-  const { line, product, variant } = view
-  const key = lineKey(line)
-  const state = STATE[view.state]
+  } = usePlan();
+  const { line, product, variant } = view;
+  const key = lineKey(line);
+  const state = STATE[view.state];
   // The owned selector gets a row of its own under the prices, which it spans, so the product, stock and remove cells reach down beside it.
-  const owned = editable || !!line.owned
-  const span = owned ? 2 : 1
+  const owned = editable || !!line.owned;
+  const span = owned ? 2 : 1;
   return (
     <>
       <tr className={owned ? 'align-top' : 'border-b border-line align-top last:border-0'}>
@@ -260,9 +267,9 @@ function LineRow({
               aria-label={`Variant of ${product.title}`}
               value={variant?.sku ?? ''}
               onChange={(e) => {
-                const next = product.variants.find((v) => v.sku === e.target.value)
+                const next = product.variants.find((v) => v.sku === e.target.value);
                 if (next) {
-                  switchVariant(key, next)
+                  switchVariant(key, next);
                 }
               }}
             >
@@ -291,14 +298,14 @@ function LineRow({
               aria-label={`Power for ${product.title}`}
               value={power.chosen?.code ?? ''}
               onChange={(e) => {
-                const o = power.options.find((x) => x.code === Number(e.target.value))
-                const to = o?.swapSlug ? power.sibling(o.swapSlug) : null
+                const o = power.options.find((x) => x.code === Number(e.target.value));
+                const to = o?.swapSlug ? power.sibling(o.swapSlug) : null;
                 if (o && to) {
-                  swapProduct(key, to, line.qty)
+                  swapProduct(key, to, line.qty);
                 } else if (o) {
                   // One adapter for each switch it powers: another product's line may already be using the adapter line.
-                  const adapter = o.adapter ? power.adapterProduct(o.adapter.slug) : null
-                  choosePower(key, o.code, adapter, line.qty + (adapter ? adaptersElsewhere(productRef(adapter)) : 0))
+                  const adapter = o.adapter ? power.adapterProduct(o.adapter.slug) : null;
+                  choosePower(key, o.code, adapter, line.qty + (adapter ? adaptersElsewhere(productRef(adapter)) : 0));
                 }
               }}
             >
@@ -324,13 +331,13 @@ function LineRow({
             drives &&
             (() => {
               // Only this line's share of the drives, so changing them leaves another NVR's alone.
-              const ref = (k: string) => lines.find((x) => lineKey(x) === k)?.ref
-              const firstRef = driveShare[0] ? ref(driveShare[0].key) : undefined
-              const chosen = drives.options.find((o) => productRef(o.product) === firstRef) ?? null
-              const total = driveShare.filter((s) => ref(s.key) === firstRef).reduce((n, s) => n + s.qty, 0)
-              const count = Math.min(drives.bays, Math.max(1, Math.ceil(total / line.qty)))
+              const ref = (k: string) => lines.find((x) => lineKey(x) === k)?.ref;
+              const firstRef = driveShare[0] ? ref(driveShare[0].key) : undefined;
+              const chosen = drives.options.find((o) => productRef(o.product) === firstRef) ?? null;
+              const total = driveShare.filter((s) => ref(s.key) === firstRef).reduce((n, s) => n + s.qty, 0);
+              const count = Math.min(drives.bays, Math.max(1, Math.ceil(total / line.qty)));
               const set = (p: Product | null, n: number) =>
-                setDrives(driveNeeds, key, p ? lineFor(p, n * line.qty) : null)
+                setDrives(driveNeeds, key, p ? lineFor(p, n * line.qty) : null);
               return (
                 <div className="mt-1 flex max-w-64 items-center gap-1">
                   <Select
@@ -369,7 +376,7 @@ function LineRow({
                     </>
                   )}
                 </div>
-              )
+              );
             })()}
           {product && editable && driveSizes && (
             // Another size is another product: the line becomes it, in its place and quantity, and an NVR's drive picker, which reads the plan, follows.
@@ -378,9 +385,9 @@ function LineRow({
               aria-label={`Size of ${product.title}`}
               value={product.slug}
               onChange={(e) => {
-                const to = driveSizes.find((o) => o.product.slug === e.target.value)?.product
+                const to = driveSizes.find((o) => o.product.slug === e.target.value)?.product;
                 if (to && to.slug !== product.slug) {
-                  swapProduct(key, to, line.qty)
+                  swapProduct(key, to, line.qty);
                 }
               }}
             >
@@ -408,15 +415,15 @@ function LineRow({
               {[...linked]
                 .sort((a, b) => (a.label ?? a.product.title).localeCompare(b.label ?? b.product.title))
                 .map(({ product: p, label }) => {
-                  const v = defaultVariant(p)
-                  const cents = v ? totalCents(v) : null
+                  const v = defaultVariant(p);
+                  const cents = v ? totalCents(v) : null;
                   return (
                     <option key={p.slug} value={p.slug}>
                       {label ?? p.title}
                       {cents !== null && ` (+${formatPrice(cents, v!.currency)})`}
                       {v && v.status !== 'Available' && ` — ${statusInfo(v.status).label.toLowerCase()}`}
                     </option>
-                  )
+                  );
                 })}
             </Select>
           )}
@@ -500,12 +507,12 @@ function LineRow({
         </tr>
       )}
     </>
-  )
+  );
 }
 
 /** A controller the owner runs themselves: an entry in the plan, though not something to buy. */
 function HostedRow({ role, editable }: { role: HostedRole; editable: boolean }) {
-  const { host } = usePlan()
+  const { host } = usePlan();
   return (
     <tr className="border-b border-line align-top last:border-0">
       <td className="px-2 py-2">
@@ -529,23 +536,23 @@ function HostedRow({ role, editable }: { role: HostedRole; editable: boolean }) 
         </td>
       )}
     </tr>
-  )
+  );
 }
 
 /** The size of a hard drive for an NVR's bays, from its SKU; null for anything else. */
 function hddSizeOf(sku: string): number | null {
-  const drive = /^(?:UACC-)?HDD-/i.test(sku) ? driveOf(sku) : null
-  return drive?.tb ?? null
+  const drive = /^(?:UACC-)?HDD-/i.test(sku) ? driveOf(sku) : null;
+  return drive?.tb ?? null;
 }
 
 /** The hard drives of the sizes on offer that the store sells in a region, smallest first. */
 function drivesIn(region: string, products: Map<string, Product>): DriveOption[] {
   return [...products.values()]
     .flatMap((p) => {
-      const tb = p.region === region ? hddSizeOf(defaultVariant(p)?.sku ?? '') : null
-      return tb !== null && DRIVE_SIZES_TB.includes(tb) ? [{ product: p, tb }] : []
+      const tb = p.region === region ? hddSizeOf(defaultVariant(p)?.sku ?? '') : null;
+      return tb !== null && DRIVE_SIZES_TB.includes(tb) ? [{ product: p, tb }] : [];
     })
-    .sort((a, b) => a.tb - b.tb)
+    .sort((a, b) => a.tb - b.tb);
 }
 
 /** The drives an NVR with bays can be given. */
@@ -554,27 +561,27 @@ function driveChoiceOf(
   product: Product | undefined,
   products: Map<string, Product>,
 ): DriveChoice | null {
-  const bays = driveBays(d)
+  const bays = driveBays(d);
   if (!product || bays === 0) {
-    return null
+    return null;
   }
-  const options = drivesIn(product.region, products)
-  return options.length === 0 ? null : { bays, options }
+  const options = drivesIn(product.region, products);
+  return options.length === 0 ? null : { bays, options };
 }
 
 /** The other sizes a drive line can be, itself among them; null when the line isn't a drive or has no other size. */
 function driveSizesOf(view: LineView, products: Map<string, Product>): DriveOption[] | null {
-  const { product, line } = view
-  const tb = product ? hddSizeOf(line.sku) : null
+  const { product, line } = view;
+  const tb = product ? hddSizeOf(line.sku) : null;
   if (!product || tb === null) {
-    return null
+    return null;
   }
-  const options = drivesIn(product.region, products)
+  const options = drivesIn(product.region, products);
   // A size the plan doesn't offer (the 8 TB drive) stays choosable on the line that has it.
   if (!options.some((o) => o.product.slug === product.slug)) {
-    options.push({ product, tb })
+    options.push({ product, tb });
   }
-  return options.length < 2 ? null : options.sort((a, b) => a.tb - b.tb)
+  return options.length < 2 ? null : options.sort((a, b) => a.tb - b.tb);
 }
 
 function powerChoiceOf(
@@ -583,10 +590,10 @@ function powerChoiceOf(
   products: Map<string, Product>,
   allDerived: Derived[],
 ): PowerChoice | null {
-  const base = powerOptions(l.derived)
-  const product = l.view.product
+  const base = powerOptions(l.derived);
+  const product = l.view.product;
   if (!base || !l.derived || !product) {
-    return null
+    return null;
   }
   // The other products of its range (a Switch Ultra with its own adapter) are other ways to power it.
   const siblings =
@@ -597,32 +604,32 @@ function powerChoiceOf(
             d.slug !== product.slug &&
             d.region === product.region &&
             products.get(`${d.region}/${d.slug}`)?.collection === product.collection,
-        )
+        );
   const options = withSiblings(
     base,
     l.derived,
     siblings.map((d) => ({ slug: d.slug, derived: d })),
-  )
+  );
   return {
     options,
     chosen: options.find((o) => o.code === budgetOf(l, powering).option?.code) ?? null,
     included: includedScenario(l.derived)?.name ?? null,
     adapterProduct: (slug) => products.get(`${product.region}/${slug}`) ?? null,
     sibling: (slug) => products.get(`${product.region}/${slug}`) ?? null,
-  }
+  };
 }
 
 /** Which plan is being edited, and the ways to start, rename and delete them. */
 function PlanSwitcher() {
-  const { plans, activeId, name, select, create, rename, destroy } = usePlan()
-  const [dialog, setDialog] = useState<'new' | 'rename' | 'delete' | null>(null)
+  const { plans, activeId, name, select, create, rename, destroy } = usePlan();
+  const [dialog, setDialog] = useState<'new' | 'rename' | 'delete' | null>(null);
   // Alphabetical in the list (with numbers in order: Plan 2 before Plan 10); the plans keep the order they were made in.
   const byName = useMemo(
     () => [...plans].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })),
     [plans],
-  )
-  const close = () => setDialog(null)
-  const small = 'cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink'
+  );
+  const close = () => setDialog(null);
+  const small = 'cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink';
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <Select
@@ -654,8 +661,8 @@ function PlanSwitcher() {
           submit="Rename"
           taken={(n) => nameTaken(plans, n, activeId)}
           onSubmit={(n) => {
-            rename(n)
-            close()
+            rename(n);
+            close();
           }}
           onClose={close}
         />
@@ -668,8 +675,8 @@ function PlanSwitcher() {
           submit="Create"
           taken={(n) => nameTaken(plans, n)}
           onSubmit={(n) => {
-            create(n)
-            close()
+            create(n);
+            close();
           }}
           onClose={close}
         />
@@ -690,8 +697,8 @@ function PlanSwitcher() {
             <Button
               data-autofocus
               onClick={() => {
-                destroy()
-                close()
+                destroy();
+                close();
               }}
             >
               Delete
@@ -700,49 +707,49 @@ function PlanSwitcher() {
         </Dialog>
       )}
     </div>
-  )
+  );
 }
 
 /** /plan?open=<id> opens one of this device's plans by its id, as a plan watch's alert does. */
 export function validatePlanSearch(search: Record<string, unknown>): { open?: string } {
-  return typeof search.open === 'string' && search.open !== '' ? { open: search.open } : {}
+  return typeof search.open === 'string' && search.open !== '' ? { open: search.open } : {};
 }
 
 export default function PlanPage() {
-  const { slug } = useParams({ strict: false }) as { slug?: string }
-  const { open } = useSearch({ strict: false }) as { open?: string }
-  const navigate = useNavigate()
-  const mine = usePlan()
-  const { select } = mine
+  const { slug } = useParams({ strict: false }) as { slug?: string };
+  const { open } = useSearch({ strict: false }) as { open?: string };
+  const navigate = useNavigate();
+  const mine = usePlan();
+  const { select } = mine;
   useEffect(() => {
     if (open === undefined) {
-      return
+      return;
     }
-    select(open)
-    void navigate({ to: '/plan', search: {}, replace: true })
-  }, [open, select, navigate])
-  const { data: productData, isPending, isError } = useProducts()
-  const { data: derived } = useDerived()
-  const { data: gaps } = useSpecsGaps()
-  const { region, setRegion } = useRegion()
+    select(open);
+    void navigate({ to: '/plan', search: {}, replace: true });
+  }, [open, select, navigate]);
+  const { data: productData, isPending, isError } = useProducts();
+  const { data: derived } = useDerived();
+  const { data: gaps } = useSpecsGaps();
+  const { region, setRegion } = useRegion();
   // What can be added is what the chosen store sells; the plan itself may hold lines from any.
-  const offered = useMemo(() => inRegion(productData?.products ?? [], region), [productData?.products, region])
-  const [confirmClear, setConfirmClear] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const offered = useMemo(() => inRegion(productData?.products ?? [], region), [productData?.products, region]);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  const shared = slug !== undefined
+  const shared = slug !== undefined;
   // Numbers in a link mean something only next to the catalog, so a shared plan waits for it.
   const decoded = useMemo(
     () => (slug === undefined || !productData ? undefined : decodePlan(slug, productData.products)),
     [slug, productData],
-  )
-  const lines = useMemo(() => (shared ? (decoded?.lines ?? []) : mine.lines), [shared, decoded, mine.lines])
+  );
+  const lines = useMemo(() => (shared ? (decoded?.lines ?? []) : mine.lines), [shared, decoded, mine.lines]);
   const products = useMemo(
     () => new Map((productData?.products ?? []).map((p) => [`${p.region}/${p.slug}`, p])),
     [productData?.products],
-  )
-  const views = useMemo(() => lines.map((l) => viewLine(l, products)), [lines, products])
-  const totals = useMemo(() => planTotals(views), [views])
+  );
+  const views = useMemo(() => lines.map((l) => viewLine(l, products)), [lines, products]);
+  const totals = useMemo(() => planTotals(views), [views]);
   const regionState = useMemo(
     () =>
       planRegionState(
@@ -750,35 +757,38 @@ export default function PlanPage() {
         region,
       ),
     [lines, region],
-  )
+  );
   // In a plan that mixes stores, a line from one other than the plan's main one can be swapped for what that sells, where it sells it.
   const replacementOf = (line: PlanLine): { line: PlanLine; region: string } | null => {
     if (regionState.kind !== 'mixed' || refRegion(line.ref) === regionState.region || !productData) {
-      return null
+      return null;
     }
-    const to = convertPlan([line], {}, productData.products, regionState.region).lines[0]
-    return to ? { line: to, region: regionState.region } : null
-  }
+    const to = convertPlan([line], {}, productData.products, regionState.region).lines[0];
+    return to ? { line: to, region: regionState.region } : null;
+  };
   const derivedLines = useMemo(() => {
-    const byRef = new Map((derived ?? []).map((d) => [`${d.region}/${d.slug}`, d]))
+    const byRef = new Map((derived ?? []).map((d) => [`${d.region}/${d.slug}`, d]));
     return views.map((view) => ({
       view,
       derived: byRef.get(view.line.ref) ?? null,
       gap: specsGapOf(view.product, gaps),
-    }))
-  }, [views, derived, gaps])
+    }));
+  }, [views, derived, gaps]);
   const hosting: Hosting = useMemo(
     () => (shared ? (decoded?.hosting ?? {}) : mine.hosting),
     [shared, decoded, mine.hosting],
-  )
-  const powering = useMemo(() => (shared ? (decoded?.powering ?? {}) : mine.powering), [shared, decoded, mine.powering])
-  const devices = useMemo(() => (shared ? (decoded?.devices ?? []) : mine.devices), [shared, decoded, mine.devices])
+  );
+  const powering = useMemo(
+    () => (shared ? (decoded?.powering ?? {}) : mine.powering),
+    [shared, decoded, mine.powering],
+  );
+  const devices = useMemo(() => (shared ? (decoded?.devices ?? []) : mine.devices), [shared, decoded, mine.devices]);
   // What the checks, the topology and the finders see: the products, and the devices described in the plan, which take ports and PoE too.
-  const checkLines = useMemo(() => [...derivedLines, ...deviceLines(devices)], [derivedLines, devices])
-  const empty = lines.length === 0 && devices.length === 0
-  const [editingDevice, setEditingDevice] = useState<PlanDevice | 'new-device' | 'new-gear' | null>(null)
-  const checks = useMemo(() => planChecks(checkLines, hosting, powering), [checkLines, hosting, powering])
-  const answer = useMemo(() => overall(checks), [checks])
+  const checkLines = useMemo(() => [...derivedLines, ...deviceLines(devices)], [derivedLines, devices]);
+  const empty = lines.length === 0 && devices.length === 0;
+  const [editingDevice, setEditingDevice] = useState<PlanDevice | 'new-device' | 'new-gear' | null>(null);
+  const checks = useMemo(() => planChecks(checkLines, hosting, powering), [checkLines, hosting, powering]);
+  const answer = useMemo(() => overall(checks), [checks]);
   const shareSlug = encodePlan(
     lines,
     productData?.products ?? [],
@@ -786,55 +796,55 @@ export default function PlanPage() {
     powering,
     shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name,
     devices,
-  )
-  const topology = useMemo(() => buildTopology(checkLines, hosting, powering), [checkLines, hosting, powering])
+  );
+  const topology = useMemo(() => buildTopology(checkLines, hosting, powering), [checkLines, hosting, powering]);
   // Pointing at a check outlines the boxes it is about, and pointing at a box outlines its checks.
-  const [hotCheck, setHotCheck] = useState<string | null>(null)
-  const [hotNode, setHotNode] = useState<TopoNode | null>(null)
-  const wide = useMediaQuery('(min-width: 80rem)') // Tailwind's xl: two columns under a full-width topology, which is open
-  const [finding, setFinding] = useState(false)
+  const [hotCheck, setHotCheck] = useState<string | null>(null);
+  const [hotNode, setHotNode] = useState<TopoNode | null>(null);
+  const wide = useMediaQuery('(min-width: 80rem)'); // Tailwind's xl: two columns under a full-width topology, which is open
+  const [finding, setFinding] = useState(false);
   // The line something is being found to replace, and the plan it is in.
-  const [replacing, setReplacing] = useState<{ plan: string; key: string } | null>(null)
-  const [findingNvr, setFindingNvr] = useState(false)
-  const [findingRack, setFindingRack] = useState(false)
-  const [findingInjector, setFindingInjector] = useState(false)
-  const [findingRoles, setFindingRoles] = useState(false)
+  const [replacing, setReplacing] = useState<{ plan: string; key: string } | null>(null);
+  const [findingNvr, setFindingNvr] = useState(false);
+  const [findingRack, setFindingRack] = useState(false);
+  const [findingInjector, setFindingInjector] = useState(false);
+  const [findingRoles, setFindingRoles] = useState(false);
   // Access points and cameras can be looked for whatever the plan holds: wanting one is no shortfall.
-  const [findingDevice, setFindingDevice] = useState<DeviceKind | null>(null)
-  const [searching, setSearching] = useState(false)
+  const [findingDevice, setFindingDevice] = useState<DeviceKind | null>(null);
+  const [searching, setSearching] = useState(false);
   const replacingLine =
     !shared && replacing?.plan === mine.activeId
       ? derivedLines.find((l) => lineKey(l.view.line) === replacing.key)
-      : undefined
-  const replacingKinds = replacingLine ? replaceFinders(replacingLine, derivedLines, hosting) : []
+      : undefined;
+  const replacingKinds = replacingLine ? replaceFinders(replacingLine, derivedLines, hosting) : [];
   // The button that asked for a replacement can be well away from where the finders appear.
-  const replaceArea = useRef<HTMLDivElement>(null)
-  const replacingKey = replacingLine && replacing?.key
+  const replaceArea = useRef<HTMLDivElement>(null);
+  const replacingKey = replacingLine && replacing?.key;
   useEffect(() => {
     if (replacingKey) {
-      replaceArea.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+      replaceArea.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
     }
-  }, [replacingKey])
+  }, [replacingKey]);
   const takeItsPlace = (added: PlanLine[], alsoReplacing: PlanLine[]) => {
     if (!replacingLine) {
-      return
+      return;
     }
-    mine.substitute([lineKey(replacingLine.view.line), ...alsoReplacing.map(lineKey)], added)
-    setReplacing(null)
-  }
-  const stopReplacing = () => setReplacing(null)
-  const shortfall = checks.some((c) => c.shortfall)
-  const injectorShortfall = checks.some((c) => c.injectorShortfall)
-  const nvrShortfall = checks.some((c) => c.nvrShortfall)
+    mine.substitute([lineKey(replacingLine.view.line), ...alsoReplacing.map(lineKey)], added);
+    setReplacing(null);
+  };
+  const stopReplacing = () => setReplacing(null);
+  const shortfall = checks.some((c) => c.shortfall);
+  const injectorShortfall = checks.some((c) => c.injectorShortfall);
+  const nvrShortfall = checks.some((c) => c.nvrShortfall);
   // Something goes in a rack, or there is a rack: a rack can be looked for whether or not the plan's fits.
-  const racking = checks.some((c) => c.id === 'rack' || c.id === 'rack-fit')
-  const missingRoles = checks.flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []))
-  const roleShortfall = missingRoles.length > 0
+  const racking = checks.some((c) => c.id === 'rack' || c.id === 'rack-fit');
+  const missingRoles = checks.flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []));
+  const roleShortfall = missingRoles.length > 0;
   const roleLabel = missingRoles.includes('gateway')
     ? missingRoles.length > 1
       ? 'a gateway or controller'
       : 'a gateway'
-    : 'a controller'
+    : 'a controller';
   const clearControl = confirmClear ? (
     <div className="flex items-center gap-3">
       <span>Remove every line?</span>
@@ -842,8 +852,8 @@ export default function PlanPage() {
         variant="secondary"
         className="py-1 text-sm"
         onClick={() => {
-          mine.replace([])
-          setConfirmClear(false)
+          mine.replace([]);
+          setConfirmClear(false);
         }}
       >
         Yes, clear the plan
@@ -864,8 +874,8 @@ export default function PlanPage() {
     >
       Clear the plan
     </button>
-  )
-  const leaveShared = () => void navigate({ to: '/plan', replace: true })
+  );
+  const leaveShared = () => void navigate({ to: '/plan', replace: true });
   // A finder's button stays where it is while the finder is open, shown pressed; pressing it again closes the finder.
   const findButton = (label: string, open: boolean, setOpen: (open: boolean) => void) => (
     <Button
@@ -875,19 +885,19 @@ export default function PlanPage() {
       className={cn('py-1 text-sm', open && 'border-accent bg-accent/10')}
       onClick={() => {
         if (!open) {
-          setReplacing(null)
+          setReplacing(null);
         }
-        setOpen(!open)
+        setOpen(!open);
       }}
     >
       {label}
     </Button>
-  )
+  );
   const deviceButtons = (['ap', 'camera'] as const).map((k) =>
     findButton(k === 'ap' ? 'Find an access point' : 'Find a camera', findingDevice === k, (open) =>
       setFindingDevice(open ? k : null),
     ),
-  )
+  );
   const deviceFinder = !shared && findingDevice && (
     <DeviceFinder
       key={findingDevice}
@@ -899,13 +909,13 @@ export default function PlanPage() {
       powering={powering}
       onAdd={(added) => {
         for (const l of added) {
-          mine.add(l)
+          mine.add(l);
         }
-        setFindingDevice(null)
+        setFindingDevice(null);
       }}
       onClose={() => setFindingDevice(null)}
     />
-  )
+  );
 
   return (
     <main className="max-w-4xl px-4 pt-6 pb-12 md:pt-3 xl:max-w-[88rem]">
@@ -1005,21 +1015,21 @@ export default function PlanPage() {
         !shared &&
         (() => {
           const save = (d: PlanDevice) => {
-            mine.putDevice(d)
-            setEditingDevice(null)
-          }
-          const close = () => setEditingDevice(null)
+            mine.putDevice(d);
+            setEditingDevice(null);
+          };
+          const close = () => setEditingDevice(null);
           if (editingDevice === 'new-device') {
-            return <DeviceDialog onSave={save} onClose={close} />
+            return <DeviceDialog onSave={save} onClose={close} />;
           }
           if (editingDevice === 'new-gear') {
-            return <GearDialog onSave={save} onClose={close} />
+            return <GearDialog onSave={save} onClose={close} />;
           }
           return editingDevice.kind === 'device' ? (
             <DeviceDialog initial={editingDevice} onSave={save} onClose={close} />
           ) : (
             <GearDialog initial={editingDevice} onSave={save} onClose={close} />
-          )
+          );
         })()}
       {searching && productData && (
         <PlanSearch
@@ -1073,9 +1083,9 @@ export default function PlanPage() {
               decoded.hosting,
               decoded.powering,
               decoded.devices,
-            )
-            setSaving(false)
-            leaveShared()
+            );
+            setSaving(false);
+            leaveShared();
           }}
           onClose={() => setSaving(false)}
         />
@@ -1137,13 +1147,13 @@ export default function PlanPage() {
                 <tbody>
                   {(() => {
                     const rows = derivedLines.map(({ view: v, derived: d }) => {
-                      const drives = driveChoiceOf(d, v.product, products)
-                      const power = powerChoiceOf({ view: v, derived: d }, powering, products, derived ?? [])
+                      const drives = driveChoiceOf(d, v.product, products);
+                      const power = powerChoiceOf({ view: v, derived: d }, powering, products, derived ?? []);
                       const linked = (v.product?.linked ?? []).flatMap((l) => {
-                        const p = products.get(`${v.product!.region}/${l.slug}`)
-                        return p ? [{ product: p, label: l.label }] : []
-                      })
-                      const adapter = power?.chosen?.adapter ? power.adapterProduct(power.chosen.adapter.slug) : null
+                        const p = products.get(`${v.product!.region}/${l.slug}`);
+                        return p ? [{ product: p, label: l.label }] : [];
+                      });
+                      const adapter = power?.chosen?.adapter ? power.adapterProduct(power.chosen.adapter.slug) : null;
                       return {
                         key: lineKey(v.line),
                         ref: v.line.ref,
@@ -1154,8 +1164,8 @@ export default function PlanPage() {
                         power,
                         linked,
                         adapter,
-                      }
-                    })
+                      };
+                    });
                     // Lines don't say which NVR their drives are for, or which switch an adapter powers, so both are worked out from the plan.
                     const needs: DriveNeed[] = rows.flatMap((r) =>
                       r.drives
@@ -1168,34 +1178,35 @@ export default function PlanPage() {
                             },
                           ]
                         : [],
-                    )
+                    );
                     const shares = shareDrives(
                       derivedLines.map((l) => l.view.line),
                       needs,
-                    )
-                    const adapterUse = new Map<string, number>()
+                    );
+                    const adapterUse = new Map<string, number>();
                     for (const r of rows) {
                       if (r.adapter) {
                         adapterUse.set(
                           productRef(r.adapter),
                           (adapterUse.get(productRef(r.adapter)) ?? 0) + r.v.line.qty,
-                        )
+                        );
                       }
                     }
-                    const refOf = new Map(derivedLines.map((l) => [lineKey(l.view.line), l.view.line.ref]))
+                    const refOf = new Map(derivedLines.map((l) => [lineKey(l.view.line), l.view.line.ref]));
                     return groupAttached(
                       rows.map((r) => {
-                        const share = shares.get(r.key) ?? []
+                        const share = shares.get(r.key) ?? [];
                         const adds = [
                           ...share.map((s) => refOf.get(s.key)!),
                           ...r.linked.map((l) => productRef(l.product)),
                           ...(r.adapter ? [productRef(r.adapter)] : []),
-                        ]
-                        const own = r.adapter ? productRef(r.adapter) : null
-                        const elsewhere = (ref: string) => (adapterUse.get(ref) ?? 0) - (own === ref ? r.v.line.qty : 0)
-                        return { ...r, adds, share, elsewhere, needs }
+                        ];
+                        const own = r.adapter ? productRef(r.adapter) : null;
+                        const elsewhere = (ref: string) =>
+                          (adapterUse.get(ref) ?? 0) - (own === ref ? r.v.line.qty : 0);
+                        return { ...r, adds, share, elsewhere, needs };
                       }),
-                    )
+                    );
                   })().map(({ item: { v, d, drives, power, linked, share, elsewhere, needs }, for: owners }) => (
                     <LineRow
                       key={lineKey(v.line)}
@@ -1205,12 +1216,12 @@ export default function PlanPage() {
                       onReplace={
                         replaceFinders({ view: v, derived: d }, derivedLines, hosting).length > 0
                           ? () => {
-                              setFinding(false)
-                              setFindingNvr(false)
-                              setFindingInjector(false)
-                              setFindingRoles(false)
-                              setFindingDevice(null)
-                              setReplacing({ plan: mine.activeId, key: lineKey(v.line) })
+                              setFinding(false);
+                              setFindingNvr(false);
+                              setFindingInjector(false);
+                              setFindingRoles(false);
+                              setFindingDevice(null);
+                              setReplacing({ plan: mine.activeId, key: lineKey(v.line) });
                             }
                           : undefined
                       }
@@ -1256,7 +1267,7 @@ export default function PlanPage() {
                 )}
               </div>
             </Card>
-          )
+          );
           const checksCard = checks.length > 0 && (
             <Card className="mt-4" title="Does it add up?" titleClassName="text-lg">
               {answer && (
@@ -1398,7 +1409,7 @@ export default function PlanPage() {
                 </div>
               )}
             </Card>
-          )
+          );
           const finders = (
             <div>
               {!shared && finding && (
@@ -1409,8 +1420,8 @@ export default function PlanPage() {
                   derived={derived ?? []}
                   powering={powering}
                   onAdd={(added, replacing) => {
-                    mine.substitute(replacing.map(lineKey), added)
-                    setFinding(false)
+                    mine.substitute(replacing.map(lineKey), added);
+                    setFinding(false);
                   }}
                   onClose={() => setFinding(false)}
                 />
@@ -1447,11 +1458,11 @@ export default function PlanPage() {
                       derived={derived ?? []}
                       hosting={hosting}
                       onHost={(role, only) => {
-                        mine.host(role, 'self')
+                        mine.host(role, 'self');
                         // Running the one thing it was wanted for yourself leaves nothing to buy in its place.
                         if (only) {
-                          mine.remove(lineKey(replacingLine.view.line))
-                          setReplacing(null)
+                          mine.remove(lineKey(replacingLine.view.line));
+                          setReplacing(null);
                         }
                       }}
                       onAdd={takeItsPlace}
@@ -1487,7 +1498,7 @@ export default function PlanPage() {
                   derived={derived ?? []}
                   powering={powering}
                   onAdd={(added, replacing) => {
-                    mine.substitute(replacing.map(lineKey), added)
+                    mine.substitute(replacing.map(lineKey), added);
                   }}
                   onClose={() => setFindingInjector(false)}
                 />
@@ -1500,7 +1511,7 @@ export default function PlanPage() {
                   hosting={hosting}
                   onHost={(role) => mine.host(role, 'self')}
                   onAdd={(added, replacing) => {
-                    mine.substitute(replacing.map(lineKey), added)
+                    mine.substitute(replacing.map(lineKey), added);
                   }}
                   onClose={() => setFindingRoles(false)}
                 />
@@ -1512,7 +1523,7 @@ export default function PlanPage() {
                   products={offered}
                   derived={derived ?? []}
                   onAdd={(added, replacing) => {
-                    mine.substitute(replacing.map(lineKey), added)
+                    mine.substitute(replacing.map(lineKey), added);
                   }}
                   onClose={() => setFindingNvr(false)}
                 />
@@ -1523,17 +1534,17 @@ export default function PlanPage() {
                   products={offered}
                   derived={derived ?? []}
                   onAdd={(added, replacing) => {
-                    mine.substitute(replacing.map(lineKey), added)
-                    setFindingRack(false)
+                    mine.substitute(replacing.map(lineKey), added);
+                    setFindingRack(false);
                   }}
                   onClose={() => setFindingRack(false)}
                 />
               )}
             </div>
-          )
+          );
           const topologyCard = topology && (
             <TopologyGraph topology={topology} open={wide} hotCheck={hotCheck} onHot={setHotNode} />
-          )
+          );
           return wide ? (
             <>
               {topologyCard}
@@ -1552,8 +1563,8 @@ export default function PlanPage() {
               {checksCard}
               {finders}
             </>
-          )
+          );
         })()}
     </main>
-  )
+  );
 }

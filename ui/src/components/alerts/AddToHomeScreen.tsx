@@ -11,5 +11,5 @@ export function AddToHomeScreen() {
         <li>Open Restock Radar from your home screen, come back to this product and choose Get alerts again.</li>
       </ol>
     </div>
-  )
+  );
 }

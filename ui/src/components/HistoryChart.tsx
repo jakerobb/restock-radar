@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { describeChange } from '../lib/changes'
-import type { ChangeEvent, HistoryModel, PriceStep } from '../lib/history'
-import { dayTicks, tickEveryDays } from '../lib/history'
-import { formatMoney } from '../lib/format'
-import { statusInfo } from '../lib/status'
-import type { Tone } from './ui/tone'
+import { useEffect, useRef, useState } from 'react';
+import { describeChange } from '../lib/changes';
+import type { ChangeEvent, HistoryModel, PriceStep } from '../lib/history';
+import { dayTicks, tickEveryDays } from '../lib/history';
+import { formatMoney } from '../lib/format';
+import { statusInfo } from '../lib/status';
+import type { Tone } from './ui/tone';
 
 /** The backdrop for each stock tone. Anything else shows as no data. */
 export const stockFill: Record<Tone, string> = {
@@ -13,48 +13,48 @@ export const stockFill: Record<Tone, string> = {
   warn: 'fill-stock-soon',
   info: 'fill-stock-preorder',
   neutral: 'fill-chart-empty',
-}
+};
 
 /** The narrowest the drawing is, in its own units; a narrower chart is this scaled down. */
-const MIN_WIDTH = 600
-const HEIGHT = 120
+const MIN_WIDTH = 600;
+const HEIGHT = 120;
 /** The most the drawing is enlarged. A chart wider than that gets a longer time axis, not a taller one with bigger text. */
-const MAX_SCALE = 1.5
-const PLOT = { left: 52, right: 8, top: 8, bottom: 20 }
+const MAX_SCALE = 1.5;
+const PLOT = { left: 52, right: 8, top: 8, bottom: 20 };
 /** Events closer together than this share a marker, so each stays hoverable. */
-const MARKER_SPACING = 8
+const MARKER_SPACING = 8;
 
 interface HistoryChartProps {
-  model: HistoryModel
-  currency: string
+  model: HistoryModel;
+  currency: string;
   /** Names the chart for assistive tech. */
-  label: string
+  label: string;
 }
 
-const shortDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-const exactTime = (ms: number) => new Date(ms).toLocaleString()
+const shortDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const exactTime = (ms: number) => new Date(ms).toLocaleString();
 
 interface Marker {
-  x: number
-  y: number
-  events: ChangeEvent[]
+  x: number;
+  y: number;
+  events: ChangeEvent[];
 }
 
 /** How wide to draw, in the chart's own units, for the room it has. */
 function useDrawingWidth() {
-  const ref = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(MIN_WIDTH)
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(MIN_WIDTH);
   useEffect(() => {
     if (!ref.current || typeof ResizeObserver === 'undefined') {
-      return
+      return;
     }
     const observer = new ResizeObserver(([entry]) =>
       setWidth(Math.max(MIN_WIDTH, entry!.contentRect.width / MAX_SCALE)),
-    )
-    observer.observe(ref.current)
-    return () => observer.disconnect()
-  }, [])
-  return [ref, width] as const
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
 }
 
 /**
@@ -62,37 +62,37 @@ function useDrawingWidth() {
  * with a point for each change that shows its details on hover, focus or tap.
  */
 export function HistoryChart({ model, currency, label }: HistoryChartProps) {
-  const [activeTime, setActiveTime] = useState<number | null>(null)
-  const { start, end, bands, runs, events, priceRange } = model
-  const [frame, width] = useDrawingWidth()
-  const plotWidth = width - PLOT.left - PLOT.right
-  const plotHeight = HEIGHT - PLOT.top - PLOT.bottom
-  const x = (ms: number) => PLOT.left + ((ms - start) / (end - start)) * plotWidth
+  const [activeTime, setActiveTime] = useState<number | null>(null);
+  const { start, end, bands, runs, events, priceRange } = model;
+  const [frame, width] = useDrawingWidth();
+  const plotWidth = width - PLOT.left - PLOT.right;
+  const plotHeight = HEIGHT - PLOT.top - PLOT.bottom;
+  const x = (ms: number) => PLOT.left + ((ms - start) / (end - start)) * plotWidth;
 
   // Pad the price range so the line doesn't graze the edges; a flat price gets a band of its own.
-  const span = priceRange ? priceRange.max - priceRange.min : 0
-  const pad = span > 0 ? span * 0.1 : Math.max((priceRange?.max ?? 0) * 0.05, 50)
-  const lo = (priceRange?.min ?? 0) - pad
-  const hi = (priceRange?.max ?? 0) + pad
-  const y = (cents: number) => PLOT.top + (1 - (cents - lo) / (hi - lo)) * plotHeight
+  const span = priceRange ? priceRange.max - priceRange.min : 0;
+  const pad = span > 0 ? span * 0.1 : Math.max((priceRange?.max ?? 0) * 0.05, 50);
+  const lo = (priceRange?.min ?? 0) - pad;
+  const hi = (priceRange?.max ?? 0) + pad;
+  const y = (cents: number) => PLOT.top + (1 - (cents - lo) / (hi - lo)) * plotHeight;
 
-  const markers: Marker[] = []
+  const markers: Marker[] = [];
   for (const event of events) {
-    const at = x(event.time)
+    const at = x(event.time);
     // A change with no price sits on the last known one, or mid-plot if there is none.
-    const cents = event.after.cents ?? event.before.cents
-    const marker = { x: at, y: cents === null ? PLOT.top + plotHeight / 2 : y(cents), events: [event] }
-    const last = markers[markers.length - 1]
+    const cents = event.after.cents ?? event.before.cents;
+    const marker = { x: at, y: cents === null ? PLOT.top + plotHeight / 2 : y(cents), events: [event] };
+    const last = markers[markers.length - 1];
     if (last && at - x(last.events[0]!.time) < MARKER_SPACING) {
-      markers[markers.length - 1] = { ...marker, events: [...last.events, event] }
+      markers[markers.length - 1] = { ...marker, events: [...last.events, event] };
     } else {
-      markers.push(marker)
+      markers.push(marker);
     }
   }
-  const active = markers.find((m) => m.events[0]!.time === activeTime)
-  const describe = (event: ChangeEvent) => `${exactTime(event.time)}: ${describeChange(event, currency).join('; ')}`
+  const active = markers.find((m) => m.events[0]!.time === activeTime);
+  const describe = (event: ChangeEvent) => `${exactTime(event.time)}: ${describeChange(event, currency).join('; ')}`;
 
-  const days = Math.round((end - start) / 86_400_000)
+  const days = Math.round((end - start) / 86_400_000);
   return (
     <div ref={frame} className="relative">
       <svg viewBox={`0 0 ${width} ${HEIGHT}`} role="group" aria-label={label} className="block w-full text-[10px]">
@@ -168,9 +168,9 @@ export function HistoryChart({ model, currency, label }: HistoryChartProps) {
         </g>
 
         {markers.map((marker) => {
-          const key = marker.events[0]!.time
-          const show = () => setActiveTime(key)
-          const hide = () => setActiveTime(null)
+          const key = marker.events[0]!.time;
+          const show = () => setActiveTime(key);
+          const hide = () => setActiveTime(null);
           return (
             <g
               key={key}
@@ -193,7 +193,7 @@ export function HistoryChart({ model, currency, label }: HistoryChartProps) {
                 strokeWidth={1}
               />
             </g>
-          )
+          );
         })}
       </svg>
       {active && (
@@ -218,12 +218,12 @@ export function HistoryChart({ model, currency, label }: HistoryChartProps) {
         </div>
       )}
     </div>
-  )
+  );
 }
 
 /** A stepped line: a price holds until it changes, then jumps. */
 function stepPath(run: PriceStep[], x: (ms: number) => number, y: (cents: number) => number): string {
   return run
     .map((step, i) => `${i === 0 ? `M${x(step.start)} ${y(step.cents)}` : `V${y(step.cents)}`}H${x(step.end)}`)
-    .join('')
+    .join('');
 }

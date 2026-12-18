@@ -1,15 +1,15 @@
-import { useCallback, useMemo, useEffect, useRef, useState } from 'react'
-import { cn } from '../lib/cn'
-import type { TagGroupCounts } from '../lib/filter'
+import { useCallback, useMemo, useEffect, useRef, useState } from 'react';
+import { cn } from '../lib/cn';
+import type { TagGroupCounts } from '../lib/filter';
 
 interface TagGroupProps extends TagGroupCounts {
   /** How many of the products currently shown carry any tag of this prefix. */
-  total: number
-  selected: string[]
-  onToggle: (tag: string) => void
+  total: number;
+  selected: string[];
+  onToggle: (tag: string) => void;
 }
 
-const POPOVER_WIDTH = 256
+const POPOVER_WIDTH = 256;
 
 /**
  * One chip for a family of `prefix:name` tags (feature:4k, feature:poe, ...).
@@ -17,59 +17,59 @@ const POPOVER_WIDTH = 256
  */
 export function TagGroup({ prefix, options: unsorted, total, selected, onToggle }: TagGroupProps) {
   // Fixed positioning lets the popup escape the scrolling containers around the chips.
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const popRef = useRef<HTMLDivElement>(null)
-  const open = pos !== null
-  const close = useCallback(() => setPos(null), [])
-  const options = useMemo(() => [...unsorted].sort((a, b) => a.tag.localeCompare(b.tag)), [unsorted])
-  const chosen = options.filter((o) => selected.includes(o.tag)).length
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const open = pos !== null;
+  const close = useCallback(() => setPos(null), []);
+  const options = useMemo(() => [...unsorted].sort((a, b) => a.tag.localeCompare(b.tag)), [unsorted]);
+  const chosen = options.filter((o) => selected.includes(o.tag)).length;
 
   useEffect(() => {
     if (!open) {
-      return
+      return;
     }
     const inside = (target: EventTarget | null) =>
-      target instanceof Node && (popRef.current?.contains(target) || buttonRef.current?.contains(target))
+      target instanceof Node && (popRef.current?.contains(target) || buttonRef.current?.contains(target));
     const onDown = (e: MouseEvent) => {
       if (!inside(e.target)) {
-        close()
+        close();
       }
-    }
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') {
-        return
+        return;
       }
-      close()
-      buttonRef.current?.focus()
-    }
+      close();
+      buttonRef.current?.focus();
+    };
     const onScroll = (e: Event) => {
       if (!inside(e.target)) {
-        close()
+        close();
       }
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    document.addEventListener('scroll', onScroll, true)
-    window.addEventListener('resize', close)
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', close);
     return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-      document.removeEventListener('scroll', onScroll, true)
-      window.removeEventListener('resize', close)
-    }
-  }, [open, close])
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open, close]);
 
   const toggle = () => {
     if (open) {
-      return close()
+      return close();
     }
-    const rect = buttonRef.current?.getBoundingClientRect()
+    const rect = buttonRef.current?.getBoundingClientRect();
     if (!rect) {
-      return
+      return;
     }
-    setPos({ top: rect.bottom + 4, left: Math.max(8, Math.min(rect.left, window.innerWidth - POPOVER_WIDTH - 8)) })
-  }
+    setPos({ top: rect.bottom + 4, left: Math.max(8, Math.min(rect.left, window.innerWidth - POPOVER_WIDTH - 8)) });
+  };
 
   return (
     <>
@@ -113,5 +113,5 @@ export function TagGroup({ prefix, options: unsorted, total, selected, onToggle 
         </div>
       )}
     </>
-  )
+  );
 }

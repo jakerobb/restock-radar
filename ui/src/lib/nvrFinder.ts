@@ -1,38 +1,38 @@
-import type { Product } from '../api/types'
-import type { CatalogRow } from './catalog'
-import { acceptsRow, mountsFor, NO_FILTERS, withMounts, type FinderFilters, type Mount } from './finderFilters'
-import { isNvr, type CameraClass } from './nvrChecks'
-import { lineFor, viewLine } from './plan'
-import { planChecks, type DerivedLine } from './planChecks'
+import type { Product } from '../api/types';
+import type { CatalogRow } from './catalog';
+import { acceptsRow, mountsFor, NO_FILTERS, withMounts, type FinderFilters, type Mount } from './finderFilters';
+import { isNvr, type CameraClass } from './nvrChecks';
+import { lineFor, viewLine } from './plan';
+import { planChecks, type DerivedLine } from './planChecks';
 
 /** An NVR with room for the plan's cameras. */
 export interface NvrOption {
   /** Why this one is on the list. */
-  label: string
-  row: CatalogRow
+  label: string;
+  row: CatalogRow;
   /** What the qty cost together, out the door; null when no price is shown. */
-  cents: number | null
-  currency: string
-  inStock: boolean
+  cents: number | null;
+  currency: string;
+  inStock: boolean;
   /** Rack-mount accessories to buy with it (the rack filter's), already in `cents`. */
-  mounts: Mount[]
+  mounts: Mount[];
   /** NVRs in the plan that can't be bought now, which this one stands in for (the plan is checked without them). */
-  replaces: DerivedLine[]
+  replaces: DerivedLine[];
   /** True for a gateway or console that also records (a Dream Machine, say), rather than a recorder. */
-  alsoGateway: boolean
+  alsoGateway: boolean;
   /** How many more cameras of the `benchmark` class the plan's NVRs have room for once its cameras are on them. */
-  room: number
+  room: number;
   /** The class `room` is counted in: the highest resolution among the plan's cameras (4K when none is known). */
-  benchmark: CameraClass
+  benchmark: CameraClass;
 }
 
-export type ListedNvr = Omit<NvrOption, 'label'>
-type Fit = Omit<ListedNvr, 'replaces'>
+export type ListedNvr = Omit<NvrOption, 'label'>;
+type Fit = Omit<ListedNvr, 'replaces'>;
 
 export interface NvrSuggestions {
-  options: NvrOption[]
+  options: NvrOption[];
   /** Every NVR that would do, in stock or not, cheapest first. */
-  all: ListedNvr[]
+  all: ListedNvr[];
 }
 
 /**
@@ -50,30 +50,30 @@ export function findNvrs(
   filters: FinderFilters = NO_FILTERS,
 ): NvrSuggestions {
   // An NVR that can't be bought now gives nothing to count on, so the plan is checked without it and stand-ins offered.
-  const replaces = fullPlan.filter((l) => isNvr(l.derived) && l.view.state !== 'in')
-  const plan = fullPlan.filter((l) => !replaces.includes(l))
-  const fits: Fit[] = []
+  const replaces = fullPlan.filter((l) => isNvr(l.derived) && l.view.state !== 'in');
+  const plan = fullPlan.filter((l) => !replaces.includes(l));
+  const fits: Fit[] = [];
   for (const row of rows) {
     if (!isNvr(row.derived) || replaces.some((l) => l.view.line.ref === `${row.product.region}/${row.product.slug}`)) {
-      continue
+      continue;
     }
-    const alsoGateway = row.product.category !== 'physical-security-nvr'
+    const alsoGateway = row.product.category !== 'physical-security-nvr';
     if (!acceptsRow(row, filters, products)) {
-      continue
+      continue;
     }
-    const line = lineFor(row.product, 1)
+    const line = lineFor(row.product, 1);
     if (!line) {
-      continue
+      continue;
     }
-    const view = viewLine(line, products)
-    const check = planChecks([...plan, { view, derived: row.derived }]).find((c) => c.id === 'nvr')
+    const view = viewLine(line, products);
+    const check = planChecks([...plan, { view, derived: row.derived }]).find((c) => c.id === 'nvr');
     if (!check || check.nvrShortfall || !check.nvr) {
-      continue
+      continue;
     }
-    const mounts = mountsFor(row, 1, filters, products)
-    const priced = withMounts(view.totalCents, view.state === 'in', mounts)
+    const mounts = mountsFor(row, 1, filters, products);
+    const priced = withMounts(view.totalCents, view.state === 'in', mounts);
     if (filters.inStock && !priced.inStock) {
-      continue
+      continue;
     } // what can't be bought now isn't offered
     fits.push({
       row,
@@ -83,14 +83,14 @@ export function findNvrs(
       alsoGateway,
       room: check.nvr.room,
       benchmark: check.nvr.benchmark,
-    })
+    });
   }
 
-  const price = (f: Fit) => f.cents ?? Infinity
+  const price = (f: Fit) => f.cents ?? Infinity;
   const best = (xs: Fit[], by: (f: Fit) => number) =>
-    xs.reduce<Fit | undefined>((a, b) => (a === undefined || by(b) < by(a) ? b : a), undefined)
-  const stocked = fits.filter((f) => f.inStock)
-  const cheapest = best(stocked, price)
+    xs.reduce<Fit | undefined>((a, b) => (a === undefined || by(b) < by(a) ? b : a), undefined);
+  const stocked = fits.filter((f) => f.inStock);
+  const cheapest = best(stocked, price);
   const picks: [string, Fit | undefined][] = [
     ['Cheapest that fits', cheapest],
     // When nothing in stock fits, the cheapest that would once it's back.
@@ -101,15 +101,15 @@ export function findNvrs(
         price,
       ),
     ],
-  ]
-  const options: NvrOption[] = []
+  ];
+  const options: NvrOption[] = [];
   for (const [label, fit] of picks) {
     if (fit && !options.some((o) => o.row === fit.row)) {
-      options.push({ ...fit, label, replaces })
+      options.push({ ...fit, label, replaces });
     }
   }
   const all = fits
     .map((f) => ({ ...f, replaces }))
-    .sort((a, b) => price(a) - price(b) || a.row.product.title.localeCompare(b.row.product.title))
-  return { options, all }
+    .sort((a, b) => price(a) - price(b) || a.row.product.title.localeCompare(b.row.product.title));
+  return { options, all };
 }

@@ -1,14 +1,14 @@
-import { useNewerBuild } from '../hooks/useNewerBuild'
-import { Button } from './ui/Button'
+import { useNewerBuild } from '../hooks/useNewerBuild';
+import { Button } from './ui/Button';
 
 /**
  * Offers a reload once a newer build of the UI is deployed than the one this page runs. It sits over the page's
  * corner rather than in its flow, so it moves nothing on pages laid out to the window's height.
  */
 export function NewBuildNotice() {
-  const { newer, dismiss } = useNewerBuild()
+  const { newer, dismiss } = useNewerBuild();
   if (!newer) {
-    return null
+    return null;
   }
   return (
     <div
@@ -25,5 +25,5 @@ export function NewBuildNotice() {
         </Button>
       </span>
     </div>
-  )
+  );
 }

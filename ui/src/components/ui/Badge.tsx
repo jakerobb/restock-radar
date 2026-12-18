@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react'
-import { cn } from '../../lib/cn'
-import { toneClasses, type Tone } from './tone'
+import type { ReactNode } from 'react';
+import { cn } from '../../lib/cn';
+import { toneClasses, type Tone } from './tone';
 
 interface BadgeProps {
-  tone: Tone
-  children: ReactNode
-  className?: string
+  tone: Tone;
+  children: ReactNode;
+  className?: string;
 }
 
 /** A small pill. The only place pill styling is defined. */
@@ -20,5 +20,5 @@ export function Badge({ tone, children, className }: BadgeProps) {
     >
       {children}
     </span>
-  )
+  );
 }

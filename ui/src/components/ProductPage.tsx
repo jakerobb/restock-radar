@@ -1,41 +1,41 @@
-import { Link, useNavigate, useParams } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useCan, useHistory, useProductSpecs, useProducts } from '../api/queries'
-import { PUBLIC } from '../api/site'
-import { AlertsButton } from './alerts/AlertsButton'
-import type { Derived, Port, Product, SpecEntry, SpecOverride } from '../api/types'
-import { MAX_COMPARE, productRef } from '../lib/compare'
-import { counterpart } from '../lib/convertPlan'
-import { formatRelative } from '../lib/format'
-import { useNow } from '../hooks/useNow'
-import { indexHistory } from '../lib/history'
-import { powerLabel } from '../lib/power'
-import { REGIONS, regionName } from '../lib/region'
-import { FLAG_METRICS, formatSpeed, metricInfo } from '../lib/requirements'
-import { summarizeVariants } from '../lib/status'
-import { useHistoryDays } from '../hooks/useHistoryDays'
-import { useComparison } from '../hooks/useComparison'
-import { useRegion } from '../hooks/useRegion'
-import { ProductCard } from './ProductCard'
-import { AddFact, EntryEditor, OverrideHistory, RemoveOverrideButton } from './OverrideEditor'
-import { PageTitle } from './PageTitle'
-import { Flag } from './RegionPicker'
-import { RegionBanner } from './RegionBanner'
-import { RefreshButton } from './RefreshButton'
-import { SpecsExpectation } from './SpecsExpectation'
-import { HistoryRangePicker } from './HistoryRangePicker'
-import { Badge } from './ui/Badge'
-import { Card } from './ui/Card'
-import { Notice } from './ui/Notice'
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCan, useHistory, useProductSpecs, useProducts } from '../api/queries';
+import { PUBLIC } from '../api/site';
+import { AlertsButton } from './alerts/AlertsButton';
+import type { Derived, Port, Product, SpecEntry, SpecOverride } from '../api/types';
+import { MAX_COMPARE, productRef } from '../lib/compare';
+import { counterpart } from '../lib/convertPlan';
+import { formatRelative } from '../lib/format';
+import { useNow } from '../hooks/useNow';
+import { indexHistory } from '../lib/history';
+import { powerLabel } from '../lib/power';
+import { REGIONS, regionName } from '../lib/region';
+import { FLAG_METRICS, formatSpeed, metricInfo } from '../lib/requirements';
+import { summarizeVariants } from '../lib/status';
+import { useHistoryDays } from '../hooks/useHistoryDays';
+import { useComparison } from '../hooks/useComparison';
+import { useRegion } from '../hooks/useRegion';
+import { ProductCard } from './ProductCard';
+import { AddFact, EntryEditor, OverrideHistory, RemoveOverrideButton } from './OverrideEditor';
+import { PageTitle } from './PageTitle';
+import { Flag } from './RegionPicker';
+import { RegionBanner } from './RegionBanner';
+import { RefreshButton } from './RefreshButton';
+import { SpecsExpectation } from './SpecsExpectation';
+import { HistoryRangePicker } from './HistoryRangePicker';
+import { Badge } from './ui/Badge';
+import { Card } from './ui/Card';
+import { Notice } from './ui/Notice';
 
-const ORIGIN_LABEL: Record<string, string> = { override: 'Overridden', added: 'Added' }
+const ORIGIN_LABEL: Record<string, string> = { override: 'Overridden', added: 'Added' };
 
 function portText(p: Port): string {
   const poe = p.poe_class
     ? ` · ${p.poe_class}${p.poe_direction ? ` ${p.poe_direction}` : ''}${p.poe_inferred ? ' (inferred)' : ''}${p.poe_watts ? `, ${p.poe_watts} W` : ''}`
-    : ''
-  const speeds = p.speeds_mbps.length > 1 ? ` (${p.speeds_mbps.map(formatSpeed).join(' / ')})` : ''
-  return `${p.count} × ${p.label}${speeds}${poe}`
+    : '';
+  const speeds = p.speeds_mbps.length > 1 ? ` (${p.speeds_mbps.map(formatSpeed).join(' / ')})` : '';
+  return `${p.count} × ${p.label}${speeds}${poe}`;
 }
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -44,7 +44,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
       <dt className="text-sm text-muted">{label}</dt>
       <dd>{children}</dd>
     </div>
-  )
+  );
 }
 
 function DerivedSummary({ d }: { d: Derived }) {
@@ -53,8 +53,8 @@ function DerivedSummary({ d }: { d: Derived }) {
       <Badge tone="warn" className="ml-2">
         overridden
       </Badge>
-    ) : null
-  const hasDims = d.known.dims && d.dims.max_mm > 0
+    ) : null;
+  const hasDims = d.known.dims && d.dims.max_mm > 0;
   // A fact the specs don't state gets no row, and with no rows there is no card.
   if (
     !d.known.ports &&
@@ -62,7 +62,7 @@ function DerivedSummary({ d }: { d: Derived }) {
     !hasDims &&
     [d.poe_budget, d.radios, d.power, d.metrics].every((l) => l.length === 0)
   ) {
-    return null
+    return null;
   }
   return (
     <Card title="At a glance" titleClassName="mb-1 text-lg">
@@ -141,7 +141,7 @@ function DerivedSummary({ d }: { d: Derived }) {
           <Fact label="Numbers">
             <ul>
               {d.metrics.map((m) => {
-                const over = d.overridden.metrics.find((o) => o.name === m.name)
+                const over = d.overridden.metrics.find((o) => o.name === m.name);
                 return (
                   <li key={m.name}>
                     {FLAG_METRICS[m.name] ?? metricInfo(m.name)?.label ?? m.name}:{' '}
@@ -155,14 +155,14 @@ function DerivedSummary({ d }: { d: Derived }) {
                       </Badge>
                     )}
                   </li>
-                )
+                );
               })}
             </ul>
           </Fact>
         )}
       </dl>
     </Card>
-  )
+  );
 }
 
 /** The effective specification, grouped by section, with overrides shown beside what the store published. */
@@ -173,22 +173,22 @@ function SpecTable({
   overrides,
   canEdit,
 }: {
-  specs: SpecEntry[]
-  region: string
-  slug: string
-  overrides: SpecOverride[]
-  canEdit: boolean
+  specs: SpecEntry[];
+  region: string;
+  slug: string;
+  overrides: SpecOverride[];
+  canEdit: boolean;
 }) {
   const sections = useMemo(() => {
-    const out = new Map<string, SpecEntry[]>()
+    const out = new Map<string, SpecEntry[]>();
     // The grid overview repeats entries of the other sections.
     for (const s of specs.filter((e) => e.section_type !== 'Overview')) {
-      out.set(s.section, [...(out.get(s.section) ?? []), s])
+      out.set(s.section, [...(out.get(s.section) ?? []), s]);
     }
-    return [...out]
-  }, [specs])
+    return [...out];
+  }, [specs]);
   if (sections.length === 0) {
-    return <p className="text-muted">No specification has been collected for this product yet.</p>
+    return <p className="text-muted">No specification has been collected for this product yet.</p>;
   }
   return (
     <div className="space-y-4">
@@ -235,12 +235,12 @@ function SpecTable({
         </Card>
       ))}
     </div>
-  )
+  );
 }
 
 /** The stores that sell a product, each with its listing there. */
 function listings(product: Product, products: Product[], regions: string[]): Product[] {
-  return regions.flatMap((r) => (r === product.region ? product : (counterpart(product, r, products) ?? [])))
+  return regions.flatMap((r) => (r === product.region ? product : (counterpart(product, r, products) ?? [])));
 }
 
 /**
@@ -248,9 +248,9 @@ function listings(product: Product, products: Product[], regions: string[]): Pro
  * in the order REGIONS names them, so it doesn't matter which store's page the visitor came from.
  */
 function standIn(product: Product, products: Product[], regions: string[]): Product {
-  const order = Object.keys(REGIONS)
-  const rank = (p: Product) => (order.includes(p.region) ? order.indexOf(p.region) : order.length)
-  return listings(product, products, regions).sort((a, b) => rank(a) - rank(b))[0] ?? product
+  const order = Object.keys(REGIONS);
+  const rank = (p: Product) => (order.includes(p.region) ? order.indexOf(p.region) : order.length);
+  return listings(product, products, regions).sort((a, b) => rank(a) - rank(b))[0] ?? product;
 }
 
 /** Links to the stores that do sell a product the picked one doesn't, each as good as picking it from the dropdown. */
@@ -260,10 +260,10 @@ function AvailableRegions({
   regions,
   onChoose,
 }: {
-  product: Product
-  products: Product[]
-  regions: string[]
-  onChoose: (region: string) => void
+  product: Product;
+  products: Product[];
+  regions: string[];
+  onChoose: (region: string) => void;
 }) {
   return (
     <>
@@ -271,7 +271,7 @@ function AvailableRegions({
       It is available in the following regions:
       <ul className="mt-2 space-y-1">
         {listings(product, products, regions).map((p) => {
-          const { label, tone } = summarizeVariants(p.variants)
+          const { label, tone } = summarizeVariants(p.variants);
           return (
             <li key={p.region} className="flex flex-wrap items-center gap-2">
               <Link
@@ -279,10 +279,10 @@ function AvailableRegions({
                 params={{ region: p.region, slug: p.slug }}
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
-                    return
+                    return;
                   }
-                  e.preventDefault()
-                  onChoose(p.region)
+                  e.preventDefault();
+                  onChoose(p.region);
                 }}
                 className="inline-flex items-center gap-2 underline"
               >
@@ -295,11 +295,11 @@ function AvailableRegions({
                 {label}
               </Badge>
             </li>
-          )
+          );
         })}
       </ul>
     </>
-  )
+  );
 }
 
 /** Says the product shown is from another store than the one picked, and links to the picked store's version when there is one. */
@@ -310,13 +310,13 @@ function ProductRegionBanner({
   regions,
   onChoose,
 }: {
-  product: Product
-  chosen: string
-  products: Product[]
-  regions: string[]
-  onChoose: (region: string) => void
+  product: Product;
+  chosen: string;
+  products: Product[];
+  regions: string[];
+  onChoose: (region: string) => void;
 }) {
-  const there = counterpart(product, chosen, products)
+  const there = counterpart(product, chosen, products);
   return (
     <RegionBanner
       actions={
@@ -339,19 +339,19 @@ function ProductRegionBanner({
         </>
       )}
     </RegionBanner>
-  )
+  );
 }
 
 /** Adds the product to the comparison being put together, beside what is already there, and goes to it. */
 function CompareWith({ product, products }: { product: Product; products: Product[] }) {
-  const { refs, setRefs } = useComparison()
-  const ref = productRef(product)
+  const { refs, setRefs } = useComparison();
+  const ref = productRef(product);
   // A slot made in another region already shows this product here.
   const there = refs.some((r) => {
-    const source = products.find((p) => productRef(p) === r)
-    return r === ref || (source !== undefined && counterpart(source, product.region, products) === product)
-  })
-  const full = !there && refs.length >= MAX_COMPARE
+    const source = products.find((p) => productRef(p) === r);
+    return r === ref || (source !== undefined && counterpart(source, product.region, products) === product);
+  });
+  const full = !there && refs.length >= MAX_COMPARE;
   return (
     <Link
       to="/compare"
@@ -360,57 +360,57 @@ function CompareWith({ product, products }: { product: Product; products: Produc
     >
       {full ? `Comparison is full (${MAX_COMPARE})` : 'Compare with…'}
     </Link>
-  )
+  );
 }
 
 export default function ProductPage() {
-  const { region, slug } = useParams({ strict: false }) as { region: string; slug: string }
-  const { data: productData, isPending } = useProducts()
-  const specs = useProductSpecs(region, slug)
-  const [days, setDays] = useHistoryDays()
-  const history = useHistory(days)
+  const { region, slug } = useParams({ strict: false }) as { region: string; slug: string };
+  const { data: productData, isPending } = useProducts();
+  const specs = useProductSpecs(region, slug);
+  const [days, setDays] = useHistoryDays();
+  const history = useHistory(days);
 
-  const product: Product | undefined = productData?.products.find((p) => p.region === region && p.slug === slug)
-  const now = useNow()
-  const index = useMemo(() => (history.data ? indexHistory(history.data, now) : undefined), [history.data, now])
-  const canEdit = useCan('overrides:write')
-  const canRefresh = useCan('products:refresh')
-  const { region: chosen, setRegion } = useRegion()
-  const navigate = useNavigate()
-  const lastChosen = useRef<string | undefined>(undefined)
+  const product: Product | undefined = productData?.products.find((p) => p.region === region && p.slug === slug);
+  const now = useNow();
+  const index = useMemo(() => (history.data ? indexHistory(history.data, now) : undefined), [history.data, now]);
+  const canEdit = useCan('overrides:write');
+  const canRefresh = useCan('products:refresh');
+  const { region: chosen, setRegion } = useRegion();
+  const navigate = useNavigate();
+  const lastChosen = useRef<string | undefined>(undefined);
   // The product whose Correct buttons are showing, so that moving to another one hides them.
-  const [correctingProduct, setCorrectingProduct] = useState<string>()
-  const correcting = canEdit && correctingProduct === `${region}/${slug}`
+  const [correctingProduct, setCorrectingProduct] = useState<string>();
+  const correcting = canEdit && correctingProduct === `${region}/${slug}`;
 
   // Changing the store region jumps to the same product there, if it's sold there.
   useEffect(() => {
     if (!productData) {
-      return
+      return;
     }
-    const before = lastChosen.current
-    lastChosen.current = chosen
+    const before = lastChosen.current;
+    lastChosen.current = chosen;
     if (before === undefined || before === chosen || chosen === region) {
-      return
+      return;
     }
-    const here = productData.products.find((p) => p.region === region && p.slug === slug)
+    const here = productData.products.find((p) => p.region === region && p.slug === slug);
     const there = here
       ? counterpart(here, chosen, productData.products)
-      : productData.products.find((p) => p.region === chosen && p.slug === slug)
+      : productData.products.find((p) => p.region === chosen && p.slug === slug);
     if (there) {
-      void navigate({ to: '/p/$region/$slug', params: { region: chosen, slug: there.slug } })
+      void navigate({ to: '/p/$region/$slug', params: { region: chosen, slug: there.slug } });
     }
-  }, [chosen, productData, region, slug, navigate])
+  }, [chosen, productData, region, slug, navigate]);
 
   // When the picked store doesn't sell it, moves to the one listing that stands in for it.
   useEffect(() => {
     if (!productData || !product || chosen === product.region || counterpart(product, chosen, productData.products)) {
-      return
+      return;
     }
-    const shown = standIn(product, productData.products, productData.regions)
+    const shown = standIn(product, productData.products, productData.regions);
     if (shown.region !== product.region) {
-      void navigate({ to: '/p/$region/$slug', params: { region: shown.region, slug: shown.slug }, replace: true })
+      void navigate({ to: '/p/$region/$slug', params: { region: shown.region, slug: shown.slug }, replace: true });
     }
-  }, [chosen, product, productData, navigate])
+  }, [chosen, product, productData, navigate]);
 
   if (isPending || (specs.isPending && !product)) {
     return (
@@ -418,7 +418,7 @@ export default function ProductPage() {
         <PageTitle>Product</PageTitle>
         <p className="py-8 text-center text-muted">Loading…</p>
       </main>
-    )
+    );
   }
   if (!product && specs.isError) {
     return (
@@ -435,10 +435,10 @@ export default function ProductPage() {
           </Link>
         </Notice>
       </main>
-    )
+    );
   }
 
-  const title = product?.title ?? specs.data?.title ?? slug
+  const title = product?.title ?? specs.data?.title ?? slug;
   return (
     <main className="px-4 pt-6 pb-12">
       <h1 className="text-2xl font-bold">{title}</h1>
@@ -558,5 +558,5 @@ export default function ProductPage() {
         </div>
       </div>
     </main>
-  )
+  );
 }

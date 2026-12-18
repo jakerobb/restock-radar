@@ -1,9 +1,9 @@
-import { Link, type LinkProps } from '@tanstack/react-router'
-import { useId, type KeyboardEvent, type ReactNode } from 'react'
-import { cn } from '../../lib/cn'
+import { Link, type LinkProps } from '@tanstack/react-router';
+import { useId, type KeyboardEvent, type ReactNode } from 'react';
+import { cn } from '../../lib/cn';
 
 /** The row the tabs sit in: a hairline along its foot, which the chosen tab's underline covers. */
-const row = 'flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-line)]'
+const row = 'flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-line)]';
 
 /** One tab, chosen or not. The only place a tab's look is defined; Tabs and TabLinks both use it. */
 function tabClasses(selected: boolean) {
@@ -11,26 +11,26 @@ function tabClasses(selected: boolean) {
     'shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 py-2',
     'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
     selected ? 'border-current font-semibold' : 'border-transparent text-muted hover:text-ink',
-  )
+  );
 }
 
 interface Tab<Id extends string> {
-  id: Id
-  label: string
+  id: Id;
+  label: string;
 }
 
 interface TabsProps<Id extends string> {
   /** The tab list's accessible name, such as "Status sections". */
-  label: string
-  tabs: readonly Tab<Id>[]
-  selected: Id
-  onSelect: (id: Id) => void
+  label: string;
+  tabs: readonly Tab<Id>[];
+  selected: Id;
+  onSelect: (id: Id) => void;
   /** Classes for the tab row, such as its top margin. */
-  className?: string
+  className?: string;
   /** Classes for the panel below the row. */
-  panelClassName?: string
+  panelClassName?: string;
   /** The chosen tab's content. */
-  children: ReactNode
+  children: ReactNode;
 }
 
 /**
@@ -46,9 +46,9 @@ export function Tabs<Id extends string>({
   panelClassName,
   children,
 }: TabsProps<Id>) {
-  const base = useId()
-  const tabId = (id: Id) => `${base}-tab-${id}`
-  const panelId = (id: Id) => `${base}-panel-${id}`
+  const base = useId();
+  const tabId = (id: Id) => `${base}-tab-${id}`;
+  const panelId = (id: Id) => `${base}-panel-${id}`;
 
   const move = (e: KeyboardEvent, i: number) => {
     const next =
@@ -60,15 +60,15 @@ export function Tabs<Id extends string>({
             ? 0
             : e.key === 'End'
               ? tabs.length - 1
-              : null
+              : null;
     if (next === null) {
-      return
+      return;
     }
-    e.preventDefault()
-    const t = tabs[(next + tabs.length) % tabs.length]!
-    onSelect(t.id)
-    document.getElementById(tabId(t.id))?.focus()
-  }
+    e.preventDefault();
+    const t = tabs[(next + tabs.length) % tabs.length]!;
+    onSelect(t.id);
+    document.getElementById(tabId(t.id))?.focus();
+  };
 
   return (
     <>
@@ -94,15 +94,15 @@ export function Tabs<Id extends string>({
         {children}
       </div>
     </>
-  )
+  );
 }
 
 interface TabLinksProps {
   /** The navigation's accessible name, such as "About". */
-  label: string
-  tabs: readonly { to: LinkProps['to']; label: string }[]
+  label: string;
+  tabs: readonly { to: LinkProps['to']; label: string }[];
   /** Classes for the tab row, such as its top margin. */
-  className?: string
+  className?: string;
 }
 
 /**
@@ -124,5 +124,5 @@ export function TabLinks({ label, tabs, className }: TabLinksProps) {
         </Link>
       ))}
     </nav>
-  )
+  );
 }

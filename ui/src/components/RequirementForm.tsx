@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import type { CatalogRow } from '../lib/catalog'
+import { useState } from 'react';
+import type { CatalogRow } from '../lib/catalog';
 import {
   BANDS,
   describeRequirement,
@@ -8,14 +8,14 @@ import {
   POE_CLASSES,
   serializeRequirement,
   type Requirement,
-} from '../lib/requirements'
-import { HoldsFields, type Held } from './HoldsFields'
-import { EMPTY_RACK_FIELDS, readRackFields } from './RackFinder'
-import { Button } from './ui/Button'
-import { Select } from './ui/Select'
-import { TextInput } from './ui/TextInput'
+} from '../lib/requirements';
+import { HoldsFields, type Held } from './HoldsFields';
+import { EMPTY_RACK_FIELDS, readRackFields } from './RackFinder';
+import { Button } from './ui/Button';
+import { Select } from './ui/Select';
+import { TextInput } from './ui/TextInput';
 
-type Kind = Requirement['kind']
+type Kind = Requirement['kind'];
 
 const SPEEDS: [string, number][] = [
   ['1 GbE', 1000],
@@ -24,15 +24,15 @@ const SPEEDS: [string, number][] = [
   ['10 GbE', 10000],
   ['25 GbE', 25000],
   ['100 GbE', 100000],
-]
+];
 
 const toNumber = (s: string): number | undefined => {
   if (s.trim() === '') {
-    return undefined
+    return undefined;
   }
-  const n = Number(s)
-  return Number.isFinite(n) && n >= 0 ? n : undefined
-}
+  const n = Number(s);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+};
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -40,7 +40,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <span className="text-muted">{label}</span>
       {children}
     </label>
-  )
+  );
 }
 
 const KINDS: [Kind, string][] = [
@@ -49,7 +49,7 @@ const KINDS: [Kind, string][] = [
   ['metric', 'a number'],
   ['rack', 'to go in a rack'],
   ['holds', 'a rack that holds'],
-]
+];
 
 /** The requirements so far, as chips that can each be removed. */
 export function RequirementChips({
@@ -57,12 +57,12 @@ export function RequirementChips({
   onRemove,
   titleOf,
 }: {
-  reqs: Requirement[]
-  onRemove: (i: number) => void
-  /** Names a product by its slug, for "a rack that holds". */ titleOf?: (slug: string) => string
+  reqs: Requirement[];
+  onRemove: (i: number) => void;
+  /** Names a product by its slug, for "a rack that holds". */ titleOf?: (slug: string) => string;
 }) {
   if (reqs.length === 0) {
-    return null
+    return null;
   }
   return (
     <ul className="flex flex-wrap gap-2" aria-label="Current requirements">
@@ -83,14 +83,14 @@ export function RequirementChips({
         </li>
       ))}
     </ul>
-  )
+  );
 }
 
 /** Adds `r` to the list, in place of one that says the same. */
 export const withRequirement = (reqs: Requirement[], r: Requirement): Requirement[] => [
   ...reqs.filter((x) => serializeRequirement(x) !== serializeRequirement(r)),
   r,
-]
+];
 
 /**
  * Builds one requirement at a time; the page keeps the list. `kinds` limits what can be asked for; with only one, there is
@@ -103,35 +103,35 @@ export function RequirementForm({
   lead = 'I need',
   rackGear,
 }: {
-  onAdd: (r: Requirement) => void
-  kinds?: Kind[]
-  lead?: string
-  rackGear?: CatalogRow[]
+  onAdd: (r: Requirement) => void;
+  kinds?: Kind[];
+  lead?: string;
+  rackGear?: CatalogRow[];
 }) {
-  const kinds = asked.filter((k) => k !== 'holds' || rackGear)
-  const [kind, setKind] = useState<Kind>(kinds[0] ?? 'port')
-  const [speed, setSpeed] = useState('')
-  const [media, setMedia] = useState('')
-  const [poe, setPoe] = useState('')
-  const [dir, setDir] = useState('out')
-  const [count, setCount] = useState('')
-  const [band, setBand] = useState<string>(BANDS[2])
-  const [tx, setTx] = useState('')
-  const [gain, setGain] = useState('')
-  const [metric, setMetric] = useState<string>(METRICS[0]!.name)
-  const [min, setMin] = useState('')
-  const [max, setMax] = useState('')
-  const [units, setUnits] = useState('')
-  const [held, setHeld] = useState<Held[]>([])
-  const [rackFields, setRackFields] = useState(EMPTY_RACK_FIELDS)
-  const [error, setError] = useState('')
+  const kinds = asked.filter((k) => k !== 'holds' || rackGear);
+  const [kind, setKind] = useState<Kind>(kinds[0] ?? 'port');
+  const [speed, setSpeed] = useState('');
+  const [media, setMedia] = useState('');
+  const [poe, setPoe] = useState('');
+  const [dir, setDir] = useState('out');
+  const [count, setCount] = useState('');
+  const [band, setBand] = useState<string>(BANDS[2]);
+  const [tx, setTx] = useState('');
+  const [gain, setGain] = useState('');
+  const [metric, setMetric] = useState<string>(METRICS[0]!.name);
+  const [min, setMin] = useState('');
+  const [max, setMax] = useState('');
+  const [units, setUnits] = useState('');
+  const [held, setHeld] = useState<Held[]>([]);
+  const [rackFields, setRackFields] = useState(EMPTY_RACK_FIELDS);
+  const [error, setError] = useState('');
 
   const build = (): Requirement | string => {
     switch (kind) {
       case 'port': {
-        const n = toNumber(count)
+        const n = toNumber(count);
         if (count.trim() !== '' && (n === undefined || n < 1 || !Number.isInteger(n))) {
-          return 'How many ports must be a whole number of at least 1.'
+          return 'How many ports must be a whole number of at least 1.';
         }
         return {
           kind,
@@ -141,44 +141,44 @@ export function RequirementForm({
           // A direction only means something for a port that has PoE.
           poeDirection: poe && (dir === 'out' || dir === 'in') ? dir : undefined,
           minCount: n,
-        }
+        };
       }
       case 'radio': {
-        const t = toNumber(tx)
-        const g = toNumber(gain)
+        const t = toNumber(tx);
+        const g = toNumber(gain);
         if ((tx.trim() !== '' && t === undefined) || (gain.trim() !== '' && g === undefined)) {
-          return 'TX power and antenna gain must be numbers.'
+          return 'TX power and antenna gain must be numbers.';
         }
-        return { kind, band, minTxDbm: t, minGainDbi: g }
+        return { kind, band, minTxDbm: t, minGainDbi: g };
       }
       case 'metric': {
-        const lo = toNumber(min)
-        const hi = toNumber(max)
+        const lo = toNumber(min);
+        const hi = toNumber(max);
         if ((min.trim() !== '' && lo === undefined) || (max.trim() !== '' && hi === undefined)) {
-          return 'Minimum and maximum must be numbers.'
+          return 'Minimum and maximum must be numbers.';
         }
         if (lo === undefined && hi === undefined) {
-          return 'Give a minimum, a maximum, or both.'
+          return 'Give a minimum, a maximum, or both.';
         }
         if (lo !== undefined && hi !== undefined && lo > hi) {
-          return 'The minimum is above the maximum.'
+          return 'The minimum is above the maximum.';
         }
-        return { kind, name: metric, min: lo, max: hi }
+        return { kind, name: metric, min: lo, max: hi };
       }
       case 'rack': {
-        const u = toNumber(units)
+        const u = toNumber(units);
         if (units.trim() !== '' && (u === undefined || !Number.isInteger(u) || u < 1)) {
-          return 'Rack height must be a whole number of units.'
+          return 'Rack height must be a whole number of units.';
         }
-        return { kind, maxUnits: u }
+        return { kind, maxUnits: u };
       }
       case 'holds': {
-        const read = readRackFields(rackFields)
+        const read = readRackFields(rackFields);
         if (typeof read === 'string') {
-          return read
+          return read;
         }
         if (held.length === 0 && !read.other && !read.free) {
-          return 'Pick equipment to go in the rack, give the size of other equipment, or rack units to leave free.'
+          return 'Pick equipment to go in the rack, give the size of other equipment, or rack units to leave free.';
         }
         return {
           kind,
@@ -187,20 +187,20 @@ export function RequirementForm({
           depthMm: read.other?.depthMm,
           needs4: read.other?.needs4,
           free: read.free,
-        }
+        };
       }
     }
-  }
+  };
 
   const submit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const r = build()
+    e.preventDefault();
+    const r = build();
     if (typeof r === 'string') {
-      return setError(r)
+      return setError(r);
     }
-    setError('')
-    onAdd(r)
-  }
+    setError('');
+    onAdd(r);
+  };
 
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-3" aria-label="Add a requirement">
@@ -333,5 +333,5 @@ export function RequirementForm({
         </p>
       )}
     </form>
-  )
+  );
 }

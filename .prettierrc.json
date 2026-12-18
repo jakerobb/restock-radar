@@ -1,20 +1,11 @@
 {
   "$schema": "https://json.schemastore.org/prettierrc",
   "printWidth": 120,
-  "semi": false,
+  "semi": true,
   "singleQuote": true,
   "overrides": [
     {
-      "files": "ui/src/lib/storeCart/bookmarklet.js",
-      "options": {
-        "semi": true
-      }
-    },
-    {
-      "files": [
-        "*.jsonc",
-        "tsconfig*.json"
-      ],
+      "files": ["*.jsonc", "tsconfig*.json"],
       "options": {
         "trailingComma": "none"
       }

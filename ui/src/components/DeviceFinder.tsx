@@ -1,8 +1,8 @@
-import { Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
-import type { Derived, Product } from '../api/types'
-import { buildCatalog, type CatalogRow } from '../lib/catalog'
-import { productRef } from '../lib/compare'
+import { Link } from '@tanstack/react-router';
+import { useMemo, useState } from 'react';
+import type { Derived, Product } from '../api/types';
+import { buildCatalog, type CatalogRow } from '../lib/catalog';
+import { productRef } from '../lib/compare';
 import {
   acceptsAp,
   acceptsCamera,
@@ -15,49 +15,49 @@ import {
   type CameraFilters,
   type CameraForm,
   type ListedDevice,
-} from '../lib/deviceFinder'
-import { formatPrice } from '../lib/format'
-import { cameraClass, CLASS_LABEL } from '../lib/nvrChecks'
-import { lineFor, MAX_QTY, type PlanLine } from '../lib/plan'
-import type { DerivedLine } from '../lib/planChecks'
-import type { Powering } from '../lib/powering'
-import { formatSpeed } from '../lib/requirements'
-import type { Hosting } from '../lib/roles'
-import { PlanRegionNotice } from './PlanRegionNotice'
-import { Badge } from './ui/Badge'
-import { Button } from './ui/Button'
-import { Card } from './ui/Card'
-import { Select } from './ui/Select'
+} from '../lib/deviceFinder';
+import { formatPrice } from '../lib/format';
+import { cameraClass, CLASS_LABEL } from '../lib/nvrChecks';
+import { lineFor, MAX_QTY, type PlanLine } from '../lib/plan';
+import type { DerivedLine } from '../lib/planChecks';
+import type { Powering } from '../lib/powering';
+import { formatSpeed } from '../lib/requirements';
+import type { Hosting } from '../lib/roles';
+import { PlanRegionNotice } from './PlanRegionNotice';
+import { Badge } from './ui/Badge';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
+import { Select } from './ui/Select';
 
-export type DeviceKind = 'ap' | 'camera'
+export type DeviceKind = 'ap' | 'camera';
 
 const NOUN: Record<DeviceKind, { one: string; many: string; a: string }> = {
   ap: { one: 'access point', many: 'access points', a: 'an access point' },
   camera: { one: 'camera', many: 'cameras', a: 'a camera' },
-}
+};
 
 const metric = (d: Derived | null, n: string): number | null => {
-  const v = d?.metrics.find((m) => m.name === n)?.value
-  return typeof v === 'number' && v > 0 ? v : null
-}
+  const v = d?.metrics.find((m) => m.name === n)?.value;
+  return typeof v === 'number' && v > 0 ? v : null;
+};
 
 /** "PoE+", "AC", "USB": how it is powered, the lowest PoE class when PoE is one way. */
 function powerOf(d: Derived | null): string | null {
-  const sources = d?.power ?? []
-  const poe = sources.find((p) => p.kind === 'poe')
+  const sources = d?.power ?? [];
+  const poe = sources.find((p) => p.kind === 'poe');
   if (poe) {
-    return poe.poe_class || 'PoE'
+    return poe.poe_class || 'PoE';
   }
-  const first = sources.find((p) => p.kind !== 'other')
-  return first ? first.kind.toUpperCase().replace('_', ' ') : null
+  const first = sources.find((p) => p.kind !== 'other');
+  return first ? first.kind.toUpperCase().replace('_', ' ') : null;
 }
 
 function apFacts(row: CatalogRow): string {
-  const d = row.derived
-  const gen = metric(d, 'wifi_generation')
-  const bands = [...new Set((d?.radios ?? []).filter((r) => r.tech === 'wifi').map((r) => r.band.replace(' GHz', '')))]
-  const sqft = metric(d, 'coverage_sqft')
-  const fastest = Math.max(0, ...(d?.ports ?? []).filter((p) => p.role === 'data').map((p) => p.max_speed_mbps))
+  const d = row.derived;
+  const gen = metric(d, 'wifi_generation');
+  const bands = [...new Set((d?.radios ?? []).filter((r) => r.tech === 'wifi').map((r) => r.band.replace(' GHz', '')))];
+  const sqft = metric(d, 'coverage_sqft');
+  const fastest = Math.max(0, ...(d?.ports ?? []).filter((p) => p.role === 'data').map((p) => p.max_speed_mbps));
   return [
     gen !== null && `Wi-Fi ${gen}`,
     bands.length > 0 && `${bands.join('/')} GHz`,
@@ -66,16 +66,16 @@ function apFacts(row: CatalogRow): string {
     powerOf(d),
   ]
     .filter(Boolean)
-    .join(' · ')
+    .join(' · ');
 }
 
 function cameraFacts(row: CatalogRow): string {
-  const d = row.derived
-  const mp = metric(d, 'camera_megapixels')
-  const sensors = metric(d, 'camera_sensors')
+  const d = row.derived;
+  const mp = metric(d, 'camera_megapixels');
+  const sensors = metric(d, 'camera_sensors');
   const form = (Object.keys(CAMERA_FORM_CATEGORY) as Exclude<CameraForm, 'any'>[]).find(
     (f) => CAMERA_FORM_CATEGORY[f] === row.product.category,
-  )
+  );
   return [
     mp !== null &&
       `${CLASS_LABEL[cameraClass(mp)]} (${mp} MP${sensors !== null && sensors > 1 ? `, ${sensors} sensors` : ''})`,
@@ -83,7 +83,7 @@ function cameraFacts(row: CatalogRow): string {
     powerOf(d),
   ]
     .filter(Boolean)
-    .join(' · ')
+    .join(' · ');
 }
 
 function DeviceRow({
@@ -92,12 +92,12 @@ function DeviceRow({
   label,
   onAdd,
 }: {
-  o: ListedDevice
-  kind: DeviceKind
-  label?: string
-  onAdd: (lines: PlanLine[]) => void
+  o: ListedDevice;
+  kind: DeviceKind;
+  label?: string;
+  onAdd: (lines: PlanLine[]) => void;
 }) {
-  const title = o.row.product.title
+  const title = o.row.product.title;
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
       <div className="min-w-0 flex-1 basis-56 text-sm">
@@ -130,21 +130,21 @@ function DeviceRow({
         className="shrink-0 py-1 text-sm"
         aria-label={`Add ${o.qty > 1 ? `${o.qty} × ` : ''}${title} to the plan`}
         onClick={() => {
-          const line = lineFor(o.row.product, o.qty)
+          const line = lineFor(o.row.product, o.qty);
           if (line) {
-            onAdd([line])
+            onAdd([line]);
           }
         }}
       >
         Add to plan
       </Button>
     </li>
-  )
+  );
 }
 
 /** A whole number of devices from 1 to MAX_QTY; the box can be cleared and retyped in, and shows the real number once left. */
 function CountInput({ value, label, onChange }: { value: number; label: string; onChange: (n: number) => void }) {
-  const [draft, setDraft] = useState<string | null>(null)
+  const [draft, setDraft] = useState<string | null>(null);
   return (
     <input
       type="number"
@@ -154,18 +154,18 @@ function CountInput({ value, label, onChange }: { value: number; label: string; 
       aria-label={label}
       value={draft ?? value}
       onChange={(e) => {
-        setDraft(e.target.value)
-        const n = Number(e.target.value)
+        setDraft(e.target.value);
+        const n = Number(e.target.value);
         if (e.target.value !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_QTY) {
-          onChange(n)
+          onChange(n);
         }
       }}
       onBlur={() => setDraft(null)}
     />
-  )
+  );
 }
 
-const check = 'inline-flex cursor-pointer items-center gap-1.5'
+const check = 'inline-flex cursor-pointer items-center gap-1.5';
 
 /**
  * Access points or cameras to add to the plan: so many of each that passes the filters is tried in the plan, and each says whether the plan
@@ -181,30 +181,30 @@ export function DeviceFinder({
   onAdd,
   onClose,
 }: {
-  kind: DeviceKind
-  plan: DerivedLine[]
-  products: Product[]
-  derived: Derived[]
-  hosting: Hosting
-  powering: Powering
-  onAdd: (lines: PlanLine[]) => void
-  onClose: () => void
+  kind: DeviceKind;
+  plan: DerivedLine[];
+  products: Product[];
+  derived: Derived[];
+  hosting: Hosting;
+  powering: Powering;
+  onAdd: (lines: PlanLine[]) => void;
+  onClose: () => void;
 }) {
-  const [qty, setQty] = useState(1)
-  const [inStock, setInStock] = useState(false)
-  const [ap, setAp] = useState<ApFilters>(NO_AP_FILTERS)
-  const [cam, setCam] = useState<CameraFilters>(NO_CAMERA_FILTERS)
+  const [qty, setQty] = useState(1);
+  const [inStock, setInStock] = useState(false);
+  const [ap, setAp] = useState<ApFilters>(NO_AP_FILTERS);
+  const [cam, setCam] = useState<CameraFilters>(NO_CAMERA_FILTERS);
   const found = useMemo(() => {
-    const byRef = new Map(products.map((p) => [productRef(p), p]))
-    const accept = kind === 'ap' ? (r: CatalogRow) => acceptsAp(r, ap) : (r: CatalogRow) => acceptsCamera(r, cam)
-    return findDevices(plan, buildCatalog(products, derived), byRef, { qty, inStock, accept, hosting, powering })
-  }, [kind, plan, products, derived, qty, inStock, ap, cam, hosting, powering])
-  const noun = NOUN[kind]
+    const byRef = new Map(products.map((p) => [productRef(p), p]));
+    const accept = kind === 'ap' ? (r: CatalogRow) => acceptsAp(r, ap) : (r: CatalogRow) => acceptsCamera(r, cam);
+    return findDevices(plan, buildCatalog(products, derived), byRef, { qty, inStock, accept, hosting, powering });
+  }, [kind, plan, products, derived, qty, inStock, ap, cam, hosting, powering]);
+  const noun = NOUN[kind];
   const filtering =
     inStock ||
-    (kind === 'ap' ? ap.place !== 'any' || ap.minWifi > 0 || ap.sixGhz : cam.form !== 'any' || cam.minClass !== 'any')
-  const extra = found.all.length - found.options.length
-  const heading = `${kind === 'ap' ? 'Access points' : 'Cameras'} to add`
+    (kind === 'ap' ? ap.place !== 'any' || ap.minWifi > 0 || ap.sixGhz : cam.form !== 'any' || cam.minClass !== 'any');
+  const extra = found.all.length - found.options.length;
+  const heading = `${kind === 'ap' ? 'Access points' : 'Cameras'} to add`;
 
   return (
     <Card
@@ -312,9 +312,9 @@ export function DeviceFinder({
             type="button"
             className="cursor-pointer text-muted underline underline-offset-2 hover:text-ink"
             onClick={() => {
-              setInStock(false)
-              setAp(NO_AP_FILTERS)
-              setCam(NO_CAMERA_FILTERS)
+              setInStock(false);
+              setAp(NO_AP_FILTERS);
+              setCam(NO_CAMERA_FILTERS);
             }}
           >
             Clear filters
@@ -345,5 +345,5 @@ export function DeviceFinder({
         </details>
       )}
     </Card>
-  )
+  );
 }

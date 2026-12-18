@@ -1,29 +1,29 @@
-import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
-import { useCan, useDerived, useOverrides } from '../api/queries'
-import type { SpecOverride } from '../api/types'
-import { regionName } from '../lib/region'
-import { AddFact, EntryForm, RemoveOverrideButton } from './OverrideEditor'
-import { Badge } from './ui/Badge'
-import { Card } from './ui/Card'
-import { Select } from './ui/Select'
+import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
+import { useCan, useDerived, useOverrides } from '../api/queries';
+import type { SpecOverride } from '../api/types';
+import { regionName } from '../lib/region';
+import { AddFact, EntryForm, RemoveOverrideButton } from './OverrideEditor';
+import { Badge } from './ui/Badge';
+import { Card } from './ui/Card';
+import { Select } from './ui/Select';
 
 /** What an override says the value is. */
 function overrideText(o: SpecOverride): string {
   if (o.action === 'hide') {
-    return '(hidden)'
+    return '(hidden)';
   }
   if (o.kind === 'flag') {
-    return o.value === 'true' ? 'Yes' : o.value === 'false' ? 'No' : o.value
+    return o.value === 'true' ? 'Yes' : o.value === 'false' ? 'No' : o.value;
   }
-  return o.value
+  return o.value;
 }
 
 /** Where the store files the spec: section, then group when there is one. */
-const specName = (o: SpecOverride) => [o.section, o.group, o.label].filter(Boolean).join(' › ')
+const specName = (o: SpecOverride) => [o.section, o.group, o.label].filter(Boolean).join(' › ');
 
 function OverrideRow({ o, canEdit }: { o: SpecOverride; canEdit: boolean }) {
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(false);
   return (
     <li className="border-b border-line py-2">
       <div className="grid gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
@@ -86,7 +86,7 @@ function OverrideRow({ o, canEdit }: { o: SpecOverride; canEdit: boolean }) {
         />
       )}
     </li>
-  )
+  );
 }
 
 /** Picks a product, then offers the form that adds a fact (an override) to it. */
@@ -94,11 +94,11 @@ function AddOverride({
   products,
   sections,
 }: {
-  products: { key: string; region: string; slug: string; title: string }[]
-  sections: Map<string, string[]>
+  products: { key: string; region: string; slug: string; title: string }[];
+  sections: Map<string, string[]>;
 }) {
-  const [key, setKey] = useState('')
-  const chosen = products.find((p) => p.key === key)
+  const [key, setKey] = useState('');
+  const chosen = products.find((p) => p.key === key);
   return (
     <div className="mt-4 space-y-3">
       <label className="flex max-w-md flex-col gap-1 text-sm">
@@ -116,7 +116,7 @@ function AddOverride({
         <AddFact key={chosen.key} region={chosen.region} slug={chosen.slug} sections={sections.get(chosen.key) ?? []} />
       )}
     </div>
-  )
+  );
 }
 
 /**
@@ -124,26 +124,26 @@ function AddOverride({
  * override of a spec the store publishes corrects it; one the store doesn't publish adds it.
  */
 export function SpecOverridesTab() {
-  const { data, isPending, isError } = useOverrides()
-  const { data: derived } = useDerived()
-  const canEdit = useCan('overrides:write')
-  const titles = new Map((derived ?? []).map((d) => [`${d.region}/${d.slug}`, d.title]))
-  const groups = new Map<string, { key: string; region: string; slug: string; title: string; rows: SpecOverride[] }>()
+  const { data, isPending, isError } = useOverrides();
+  const { data: derived } = useDerived();
+  const canEdit = useCan('overrides:write');
+  const titles = new Map((derived ?? []).map((d) => [`${d.region}/${d.slug}`, d.title]));
+  const groups = new Map<string, { key: string; region: string; slug: string; title: string; rows: SpecOverride[] }>();
   for (const o of data ?? []) {
-    const key = `${o.region}/${o.slug}`
-    const g = groups.get(key) ?? { key, region: o.region, slug: o.slug, title: titles.get(key) ?? o.slug, rows: [] }
-    g.rows.push(o)
-    groups.set(key, g)
+    const key = `${o.region}/${o.slug}`;
+    const g = groups.get(key) ?? { key, region: o.region, slug: o.slug, title: titles.get(key) ?? o.slug, rows: [] };
+    g.rows.push(o);
+    groups.set(key, g);
   }
-  const list = [...groups.values()].sort((a, b) => a.title.localeCompare(b.title) || a.region.localeCompare(b.region))
+  const list = [...groups.values()].sort((a, b) => a.title.localeCompare(b.title) || a.region.localeCompare(b.region));
   for (const g of list) {
-    g.rows.sort((a, b) => specName(a).localeCompare(specName(b)))
+    g.rows.sort((a, b) => specName(a).localeCompare(specName(b)));
   }
   const products = (derived ?? [])
     .map((d) => ({ key: `${d.region}/${d.slug}`, region: d.region, slug: d.slug, title: d.title }))
-    .sort((a, b) => a.title.localeCompare(b.title) || a.region.localeCompare(b.region))
-  const sections = new Map(list.map((g) => [g.key, [...new Set(g.rows.map((r) => r.section))]]))
-  const total = data?.length ?? 0
+    .sort((a, b) => a.title.localeCompare(b.title) || a.region.localeCompare(b.region));
+  const sections = new Map(list.map((g) => [g.key, [...new Set(g.rows.map((r) => r.section))]]));
+  const total = data?.length ?? 0;
 
   return (
     <Card title="Spec overrides">
@@ -193,5 +193,5 @@ export function SpecOverridesTab() {
       ))}
       {canEdit && <AddOverride products={products} sections={sections} />}
     </Card>
-  )
+  );
 }

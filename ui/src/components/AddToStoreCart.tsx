@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react'
-import type { LineView } from '../lib/plan'
-import { regionName } from '../lib/region'
+import { useCallback, useMemo, useState } from 'react';
+import type { LineView } from '../lib/plan';
+import { regionName } from '../lib/region';
 import {
   bookmarkletHref,
   bookmarkletSource,
@@ -8,17 +8,17 @@ import {
   storeCarts,
   storeUrl,
   type StoreCart,
-} from '../lib/storeCart/storeCart'
-import { Dialog } from './Dialog'
-import { Button } from './ui/Button'
-import { Select } from './ui/Select'
+} from '../lib/storeCart/storeCart';
+import { Dialog } from './Dialog';
+import { Button } from './ui/Button';
+import { Select } from './ui/Select';
 
 /**
  * The link for the bookmarks bar. React won't render a `javascript:` href (it swaps in code that throws), so it's put on the
  * element by hand. Clicking it here does nothing (the page's policy would stop it anyway): it is only ever dragged or copied.
  */
 function BookmarkletLink() {
-  const ref = useCallback((el: HTMLAnchorElement | null) => el?.setAttribute('href', bookmarkletHref()), [])
+  const ref = useCallback((el: HTMLAnchorElement | null) => el?.setAttribute('href', bookmarkletHref()), []);
   return (
     <a
       ref={ref}
@@ -28,20 +28,20 @@ function BookmarkletLink() {
     >
       ➕ Add plan to UniFi cart
     </a>
-  )
+  );
 }
 
 function CartSection({ cart, name }: { cart: StoreCart; name: string }) {
-  const units = cart.items.reduce((n, it) => n + it.qty, 0)
-  const url = storeUrl(cart, name)
+  const units = cart.items.reduce((n, it) => n + it.qty, 0);
+  const url = storeUrl(cart, name);
   const open = () => {
     if (!url) {
-      return
+      return;
     }
     // Opened first, while the click still counts; the clipboard copy is the fallback if the fragment is lost on the way.
-    window.open(url, '_blank', 'noopener')
-    void navigator.clipboard?.writeText(cartPayload(name, cart.region, cart.items)).catch(() => undefined)
-  }
+    window.open(url, '_blank', 'noopener');
+    void navigator.clipboard?.writeText(cartPayload(name, cart.region, cart.items)).catch(() => undefined);
+  };
   return (
     <section className="mt-4 rounded-lg border border-line p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -75,7 +75,7 @@ function CartSection({ cart, name }: { cart: StoreCart; name: string }) {
         </div>
       )}
     </section>
-  )
+  );
 }
 
 /** "Add to UniFi cart": a bookmarklet that fills the store's own cart from the plan. */
@@ -84,27 +84,27 @@ export function AddToStoreCart({
   views,
   region,
 }: {
-  name: string
-  views: LineView[]
-  /** The region the site is showing; a plan that spans several starts on it. */ region?: string
+  name: string;
+  views: LineView[];
+  /** The region the site is showing; a plan that spans several starts on it. */ region?: string;
 }) {
-  const [open, setOpen] = useState(false)
-  const [picked, setPicked] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-  const carts = useMemo(() => (open ? storeCarts(views) : []), [open, views])
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const carts = useMemo(() => (open ? storeCarts(views) : []), [open, views]);
   if (views.length === 0) {
-    return null
+    return null;
   }
   // One store at a time: the cart is the visitor's at that store alone, and the bookmark refuses another's plan.
-  const chosen = carts.find((c) => c.region === picked) ?? carts.find((c) => c.region === region) ?? carts[0]
+  const chosen = carts.find((c) => c.region === picked) ?? carts.find((c) => c.region === region) ?? carts[0];
   const copySource = async () => {
     try {
-      await navigator.clipboard.writeText(`javascript:${bookmarkletSource()}`)
-      setCopied(true)
+      await navigator.clipboard.writeText(`javascript:${bookmarkletSource()}`);
+      setCopied(true);
     } catch {
       // Nothing to copy to; the link can still be dragged.
     }
-  }
+  };
   return (
     <>
       <Button variant="secondary" className="py-1 text-sm" onClick={() => setOpen(true)}>
@@ -115,9 +115,9 @@ export function AddToStoreCart({
           title="Add this plan to the UniFi store cart"
           size="wide"
           onClose={() => {
-            setOpen(false)
-            setCopied(false)
-            setPicked(null)
+            setOpen(false);
+            setCopied(false);
+            setPicked(null);
           }}
         >
           <p className="text-sm text-muted">
@@ -173,5 +173,5 @@ export function AddToStoreCart({
         </Dialog>
       )}
     </>
-  )
+  );
 }

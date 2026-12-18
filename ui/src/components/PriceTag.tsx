@@ -1,11 +1,11 @@
-import type { Variant } from '../api/types'
-import { formatPrice, onSale, priceLines, priceTitle, totalCents } from '../lib/format'
+import type { Variant } from '../api/types';
+import { formatPrice, onSale, priceLines, priceTitle, totalCents } from '../lib/format';
 
 interface PriceTagProps {
   variant: Pick<
     Variant,
     'price_cents' | 'regular_price_cents' | 'price_with_surcharges_cents' | 'surcharge_types' | 'currency'
-  >
+  >;
 }
 
 /**
@@ -13,7 +13,7 @@ interface PriceTagProps {
  * each surcharge broken out beneath it and in a tooltip.
  */
 export function PriceTag({ variant }: PriceTagProps) {
-  const lines = priceLines(variant)
+  const lines = priceLines(variant);
   return (
     <span
       className="inline-flex flex-col items-end whitespace-nowrap tabular-nums"
@@ -38,5 +38,5 @@ export function PriceTag({ variant }: PriceTagProps) {
         </span>
       )}
     </span>
-  )
+  );
 }

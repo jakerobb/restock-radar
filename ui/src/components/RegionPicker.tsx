@@ -1,13 +1,13 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { useRegion } from '../hooks/useRegion'
-import { cn } from '../lib/cn'
-import { FLAG_URLS } from '../lib/flags'
-import { REGIONS, regionName } from '../lib/region'
+import { useEffect, useId, useRef, useState } from 'react';
+import { useRegion } from '../hooks/useRegion';
+import { cn } from '../lib/cn';
+import { FLAG_URLS } from '../lib/flags';
+import { REGIONS, regionName } from '../lib/region';
 
 export function Flag({ region }: { region: string }) {
-  const src = FLAG_URLS[REGIONS[region]?.flag ?? '']
+  const src = FLAG_URLS[REGIONS[region]?.flag ?? ''];
   if (!src) {
-    return <span aria-hidden className="inline-block h-3.5 w-[1.1667rem] rounded-[2px] bg-line" />
+    return <span aria-hidden className="inline-block h-3.5 w-[1.1667rem] rounded-[2px] bg-line" />;
   }
   return (
     <img
@@ -16,62 +16,62 @@ export function Flag({ region }: { region: string }) {
       aria-hidden
       className="h-3.5 w-[1.1667rem] shrink-0 rounded-[2px] border border-line object-cover"
     />
-  )
+  );
 }
 
 /** A dropdown choosing which store's products the site shows; nothing when there is only one to choose. */
 export function RegionPicker() {
-  const { region, regions, setRegion } = useRegion()
-  const [open, setOpen] = useState(false)
-  const [active, setActive] = useState(0)
-  const root = useRef<HTMLDivElement>(null)
-  const listId = useId()
+  const { region, regions, setRegion } = useRegion();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  const listId = useId();
 
   useEffect(() => {
     if (!open) {
-      return
+      return;
     }
     const away = (e: MouseEvent) => {
       if (root.current && !root.current.contains(e.target as Node)) {
-        setOpen(false)
+        setOpen(false);
       }
-    }
-    document.addEventListener('mousedown', away)
-    return () => document.removeEventListener('mousedown', away)
-  }, [open])
+    };
+    document.addEventListener('mousedown', away);
+    return () => document.removeEventListener('mousedown', away);
+  }, [open]);
 
   if (regions.length < 2) {
-    return null
+    return null;
   }
 
   const choose = (id: string) => {
-    setRegion(id)
-    setOpen(false)
-  }
+    setRegion(id);
+    setOpen(false);
+  };
   const show = () => {
-    setActive(Math.max(0, regions.indexOf(region)))
-    setOpen(true)
-  }
+    setActive(Math.max(0, regions.indexOf(region)));
+    setOpen(true);
+  };
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
-      setOpen(false)
+      setOpen(false);
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault()
+      e.preventDefault();
       if (!open) {
-        return show()
+        return show();
       }
-      setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : regions.length - 1)) % regions.length)
+      setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : regions.length - 1)) % regions.length);
     } else if (e.key === 'Home' || e.key === 'End') {
       if (!open) {
-        return
+        return;
       }
-      e.preventDefault()
-      setActive(e.key === 'Home' ? 0 : regions.length - 1)
+      e.preventDefault();
+      setActive(e.key === 'Home' ? 0 : regions.length - 1);
     } else if ((e.key === 'Enter' || e.key === ' ') && open) {
-      e.preventDefault()
-      choose(regions[active] ?? region)
+      e.preventDefault();
+      choose(regions[active] ?? region);
     }
-  }
+  };
 
   return (
     <div ref={root} className="relative min-w-0" onKeyDown={onKeyDown}>
@@ -120,5 +120,5 @@ export function RegionPicker() {
         </ul>
       )}
     </div>
-  )
+  );
 }

@@ -1,41 +1,41 @@
-import { Link, useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
-import Markdown from 'react-markdown'
-import { useProducts } from '../api/queries'
-import type { Product } from '../api/types'
-import recommendations from '../data/recommendations.json'
-import { usePlan } from '../hooks/usePlan'
-import { useRegion } from '../hooks/useRegion'
-import { cn } from '../lib/cn'
-import { baseSku, counterpart } from '../lib/convertPlan'
-import { formatPrice, totalCents } from '../lib/format'
-import { defaultVariant, lineFor, lineKey } from '../lib/plan'
-import { scenarioCode } from '../lib/powering'
+import { Link, useSearch } from '@tanstack/react-router';
+import { useState } from 'react';
+import Markdown from 'react-markdown';
+import { useProducts } from '../api/queries';
+import type { Product } from '../api/types';
+import recommendations from '../data/recommendations.json';
+import { usePlan } from '../hooks/usePlan';
+import { useRegion } from '../hooks/useRegion';
+import { cn } from '../lib/cn';
+import { baseSku, counterpart } from '../lib/convertPlan';
+import { formatPrice, totalCents } from '../lib/format';
+import { defaultVariant, lineFor, lineKey } from '../lib/plan';
+import { scenarioCode } from '../lib/powering';
 import {
   LISTS,
   validateRecommendationsSearch,
   type ListId,
   type Recommendation,
   type Recommendations,
-} from '../lib/recommendations'
-import { regionName } from '../lib/region'
-import { PageTitle } from './PageTitle'
-import { PriceTag } from './PriceTag'
-import { StatusBadge } from './StatusBadge'
-import { Button } from './ui/Button'
-import { Card } from './ui/Card'
-import { Notice } from './ui/Notice'
+} from '../lib/recommendations';
+import { regionName } from '../lib/region';
+import { PageTitle } from './PageTitle';
+import { PriceTag } from './PriceTag';
+import { StatusBadge } from './StatusBadge';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
+import { Notice } from './ui/Notice';
 
-const SETS: Recommendations = recommendations
+const SETS: Recommendations = recommendations;
 
 /** The product a store sells under a US slug, if it has it. */
 function find(slug: string, region: string, products: Product[]): Product | undefined {
-  const here = products.find((p) => p.region === region && p.slug === slug)
+  const here = products.find((p) => p.region === region && p.slug === slug);
   if (here) {
-    return here
+    return here;
   }
-  const us = products.find((p) => p.region === 'us' && p.slug === slug)
-  return us && counterpart(us, region, products)
+  const us = products.find((p) => p.region === 'us' && p.slug === slug);
+  return us && counterpart(us, region, products);
 }
 
 /**
@@ -43,20 +43,23 @@ function find(slug: string, region: string, products: Product[]): Product | unde
  * plugs); undefined when it has no such variant.
  */
 function only(product: Product, sku: string): Product | undefined {
-  const matches = product.variants.filter((v) => baseSku(v.sku).toLowerCase() === sku.toLowerCase())
-  const local = matches.filter((v) => v.sku.toLowerCase().endsWith(`-${product.region}`))
-  const variant = defaultVariant({ ...product, variants: local.length > 0 ? local : matches })
-  return variant && { ...product, variants: [variant] }
+  const matches = product.variants.filter((v) => baseSku(v.sku).toLowerCase() === sku.toLowerCase());
+  const local = matches.filter((v) => v.sku.toLowerCase().endsWith(`-${product.region}`));
+  const variant = defaultVariant({ ...product, variants: local.length > 0 ? local : matches });
+  return variant && { ...product, variants: [variant] };
 }
 
 /** What to call an item its region's store doesn't sell: the names another store has for it, the US one first. */
 function elsewhere(slug: string, sku: string | undefined, products: Product[]): { title: string; variant?: string } {
   const listed = products
     .filter((p) => p.slug === slug)
-    .sort((a, b) => Number(b.region === 'us') - Number(a.region === 'us'))
-  const product = (sku ? listed.map((p) => only(p, sku)).find((p) => p !== undefined) : listed[0]) ?? listed[0]
+    .sort((a, b) => Number(b.region === 'us') - Number(a.region === 'us'));
+  const product = (sku ? listed.map((p) => only(p, sku)).find((p) => p !== undefined) : listed[0]) ?? listed[0];
   // The variant is named only when one was asked for; the SKU stands in where no store lists it.
-  return { title: product?.title ?? slug, variant: sku && ((product && only(product, sku)?.variants[0]?.title) || sku) }
+  return {
+    title: product?.title ?? slug,
+    variant: sku && ((product && only(product, sku)?.variants[0]?.title) || sku),
+  };
 }
 
 function RecommendationCard({
@@ -64,41 +67,41 @@ function RecommendationCard({
   products,
   region,
 }: {
-  recommendation: Recommendation
-  products: Product[]
-  region: string
+  recommendation: Recommendation;
+  products: Product[];
+  region: string;
 }) {
-  const { add, power, name } = usePlan()
+  const { add, power, name } = usePlan();
   // The region it was added in: choosing another store offers different products, which haven't been added.
-  const [addedIn, setAddedIn] = useState('')
+  const [addedIn, setAddedIn] = useState('');
   const rows = recommendation.items.map((item) => {
-    const found = find(item.slug, region, products)
-    const product = found && item.variant ? only(found, item.variant) : found
-    const variant = product && defaultVariant(product)
+    const found = find(item.slug, region, products);
+    const product = found && item.variant ? only(found, item.variant) : found;
+    const variant = product && defaultVariant(product);
     const { title, variant: variantName } = product
       ? { title: product.title, variant: variant?.title }
-      : elsewhere(item.slug, item.variant, products)
-    return { ...item, product, variant, title, variantName }
-  })
+      : elsewhere(item.slug, item.variant, products);
+    return { ...item, product, variant, title, variantName };
+  });
   const priced = rows.flatMap((r) =>
     r.variant && totalCents(r.variant) !== null
       ? [{ cents: totalCents(r.variant)! * r.qty, currency: r.variant.currency }]
       : [],
-  )
-  const planned = rows.map((r) => ({ ...r, line: r.product ? lineFor(r.product, r.qty) : null }))
-  const lines = planned.flatMap((r) => r.line ?? [])
-  const left = rows.length - priced.length
+  );
+  const planned = rows.map((r) => ({ ...r, line: r.product ? lineFor(r.product, r.qty) : null }));
+  const lines = planned.flatMap((r) => r.line ?? []);
+  const left = rows.length - priced.length;
   const addAll = () => {
-    lines.forEach(add)
+    lines.forEach(add);
     // A switch is said to run on an adapter only when the adapter went in the plan with it.
     for (const { powers, line } of planned) {
-      const powered = line && powers && planned.find((r) => r.slug === powers.slug)?.line
+      const powered = line && powers && planned.find((r) => r.slug === powers.slug)?.line;
       if (powered) {
-        power(lineKey(powered), scenarioCode(powers.input), null, 0)
+        power(lineKey(powered), scenarioCode(powers.input), null, 0);
       }
     }
-    setAddedIn(region)
-  }
+    setAddedIn(region);
+  };
 
   return (
     <Card title={recommendation.title} titleClassName="text-lg">
@@ -182,7 +185,7 @@ function RecommendationCard({
         )}
       </div>
     </Card>
-  )
+  );
 }
 
 /** Chooses which list is shown. They are links, so a list can be bookmarked or sent to someone. */
@@ -208,13 +211,13 @@ function ListSelector({ chosen }: { chosen: ListId }) {
         </Link>
       ))}
     </nav>
-  )
+  );
 }
 
 export default function RecommendationsPage() {
-  const { data, isPending, isError, refetch } = useProducts()
-  const { region } = useRegion()
-  const list = validateRecommendationsSearch(useSearch({ strict: false })).list ?? LISTS[0].id
+  const { data, isPending, isError, refetch } = useProducts();
+  const { region } = useRegion();
+  const list = validateRecommendationsSearch(useSearch({ strict: false })).list ?? LISTS[0].id;
   return (
     <main className="max-w-3xl px-4 pt-6 pb-12 md:pt-3">
       <PageTitle>Recommendations</PageTitle>
@@ -236,5 +239,5 @@ export default function RecommendationsPage() {
         </div>
       )}
     </main>
-  )
+  );
 }

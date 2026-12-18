@@ -1,28 +1,28 @@
-import { useMemo, useState } from 'react'
-import { useUnifiDevices } from '../api/queries'
-import type { Product } from '../api/types'
-import { usePlan } from '../hooks/usePlan'
-import { formatPrice } from '../lib/format'
-import { MAX_LINES } from '../lib/plan'
-import { MAX_PLANS, uniqueName } from '../lib/planStore'
-import { regionName } from '../lib/region'
-import { ImportError, readUnifiFile, type FoundDevice } from '../lib/unifiImport'
-import { matchDevices, type ImportRow } from '../lib/unifiImport/match'
-import { Dialog } from './Dialog'
-import { Button } from './ui/Button'
-import { Notice } from './ui/Notice'
+import { useMemo, useState } from 'react';
+import { useUnifiDevices } from '../api/queries';
+import type { Product } from '../api/types';
+import { usePlan } from '../hooks/usePlan';
+import { formatPrice } from '../lib/format';
+import { MAX_LINES } from '../lib/plan';
+import { MAX_PLANS, uniqueName } from '../lib/planStore';
+import { regionName } from '../lib/region';
+import { ImportError, readUnifiFile, type FoundDevice } from '../lib/unifiImport';
+import { matchDevices, type ImportRow } from '../lib/unifiImport/match';
+import { Dialog } from './Dialog';
+import { Button } from './ui/Button';
+import { Notice } from './ui/Notice';
 
-const LIST = 'mt-1 max-h-[14rem] list-disc overflow-y-auto pl-5'
+const LIST = 'mt-1 max-h-[14rem] list-disc overflow-y-auto pl-5';
 
 const WHY = {
   'not-tracked': 'isn’t one this store lists',
   unknown: 'couldn’t be told from what the file says',
-} as const
+} as const;
 
 interface ImportUnifiProps {
   /** The products of the store the plan is for. */
-  products: Product[]
-  region: string
+  products: Product[];
+  region: string;
 }
 
 /**
@@ -31,60 +31,60 @@ interface ImportUnifiProps {
  * is kept) and lists what it found as products you can add. The result is a new plan; none of yours is changed.
  */
 export function ImportUnifi({ products, region }: ImportUnifiProps) {
-  const [open, setOpen] = useState(false)
-  const [reading, setReading] = useState(false)
-  const [error, setError] = useState('')
-  const [found, setFound] = useState<FoundDevice[] | null>(null)
-  const [left, setLeft] = useState<Set<string>>(new Set())
-  const { plans, create } = usePlan()
-  const infos = useUnifiDevices(open && found !== null)
+  const [open, setOpen] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [error, setError] = useState('');
+  const [found, setFound] = useState<FoundDevice[] | null>(null);
+  const [left, setLeft] = useState<Set<string>>(new Set());
+  const { plans, create } = usePlan();
+  const infos = useUnifiDevices(open && found !== null);
   const rows = useMemo(
     () => (found && infos.data ? matchDevices(found, infos.data.devices, products) : null),
     [found, infos.data, products],
-  )
+  );
 
   const close = () => {
-    setOpen(false)
-    setFound(null)
-    setError('')
-    setLeft(new Set())
-  }
+    setOpen(false);
+    setFound(null);
+    setError('');
+    setLeft(new Set());
+  };
 
   const read = async (file: File | undefined) => {
     if (!file) {
-      return
+      return;
     }
-    setReading(true)
-    setError('')
-    setFound(null)
+    setReading(true);
+    setError('');
+    setFound(null);
     try {
-      setFound(await readUnifiFile(file))
-      setLeft(new Set())
+      setFound(await readUnifiFile(file));
+      setLeft(new Set());
     } catch (e) {
-      setError(e instanceof ImportError ? e.message : 'That file couldn’t be read.')
+      setError(e instanceof ImportError ? e.message : 'That file couldn’t be read.');
     } finally {
-      setReading(false)
+      setReading(false);
     }
-  }
+  };
 
-  const matched = rows?.filter((r) => r.state === 'matched') ?? []
-  const unmatched = rows?.filter((r) => r.state !== 'matched') ?? []
-  const chosen = matched.filter((r) => !left.has(r.id)).slice(0, MAX_LINES)
-  const devices = chosen.reduce((n, r) => n + (r.line?.qty ?? 0), 0)
-  const full = plans.length >= MAX_PLANS
+  const matched = rows?.filter((r) => r.state === 'matched') ?? [];
+  const unmatched = rows?.filter((r) => r.state !== 'matched') ?? [];
+  const chosen = matched.filter((r) => !left.has(r.id)).slice(0, MAX_LINES);
+  const devices = chosen.reduce((n, r) => n + (r.line?.qty ?? 0), 0);
+  const full = plans.length >= MAX_PLANS;
 
   const make = () => {
     // What a console has adopted is owned already, so none of it is to be bought.
-    const lines = chosen.flatMap((r) => (r.line ? [{ ...r.line, owned: r.line.qty }] : []))
+    const lines = chosen.flatMap((r) => (r.line ? [{ ...r.line, owned: r.line.qty }] : []));
     if (lines.length === 0) {
-      return
+      return;
     }
     if (create(uniqueName(plans, 'UniFi import'), lines) === null) {
-      setError(`You already have ${MAX_PLANS} plans; delete one first.`)
-      return
+      setError(`You already have ${MAX_PLANS} plans; delete one first.`);
+      return;
     }
-    close()
-  }
+    close();
+  };
 
   return (
     <>
@@ -175,19 +175,19 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
         </Dialog>
       )}
     </>
-  )
+  );
 }
 
 function toggle(s: Set<string>, id: string): Set<string> {
-  const next = new Set(s)
+  const next = new Set(s);
   if (!next.delete(id)) {
-    next.add(id)
+    next.add(id);
   }
-  return next
+  return next;
 }
 
 function MatchedRow({ row, on, onToggle }: { row: ImportRow; on: boolean; onToggle: () => void }) {
-  const v = row.variant
+  const v = row.variant;
   return (
     <li>
       <label className="flex cursor-pointer items-center gap-3 px-3 py-2">
@@ -207,5 +207,5 @@ function MatchedRow({ row, on, onToggle }: { row: ImportRow; on: boolean; onTogg
         </span>
       </label>
     </li>
-  )
+  );
 }

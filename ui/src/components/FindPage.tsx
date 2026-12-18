@@ -1,6 +1,6 @@
-import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useMemo } from 'react'
-import { useDerived, useProducts } from '../api/queries'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useMemo } from 'react';
+import { useDerived, useProducts } from '../api/queries';
 import {
   buildCatalog,
   columnById,
@@ -11,14 +11,14 @@ import {
   sortRows,
   stockInfo,
   type CatalogRow,
-} from '../lib/catalog'
-import { useRegion } from '../hooks/useRegion'
-import { inRegion } from '../lib/region'
-import { MAX_COMPARE, productRef } from '../lib/compare'
-import { setCompared } from '../lib/compareStore'
-import { matchesQuery, typeCounts, typeOf } from '../lib/filter'
-import { formatPrice } from '../lib/format'
-import { linesFor, rackGear, rackHolds } from '../lib/rackFinder'
+} from '../lib/catalog';
+import { useRegion } from '../hooks/useRegion';
+import { inRegion } from '../lib/region';
+import { MAX_COMPARE, productRef } from '../lib/compare';
+import { setCompared } from '../lib/compareStore';
+import { matchesQuery, typeCounts, typeOf } from '../lib/filter';
+import { formatPrice } from '../lib/format';
+import { linesFor, rackGear, rackHolds } from '../lib/rackFinder';
 import {
   describeRequirement,
   judge,
@@ -27,40 +27,40 @@ import {
   type HoldsRequirement,
   type Judgement,
   type Requirement,
-} from '../lib/requirements'
-import { AddToPlan } from './AddToPlan'
-import { PageTitle } from './PageTitle'
-import { RequirementChips, RequirementForm, withRequirement } from './RequirementForm'
-import { TypeFilter } from './TypeFilter'
-import { Badge } from './ui/Badge'
-import { Card } from './ui/Card'
-import { Notice } from './ui/Notice'
-import { TextInput } from './ui/TextInput'
-import { cn } from '../lib/cn'
+} from '../lib/requirements';
+import { AddToPlan } from './AddToPlan';
+import { PageTitle } from './PageTitle';
+import { RequirementChips, RequirementForm, withRequirement } from './RequirementForm';
+import { TypeFilter } from './TypeFilter';
+import { Badge } from './ui/Badge';
+import { Card } from './ui/Card';
+import { Notice } from './ui/Notice';
+import { TextInput } from './ui/TextInput';
+import { cn } from '../lib/cn';
 
 /** What the finder keeps in the URL, so a search can be bookmarked and shared. */
 export interface FindSearch {
-  type?: string
+  type?: string;
   /** Requirements in their text form (see serializeRequirement). */
-  r?: string[]
-  q?: string
-  stock?: boolean
-  sort?: string
-  dir?: 'asc' | 'desc'
+  r?: string[];
+  q?: string;
+  stock?: boolean;
+  sort?: string;
+  dir?: 'asc' | 'desc';
   /** Chosen columns; the type's defaults when absent. */
-  cols?: string[]
+  cols?: string[];
   /** Products picked to compare, as "region/slug". */
-  c?: string[]
+  c?: string[];
 }
 
 /** Makes whatever the URL holds into a valid search; nothing in the URL can break the page. */
 export function validateFindSearch(raw: Record<string, unknown>): FindSearch {
   const strings = (v: unknown): string[] | undefined => {
-    const list = Array.isArray(v) ? v : v === undefined ? [] : [v]
-    const out = list.filter((x): x is string | number => typeof x === 'string' || typeof x === 'number').map(String)
-    return out.length > 0 ? out : undefined
-  }
-  const text = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : undefined) || undefined
+    const list = Array.isArray(v) ? v : v === undefined ? [] : [v];
+    const out = list.filter((x): x is string | number => typeof x === 'string' || typeof x === 'number').map(String);
+    return out.length > 0 ? out : undefined;
+  };
+  const text = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : undefined) || undefined;
   return {
     type: text(raw.type),
     r: strings(raw.r),
@@ -70,12 +70,12 @@ export function validateFindSearch(raw: Record<string, unknown>): FindSearch {
     dir: raw.dir === 'asc' || raw.dir === 'desc' ? raw.dir : undefined,
     cols: strings(raw.cols),
     c: strings(raw.c)?.slice(0, MAX_COMPARE),
-  }
+  };
 }
 
 interface Scored {
-  row: CatalogRow
-  judgement: Judgement
+  row: CatalogRow;
+  judgement: Judgement;
 }
 
 function ResultTable({
@@ -89,17 +89,17 @@ function ResultTable({
   picked,
   onPick,
 }: {
-  rows: Scored[]
-  columns: string[]
-  sort: string
-  dir: 'asc' | 'desc'
-  onSort: (key: string) => void
-  reqs: Requirement[]
-  titleOf: (slug: string) => string
-  picked: string[]
-  onPick: (ref: string, on: boolean) => void
+  rows: Scored[];
+  columns: string[];
+  sort: string;
+  dir: 'asc' | 'desc';
+  onSort: (key: string) => void;
+  reqs: Requirement[];
+  titleOf: (slug: string) => string;
+  picked: string[];
+  onPick: (ref: string, on: boolean) => void;
 }) {
-  const cols = columns.map(columnById).filter((c) => c !== undefined)
+  const cols = columns.map(columnById).filter((c) => c !== undefined);
   const head = (key: string, label: string, align = 'text-left') => (
     <th
       scope="col"
@@ -111,7 +111,7 @@ function ResultTable({
         {sort === key && <span aria-hidden> {dir === 'asc' ? '▲' : '▼'}</span>}
       </button>
     </th>
-  )
+  );
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-max border-collapse text-sm">
@@ -130,8 +130,8 @@ function ResultTable({
         </thead>
         <tbody>
           {rows.map(({ row, judgement }) => {
-            const { product, price } = row
-            const status = stockInfo(price.stock)
+            const { product, price } = row;
+            const status = stockInfo(price.stock);
             return (
               <tr key={productRef(product)} className="border-b border-line align-top last:border-0">
                 <td className="px-2 py-2">
@@ -181,34 +181,34 @@ function ResultTable({
                   </Badge>
                 </td>
                 {cols.map((c) => {
-                  const v = c.value(row)
+                  const v = c.value(row);
                   return (
                     <td key={c.id} className="px-2 py-2 text-right tabular-nums whitespace-nowrap">
                       {v === null ? <span className="text-muted">?</span> : c.format(v, row)}
                     </td>
-                  )
+                  );
                 })}
               </tr>
-            )
+            );
           })}
         </tbody>
       </table>
     </div>
-  )
+  );
 }
 
 export default function FindPage() {
-  const search = useSearch({ strict: false }) as FindSearch
-  const navigate = useNavigate()
-  const { data: productData, isPending, isError } = useProducts()
-  const { data: derived, isError: derivedError } = useDerived()
-  const { region } = useRegion()
+  const search = useSearch({ strict: false }) as FindSearch;
+  const navigate = useNavigate();
+  const { data: productData, isPending, isError } = useProducts();
+  const { data: derived, isError: derivedError } = useDerived();
+  const { region } = useRegion();
 
-  const type = search.type ?? ''
-  const reqs = useMemo(() => parseRequirements(search.r), [search.r])
-  const columns = (search.cols ?? defaultColumns(type)).filter((id) => columnById(id))
-  const sort = search.sort ?? NAME_SORT
-  const dir = search.dir ?? 'asc'
+  const type = search.type ?? '';
+  const reqs = useMemo(() => parseRequirements(search.r), [search.r]);
+  const columns = (search.cols ?? defaultColumns(type)).filter((id) => columnById(id));
+  const sort = search.sort ?? NAME_SORT;
+  const dir = search.dir ?? 'asc';
 
   const update = (patch: Partial<FindSearch>) =>
     // Replace, not push: each tweak of a filter isn't a page to go "back" to.
@@ -216,13 +216,13 @@ export default function FindPage() {
       to: '/find',
       search: ((prev: FindSearch) => ({ ...validateFindSearch(prev as Record<string, unknown>), ...patch })) as never,
       replace: true,
-    })
+    });
 
   const catalog = useMemo(
     () => buildCatalog(inRegion(productData?.products ?? [], region), derived ?? []),
     [productData?.products, derived, region],
-  )
-  const types = useMemo(() => typeCounts(catalog.map((r) => r.product)), [catalog])
+  );
+  const types = useMemo(() => typeCounts(catalog.map((r) => r.product)), [catalog]);
 
   const scoped = useMemo(
     () =>
@@ -233,17 +233,17 @@ export default function FindPage() {
           (!search.stock || r.price.stock === 'in'),
       ),
     [catalog, type, search.q, search.stock],
-  )
-  const gear = useMemo(() => rackGear(catalog), [catalog])
+  );
+  const gear = useMemo(() => rackGear(catalog), [catalog]);
   const titleOf = useMemo(() => {
-    const bySlug = new Map(catalog.map((r) => [r.product.slug, r.product.title]))
-    return (slug: string) => bySlug.get(slug) ?? slug
-  }, [catalog])
+    const bySlug = new Map(catalog.map((r) => [r.product.slug, r.product.title]));
+    return (slug: string) => bySlug.get(slug) ?? slug;
+  }, [catalog]);
   // "A rack that holds" is judged by putting the equipment in each rack, so the equipment's plan lines are made once.
   const held = useMemo(
     () => new Map(reqs.flatMap((r) => (r.kind === 'holds' ? [[r, linesFor(r.items ?? [], catalog)] as const] : []))),
     [reqs, catalog],
-  )
+  );
   const scored = useMemo(
     () =>
       scoped.map((row) => ({
@@ -256,35 +256,35 @@ export default function FindPage() {
         ),
       })),
     [scoped, reqs, held],
-  )
+  );
   const sortScored = (list: Scored[]) => {
     const order = sortRows(
       list.map((s) => s.row),
       sort,
       dir,
-    )
-    const byRow = new Map(list.map((s) => [s.row, s]))
-    return order.map((r) => byRow.get(r)!)
-  }
-  const matches = useMemo(() => sortScored(scored.filter((s) => s.judgement.verdict === 'match')), [scored, sort, dir]) // eslint-disable-line react-hooks/exhaustive-deps
+    );
+    const byRow = new Map(list.map((s) => [s.row, s]));
+    return order.map((r) => byRow.get(r)!);
+  };
+  const matches = useMemo(() => sortScored(scored.filter((s) => s.judgement.verdict === 'match')), [scored, sort, dir]); // eslint-disable-line react-hooks/exhaustive-deps
   const unknown = useMemo(
     () => sortScored(scored.filter((s) => s.judgement.verdict === 'unknown')),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [scored, sort, dir],
-  )
-  const ruledOut = scored.length - matches.length - unknown.length
+  );
+  const ruledOut = scored.length - matches.length - unknown.length;
 
   const onSort = (key: string) => {
-    const col = columnById(key)
-    const first: 'asc' | 'desc' = key === NAME_SORT || col?.lowerIsBetter || key === PRICE_SORT ? 'asc' : 'desc'
-    update(sort === key ? { sort: key, dir: dir === 'asc' ? 'desc' : 'asc' } : { sort: key, dir: first })
-  }
-  const picked = search.c ?? []
+    const col = columnById(key);
+    const first: 'asc' | 'desc' = key === NAME_SORT || col?.lowerIsBetter || key === PRICE_SORT ? 'asc' : 'desc';
+    update(sort === key ? { sort: key, dir: dir === 'asc' ? 'desc' : 'asc' } : { sort: key, dir: first });
+  };
+  const picked = search.c ?? [];
   const pick = (ref: string, on: boolean) => {
-    const next = on ? [...picked.filter((x) => x !== ref), ref].slice(0, MAX_COMPARE) : picked.filter((x) => x !== ref)
-    update({ c: next.length > 0 ? next : undefined })
-  }
-  const setReqs = (next: Requirement[]) => update({ r: next.length > 0 ? next.map(serializeRequirement) : undefined })
+    const next = on ? [...picked.filter((x) => x !== ref), ref].slice(0, MAX_COMPARE) : picked.filter((x) => x !== ref);
+    update({ c: next.length > 0 ? next : undefined });
+  };
+  const setReqs = (next: Requirement[]) => update({ r: next.length > 0 ? next.map(serializeRequirement) : undefined });
 
   return (
     <main className="max-w-6xl px-4 pt-6 pb-12 md:pt-3">
@@ -433,5 +433,5 @@ export default function FindPage() {
         </>
       )}
     </main>
-  )
+  );
 }

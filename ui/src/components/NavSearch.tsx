@@ -1,28 +1,28 @@
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { useProducts } from '../api/queries'
-import type { Product } from '../api/types'
-import { useRegion } from '../hooks/useRegion'
-import { cn } from '../lib/cn'
-import { productRef } from '../lib/compare'
-import { matchesQuery, nameHasPhrase, typeOf } from '../lib/filter'
-import { inRegion } from '../lib/region'
-import { TextInput } from './ui/TextInput'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useProducts } from '../api/queries';
+import type { Product } from '../api/types';
+import { useRegion } from '../hooks/useRegion';
+import { cn } from '../lib/cn';
+import { productRef } from '../lib/compare';
+import { matchesQuery, nameHasPhrase, typeOf } from '../lib/filter';
+import { inRegion } from '../lib/region';
+import { TextInput } from './ui/TextInput';
 
 /** The most results listed; a longer list is a cue to type more. */
-const MAX_RESULTS = 8
+const MAX_RESULTS = 8;
 
 /** Products matching the words typed, those whose name has the whole phrase first, then by name. */
 function suggest(products: Product[], query: string): Product[] {
-  const q = query.trim().toLowerCase()
+  const q = query.trim().toLowerCase();
   if (!q) {
-    return []
+    return [];
   }
-  const named = (p: Product) => Number(nameHasPhrase(p, q))
+  const named = (p: Product) => Number(nameHasPhrase(p, q));
   return products
     .filter((p) => matchesQuery(p, q))
     .sort((a, b) => named(b) - named(a) || a.title.localeCompare(b.title))
-    .slice(0, MAX_RESULTS)
+    .slice(0, MAX_RESULTS);
 }
 
 /**
@@ -35,61 +35,61 @@ function ProductSearch({
   autoFocus,
   onChosen,
 }: {
-  className?: string
-  listClassName: string
-  autoFocus?: boolean
-  onChosen?: () => void
+  className?: string;
+  listClassName: string;
+  autoFocus?: boolean;
+  onChosen?: () => void;
 }) {
-  const { data } = useProducts()
-  const { region } = useRegion()
-  const navigate = useNavigate()
-  const input = useRef<HTMLInputElement>(null)
-  const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
+  const { data } = useProducts();
+  const { region } = useRegion();
+  const navigate = useNavigate();
+  const input = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
   // The list goes away when the box is left or on Esc, and comes back on the way back in.
-  const [open, setOpen] = useState(false)
-  const listId = useId()
-  const products = useMemo(() => inRegion(data?.products ?? [], region), [data?.products, region])
-  const shown = useMemo(() => suggest(products, query), [products, query])
-  const expanded = open && query.trim() !== '' && data !== undefined
-  const listed = expanded && shown.length > 0
-  const current = Math.min(active, shown.length - 1)
-  const optionId = (i: number) => `${listId}-${i}`
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const products = useMemo(() => inRegion(data?.products ?? [], region), [data?.products, region]);
+  const shown = useMemo(() => suggest(products, query), [products, query]);
+  const expanded = open && query.trim() !== '' && data !== undefined;
+  const listed = expanded && shown.length > 0;
+  const current = Math.min(active, shown.length - 1);
+  const optionId = (i: number) => `${listId}-${i}`;
 
   const done = () => {
-    setQuery('')
-    setOpen(false)
+    setQuery('');
+    setOpen(false);
     // The page chosen is what's wanted now, so keys scroll it and a phone's keyboard goes away.
-    input.current?.blur()
-    onChosen?.()
-  }
+    input.current?.blur();
+    onChosen?.();
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       if (!expanded) {
-        return
+        return;
       }
       // The first Esc closes the list only.
-      e.preventDefault()
-      e.stopPropagation()
-      setOpen(false)
-      return
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      return;
     }
     if (shown.length === 0) {
-      return
+      return;
     }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault()
+      e.preventDefault();
       if (!expanded) {
-        return setOpen(true)
+        return setOpen(true);
       }
-      setActive((current + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length)
+      setActive((current + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length);
     } else if (e.key === 'Enter' && expanded) {
-      e.preventDefault()
-      const p = shown[current]!
-      done()
-      void navigate({ to: '/p/$region/$slug', params: { region: p.region, slug: p.slug } })
+      e.preventDefault();
+      const p = shown[current]!;
+      done();
+      void navigate({ to: '/p/$region/$slug', params: { region: p.region, slug: p.slug } });
     }
-  }
+  };
 
   return (
     <div className={className}>
@@ -108,9 +108,9 @@ function ProductSearch({
         autoFocus={autoFocus}
         value={query}
         onChange={(e) => {
-          setQuery(e.target.value)
-          setActive(0)
-          setOpen(true)
+          setQuery(e.target.value);
+          setActive(0);
+          setOpen(true);
         }}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
@@ -152,7 +152,7 @@ function ProductSearch({
         </div>
       )}
     </div>
-  )
+  );
 }
 
 /** The nav bar's product search where there is room for a box in the bar. */
@@ -162,49 +162,49 @@ export function NavSearchBox() {
       className="relative hidden max-w-64 min-w-0 flex-1 lg:block"
       listClassName="absolute right-0 z-20 mt-1 w-80 overflow-hidden rounded-lg border border-line bg-surface shadow-lg"
     />
-  )
+  );
 }
 
 /**
  * The nav bar's product search where there isn't room for a box: a magnifying glass that opens one under the bar.
  */
 export function NavSearchButton() {
-  const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-  const panelId = useId()
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
 
   // Going to another page by any other way closes the box too.
-  const [openedAt, setOpenedAt] = useState(pathname)
+  const [openedAt, setOpenedAt] = useState(pathname);
   if (openedAt !== pathname) {
-    setOpenedAt(pathname)
-    setOpen(false)
+    setOpenedAt(pathname);
+    setOpen(false);
   }
 
   useEffect(() => {
     if (!open) {
-      return
+      return;
     }
     const away = (e: MouseEvent) => {
       if (root.current && !root.current.contains(e.target as Node)) {
-        setOpen(false)
+        setOpen(false);
       }
-    }
+    };
     const escape = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape') {
-        return
+        return;
       }
-      setOpen(false)
-      button.current?.focus()
-    }
-    document.addEventListener('mousedown', away)
-    document.addEventListener('keydown', escape)
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', escape);
     return () => {
-      document.removeEventListener('mousedown', away)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [open])
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
 
   return (
     <div ref={root} className="shrink-0 lg:hidden">
@@ -241,5 +241,5 @@ export function NavSearchButton() {
         </div>
       )}
     </div>
-  )
+  );
 }

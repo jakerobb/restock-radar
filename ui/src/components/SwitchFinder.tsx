@@ -1,16 +1,16 @@
-import { Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
-import type { Derived, Product } from '../api/types'
-import { buildCatalog } from '../lib/catalog'
-import { productRef } from '../lib/compare'
-import { formatPrice } from '../lib/format'
-import { lineFor, type PlanLine } from '../lib/plan'
-import type { DerivedLine } from '../lib/planChecks'
-import { powerSummary } from '../lib/power'
-import type { Powering } from '../lib/powering'
-import { lineName, planWithout, rowsWithout } from '../lib/replace'
-import { formatSpeed, type PortRequirement } from '../lib/requirements'
-import { isFiltering, mountLines, NO_FILTERS } from '../lib/finderFilters'
+import { Link } from '@tanstack/react-router';
+import { useMemo, useState } from 'react';
+import type { Derived, Product } from '../api/types';
+import { buildCatalog } from '../lib/catalog';
+import { productRef } from '../lib/compare';
+import { formatPrice } from '../lib/format';
+import { lineFor, type PlanLine } from '../lib/plan';
+import type { DerivedLine } from '../lib/planChecks';
+import { powerSummary } from '../lib/power';
+import type { Powering } from '../lib/powering';
+import { lineName, planWithout, rowsWithout } from '../lib/replace';
+import { formatSpeed, type PortRequirement } from '../lib/requirements';
+import { isFiltering, mountLines, NO_FILTERS } from '../lib/finderFilters';
 import {
   DEFAULT_POWER_METHODS,
   findFits,
@@ -19,17 +19,17 @@ import {
   POWER_METHODS,
   type ListedSwitch,
   type PowerMethod,
-} from '../lib/switchFinder'
-import { FinderFilterBar, HotSwapBox } from './FinderFilterBar'
-import { RequirementChips, RequirementForm, withRequirement } from './RequirementForm'
-import { Badge } from './ui/Badge'
-import { Button } from './ui/Button'
-import { PlanRegionNotice } from './PlanRegionNotice'
-import { Card } from './ui/Card'
+} from '../lib/switchFinder';
+import { FinderFilterBar, HotSwapBox } from './FinderFilterBar';
+import { RequirementChips, RequirementForm, withRequirement } from './RequirementForm';
+import { Badge } from './ui/Badge';
+import { Button } from './ui/Button';
+import { PlanRegionNotice } from './PlanRegionNotice';
+import { Card } from './ui/Card';
 
 function facts(o: ListedSwitch): string {
-  const { stats } = o
-  const poe = stats.devices > 0
+  const { stats } = o;
+  const poe = stats.devices > 0;
   const parts = [
     poe && stats.spareWatts !== null && `${stats.spareWatts} W of PoE budget to spare`,
     poe && `${stats.sparePorts} PoE ${stats.sparePorts === 1 ? 'port' : 'ports'} spare`,
@@ -38,11 +38,11 @@ function facts(o: ListedSwitch): string {
       (stats.slowed === 0
         ? 'every device at full speed'
         : `${stats.slowed} ${stats.slowed === 1 ? 'device' : 'devices'} slowed to ${formatSpeed(stats.slowestMbps ?? 0)} (from ${formatSpeed(stats.slowedFromMbps ?? 0)})`),
-  ]
-  return parts.filter(Boolean).join(' · ')
+  ];
+  return parts.filter(Boolean).join(' · ');
 }
 
-const partsOf = (o: ListedSwitch) => [{ row: o.row, qty: o.qty }, ...(o.also ? [o.also] : [])]
+const partsOf = (o: ListedSwitch) => [{ row: o.row, qty: o.qty }, ...(o.also ? [o.also] : [])];
 
 /** One switch (or a few of the same) with its price, stock, how it is powered, how it would sit in the plan, and a way to add it (or to put it in place of the switch being replaced). */
 function SwitchRow({
@@ -51,17 +51,17 @@ function SwitchRow({
   replacing,
   onAdd,
 }: {
-  o: ListedSwitch
-  label?: string
-  /** The name of the switch this one would take the place of. */ replacing?: string
-  onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void
+  o: ListedSwitch;
+  label?: string;
+  /** The name of the switch this one would take the place of. */ replacing?: string;
+  onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void;
 }) {
   const names = partsOf(o)
     .map((p) => `${p.qty > 1 ? `${p.qty} × ` : ''}${p.row.product.title}`)
-    .join(' and ')
-  const parts = partsOf(o)
-  const powers = parts.map((p) => powerSummary(p.row.derived?.power))
-  const power = powers.every(Boolean) ? powers.join(' / ') : null
+    .join(' and ');
+  const parts = partsOf(o);
+  const powers = parts.map((p) => powerSummary(p.row.derived?.power));
+  const power = powers.every(Boolean) ? powers.join(' / ') : null;
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
       <div className="min-w-0 flex-1 basis-56 text-sm">
@@ -112,19 +112,19 @@ function SwitchRow({
         className="shrink-0 py-1 text-sm"
         aria-label={replacing ? `Replace ${replacing} with ${names}` : `Add ${names} to the plan`}
         onClick={() => {
-          const lines = parts.flatMap((p) => lineFor(p.row.product, p.qty) ?? [])
+          const lines = parts.flatMap((p) => lineFor(p.row.product, p.qty) ?? []);
           if (lines.length === parts.length) {
             onAdd(
               [...lines, ...mountLines(o.mounts)],
               o.replaces.map((l) => l.view.line),
-            )
+            );
           }
         }}
       >
         {replacing ? 'Use this instead' : 'Add to plan'}
       </Button>
     </li>
-  )
+  );
 }
 
 /**
@@ -141,25 +141,25 @@ export function SwitchFinder({
   onAdd,
   onClose,
 }: {
-  plan: DerivedLine[]
-  replacing?: DerivedLine
-  /** Nothing in the plan falls short, so it was opened to leave ports free or to speed devices up. */ covered?: boolean
-  products: Product[]
-  derived: Derived[]
-  powering?: Powering
-  onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void
-  onClose: () => void
+  plan: DerivedLine[];
+  replacing?: DerivedLine;
+  /** Nothing in the plan falls short, so it was opened to leave ports free or to speed devices up. */ covered?: boolean;
+  products: Product[];
+  derived: Derived[];
+  powering?: Powering;
+  onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void;
+  onClose: () => void;
 }) {
-  const [methods, setMethods] = useState<ReadonlySet<PowerMethod>>(new Set(DEFAULT_POWER_METHODS))
+  const [methods, setMethods] = useState<ReadonlySet<PowerMethod>>(new Set(DEFAULT_POWER_METHODS));
   // Trying every switch is the costly part; the power filter only narrows what it found.
-  const [filters, setFilters] = useState(NO_FILTERS)
+  const [filters, setFilters] = useState(NO_FILTERS);
   // Ports to leave free for devices that aren't in the plan yet. These change which quantities work, so they are part of the costly part.
-  const [ports, setPorts] = useState<PortRequirement[]>([])
-  const byRef = useMemo(() => new Map(products.map((p) => [productRef(p), p])), [products])
-  const old = replacing?.view.line
-  const oldName = replacing && lineName(replacing)
+  const [ports, setPorts] = useState<PortRequirement[]>([]);
+  const byRef = useMemo(() => new Map(products.map((p) => [productRef(p), p])), [products]);
+  const old = replacing?.view.line;
+  const oldName = replacing && lineName(replacing);
   // Opened with nothing short, it has something to look for only once ports are asked for.
-  const idle = covered && !replacing && ports.length === 0
+  const idle = covered && !replacing && ports.length === 0;
   const fits = useMemo(
     () =>
       idle
@@ -172,15 +172,15 @@ export function SwitchFinder({
             ports,
           ),
     [idle, plan, replacing, products, derived, byRef, powering, ports],
-  )
+  );
   // Hot-swappable power supplies are a matter of mains power, so the box is there, and counts, only while AC is accepted.
-  const applied = useMemo(() => ({ ...filters, hotSwap: filters.hotSwap && methods.has('ac') }), [filters, methods])
-  const found = useMemo(() => pickOptions(fits, methods, applied, byRef), [fits, methods, applied, byRef])
+  const applied = useMemo(() => ({ ...filters, hotSwap: filters.hotSwap && methods.has('ac') }), [filters, methods]);
+  const found = useMemo(() => pickOptions(fits, methods, applied, byRef), [fits, methods, applied, byRef]);
   const toggle = (m: PowerMethod) =>
-    setMethods((cur) => new Set(cur.has(m) ? [...cur].filter((x) => x !== m) : [...cur, m]))
-  const extra = found.all.length - found.options.length
+    setMethods((cur) => new Set(cur.has(m) ? [...cur].filter((x) => x !== m) : [...cur, m]));
+  const extra = found.all.length - found.options.length;
 
-  const heading = old ? `Switches to replace ${oldName}` : 'Switches that would cover it'
+  const heading = old ? `Switches to replace ${oldName}` : 'Switches that would cover it';
 
   return (
     <Card
@@ -278,5 +278,5 @@ export function SwitchFinder({
         )
       )}
     </Card>
-  )
+  );
 }

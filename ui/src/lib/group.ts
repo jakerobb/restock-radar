@@ -1,39 +1,39 @@
-import type { Product } from '../api/types'
+import type { Product } from '../api/types';
 
 /** A product's compact name, falling back to its full title while the short one is unknown. */
 function nameOf(p: Product): string {
-  return p.short_title || p.title
+  return p.short_title || p.title;
 }
 
 /** The leading words every title has in common ("Power Distribution Pro" + "Power Distribution Hi-Density" -> "Power Distribution"). */
 function sharedPrefix(titles: string[]): string {
-  const split = titles.map((t) => t.split(/\s+/))
-  const out: string[] = []
+  const split = titles.map((t) => t.split(/\s+/));
+  const out: string[] = [];
   for (const [i, word] of (split[0] ?? []).entries()) {
     if (!split.every((words) => words[i]?.toLowerCase() === word.toLowerCase())) {
-      break
+      break;
     }
-    out.push(word)
+    out.push(word);
   }
-  return out.join(' ')
+  return out.join(' ');
 }
 
 /** What sets a member apart from the group: its title without the shared prefix. Empty for the member that is the prefix. */
 function distinguishing(title: string, prefix: string): string {
-  return prefix ? title.slice(prefix.length).trim() : title
+  return prefix ? title.slice(prefix.length).trim() : title;
 }
 
 function isDefault(title: string): boolean {
-  return title === '' || title.toLowerCase() === 'default'
+  return title === '' || title.toLowerCase() === 'default';
 }
 
 /** A title's difference from the group, without the separators left at its edges ("Swing, Glass Door", not ", Swing, Glass Door"). */
 function trimmed(s: string): string {
-  return s.replace(/^[\s,;:\u2013-]+|[\s,;:\u2013-]+$/g, '')
+  return s.replace(/^[\s,;:\u2013-]+|[\s,;:\u2013-]+$/g, '');
 }
 
 function hasDuplicates(labels: string[]): boolean {
-  return new Set(labels).size < labels.length
+  return new Set(labels).size < labels.length;
 }
 
 function merge(first: Product, members: Product[], prefix: string): Product {
@@ -42,29 +42,29 @@ function merge(first: Product, members: Product[], prefix: string): Product {
   // product unless the product is the group's namesake ("Outdoor \u2013 White / 1 m").
   const label = (v: Product['variants'][number], m: Product, name: string) => {
     if (isDefault(v.title)) {
-      return name || nameOf(m)
+      return name || nameOf(m);
     }
-    return name ? `${name} \u2013 ${v.title}` : v.title
-  }
-  const rows = members.flatMap((m) => m.variants.map((v) => ({ m, v })))
-  const named = (nameFor: (m: Product) => string) => rows.map(({ m, v }) => label(v, m, nameFor(m)))
+    return name ? `${name} \u2013 ${v.title}` : v.title;
+  };
+  const rows = members.flatMap((m) => m.variants.map((v) => ({ m, v })));
+  const named = (nameFor: (m: Product) => string) => rows.map(({ m, v }) => label(v, m, nameFor(m)));
 
   // Short titles are what set most products apart, but some share one ("12U Rack
   // Cabinet" for the glass and the perforated door, 450 mm and 600 mm). Only where
   // that leaves variants with the same name do the full titles take over, so groups
   // that are already clear keep their names.
-  let labels = named((m) => distinguishing(nameOf(m), prefix))
+  let labels = named((m) => distinguishing(nameOf(m), prefix));
   if (hasDuplicates(labels)) {
-    const titlePrefix = sharedPrefix(members.map((m) => m.title))
-    const byTitle = named((m) => trimmed(distinguishing(m.title, titlePrefix)))
+    const titlePrefix = sharedPrefix(members.map((m) => m.title));
+    const byTitle = named((m) => trimmed(distinguishing(m.title, titlePrefix)));
     if (new Set(byTitle).size >= new Set(labels).size) {
-      labels = byTitle
+      labels = byTitle;
     }
   }
   // Variants that nothing in the store's text sets apart are told apart by SKU.
-  const counts = new Map<string, number>()
+  const counts = new Map<string, number>();
   for (const l of labels) {
-    counts.set(l, (counts.get(l) ?? 0) + 1)
+    counts.set(l, (counts.get(l) ?? 0) + 1);
   }
 
   return {
@@ -73,10 +73,10 @@ function merge(first: Product, members: Product[], prefix: string): Product {
     title: prefix || first.group || nameOf(first),
     tags: [...new Set(members.flatMap((m) => m.tags))].sort(),
     variants: rows.map(({ m, v }, i) => {
-      const l = labels[i]!
-      return { ...v, tags: m.tags, slug: m.slug, title: (counts.get(l) ?? 0) > 1 ? `${l} (${v.sku})` : l }
+      const l = labels[i]!;
+      return { ...v, tags: m.tags, slug: m.slug, title: (counts.get(l) ?? 0) > 1 ? `${l} (${v.sku})` : l };
     }),
-  }
+  };
 }
 
 /**
@@ -94,39 +94,39 @@ function merge(first: Product, members: Product[], prefix: string): Product {
  * untouched. A merged product sits where its first member was.
  */
 export function groupProducts(products: Product[]): Product[] {
-  const bucketKey = (p: Product) => `${p.region}/${p.collection}/${p.group}`
-  const buckets = new Map<string, Product[]>()
+  const bucketKey = (p: Product) => `${p.region}/${p.collection}/${p.group}`;
+  const buckets = new Map<string, Product[]>();
   for (const p of products) {
     if (!p.collection) {
-      continue
+      continue;
     }
-    buckets.set(bucketKey(p), [...(buckets.get(bucketKey(p)) ?? []), p])
+    buckets.set(bucketKey(p), [...(buckets.get(bucketKey(p)) ?? []), p]);
   }
 
   // Decide once per bucket whether it merges, and under what name.
-  const merged = new Map<string, { members: Product[]; prefix: string }>()
+  const merged = new Map<string, { members: Product[]; prefix: string }>();
   for (const [key, members] of buckets) {
     if (members.length < 2) {
-      continue
+      continue;
     }
-    const prefix = sharedPrefix(members.map(nameOf))
-    const known = members[0]!.group !== ''
+    const prefix = sharedPrefix(members.map(nameOf));
+    const known = members[0]!.group !== '';
     if (known || prefix.split(/\s+/).filter(Boolean).length >= 2) {
-      merged.set(key, { members, prefix })
+      merged.set(key, { members, prefix });
     }
   }
 
-  const emitted = new Set<string>()
-  const out: Product[] = []
+  const emitted = new Set<string>();
+  const out: Product[] = [];
   for (const p of products) {
-    const key = bucketKey(p)
-    const group = p.collection ? merged.get(key) : undefined
+    const key = bucketKey(p);
+    const group = p.collection ? merged.get(key) : undefined;
     if (!group) {
-      out.push(p)
+      out.push(p);
     } else if (!emitted.has(key)) {
-      emitted.add(key)
-      out.push(merge(p, group.members, group.prefix))
+      emitted.add(key);
+      out.push(merge(p, group.members, group.prefix));
     }
   }
-  return out
+  return out;
 }

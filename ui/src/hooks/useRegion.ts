@@ -1,20 +1,20 @@
-import { useCallback, useSyncExternalStore } from 'react'
-import { useProducts } from '../api/queries'
-import { pickRegion, readStoredRegion, storeRegion } from '../lib/region'
+import { useCallback, useSyncExternalStore } from 'react';
+import { useProducts } from '../api/queries';
+import { pickRegion, readStoredRegion, storeRegion } from '../lib/region';
 
-const listeners = new Set<() => void>()
-let chosen: string | null | undefined
+const listeners = new Set<() => void>();
+let chosen: string | null | undefined;
 
 function getChosen(): string | null {
   if (chosen === undefined) {
-    chosen = readStoredRegion()
+    chosen = readStoredRegion();
   }
-  return chosen
+  return chosen;
 }
 
 function subscribe(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 /**
@@ -24,18 +24,18 @@ function subscribe(listener: () => void): () => void {
  * longer among them is ignored.
  */
 export function useRegion(): { region: string; regions: string[]; setRegion: (id: string) => void } {
-  const regions = useProducts().data?.regions ?? []
-  const stored = useSyncExternalStore(subscribe, getChosen)
+  const regions = useProducts().data?.regions ?? [];
+  const stored = useSyncExternalStore(subscribe, getChosen);
   const setRegion = useCallback((id: string) => {
-    chosen = id
-    storeRegion(id)
-    listeners.forEach((l) => l())
-  }, [])
-  const region = pickRegion(regions, stored, typeof navigator === 'undefined' ? [] : navigator.languages)
-  return { region, regions, setRegion }
+    chosen = id;
+    storeRegion(id);
+    listeners.forEach((l) => l());
+  }, []);
+  const region = pickRegion(regions, stored, typeof navigator === 'undefined' ? [] : navigator.languages);
+  return { region, regions, setRegion };
 }
 
 /** Forgets the choice made in this page load; for tests. */
 export function resetRegionChoice(): void {
-  chosen = undefined
+  chosen = undefined;
 }

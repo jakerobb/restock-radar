@@ -1,10 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { resetRegionChoice } from '../hooks/useRegion'
-import type { ProductSpecsResponse, SpecEntry } from '../api/types'
-import { derived, historyResponse, port, product, productsResponse } from '../test/fixtures'
-import { renderRoute, stubFetch } from '../test/render'
-import { getCompared, setCompared } from '../lib/compareStore'
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { resetRegionChoice } from '../hooks/useRegion';
+import type { ProductSpecsResponse, SpecEntry } from '../api/types';
+import { derived, historyResponse, port, product, productsResponse } from '../test/fixtures';
+import { renderRoute, stubFetch } from '../test/render';
+import { getCompared, setCompared } from '../lib/compareStore';
 
 const entry = (o: Partial<SpecEntry>): SpecEntry => ({
   section_id: 'hw',
@@ -16,7 +16,7 @@ const entry = (o: Partial<SpecEntry>): SpecEntry => ({
   value: 'x',
   origin: 'published',
   ...o,
-})
+});
 
 const specsResponse = (o: Partial<ProductSpecsResponse> = {}): ProductSpecsResponse => ({
   region: 'us',
@@ -97,7 +97,7 @@ const specsResponse = (o: Partial<ProductSpecsResponse> = {}): ProductSpecsRespo
     },
   }),
   ...o,
-})
+});
 
 describe('ProductPage', () => {
   it('adds the product to the comparison already being put together', async () => {
@@ -113,48 +113,48 @@ describe('ProductPage', () => {
       'GET /v1/products/us/widget/specs': { body: specsResponse() },
       'GET /v1/history?days=90': { body: historyResponse() },
       'GET /v1/derived': { body: [] },
-    })
-    setCompared(['us/other'])
-    renderRoute('/p/us/widget')
+    });
+    setCompared(['us/other']);
+    renderRoute('/p/us/widget');
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Compare with…' }))
-    await waitFor(() => expect(getCompared()).toEqual(['us/other', 'us/widget']))
-  })
+    await userEvent.click(await screen.findByRole('link', { name: 'Compare with…' }));
+    await waitFor(() => expect(getCompared()).toEqual(['us/other', 'us/widget']));
+  });
 
   it('shows the product, what is derived from its specs, and the specification with overrides beside the published value', async () => {
     stubFetch({
       'GET /v1/products': { body: productsResponse({ products: [product({ slug: 'widget', title: 'Widget' })] }) },
       'GET /v1/products/us/widget/specs': { body: specsResponse() },
       'GET /v1/history?days=90': { body: historyResponse() },
-    })
-    renderRoute('/p/us/widget')
+    });
+    renderRoute('/p/us/widget');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Widget' })).toBeInTheDocument()
-    const glance = await screen.findByRole('region', { name: 'At a glance' })
-    expect(glance).toHaveTextContent('2 × 10 GbE RJ45 (10 GbE / 1 GbE) · PoE++ out, 60 W')
-    expect(glance).toHaveTextContent('Rack-mount, 1U')
-    expect(glance).toHaveTextContent('Powered by')
-    expect(glance).toHaveTextContent('AC · Universal input, 100–240V AC') // the published line, when it says more than the label
-    expect(glance).toHaveTextContent('PoE+') // and nothing repeated when it says no more
-    expect(glance).toHaveTextContent('44 × 300 × 442 mm')
-    expect(glance).toHaveTextContent('IDS/IPS throughput: ≥ 8000 Mbps')
-    expect(glance).toHaveTextContent('overridden, published 5000 Mbps')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Widget' })).toBeInTheDocument();
+    const glance = await screen.findByRole('region', { name: 'At a glance' });
+    expect(glance).toHaveTextContent('2 × 10 GbE RJ45 (10 GbE / 1 GbE) · PoE++ out, 60 W');
+    expect(glance).toHaveTextContent('Rack-mount, 1U');
+    expect(glance).toHaveTextContent('Powered by');
+    expect(glance).toHaveTextContent('AC · Universal input, 100–240V AC'); // the published line, when it says more than the label
+    expect(glance).toHaveTextContent('PoE+'); // and nothing repeated when it says no more
+    expect(glance).toHaveTextContent('44 × 300 × 442 mm');
+    expect(glance).toHaveTextContent('IDS/IPS throughput: ≥ 8000 Mbps');
+    expect(glance).toHaveTextContent('overridden, published 5000 Mbps');
 
-    const hardware = screen.getByRole('region', { name: 'Hardware' })
-    expect(hardware).toHaveTextContent('8+ Gbps')
-    expect(hardware).toHaveTextContent('Overridden, published value changed')
-    expect(hardware).toHaveTextContent('Published: 5 Gbps')
-    expect(hardware).toHaveTextContent('Added')
+    const hardware = screen.getByRole('region', { name: 'Hardware' });
+    expect(hardware).toHaveTextContent('8+ Gbps');
+    expect(hardware).toHaveTextContent('Overridden, published value changed');
+    expect(hardware).toHaveTextContent('Published: 5 Gbps');
+    expect(hardware).toHaveTextContent('Added');
     // The grid overview repeats other sections, so it isn't shown again.
-    expect(screen.queryByText('should not show')).not.toBeInTheDocument()
+    expect(screen.queryByText('should not show')).not.toBeInTheDocument();
 
-    const overrides = screen.getByRole('region', { name: 'Corrections to the published specification' })
-    expect(overrides).toHaveTextContent('Measured in a teardown')
+    const overrides = screen.getByRole('region', { name: 'Corrections to the published specification' });
+    expect(overrides).toHaveTextContent('Measured in a teardown');
     expect(within(overrides).getByRole('link', { name: 'source' })).toHaveAttribute(
       'href',
       'https://example.com/teardown',
-    )
-  })
+    );
+  });
 
   it('leaves out of At a glance what the specs do not state', async () => {
     stubFetch({
@@ -165,37 +165,37 @@ describe('ProductPage', () => {
         }),
       },
       'GET /v1/history?days=90': { body: historyResponse() },
-    })
-    renderRoute('/p/us/widget')
+    });
+    renderRoute('/p/us/widget');
 
-    const glance = await screen.findByRole('region', { name: 'At a glance' })
-    expect(glance).toHaveTextContent('Powered by')
+    const glance = await screen.findByRole('region', { name: 'At a glance' });
+    expect(glance).toHaveTextContent('Powered by');
     for (const label of ['Ports', 'Rack', 'Dimensions', 'not stated']) {
-      expect(glance).not.toHaveTextContent(label)
+      expect(glance).not.toHaveTextContent(label);
     }
-  })
+  });
 
   it('says so for a product that is not tracked', async () => {
     stubFetch({
       'GET /v1/products': { body: productsResponse({ products: [] }) },
       'GET /v1/products/us/nope/specs': { status: 404, body: { error: 'unknown product' } },
       'GET /v1/history?days=90': { body: historyResponse() },
-    })
-    renderRoute('/p/us/nope')
-    expect(await screen.findByRole('alert')).toHaveTextContent("We aren't tracking a product called us/nope")
-  })
+    });
+    renderRoute('/p/us/nope');
+    expect(await screen.findByRole('alert')).toHaveTextContent("We aren't tracking a product called us/nope");
+  });
 
   it('shows what is known for a product with no specification yet', async () => {
     stubFetch({
       'GET /v1/products': { body: productsResponse({ products: [product({ slug: 'widget', title: 'Widget' })] }) },
       'GET /v1/products/us/widget/specs': { body: specsResponse({ specs: [], overrides: [], derived: null }) },
       'GET /v1/history?days=90': { body: historyResponse() },
-    })
-    renderRoute('/p/us/widget')
-    expect(await screen.findByText('No specification has been collected for this product yet.')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'At a glance' })).not.toBeInTheDocument()
-  })
-})
+    });
+    renderRoute('/p/us/widget');
+    expect(await screen.findByText('No specification has been collected for this product yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'At a glance' })).not.toBeInTheDocument();
+  });
+});
 
 describe('a product with no tech specs', () => {
   const gaps = (o: object = {}) => ({
@@ -213,28 +213,28 @@ describe('a product with no tech specs', () => {
     ],
     not_expected: [],
     ...o,
-  })
+  });
   const routes = (g: object) => ({
     'GET /v1/products': { body: productsResponse({ products: [product({ slug: 'widget', title: 'Widget' })] }) },
     'GET /v1/products/us/widget/specs': { body: specsResponse({ specs: [], derived: null, overrides: [] }) },
     'GET /v1/history?days=90': { body: historyResponse() },
     'GET /v1/specs/gaps': { body: g },
-  })
+  });
 
   it('says the store publishes none, and lets an editor mark it as having none to expect', async () => {
     const calls = stubFetch({
       ...routes(gaps()),
       'PUT /v1/specs/not-expected': { body: { slug: 'widget', reason: '', created_at: '2026-11-15T10:00:00Z' } },
-    })
-    renderRoute('/p/us/widget')
-    expect(await screen.findByText(/The store publishes no tech specs for this product/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'No specs expected for this' }))
+    });
+    renderRoute('/p/us/widget');
+    expect(await screen.findByText(/The store publishes no tech specs for this product/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'No specs expected for this' }));
     expect(
       calls.some(
         (c) => c.key === 'PUT /v1/specs/not-expected' && c.body === JSON.stringify({ slug: 'widget', reason: '' }),
       ),
-    ).toBe(true)
-  })
+    ).toBe(true);
+  });
 
   it('says so when the store publishes specs but nothing usable came of them (the OCD panels)', async () => {
     stubFetch(
@@ -254,11 +254,11 @@ describe('a product with no tech specs', () => {
           ],
         }),
       ),
-    )
-    renderRoute('/p/us/widget')
-    expect(await screen.findByText(/gives the plan checks nothing to use/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'No specs expected for this' })).toBeInTheDocument()
-  })
+    );
+    renderRoute('/p/us/widget');
+    expect(await screen.findByText(/gives the plan checks nothing to use/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'No specs expected for this' })).toBeInTheDocument();
+  });
 
   it('says nothing for a product that has yet to be read from the store', async () => {
     stubFetch(
@@ -278,11 +278,11 @@ describe('a product with no tech specs', () => {
           ],
         }),
       ),
-    )
-    renderRoute('/p/us/widget')
-    await screen.findByRole('heading', { level: 1, name: 'Widget' })
-    expect(screen.queryByText(/publishes no tech specs/)).not.toBeInTheDocument()
-  })
+    );
+    renderRoute('/p/us/widget');
+    await screen.findByRole('heading', { level: 1, name: 'Widget' });
+    expect(screen.queryByText(/publishes no tech specs/)).not.toBeInTheDocument();
+  });
 
   it('says none are expected once marked, and lets an editor take the mark off', async () => {
     const calls = stubFetch({
@@ -290,26 +290,26 @@ describe('a product with no tech specs', () => {
         gaps({ not_expected: [{ slug: 'widget', reason: 'just a cover', created_at: '2026-11-15T10:00:00Z' }] }),
       ),
       'DELETE /v1/specs/not-expected/widget': { status: 200, body: null },
-    })
-    renderRoute('/p/us/widget')
+    });
+    renderRoute('/p/us/widget');
     expect(
       await screen.findByText(/No tech specs are expected for this product \(in any region\): just a cover/),
-    ).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Expect specs again' }))
-    expect(calls.some((c) => c.key === 'DELETE /v1/specs/not-expected/widget')).toBe(true)
-  })
-})
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Expect specs again' }));
+    expect(calls.some((c) => c.key === 'DELETE /v1/specs/not-expected/widget')).toBe(true);
+  });
+});
 
 describe('changing the region on a product page', () => {
   afterEach(() => {
-    vi.unstubAllGlobals()
-    vi.restoreAllMocks()
-    window.localStorage.clear()
-    resetRegionChoice()
-  })
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+    resetRegionChoice();
+  });
 
   const serve = () => {
-    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US'])
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US']);
     stubFetch({
       'GET /v1/products': {
         body: productsResponse({
@@ -332,71 +332,71 @@ describe('changing the region on a product page', () => {
       },
       'GET /v1/products/us/only-us/specs': { body: specsResponse({ slug: 'only-us', title: 'Only Us' }) },
       'GET /v1/history?days=90': { body: historyResponse() },
-    })
-  }
+    });
+  };
 
   it('jumps to the same product in the new region', async () => {
-    serve()
-    const { router } = renderRoute('/p/us/widget')
-    await screen.findByRole('heading', { level: 1, name: 'Widget' })
-    await userEvent.click(screen.getByRole('combobox', { name: 'Store region' }))
-    await userEvent.click(screen.getByRole('option', { name: /Europe/ }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/p/eu/widget'))
-  })
+    serve();
+    const { router } = renderRoute('/p/us/widget');
+    await screen.findByRole('heading', { level: 1, name: 'Widget' });
+    await userEvent.click(screen.getByRole('combobox', { name: 'Store region' }));
+    await userEvent.click(screen.getByRole('option', { name: /Europe/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/p/eu/widget'));
+  });
 
   it('keeps showing a store that sells it below the banner when the new region does not', async () => {
-    serve()
-    const { router } = renderRoute('/p/us/only-us')
-    await screen.findByRole('heading', { level: 1, name: 'Only Us' })
-    await userEvent.click(screen.getByRole('combobox', { name: 'Store region' }))
-    await userEvent.click(screen.getByRole('option', { name: /Japan/ }))
-    const banner = await screen.findByRole('status')
-    expect(banner).toHaveTextContent('It is not available in Japan. It is available in the following regions:')
-    expect(within(banner).getByRole('listitem')).toHaveTextContent(/^United States\(shown below\)In stock$/)
-    expect(screen.getByRole('region', { name: 'Specification' })).toBeInTheDocument()
-    await userEvent.click(within(banner).getByRole('link', { name: 'United States' }))
-    await waitFor(() => expect(screen.queryByText(/is not available in/)).not.toBeInTheDocument())
-    expect(router.state.location.pathname).toBe('/p/us/only-us')
-  })
+    serve();
+    const { router } = renderRoute('/p/us/only-us');
+    await screen.findByRole('heading', { level: 1, name: 'Only Us' });
+    await userEvent.click(screen.getByRole('combobox', { name: 'Store region' }));
+    await userEvent.click(screen.getByRole('option', { name: /Japan/ }));
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveTextContent('It is not available in Japan. It is available in the following regions:');
+    expect(within(banner).getByRole('listitem')).toHaveTextContent(/^United States\(shown below\)In stock$/);
+    expect(screen.getByRole('region', { name: 'Specification' })).toBeInTheDocument();
+    await userEvent.click(within(banner).getByRole('link', { name: 'United States' }));
+    await waitFor(() => expect(screen.queryByText(/is not available in/)).not.toBeInTheDocument());
+    expect(router.state.location.pathname).toBe('/p/us/only-us');
+  });
 
   it.each(['/p/us/widget', '/p/eu/widget'])(
     'shows the same store for a region without the product, starting from %s',
     async (path) => {
-      serve()
-      window.localStorage.setItem('restock-radar.region', 'jp')
-      const { router } = renderRoute(path)
-      const banner = await screen.findByRole('status')
-      await waitFor(() => expect(router.state.location.pathname).toBe('/p/us/widget'))
-      const items = within(banner).getAllByRole('listitem')
-      await waitFor(() => expect(items[0]).toHaveTextContent('United States(shown below)'))
-      expect(items[1]).not.toHaveTextContent('(shown below)')
+      serve();
+      window.localStorage.setItem('restock-radar.region', 'jp');
+      const { router } = renderRoute(path);
+      const banner = await screen.findByRole('status');
+      await waitFor(() => expect(router.state.location.pathname).toBe('/p/us/widget'));
+      const items = within(banner).getAllByRole('listitem');
+      await waitFor(() => expect(items[0]).toHaveTextContent('United States(shown below)'));
+      expect(items[1]).not.toHaveTextContent('(shown below)');
     },
-  )
+  );
 
   it('does not jump just because the page was opened in a region other than the chosen one', async () => {
-    serve()
-    const { router } = renderRoute('/p/eu/widget')
-    await screen.findByRole('heading', { level: 1, name: 'Widget' })
-    expect(router.state.location.pathname).toBe('/p/eu/widget')
-  })
+    serve();
+    const { router } = renderRoute('/p/eu/widget');
+    await screen.findByRole('heading', { level: 1, name: 'Widget' });
+    expect(router.state.location.pathname).toBe('/p/eu/widget');
+  });
 
   it("says when the page is another store's listing than the picked one, and links to the picked store's when there is one", async () => {
-    serve()
-    renderRoute('/p/eu/widget')
-    const banner = await screen.findByRole('status')
-    expect(banner).toHaveTextContent("This is the Europe store's listing, but your region is set to United States.")
-    expect(within(banner).getByRole('link', { name: 'View in United States' })).toHaveAttribute('href', '/p/us/widget')
-  })
+    serve();
+    renderRoute('/p/eu/widget');
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveTextContent("This is the Europe store's listing, but your region is set to United States.");
+    expect(within(banner).getByRole('link', { name: 'View in United States' })).toHaveAttribute('href', '/p/us/widget');
+  });
 
   it('says when the picked store does not have it at all', async () => {
-    serve()
-    renderRoute('/p/eu/exclusive')
-    const banner = await screen.findByRole('status')
-    expect(banner).toHaveTextContent('It is not available in United States. It is available in the following regions:')
+    serve();
+    renderRoute('/p/eu/exclusive');
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveTextContent('It is not available in United States. It is available in the following regions:');
     expect(
       within(banner)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Europe'])
-  })
-})
+    ).toEqual(['Europe']);
+  });
+});

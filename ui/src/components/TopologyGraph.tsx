@@ -1,7 +1,7 @@
-import { useState } from 'react'
-import type { Topology, TopoNode } from '../lib/topology'
-import { Button } from './ui/Button'
-import { Card } from './ui/Card'
+import { useState } from 'react';
+import type { Topology, TopoNode } from '../lib/topology';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
 
 /** A line of small print in a box: something left-aligned and something right-aligned, each optional. */
 function Row({
@@ -10,20 +10,20 @@ function Row({
   right,
   rightClass = 'text-muted',
 }: {
-  left?: string
-  leftClass?: string
-  right?: string
-  rightClass?: string
+  left?: string;
+  leftClass?: string;
+  right?: string;
+  rightClass?: string;
 }) {
   if (!left && !right) {
-    return null
+    return null;
   }
   return (
     <div className="mt-0.5 flex justify-between gap-4 whitespace-nowrap text-left text-xs">
       <span className={leftClass}>{left}</span>
       <span className={`text-right ${rightClass}`}>{right}</span>
     </div>
-  )
+  );
 }
 
 /** What a box says of a product that can't be bought now. */
@@ -32,10 +32,10 @@ const STOCK_NOTE: Record<NonNullable<TopoNode['stock']>, { text: string; classNa
   soon: { text: 'Coming soon', className: 'text-warn' },
   preorder: { text: 'Pre-order only', className: 'text-info' },
   distributors: { text: 'Distributors only', className: 'text-muted' },
-}
+};
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-const watts = (w: number) => Math.round(w * 10) / 10
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const watts = (w: number) => Math.round(w * 10) / 10;
 
 function Box({ node, hot, onHot }: { node: TopoNode; hot: boolean; onHot: (n: TopoNode | null) => void }) {
   const tone = node.problem
@@ -44,9 +44,9 @@ function Box({ node, hot, onHot }: { node: TopoNode; hot: boolean; onHot: (n: To
       ? 'border-accent'
       : node.kind === 'switch'
         ? 'border-ink/40'
-        : 'border-line'
-  const { poe } = node
-  const near = poe !== undefined && poe.budgetW !== null && poe.usedW >= 0.9 * poe.budgetW
+        : 'border-line';
+  const { poe } = node;
+  const near = poe !== undefined && poe.budgetW !== null && poe.usedW >= 0.9 * poe.budgetW;
   return (
     <div
       className={`rounded-lg border bg-surface px-3 py-1.5 text-center text-sm ${tone} ${hot ? 'ring-2 ring-accent' : ''}`}
@@ -84,7 +84,7 @@ function Box({ node, hot, onHot }: { node: TopoNode; hot: boolean; onHot: (n: To
         rightClass={node.stock && STOCK_NOTE[node.stock].className}
       />
     </div>
-  )
+  );
 }
 
 function Branch({
@@ -92,12 +92,12 @@ function Branch({
   hotCheck,
   onHot,
 }: {
-  node: TopoNode
-  hotCheck: string | null
-  onHot: (n: TopoNode | null) => void
+  node: TopoNode;
+  hotCheck: string | null;
+  onHot: (n: TopoNode | null) => void;
 }) {
   // The line from its parent says how fast the link runs; one that runs slower than it could, or that isn't there, is drawn dashed.
-  const link = node.problem ? 'bad' : node.uplink?.slow ? 'slow' : ''
+  const link = node.problem ? 'bad' : node.uplink?.slow ? 'slow' : '';
   return (
     <li>
       {node.uplink?.speed || link ? (
@@ -114,7 +114,7 @@ function Branch({
         </ul>
       )}
     </li>
-  )
+  );
 }
 
 /**
@@ -123,7 +123,7 @@ function Branch({
  * Hovering a box tells `onHot`, and `hotCheck` (a check's id) outlines the boxes that check is about.
  * A section that opens and closes, open or not as the caller says.
  */
-export const ZOOMS = [50, 75, 100, 125, 150, 200]
+export const ZOOMS = [50, 75, 100, 125, 150, 200];
 
 export function TopologyGraph({
   topology,
@@ -131,13 +131,13 @@ export function TopologyGraph({
   hotCheck = null,
   onHot = () => {},
 }: {
-  topology: Topology
-  open: boolean
-  hotCheck?: string | null
-  onHot?: (n: TopoNode | null) => void
+  topology: Topology;
+  open: boolean;
+  hotCheck?: string | null;
+  onHot?: (n: TopoNode | null) => void;
 }) {
-  const [zoom, setZoom] = useState(100)
-  const step = (d: number) => setZoom((z) => ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(z) + d))]!)
+  const [zoom, setZoom] = useState(100);
+  const step = (d: number) => setZoom((z) => ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(z) + d))]!);
   return (
     <Card className="mt-4" aria-label="Topology">
       {/* Keyed by the default, so crossing the breakpoint sets it again, while a click in between sticks. */}
@@ -192,5 +192,5 @@ export function TopologyGraph({
         </p>
       </details>
     </Card>
-  )
+  );
 }

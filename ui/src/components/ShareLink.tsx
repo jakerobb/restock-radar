@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react'
-import { Dialog } from './Dialog'
-import { Button } from './ui/Button'
-import { TextInput } from './ui/TextInput'
+import { useState, type ReactNode } from 'react';
+import { Dialog } from './Dialog';
+import { Button } from './ui/Button';
+import { TextInput } from './ui/TextInput';
 
 const icon = (children: ReactNode) => (
   <svg
@@ -16,21 +16,21 @@ const icon = (children: ReactNode) => (
   >
     {children}
   </svg>
-)
+);
 
 /** A button, at the far end of its row, that offers the link to a plan or a comparison. */
 export function ShareLink({ what, url }: { what: 'plan' | 'comparison'; url: string }) {
-  const [open, setOpen] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const title = `Share this ${what}`
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const title = `Share this ${what}`;
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(url)
-      setCopied(true)
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
     } catch {
       // The link is in the box to copy by hand.
     }
-  }
+  };
   return (
     <div className="flex min-w-0 flex-1 items-center justify-end">
       <Button variant="secondary" className="px-2 py-1" onClick={() => setOpen(true)} aria-label={title} title={title}>
@@ -46,8 +46,8 @@ export function ShareLink({ what, url }: { what: 'plan' | 'comparison'; url: str
         <Dialog
           title={title}
           onClose={() => {
-            setOpen(false)
-            setCopied(false)
+            setOpen(false);
+            setCopied(false);
           }}
         >
           <div className="flex items-center gap-2">
@@ -80,5 +80,5 @@ export function ShareLink({ what, url }: { what: 'plan' | 'comparison'; url: str
         </Dialog>
       )}
     </div>
-  )
+  );
 }

@@ -1,8 +1,8 @@
-import { Link } from '@tanstack/react-router'
-import { PUBLIC } from '../../api/site'
-import { Card } from '../ui/Card'
+import { Link } from '@tanstack/react-router';
+import { PUBLIC } from '../../api/site';
+import { Card } from '../ui/Card';
 
-const link = 'text-accent underline-offset-2 hover:underline'
+const link = 'text-accent underline-offset-2 hover:underline';
 
 /** The public site's Alerts page. The LAN site has none, so there it links to the public one. */
 function AlertsLink() {
@@ -14,7 +14,7 @@ function AlertsLink() {
     <a href="https://restock-radar.dev/alerts" className={link}>
       Alerts page
     </a>
-  )
+  );
 }
 
 /**
@@ -143,5 +143,5 @@ export default function PrivacyTab() {
         </p>
       </Card>
     </>
-  )
+  );
 }

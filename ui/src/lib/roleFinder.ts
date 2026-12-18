@@ -1,8 +1,8 @@
-import type { Product } from '../api/types'
-import type { CatalogRow } from './catalog'
-import { acceptsRow, mountsFor, NO_FILTERS, withMounts, type FinderFilters, type Mount } from './finderFilters'
-import { lineFor, viewLine } from './plan'
-import { planChecks, type DerivedLine } from './planChecks'
+import type { Product } from '../api/types';
+import type { CatalogRow } from './catalog';
+import { acceptsRow, mountsFor, NO_FILTERS, withMounts, type FinderFilters, type Mount } from './finderFilters';
+import { lineFor, viewLine } from './plan';
+import { planChecks, type DerivedLine } from './planChecks';
 import {
   appsRun,
   fills,
@@ -16,46 +16,46 @@ import {
   type HostedRole,
   type Hosting,
   type Role,
-} from './roles'
+} from './roles';
 
 /** One or two products that, added to the plan, fill the roles nothing in it does. */
 export interface RoleOption {
   /** Why this one is on the list. */
-  label: string
+  label: string;
   /** The products to add (one each); two when they are split by role (a gateway and a controller, say). */
-  rows: CatalogRow[]
+  rows: CatalogRow[];
   /** What they cost together, out the door; null when no price is shown. */
-  cents: number | null
-  currency: string
-  inStock: boolean
+  cents: number | null;
+  currency: string;
+  inStock: boolean;
   /** Rack-mount accessories to buy with them (the rack filter's), already in `cents`. */
-  mounts: Mount[]
+  mounts: Mount[];
   /** Products in the plan that fill a role but can't be bought now, or manage fewer devices than the plan has, which these stand in for (the plan is checked without them). */
-  replaces: DerivedLine[]
+  replaces: DerivedLine[];
   /** Of those, the ones that are too small (the rest can't be bought). */
-  undersized: DerivedLine[]
+  undersized: DerivedLine[];
   /** The roles that were missing and now are filled. */
-  covers: Role[]
+  covers: Role[];
   /** True when the store doesn't say how many devices a controller manages, so it can't be shown to manage the plan's. */
-  unverified: boolean
+  unverified: boolean;
   /** True for two products that each fill part of it, rather than one that fills it all. */
-  split: boolean
+  split: boolean;
 }
 
-export type ListedRole = Omit<RoleOption, 'label'>
-type Fit = Omit<ListedRole, 'replaces' | 'undersized'>
+export type ListedRole = Omit<RoleOption, 'label'>;
+type Fit = Omit<ListedRole, 'replaces' | 'undersized'>;
 
 export interface RoleSuggestions {
   /** What was missing (after leaving out what can't be bought now). */
-  missing: Role[]
+  missing: Role[];
   /** The missing roles that can be run on a machine of your own instead of on a product. */
-  hostable: HostedRole[]
-  options: RoleOption[]
+  hostable: HostedRole[];
+  options: RoleOption[];
   /** Every product or pair that fills them, in stock or not, cheapest first. */
-  all: ListedRole[]
+  all: ListedRole[];
 }
 
-const refOf = (r: CatalogRow) => `${r.product.region}/${r.product.slug}`
+const refOf = (r: CatalogRow) => `${r.product.region}/${r.product.slug}`;
 
 /**
  * Finds what the plan lacks of the roles it needs (a gateway, a Network controller, an Access or Talk
@@ -72,18 +72,18 @@ export function findRoles(
   hosting: Hosting = {},
   filters: FinderFilters = NO_FILTERS,
 ): RoleSuggestions {
-  const filling = (l: DerivedLine) => ROLES.some((r) => needers(fullPlan, r).length > 0 && fillsLine(l, r))
-  const small = undersized(fullPlan, hosting)
-  const replaces = [...new Set([...fullPlan.filter((l) => l.view.state !== 'in' && filling(l)), ...small])]
-  const plan = fullPlan.filter((l) => !replaces.includes(l))
+  const filling = (l: DerivedLine) => ROLES.some((r) => needers(fullPlan, r).length > 0 && fillsLine(l, r));
+  const small = undersized(fullPlan, hosting);
+  const replaces = [...new Set([...fullPlan.filter((l) => l.view.state !== 'in' && filling(l)), ...small])];
+  const plan = fullPlan.filter((l) => !replaces.includes(l));
   const missingOf = (lines: DerivedLine[]) =>
-    roleCheck(lines, hosting).flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []))
-  const missing = missingOf(plan)
-  const hostable = missing.filter((r): r is HostedRole => (HOSTED_ROLES as readonly Role[]).includes(r))
+    roleCheck(lines, hosting).flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []));
+  const missing = missingOf(plan);
+  const hostable = missing.filter((r): r is HostedRole => (HOSTED_ROLES as readonly Role[]).includes(r));
   if (missing.length === 0) {
-    return { missing, hostable, options: [], all: [] }
+    return { missing, hostable, options: [], all: [] };
   }
-  const gone = new Set(replaces.map((l) => l.view.line.ref))
+  const gone = new Set(replaces.map((l) => l.view.line.ref));
 
   const cands = rows
     .filter(
@@ -93,35 +93,35 @@ export function findRoles(
         acceptsRow(r, filters, products),
     )
     .flatMap((row) => {
-      const line = lineFor(row.product, 1)
+      const line = lineFor(row.product, 1);
       if (!line) {
-        return []
+        return [];
       }
-      const view = viewLine(line, products)
-      const added: DerivedLine = { view, derived: row.derived }
+      const view = viewLine(line, products);
+      const added: DerivedLine = { view, derived: row.derived };
       // Whether it would fill the role, sold out or not; what can be bought now is the picks' to weigh.
-      const after = roleCheck([...plan, { ...added, view: { ...view, state: 'in' } }], hosting)
+      const after = roleCheck([...plan, { ...added, view: { ...view, state: 'in' } }], hosting);
       // A controller whose capacity the store doesn't state can't be shown to manage the plan's devices: offered, but after those that can.
-      const unverified = after.some((c) => c.id.endsWith('-capacity') && c.verdict === 'unknown')
-      const left = after.flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []))
-      return [{ row, added, unverified, covers: missing.filter((r) => !left.includes(r)) }]
+      const unverified = after.some((c) => c.id.endsWith('-capacity') && c.verdict === 'unknown');
+      const left = after.flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []));
+      return [{ row, added, unverified, covers: missing.filter((r) => !left.includes(r)) }];
     })
-    .filter((c) => c.covers.length > 0)
+    .filter((c) => c.covers.length > 0);
 
   // A console takes a switch port (a gateway needs no uplink), so adding one mustn't leave the ports short that weren't before.
   const short = (lines: DerivedLine[]) =>
-    planChecks(lines, hosting).some((c) => c.id === 'net-ports' && (c.verdict === 'bad' || c.shortfall))
-  const shortBefore = short(plan)
+    planChecks(lines, hosting).some((c) => c.id === 'net-ports' && (c.verdict === 'bad' || c.shortfall));
+  const shortBefore = short(plan);
   const fitOf = (items: typeof cands, split: boolean): Fit | null => {
-    const added = items.map((i) => i.added)
+    const added = items.map((i) => i.added);
     if (!shortBefore && short([...plan, ...added])) {
-      return null
+      return null;
     }
     const cents = added.reduce<number | null>(
       (n, a) => (n === null || a.view.totalCents === null ? null : n + a.view.totalCents),
       0,
-    )
-    const mounts = items.flatMap((i) => mountsFor(i.row, 1, filters, products))
+    );
+    const mounts = items.flatMap((i) => mountsFor(i.row, 1, filters, products));
     if (
       filters.inStock &&
       !withMounts(
@@ -130,7 +130,7 @@ export function findRoles(
         mounts,
       ).inStock
     ) {
-      return null
+      return null;
     }
     return {
       rows: items.map((i) => i.row),
@@ -144,15 +144,15 @@ export function findRoles(
       ),
       currency: added[0]?.view.currency ?? '',
       covers: missing,
-    }
-  }
+    };
+  };
 
-  const fits: Fit[] = []
+  const fits: Fit[] = [];
   for (const c of cands) {
     if (c.covers.length === missing.length) {
-      const f = fitOf([c], false)
+      const f = fitOf([c], false);
       if (f) {
-        fits.push(f)
+        fits.push(f);
       }
     }
   }
@@ -160,32 +160,32 @@ export function findRoles(
   cands.forEach((a, i) => {
     for (const b of cands.slice(i + 1)) {
       if (!missing.every((r) => a.covers.includes(r) || b.covers.includes(r))) {
-        continue
+        continue;
       }
       if (a.covers.every((r) => b.covers.includes(r)) || b.covers.every((r) => a.covers.includes(r))) {
-        continue
+        continue;
       } // one of them does it all, or adds nothing
-      const f = fitOf([a, b], true)
+      const f = fitOf([a, b], true);
       if (f) {
-        fits.push(f)
+        fits.push(f);
       }
     }
-  })
+  });
 
-  const price = (f: Fit) => f.cents ?? Infinity
+  const price = (f: Fit) => f.cents ?? Infinity;
   const apps = (f: Fit) =>
     f.rows.reduce(
       (n, r) => n + appsRun(r.product, r.derived).length + (isGatewayProduct(r.product, r.derived) ? 1 : 0),
       0,
-    )
+    );
   const best = (xs: Fit[], by: (f: Fit) => number) =>
-    xs.reduce<Fit | undefined>((a, b) => (a === undefined || by(b) < by(a) ? b : a), undefined)
+    xs.reduce<Fit | undefined>((a, b) => (a === undefined || by(b) < by(a) ? b : a), undefined);
   // Those that can be shown to manage the plan's devices come first; the rest only when there are none (they stay in the full list).
-  const verified = fits.filter((f) => !f.unverified)
-  const preferred = verified.length > 0 ? verified : fits
-  const ones = preferred.filter((f) => !f.split)
-  const stocked = (ones.some((f) => f.inStock) ? ones : preferred).filter((f) => f.inStock)
-  const cheapest = best(stocked, price)
+  const verified = fits.filter((f) => !f.unverified);
+  const preferred = verified.length > 0 ? verified : fits;
+  const ones = preferred.filter((f) => !f.split);
+  const stocked = (ones.some((f) => f.inStock) ? ones : preferred).filter((f) => f.inStock);
+  const cheapest = best(stocked, price);
   const picks: [string, Fit | undefined][] = [
     ['Cheapest that fits', cheapest],
     [
@@ -210,16 +210,16 @@ export function findRoles(
         price,
       ),
     ],
-  ]
-  const same = (a: Fit, b: Fit) => a.rows.length === b.rows.length && a.rows.every((r, i) => r === b.rows[i])
-  const options: RoleOption[] = []
+  ];
+  const same = (a: Fit, b: Fit) => a.rows.length === b.rows.length && a.rows.every((r, i) => r === b.rows[i]);
+  const options: RoleOption[] = [];
   for (const [label, fit] of picks) {
     if (fit && !options.some((o) => same(o, fit))) {
-      options.push({ ...fit, label, replaces, undersized: small })
+      options.push({ ...fit, label, replaces, undersized: small });
     }
   }
   const all = fits
     .map((f) => ({ ...f, replaces, undersized: small }))
-    .sort((a, b) => price(a) - price(b) || a.rows[0]!.product.title.localeCompare(b.rows[0]!.product.title))
-  return { missing, hostable, options, all }
+    .sort((a, b) => price(a) - price(b) || a.rows[0]!.product.title.localeCompare(b.rows[0]!.product.title));
+  return { missing, hostable, options, all };
 }

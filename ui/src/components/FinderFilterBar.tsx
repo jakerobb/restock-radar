@@ -1,22 +1,22 @@
-import type { CatalogRow } from '../lib/catalog'
-import { idsSteps, isFiltering, NO_FILTERS, type FinderFilters } from '../lib/finderFilters'
-import { formatRate } from '../lib/roles'
-import { Select } from './ui/Select'
+import type { CatalogRow } from '../lib/catalog';
+import { idsSteps, isFiltering, NO_FILTERS, type FinderFilters } from '../lib/finderFilters';
+import { formatRate } from '../lib/roles';
+import { Select } from './ui/Select';
 
 interface Props {
-  filters: FinderFilters
-  onChange: (next: FinderFilters) => void
+  filters: FinderFilters;
+  onChange: (next: FinderFilters) => void;
   /** The catalog, for the throughputs on offer; given where gateways are among what is being found. */
-  gatewayRows?: CatalogRow[]
+  gatewayRows?: CatalogRow[];
   /** Leave out the hot-swappable power supplies box, for a finder that puts it elsewhere. */
-  hideHotSwap?: boolean
+  hideHotSwap?: boolean;
 }
 
-const check = 'inline-flex cursor-pointer items-center gap-1.5'
+const check = 'inline-flex cursor-pointer items-center gap-1.5';
 
 /** What a plan's finder can be narrowed to. The gateway ones only show where gateways are among the suggestions. */
 export function FinderFilterBar({ filters, onChange, gatewayRows, hideHotSwap = false }: Props) {
-  const set = (over: Partial<FinderFilters>) => onChange({ ...filters, ...over })
+  const set = (over: Partial<FinderFilters>) => onChange({ ...filters, ...over });
   return (
     <fieldset className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
       <legend className="sr-only">Narrow the suggestions</legend>
@@ -76,7 +76,7 @@ export function FinderFilterBar({ filters, onChange, gatewayRows, hideHotSwap = 
         </button>
       )}
     </fieldset>
-  )
+  );
 }
 
 /** The hot-swappable power supplies (CRPS) box. */
@@ -90,5 +90,5 @@ export function HotSwapBox({ filters, onChange }: { filters: FinderFilters; onCh
       />
       Hot-swappable power supplies (CRPS)
     </label>
-  )
+  );
 }

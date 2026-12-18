@@ -1,4 +1,4 @@
-import type { Product } from '../api/types'
+import type { Product } from '../api/types';
 
 /** The storefronts the server can track: what to call each, and which flag stands for it. */
 export const REGIONS: Record<string, { name: string; flag: string }> = {
@@ -10,11 +10,11 @@ export const REGIONS: Record<string, { name: string; flag: string }> = {
   br: { name: 'Brazil', flag: 'br' },
   tw: { name: 'Taiwan', flag: 'tw' },
   sg: { name: 'Singapore', flag: 'sg' },
-}
+};
 
 /** The name to show for a region id, which for one we don't know is the id itself. */
 export function regionName(id: string): string {
-  return REGIONS[id]?.name ?? id.toUpperCase()
+  return REGIONS[id]?.name ?? id.toUpperCase();
 }
 
 /** Countries whose people shop at the European store. */
@@ -50,33 +50,33 @@ const EU_COUNTRIES = new Set([
   'SE',
   'SI',
   'SK',
-])
+]);
 
-const COUNTRY_REGION: Record<string, string> = { US: 'us', CA: 'ca', GB: 'uk', JP: 'jp', BR: 'br', TW: 'tw', SG: 'sg' }
-const LANGUAGE_REGION: Record<string, string> = { ja: 'jp' }
+const COUNTRY_REGION: Record<string, string> = { US: 'us', CA: 'ca', GB: 'uk', JP: 'jp', BR: 'br', TW: 'tw', SG: 'sg' };
+const LANGUAGE_REGION: Record<string, string> = { ja: 'jp' };
 
 /** The region a browser language tag ("en-GB", "ja", "zh-Hant-TW") points at, if any. */
 export function regionForLanguage(tag: string): string | undefined {
-  const parts = tag.split('-')
-  const language = (parts[0] ?? '').toLowerCase()
+  const parts = tag.split('-');
+  const language = (parts[0] ?? '').toLowerCase();
   const country = parts
     .slice(1)
     .find((p) => /^[A-Za-z]{2}$/.test(p))
-    ?.toUpperCase()
+    ?.toUpperCase();
   if (country) {
     if (COUNTRY_REGION[country]) {
-      return COUNTRY_REGION[country]
+      return COUNTRY_REGION[country];
     }
     if (EU_COUNTRIES.has(country)) {
-      return 'eu'
+      return 'eu';
     }
-    return undefined
+    return undefined;
   }
   if (language === 'zh' && /hant/i.test(tag)) {
-    return 'tw'
+    return 'tw';
   }
   // Brazil is the only region that speaks Portuguese without a country to say otherwise.
-  return LANGUAGE_REGION[language] ?? (language === 'pt' ? 'br' : undefined)
+  return LANGUAGE_REGION[language] ?? (language === 'pt' ? 'br' : undefined);
 }
 
 /**
@@ -85,35 +85,35 @@ export function regionForLanguage(tag: string): string | undefined {
  */
 export function pickRegion(available: string[], stored: string | null, languages: readonly string[]): string {
   if (stored && available.includes(stored)) {
-    return stored
+    return stored;
   }
   for (const tag of languages) {
-    const region = regionForLanguage(tag)
+    const region = regionForLanguage(tag);
     if (region && available.includes(region)) {
-      return region
+      return region;
     }
   }
-  return available.includes('us') ? 'us' : (available[0] ?? 'us')
+  return available.includes('us') ? 'us' : (available[0] ?? 'us');
 }
 
 /** What is in `products` that belongs to the region. */
 export function inRegion<T extends Pick<Product, 'region'>>(products: T[], region: string): T[] {
-  return products.filter((p) => p.region === region)
+  return products.filter((p) => p.region === region);
 }
 
-const STORAGE_KEY = 'restock-radar.region'
+const STORAGE_KEY = 'restock-radar.region';
 
 export function readStoredRegion(): string | null {
   try {
-    return window.localStorage.getItem(STORAGE_KEY)
+    return window.localStorage.getItem(STORAGE_KEY);
   } catch {
-    return null
+    return null;
   }
 }
 
 export function storeRegion(region: string): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, region)
+    window.localStorage.setItem(STORAGE_KEY, region);
   } catch {
     // Private windows and blocked storage just forget the choice.
   }

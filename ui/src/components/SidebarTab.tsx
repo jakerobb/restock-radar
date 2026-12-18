@@ -1,4 +1,4 @@
-import { cn } from '../lib/cn'
+import { cn } from '../lib/cn';
 
 /**
  * The wide-screen control for the filter column: a tab on the boundary between it and the results while it is shown,
@@ -6,7 +6,7 @@ import { cn } from '../lib/cn'
  * have an 18rem filter column and a 1.5rem gap. While hidden, what is beside it must leave it room.
  */
 export function SidebarTab({ open, onToggle }: { open: boolean; onToggle: () => void }) {
-  const label = open ? 'Hide Filters' : 'Show Filters'
+  const label = open ? 'Hide Filters' : 'Show Filters';
   return (
     <button
       type="button"
@@ -31,5 +31,5 @@ export function SidebarTab({ open, onToggle }: { open: boolean; onToggle: () => 
         <path d="M13 8H5M8 5 5 8l3 3M2.5 3v10" />
       </svg>
     </button>
-  )
+  );
 }

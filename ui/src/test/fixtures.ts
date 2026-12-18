@@ -1,4 +1,4 @@
-import type { Derived, HistoryResponse, Port, Product, ProductsResponse, Variant } from '../api/types'
+import type { Derived, HistoryResponse, Port, Product, ProductsResponse, Variant } from '../api/types';
 
 export function variant(overrides: Partial<Variant> = {}): Variant {
   return {
@@ -16,7 +16,7 @@ export function variant(overrides: Partial<Variant> = {}): Variant {
     last_changed: new Date().toISOString(),
     first_seen: new Date().toISOString(),
     ...overrides,
-  }
+  };
 }
 
 export function product(overrides: Partial<Product> = {}): Product {
@@ -35,21 +35,21 @@ export function product(overrides: Partial<Product> = {}): Product {
     techspecs_url: 'https://techspecs.ui.com/unifi/switching/widget',
     variants: [variant()],
     ...overrides,
-  }
+  };
 }
 
 export function productsResponse(overrides: Partial<ProductsResponse> = {}): ProductsResponse {
-  return { last_sync: new Date().toISOString(), regions: ['us'], products: [product()], pending: [], ...overrides }
+  return { last_sync: new Date().toISOString(), regions: ['us'], products: [product()], pending: [], ...overrides };
 }
 
 export function historyResponse(overrides: Partial<HistoryResponse> = {}): HistoryResponse {
-  const until = Date.now()
+  const until = Date.now();
   return {
     since: new Date(until - 30 * 86_400_000).toISOString(),
     until: new Date(until).toISOString(),
     variants: [],
     ...overrides,
-  }
+  };
 }
 
 export function port(overrides: Partial<Port> = {}): Port {
@@ -63,7 +63,7 @@ export function port(overrides: Partial<Port> = {}): Port {
     poe_class: '',
     poe_direction: '',
     ...overrides,
-  }
+  };
 }
 
 /** A product's derived specs with nothing known, unless the overrides say so. */
@@ -88,14 +88,14 @@ export function derived(overrides: Partial<Derived> = {}): Derived {
     issues: [],
     overridden: { ports: false, poe_budget: false, radios: false, rack: false, dims: false, metrics: [] },
     ...overrides,
-  }
+  };
 }
 
 /** What the browser has stored for the plan being edited: `lines` as the texts kept, or its `hosting`, `powering` or `name`. */
 export function stored(part: 'lines' | 'hosting' | 'powering' | 'name' | 'devices'): unknown {
   const raw = JSON.parse(localStorage.getItem('restock-radar.plans')!) as {
-    active: string
-    plans: { id: string; name: string; lines: string[]; hosting: unknown; powering: unknown; devices?: unknown }[]
-  }
-  return raw.plans.find((p) => p.id === raw.active)![part]
+    active: string;
+    plans: { id: string; name: string; lines: string[]; hosting: unknown; powering: unknown; devices?: unknown }[];
+  };
+  return raw.plans.find((p) => p.id === raw.active)![part];
 }

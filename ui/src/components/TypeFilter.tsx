@@ -1,21 +1,21 @@
-import { cn } from '../lib/cn'
-import type { TypeCount } from '../lib/filter'
+import { cn } from '../lib/cn';
+import type { TypeCount } from '../lib/filter';
 
 interface TypeFilterProps {
-  types: TypeCount[]
+  types: TypeCount[];
   /** The chosen type; empty means all. */
-  selected: string
-  total: number
-  onChange: (type: string) => void
+  selected: string;
+  total: number;
+  onChange: (type: string) => void;
 }
 
 /** Underlined tabs narrowing the list to one product type, wrapping onto further lines when there are too many to fit. */
 export function TypeFilter({ types, selected, total, onChange }: TypeFilterProps) {
   if (types.length < 2) {
-    return null
+    return null;
   }
   const tab = (type: string, label: string, count: number) => {
-    const active = selected === type
+    const active = selected === type;
     return (
       <button
         key={type || 'all'}
@@ -32,8 +32,8 @@ export function TypeFilter({ types, selected, total, onChange }: TypeFilterProps
       >
         {label} <span className={active ? 'text-muted' : 'opacity-80'}>{count}</span>
       </button>
-    )
-  }
+    );
+  };
   return (
     <div
       className="mt-3 mb-4 flex shrink-0 flex-wrap gap-x-5 border-b border-line"
@@ -43,5 +43,5 @@ export function TypeFilter({ types, selected, total, onChange }: TypeFilterProps
       {tab('', 'All', total)}
       {types.map((t) => tab(t.type, t.type, t.count))}
     </div>
-  )
+  );
 }

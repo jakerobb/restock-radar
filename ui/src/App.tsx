@@ -1,35 +1,35 @@
-import { useMemo, useState } from 'react'
-import { useProducts } from './api/queries'
-import { useHistoryDays } from './hooks/useHistoryDays'
-import { useRegion } from './hooks/useRegion'
-import { useSidebarOpen } from './hooks/useSidebarOpen'
-import { useSort } from './hooks/useSort'
-import { HistoryRangePicker } from './components/HistoryRangePicker'
-import { PageTitle } from './components/PageTitle'
-import { ProductList } from './components/ProductList'
-import { SearchBox } from './components/SearchBox'
-import { SidebarTab } from './components/SidebarTab'
-import { SortPicker } from './components/SortPicker'
-import { SyncStatus } from './components/SyncStatus'
-import { TagFilter } from './components/TagFilter'
-import { TypeFilter } from './components/TypeFilter'
-import { Notice } from './components/ui/Notice'
-import { cn } from './lib/cn'
-import { groupProducts } from './lib/group'
-import { filterProducts, prefixCounts, tagCounts, typeCounts } from './lib/filter'
-import { inRegion } from './lib/region'
+import { useMemo, useState } from 'react';
+import { useProducts } from './api/queries';
+import { useHistoryDays } from './hooks/useHistoryDays';
+import { useRegion } from './hooks/useRegion';
+import { useSidebarOpen } from './hooks/useSidebarOpen';
+import { useSort } from './hooks/useSort';
+import { HistoryRangePicker } from './components/HistoryRangePicker';
+import { PageTitle } from './components/PageTitle';
+import { ProductList } from './components/ProductList';
+import { SearchBox } from './components/SearchBox';
+import { SidebarTab } from './components/SidebarTab';
+import { SortPicker } from './components/SortPicker';
+import { SyncStatus } from './components/SyncStatus';
+import { TagFilter } from './components/TagFilter';
+import { TypeFilter } from './components/TypeFilter';
+import { Notice } from './components/ui/Notice';
+import { cn } from './lib/cn';
+import { groupProducts } from './lib/group';
+import { filterProducts, prefixCounts, tagCounts, typeCounts } from './lib/filter';
+import { inRegion } from './lib/region';
 
 export default function App() {
-  const { data: allData, isPending, isError, refetch } = useProducts()
-  const { region } = useRegion()
-  const [historyDays, setHistoryDays] = useHistoryDays()
-  const [sort, setSort] = useSort()
-  const [query, setQuery] = useState('')
-  const [type, setType] = useState('')
-  const [chosenTags, setChosenTags] = useState<string[]>([])
-  const [sidebarOpen, toggleSidebar] = useSidebarOpen()
-  const [inStockOnly, setInStockOnly] = useState(false)
-  const [onSaleOnly, setOnSaleOnly] = useState(false)
+  const { data: allData, isPending, isError, refetch } = useProducts();
+  const { region } = useRegion();
+  const [historyDays, setHistoryDays] = useHistoryDays();
+  const [sort, setSort] = useSort();
+  const [query, setQuery] = useState('');
+  const [type, setType] = useState('');
+  const [chosenTags, setChosenTags] = useState<string[]>([]);
+  const [sidebarOpen, toggleSidebar] = useSidebarOpen();
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [onSaleOnly, setOnSaleOnly] = useState(false);
 
   // The site shows one store at a time.
   const data = useMemo(
@@ -41,34 +41,34 @@ export default function App() {
         pending: allData.pending.filter((p) => p.region === region),
       },
     [allData, region],
-  )
+  );
   // Products the store files in one collection are a single product to it, so they are here too.
-  const products = useMemo(() => groupProducts(data?.products ?? []), [data?.products])
-  const allTypes = useMemo(() => typeCounts(products), [products])
+  const products = useMemo(() => groupProducts(data?.products ?? []), [data?.products]);
+  const allTypes = useMemo(() => typeCounts(products), [products]);
   // A chosen type that no longer has any products (e.g. after a refetch) shouldn't hide everything.
-  const activeType = allTypes.some((t) => t.type === type) ? type : ''
+  const activeType = allTypes.some((t) => t.type === type) ? type : '';
   // Tags carried by a single product are just clutter, so they're left out of the filter.
-  const tags = useMemo(() => tagCounts(products).filter((t) => t.count > 1), [products])
+  const tags = useMemo(() => tagCounts(products).filter((t) => t.count > 1), [products]);
   // Likewise for tags: one the store dropped (a sale ending) mustn't keep filtering.
-  const activeTags = useMemo(() => chosenTags.filter((t) => tags.some((c) => c.tag === t)), [chosenTags, tags])
+  const activeTags = useMemo(() => chosenTags.filter((t) => tags.some((c) => c.tag === t)), [chosenTags, tags]);
   const toggleTag = (tag: string) =>
-    setChosenTags(activeTags.includes(tag) ? activeTags.filter((t) => t !== tag) : [...activeTags, tag])
+    setChosenTags(activeTags.includes(tag) ? activeTags.filter((t) => t !== tag) : [...activeTags, tag]);
   const shown = useMemo(
     () => filterProducts(products, query, activeType, activeTags, inStockOnly, onSaleOnly),
     [products, query, activeType, activeTags, inStockOnly, onSaleOnly],
-  )
+  );
   // Type counts reflect everything but the type itself, so the other types show what choosing them would give.
   const withoutType = useMemo(
     () => filterProducts(products, query, '', activeTags, inStockOnly, onSaleOnly),
     [products, query, activeTags, inStockOnly, onSaleOnly],
-  )
-  const types = useMemo(() => typeCounts(products, withoutType), [products, withoutType])
+  );
+  const types = useMemo(() => typeCounts(products, withoutType), [products, withoutType]);
   // Tag chip counts reflect the search and every other filter, not the whole catalog.
   const shownTags = useMemo(
     () => tagCounts(products, shown).filter((t) => tags.some((c) => c.tag === t.tag)),
     [products, shown, tags],
-  )
-  const groupTotals = useMemo(() => prefixCounts(shown), [shown])
+  );
+  const groupTotals = useMemo(() => prefixCounts(shown), [shown]);
 
   return (
     // On wide screens the page itself never scrolls: the filter column and the results each scroll on their own.
@@ -143,5 +143,5 @@ export default function App() {
         </div>
       </div>
     </main>
-  )
+  );
 }

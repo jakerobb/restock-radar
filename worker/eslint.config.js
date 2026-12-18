@@ -1,6 +1,6 @@
-import js from '@eslint/js'
-import prettier from 'eslint-config-prettier'
-import tseslint from 'typescript-eslint'
+import js from '@eslint/js';
+import prettier from 'eslint-config-prettier';
+import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   { ignores: ['worker-configuration.d.ts', '.wrangler', 'dist'] },
@@ -10,4 +10,4 @@ export default tseslint.config(
     // After prettier, which turns it off: every if, else, for and while gets braces.
     rules: { curly: ['error', 'all'] },
   },
-)
+);

@@ -1,34 +1,34 @@
-import type { Product, Restock, Variant } from '../api/types'
-import type { HistoryIndex } from '../lib/history'
-import { summarizeVariants } from '../lib/status'
-import { AddToPlan } from './AddToPlan'
-import { HistoryLegend } from './HistoryLegend'
-import { VariantHistoryChart } from './VariantHistoryChart'
-import { VariantTable } from './VariantTable'
-import { Badge } from './ui/Badge'
-import { Card } from './ui/Card'
+import type { Product, Restock, Variant } from '../api/types';
+import type { HistoryIndex } from '../lib/history';
+import { summarizeVariants } from '../lib/status';
+import { AddToPlan } from './AddToPlan';
+import { HistoryLegend } from './HistoryLegend';
+import { VariantHistoryChart } from './VariantHistoryChart';
+import { VariantTable } from './VariantTable';
+import { Badge } from './ui/Badge';
+import { Card } from './ui/Card';
 
 interface ProductCardProps {
-  product: Product
+  product: Product;
   /** Label the region, which is only worth saying when there's more than one. */
-  showRegion: boolean
+  showRegion: boolean;
   /** The price and stock history; the charts are left out until it's loaded. */
-  history?: HistoryIndex
+  history?: HistoryIndex;
   /** The card is on the product's own page, so a link to that page is no use. */
-  onPage?: boolean
+  onPage?: boolean;
   /** The region's recent restocks, for how long restocks there usually last. */
-  regionRestocks?: readonly Restock[]
+  regionRestocks?: readonly Restock[];
 }
 
 /** One product: its name and overall stock, with every variant beneath it. */
 export function ProductCard({ product, showRegion, history, onPage = false, regionRestocks }: ProductCardProps) {
-  const { label, tone } = summarizeVariants(product.variants)
-  const pageOf = (slug: string) => `/p/${encodeURIComponent(product.region)}/${encodeURIComponent(slug)}`
+  const { label, tone } = summarizeVariants(product.variants);
+  const pageOf = (slug: string) => `/p/${encodeURIComponent(product.region)}/${encodeURIComponent(slug)}`;
   // A merged group has no page of its own: each member has its own specification,
   // so its variants link to their member's page instead of the title.
-  const merged = product.id.startsWith('collection:')
-  const detailsHref = !onPage && !merged ? pageOf(product.slug) : undefined
-  const variantHref = !onPage && merged ? (v: Variant) => (v.slug ? pageOf(v.slug) : undefined) : undefined
+  const merged = product.id.startsWith('collection:');
+  const detailsHref = !onPage && !merged ? pageOf(product.slug) : undefined;
+  const variantHref = !onPage && merged ? (v: Variant) => (v.slug ? pageOf(v.slug) : undefined) : undefined;
   return (
     <Card
       aria-label={product.title}
@@ -88,7 +88,7 @@ export function ProductCard({ product, showRegion, history, onPage = false, regi
         }
       />
     </Card>
-  )
+  );
 }
 
 /** The square with an arrow leaving its upper-right corner: the link leaves this site. */
@@ -108,5 +108,5 @@ function ExternalLinkIcon() {
       <path d="M15 3h6v6" />
       <path d="M10 14 21 3" />
     </svg>
-  )
+  );
 }

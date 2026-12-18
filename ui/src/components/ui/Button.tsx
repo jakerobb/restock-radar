@@ -1,9 +1,9 @@
-import type { ComponentProps } from 'react'
-import { cn } from '../../lib/cn'
+import type { ComponentProps } from 'react';
+import { cn } from '../../lib/cn';
 
 interface ButtonProps extends ComponentProps<'button'> {
   /** `primary` is the filled call to action; `secondary` is an outlined button for everyday actions. */
-  variant?: 'primary' | 'secondary'
+  variant?: 'primary' | 'secondary';
 }
 
 export function Button({ variant = 'primary', className, ...props }: ButtonProps) {
@@ -20,5 +20,5 @@ export function Button({ variant = 'primary', className, ...props }: ButtonProps
       )}
       {...props}
     />
-  )
+  );
 }

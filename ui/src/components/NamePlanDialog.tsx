@@ -1,8 +1,8 @@
-import { useState } from 'react'
-import { cleanName, MAX_NAME } from '../lib/plan'
-import { Dialog } from './Dialog'
-import { Button } from './ui/Button'
-import { TextInput } from './ui/TextInput'
+import { useState } from 'react';
+import { cleanName, MAX_NAME } from '../lib/plan';
+import { Dialog } from './Dialog';
+import { Button } from './ui/Button';
+import { TextInput } from './ui/TextInput';
 
 /**
  * Asks what a plan is to be called, starting from a suggestion that Enter (or the one button) accepts as it is.
@@ -17,25 +17,25 @@ export function NamePlanDialog({
   onSubmit,
   onClose,
 }: {
-  title: string
-  label: string
-  initial: string
-  submit: string
-  /** Whether another plan has this name already. */ taken: (name: string) => boolean
-  onSubmit: (name: string) => void
-  onClose: () => void
+  title: string;
+  label: string;
+  initial: string;
+  submit: string;
+  /** Whether another plan has this name already. */ taken: (name: string) => boolean;
+  onSubmit: (name: string) => void;
+  onClose: () => void;
 }) {
-  const [value, setValue] = useState(initial)
-  const name = cleanName(value)
-  const clash = name !== '' && taken(name)
+  const [value, setValue] = useState(initial);
+  const name = cleanName(value);
+  const clash = name !== '' && taken(name);
   return (
     <Dialog title={title} onClose={onClose}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
-          e.preventDefault()
+          e.preventDefault();
           if (name && !clash) {
-            onSubmit(name)
+            onSubmit(name);
           }
         }}
       >
@@ -67,5 +67,5 @@ export function NamePlanDialog({
         </div>
       </form>
     </Dialog>
-  )
+  );
 }

@@ -1,5 +1,5 @@
-import type { ComponentProps } from 'react'
-import { cn } from '../../lib/cn'
+import type { ComponentProps } from 'react';
+import { cn } from '../../lib/cn';
 
 export function TextInput({ className, ...props }: ComponentProps<'input'>) {
   return (
@@ -12,5 +12,5 @@ export function TextInput({ className, ...props }: ComponentProps<'input'>) {
       )}
       {...props}
     />
-  )
+  );
 }

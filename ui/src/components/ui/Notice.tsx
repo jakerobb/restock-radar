@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react'
-import { cn } from '../../lib/cn'
-import { toneClasses } from './tone'
+import type { ReactNode } from 'react';
+import { cn } from '../../lib/cn';
+import { toneClasses } from './tone';
 
 interface NoticeProps {
-  tone: 'ok' | 'bad' | 'warn'
-  children: ReactNode
-  className?: string
+  tone: 'ok' | 'bad' | 'warn';
+  children: ReactNode;
+  className?: string;
 }
 
 /** A message banner; errors are announced assertively. */
@@ -17,5 +17,5 @@ export function Notice({ tone, children, className }: NoticeProps) {
     >
       {children}
     </div>
-  )
+  );
 }

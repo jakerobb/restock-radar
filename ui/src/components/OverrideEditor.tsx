@@ -1,22 +1,22 @@
-import { useId, useState, type ReactNode } from 'react'
-import { useDeleteOverride, useOverrideHistory, useSaveOverride } from '../api/queries'
-import type { OverrideChange, OverrideRequest, SpecEntry, SpecOverride } from '../api/types'
-import { formatRelative } from '../lib/format'
-import { Badge } from './ui/Badge'
-import { Button } from './ui/Button'
-import { Card } from './ui/Card'
-import { Select } from './ui/Select'
-import { TextInput } from './ui/TextInput'
+import { useId, useState, type ReactNode } from 'react';
+import { useDeleteOverride, useOverrideHistory, useSaveOverride } from '../api/queries';
+import type { OverrideChange, OverrideRequest, SpecEntry, SpecOverride } from '../api/types';
+import { formatRelative } from '../lib/format';
+import { Badge } from './ui/Badge';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
+import { Select } from './ui/Select';
+import { TextInput } from './ui/TextInput';
 
 /** The entry an override is about: where the store files it. */
 export interface Target {
-  section: string
-  group: string
-  label: string
+  section: string;
+  group: string;
+  label: string;
 }
 
 const textarea =
-  'rounded-lg border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent'
+  'rounded-lg border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent';
 
 function Field({
   label,
@@ -24,10 +24,10 @@ function Field({
   children,
   className,
 }: {
-  label: string
-  hint?: string
-  children: ReactNode
-  className?: string
+  label: string;
+  hint?: string;
+  children: ReactNode;
+  className?: string;
 }) {
   return (
     <label className={`flex flex-col gap-1 text-sm ${className ?? ''}`}>
@@ -35,35 +35,35 @@ function Field({
       {children}
       {hint && <span className="text-xs text-muted">{hint}</span>}
     </label>
-  )
+  );
 }
 
 interface FormProps {
-  region: string
-  slug: string
-  target: Target
+  region: string;
+  slug: string;
+  target: Target;
   /** The entry's current value and kind, when editing one that exists. */
-  initial?: { kind: string; value: string; note: string; source_url: string; reason: string }
+  initial?: { kind: string; value: string; note: string; source_url: string; reason: string };
   /** What the store published, shown so the correction is made knowingly. */
-  published?: string
+  published?: string;
   /** Offered when the entry is itself an override: put it back as it was (or remove what was added). */
-  revert?: { id: number; label: string }
+  revert?: { id: number; label: string };
   /** Offered for a published entry: leave it out. */
-  canHide: boolean
-  onDone: () => void
+  canHide: boolean;
+  onDone: () => void;
 }
 
 /** Edits, hides or reverts one entry of a product's specification, as an override. */
 export function EntryForm({ region, slug, target, initial, published, revert, canHide, onDone }: FormProps) {
-  const save = useSaveOverride(region, slug)
-  const remove = useDeleteOverride(region, slug)
-  const [kind, setKind] = useState(initial?.kind === 'flag' ? 'flag' : 'text')
-  const [value, setValue] = useState(initial?.value ?? '')
-  const [note, setNote] = useState(initial?.note ?? '')
-  const [source, setSource] = useState(initial?.source_url ?? '')
-  const [reason, setReason] = useState(initial?.reason ?? '')
-  const busy = save.isPending || remove.isPending
-  const error = save.error ?? remove.error
+  const save = useSaveOverride(region, slug);
+  const remove = useDeleteOverride(region, slug);
+  const [kind, setKind] = useState(initial?.kind === 'flag' ? 'flag' : 'text');
+  const [value, setValue] = useState(initial?.value ?? '');
+  const [note, setNote] = useState(initial?.note ?? '');
+  const [source, setSource] = useState(initial?.source_url ?? '');
+  const [reason, setReason] = useState(initial?.reason ?? '');
+  const busy = save.isPending || remove.isPending;
+  const error = save.error ?? remove.error;
 
   const send = (action: OverrideRequest['action']) => {
     const req: OverrideRequest = {
@@ -75,20 +75,20 @@ export function EntryForm({ region, slug, target, initial, published, revert, ca
       label: target.label,
       source_url: source.trim() || undefined,
       reason: reason.trim() || undefined,
-    }
+    };
     if (action === 'set') {
-      Object.assign(req, { kind, value: value.trim(), note: note.trim() || undefined })
+      Object.assign(req, { kind, value: value.trim(), note: note.trim() || undefined });
     }
-    save.mutate(req, { onSuccess: onDone })
-  }
+    save.mutate(req, { onSuccess: onDone });
+  };
 
   return (
     <form
       aria-label={`Correct ${target.label}`}
       className="mt-2 space-y-3 rounded-lg border border-line bg-canvas p-3"
       onSubmit={(e) => {
-        e.preventDefault()
-        send('set')
+        e.preventDefault();
+        send('set');
       }}
     >
       {published !== undefined && <p className="text-xs text-muted">The store publishes: {published || '(nothing)'}</p>}
@@ -174,22 +174,22 @@ export function EntryForm({ region, slug, target, initial, published, revert, ca
         )}
       </div>
     </form>
-  )
+  );
 }
 
 interface EntryEditorProps {
-  region: string
-  slug: string
-  entry: SpecEntry
+  region: string;
+  slug: string;
+  entry: SpecEntry;
   /** The group heading the entry sits under, if any. */
-  group: string
+  group: string;
   /** The entry's override, when it has one. */
-  override?: SpecOverride
+  override?: SpecOverride;
 }
 
 /** The Correct button of a specification entry, and the form it opens. */
 export function EntryEditor({ region, slug, entry, group, override }: EntryEditorProps) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(false);
   if (!open) {
     return (
       <button
@@ -200,9 +200,9 @@ export function EntryEditor({ region, slug, entry, group, override }: EntryEdito
       >
         Correct
       </button>
-    )
+    );
   }
-  const overridden = entry.origin !== 'published'
+  const overridden = entry.origin !== 'published';
   return (
     <EntryForm
       region={region}
@@ -230,30 +230,30 @@ export function EntryEditor({ region, slug, entry, group, override }: EntryEdito
       canHide={entry.origin !== 'added'}
       onDone={() => setOpen(false)}
     />
-  )
+  );
 }
 
 /** Adds a fact the store doesn't publish at all (something a teardown found, say). */
 export function AddFact({ region, slug, sections }: { region: string; slug: string; sections: string[] }) {
-  const save = useSaveOverride(region, slug)
-  const list = useId()
-  const [section, setSection] = useState('')
-  const [group, setGroup] = useState('')
-  const [label, setLabel] = useState('')
-  const [kind, setKind] = useState('text')
-  const [value, setValue] = useState('')
-  const [source, setSource] = useState('')
-  const [reason, setReason] = useState('')
-  const [note, setNote] = useState('')
+  const save = useSaveOverride(region, slug);
+  const list = useId();
+  const [section, setSection] = useState('');
+  const [group, setGroup] = useState('');
+  const [label, setLabel] = useState('');
+  const [kind, setKind] = useState('text');
+  const [value, setValue] = useState('');
+  const [source, setSource] = useState('');
+  const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
 
   const reset = () => {
-    setLabel('')
-    setValue('')
-    setNote('')
-    setSource('')
-    setReason('')
-    setGroup('')
-  }
+    setLabel('');
+    setValue('');
+    setNote('');
+    setSource('');
+    setReason('');
+    setGroup('');
+  };
   return (
     <Card title="Add a fact" titleClassName="mb-1 text-lg">
       <p className="mt-1 mb-3 text-sm text-muted">
@@ -263,7 +263,7 @@ export function AddFact({ region, slug, sections }: { region: string; slug: stri
       <form
         className="space-y-3"
         onSubmit={(e) => {
-          e.preventDefault()
+          e.preventDefault();
           save.mutate(
             {
               region,
@@ -279,7 +279,7 @@ export function AddFact({ region, slug, sections }: { region: string; slug: stri
               reason: reason.trim() || undefined,
             },
             { onSuccess: reset },
-          )
+          );
         }}
       >
         <div className="grid gap-3 sm:grid-cols-3">
@@ -363,12 +363,12 @@ export function AddFact({ region, slug, sections }: { region: string; slug: stri
         </div>
       </form>
     </Card>
-  )
+  );
 }
 
 /** A short statement of what an override says. */
 function overrideSummary(o: Pick<SpecOverride, 'action' | 'label' | 'value'>): string {
-  return o.action === 'hide' ? `hid “${o.label}”` : `set “${o.label}” to ${o.value}`
+  return o.action === 'hide' ? `hid “${o.label}”` : `set “${o.label}” to ${o.value}`;
 }
 
 /** Removes an override. */
@@ -379,13 +379,13 @@ export function RemoveOverrideButton({
   label,
   className = 'ml-2 text-xs',
 }: {
-  region: string
-  slug: string
-  id: number
-  label: string
-  className?: string
+  region: string;
+  slug: string;
+  id: number;
+  label: string;
+  className?: string;
 }) {
-  const remove = useDeleteOverride(region, slug)
+  const remove = useDeleteOverride(region, slug);
   return (
     <span className={`inline-flex items-center gap-2 ${className}`}>
       <button
@@ -403,23 +403,23 @@ export function RemoveOverrideButton({
         </span>
       )}
     </span>
-  )
+  );
 }
 
-const VERB: Record<OverrideChange['change'], string> = { create: 'added', update: 'changed', delete: 'removed' }
+const VERB: Record<OverrideChange['change'], string> = { create: 'added', update: 'changed', delete: 'removed' };
 
 function describeChange(c: OverrideChange): string {
-  const o = c.after ?? c.before
-  const what = o ? o.label : 'an override'
+  const o = c.after ?? c.before;
+  const what = o ? o.label : 'an override';
   if (c.change === 'update' && c.before && c.after) {
-    return `changed “${what}”: ${c.before.action === 'hide' ? 'hidden' : c.before.value} → ${c.after.action === 'hide' ? 'hidden' : c.after.value}`
+    return `changed “${what}”: ${c.before.action === 'hide' ? 'hidden' : c.before.value} → ${c.after.action === 'hide' ? 'hidden' : c.after.value}`;
   }
-  return `${VERB[c.change]} ${o ? overrideSummary(o) : what}`
+  return `${VERB[c.change]} ${o ? overrideSummary(o) : what}`;
 }
 
 /** Who changed which corrections, and what they were before: for those who review them. */
 export function OverrideHistory({ region, slug }: { region: string; slug: string }) {
-  const { data, isError, isPending } = useOverrideHistory(region, slug, true)
+  const { data, isError, isPending } = useOverrideHistory(region, slug, true);
   return (
     <Card title="History of corrections" titleClassName="mb-1 text-lg">
       {isPending && <p className="mt-1 text-sm text-muted">Loading…</p>}
@@ -440,5 +440,5 @@ export function OverrideHistory({ region, slug }: { region: string; slug: string
         </ol>
       )}
     </Card>
-  )
+  );
 }

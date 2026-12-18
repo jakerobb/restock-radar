@@ -1,6 +1,6 @@
-import { Card } from '../ui/Card'
+import { Card } from '../ui/Card';
 
-const link = 'text-accent underline-offset-2 hover:underline'
+const link = 'text-accent underline-offset-2 hover:underline';
 
 /** The About page's Contact tab: where to find the owner, and where feedback goes. */
 export default function ContactTab() {
@@ -41,5 +41,5 @@ export default function ContactTab() {
         </p>
       </Card>
     </>
-  )
+  );
 }

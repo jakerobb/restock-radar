@@ -1,7 +1,7 @@
 // The routes a device calls, with its subscriber ID as a bearer token.
-import { hmac, newKey, newSubscriberID, sha256 } from './crypto'
-import { HttpError, bearer, json, noContent, readJSON } from './http'
-import { ipBucket } from './ip'
+import { hmac, newKey, newSubscriberID, sha256 } from './crypto';
+import { HttpError, bearer, json, noContent, readJSON } from './http';
+import { ipBucket } from './ip';
 import {
   type PlanRow,
   type SubscriptionRow,
@@ -10,9 +10,9 @@ import {
   planJSON,
   subscriptionJSON,
   targetJSON,
-} from './rows'
-import { DAY, now } from './time'
-import { verifyTurnstile } from './turnstile'
+} from './rows';
+import { DAY, now } from './time';
+import { verifyTurnstile } from './turnstile';
 import {
   isSubscriberID,
   parseEvents,
@@ -21,74 +21,74 @@ import {
   parsePriceDropMin,
   parseSubscription,
   parseTarget,
-} from './validate'
+} from './validate';
 
-export const MAX_TARGETS = 10
-export const MAX_SUBSCRIPTIONS = 100
+export const MAX_TARGETS = 10;
+export const MAX_SUBSCRIPTIONS = 100;
 // As many plans as a device keeps.
-export const MAX_PLANS = 20
-export const REGISTRATIONS_PER_HOUR = 5
+export const MAX_PLANS = 20;
+export const REGISTRATIONS_PER_HOUR = 5;
 
 interface Subscriber {
-  sid: string
+  sid: string;
 }
 
 function presentedID(request: Request): string {
-  const id = bearer(request)
+  const id = bearer(request);
   if (id === null) {
-    throw new HttpError(401, 'no_id', 'Send the subscriber ID as a bearer token.')
+    throw new HttpError(401, 'no_id', 'Send the subscriber ID as a bearer token.');
   }
   if (!isSubscriberID(id)) {
-    throw new HttpError(401, 'invalid_id', "That isn't a subscriber ID.")
+    throw new HttpError(401, 'invalid_id', "That isn't a subscriber ID.");
   }
-  return id
+  return id;
 }
 
 // authenticate finds the subscriber the request's ID belongs to, and notes
 // that it was used (at most once a day, to keep writes down).
 async function authenticate(request: Request, env: Env, ctx: ExecutionContext): Promise<Subscriber> {
-  const hash = await sha256(presentedID(request))
+  const hash = await sha256(presentedID(request));
   const row = await env.DB.prepare('SELECT sid, last_used_at FROM subscribers WHERE id_hash = ?')
     .bind(hash)
-    .first<{ sid: string; last_used_at: number }>()
+    .first<{ sid: string; last_used_at: number }>();
   if (!row) {
-    throw new HttpError(401, 'unknown_id', 'No subscriber has that ID. Register it first.')
+    throw new HttpError(401, 'unknown_id', 'No subscriber has that ID. Register it first.');
   }
-  const t = now()
+  const t = now();
   if (row.last_used_at < t - DAY) {
-    ctx.waitUntil(env.DB.prepare('UPDATE subscribers SET last_used_at = ? WHERE sid = ?').bind(t, row.sid).run())
+    ctx.waitUntil(env.DB.prepare('UPDATE subscribers SET last_used_at = ? WHERE sid = ?').bind(t, row.sid).run());
   }
-  return { sid: row.sid }
+  return { sid: row.sid };
 }
 
 // POST /api/v1/subscriber: register the ID the device made. Registering one
 // that exists already is not an error. A new one needs a Turnstile token, and
 // each address may register only a few an hour.
 export async function register(request: Request, env: Env): Promise<Response> {
-  const id = presentedID(request)
-  const hash = await sha256(id)
-  const existing = await env.DB.prepare('SELECT 1 FROM subscribers WHERE id_hash = ?').bind(hash).first()
+  const id = presentedID(request);
+  const hash = await sha256(id);
+  const existing = await env.DB.prepare('SELECT 1 FROM subscribers WHERE id_hash = ?').bind(hash).first();
   if (existing) {
-    return json({ created: false })
+    return json({ created: false });
   }
 
-  const secret = env.TURNSTILE_SECRET
+  const secret = env.TURNSTILE_SECRET;
   if (!secret) {
-    throw new HttpError(503, 'not_configured', "Registering isn't set up yet.")
+    throw new HttpError(503, 'not_configured', "Registering isn't set up yet.");
   }
-  const body = await readJSON(request)
-  const ip = request.headers.get('CF-Connecting-IP')
-  const hour = Math.floor(now() / 3600)
-  const ipKey = await hmac(secret, ipBucket(ip ?? 'unknown'))
+  const body = await readJSON(request);
+  const ip = request.headers.get('CF-Connecting-IP');
+  const hour = Math.floor(now() / 3600);
+  const ipKey = await hmac(secret, ipBucket(ip ?? 'unknown'));
   const count = await env.DB.prepare('SELECT count FROM registrations WHERE ip_key = ? AND hour = ?')
     .bind(ipKey, hour)
-    .first<number>('count')
+    .first<number>('count');
   if ((count ?? 0) >= REGISTRATIONS_PER_HOUR) {
-    throw new HttpError(429, 'too_many_registrations', 'Too many new IDs from this address; try again later.')
+    throw new HttpError(429, 'too_many_registrations', 'Too many new IDs from this address; try again later.');
   }
-  await verifyTurnstile(secret, body.turnstile, ip)
+  await verifyTurnstile(secret, body.turnstile, ip);
 
-  const t = now()
+  const t = now();
   const [inserted] = await env.DB.batch([
     env.DB.prepare(
       'INSERT INTO subscribers (sid, id_hash, created_at, last_used_at) VALUES (?, ?, ?, ?) ON CONFLICT (id_hash) DO NOTHING',
@@ -96,35 +96,35 @@ export async function register(request: Request, env: Env): Promise<Response> {
     env.DB.prepare(
       'INSERT INTO registrations (ip_key, hour, count) VALUES (?, ?, 1) ON CONFLICT (ip_key, hour) DO UPDATE SET count = count + 1',
     ).bind(ipKey, hour),
-  ])
-  const created = (inserted?.meta.changes ?? 0) > 0
-  return json({ created }, created ? 201 : 200)
+  ]);
+  const created = (inserted?.meta.changes ?? 0) > 0;
+  return json({ created }, created ? 201 : 200);
 }
 
 // GET /api/v1/subscriber: what is stored for the ID.
 export async function read(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const { sid } = await authenticate(request, env, ctx)
+  const { sid } = await authenticate(request, env, ctx);
   const [sub, targets, subscriptions, plans] = await env.DB.batch([
     env.DB.prepare('SELECT created_at FROM subscribers WHERE sid = ?').bind(sid),
     env.DB.prepare('SELECT * FROM targets WHERE sid = ? ORDER BY created_at, id').bind(sid),
     env.DB.prepare('SELECT * FROM subscriptions WHERE sid = ? ORDER BY created_at, id').bind(sid),
     env.DB.prepare('SELECT * FROM plans WHERE sid = ? ORDER BY created_at, id').bind(sid),
-  ])
-  const createdAt = (sub?.results[0] as { created_at: number } | undefined)?.created_at ?? now()
+  ]);
+  const createdAt = (sub?.results[0] as { created_at: number } | undefined)?.created_at ?? now();
   return json({
     created_at: new Date(createdAt * 1000).toISOString(),
     limits: { targets: MAX_TARGETS, subscriptions: MAX_SUBSCRIPTIONS, plans: MAX_PLANS },
     targets: ((targets?.results ?? []) as unknown as TargetRow[]).map(targetJSON),
     subscriptions: ((subscriptions?.results ?? []) as unknown as SubscriptionRow[]).map(subscriptionJSON),
     plans: ((plans?.results ?? []) as unknown as PlanRow[]).map(planJSON),
-  })
+  });
 }
 
 // DELETE /api/v1/subscriber: delete the ID and everything stored for it.
 export async function remove(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const { sid } = await authenticate(request, env, ctx)
-  await env.DB.prepare('DELETE FROM subscribers WHERE sid = ?').bind(sid).run()
-  return noContent()
+  const { sid } = await authenticate(request, env, ctx);
+  await env.DB.prepare('DELETE FROM subscribers WHERE sid = ?').bind(sid).run();
+  return noContent();
 }
 
 // POST /api/v1/subscriber/rotate: replace the ID with a new one, for a
@@ -132,19 +132,19 @@ export async function remove(request: Request, env: Env, ctx: ExecutionContext):
 // targets and subscriptions stay as they are, so the home server sees no
 // change.
 export async function rotate(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const { sid } = await authenticate(request, env, ctx)
-  const id = newSubscriberID()
+  const { sid } = await authenticate(request, env, ctx);
+  const id = newSubscriberID();
   await env.DB.prepare('UPDATE subscribers SET id_hash = ?, last_used_at = ? WHERE sid = ?')
     .bind(await sha256(id), now(), sid)
-    .run()
-  return json({ id })
+    .run();
+  return json({ id });
 }
 
 // POST /api/v1/targets: add this device's web push subscription, or update its
 // keys. An endpoint belongs to one ID: adding it to another moves it there.
 export async function addTarget(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const { sid } = await authenticate(request, env, ctx)
-  const t = parseTarget(await readJSON(request))
+  const { sid } = await authenticate(request, env, ctx);
+  const t = parseTarget(await readJSON(request));
   const [, found] = await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO targets (id, sid, kind, endpoint, p256dh, auth, created_at)
@@ -154,39 +154,39 @@ export async function addTarget(request: Request, env: Env, ctx: ExecutionContex
        ON CONFLICT (endpoint) DO UPDATE SET sid = excluded.sid, p256dh = excluded.p256dh, auth = excluded.auth`,
     ).bind(newKey(), sid, t.endpoint, t.p256dh, t.auth, now(), MAX_TARGETS),
     env.DB.prepare('SELECT * FROM targets WHERE sid = ? AND endpoint = ?').bind(sid, t.endpoint),
-  ])
-  const row = found?.results[0] as TargetRow | undefined
+  ]);
+  const row = found?.results[0] as TargetRow | undefined;
   if (!row) {
-    throw new HttpError(409, 'target_limit', `An ID can have at most ${MAX_TARGETS} devices. Remove one first.`)
+    throw new HttpError(409, 'target_limit', `An ID can have at most ${MAX_TARGETS} devices. Remove one first.`);
   }
-  return json(targetJSON(row))
+  return json(targetJSON(row));
 }
 
 // DELETE /api/v1/targets/{id}
 export async function removeTarget(request: Request, env: Env, ctx: ExecutionContext, id: string): Promise<Response> {
-  const { sid } = await authenticate(request, env, ctx)
-  const res = await env.DB.prepare('DELETE FROM targets WHERE id = ? AND sid = ? RETURNING id').bind(id, sid).run()
+  const { sid } = await authenticate(request, env, ctx);
+  const res = await env.DB.prepare('DELETE FROM targets WHERE id = ? AND sid = ? RETURNING id').bind(id, sid).run();
   if (res.results.length === 0) {
-    throw new HttpError(404, 'not_found', 'No such device.')
+    throw new HttpError(404, 'not_found', 'No such device.');
   }
-  return noContent()
+  return noContent();
 }
 
 function bit(b: boolean): number {
-  return b ? 1 : 0
+  return b ? 1 : 0;
 }
 
 // POST /api/v1/subscriptions: subscribe to a product or variant, in a region
 // or any. Subscribing again to the same thing replaces its settings.
 export async function addSubscription(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const { sid } = await authenticate(request, env, ctx)
-  const s = parseSubscription(await readJSON(request))
-  const sku = s.sku ?? ''
-  const region = s.region ?? ''
-  const pct = s.price_drop_min && 'percent' in s.price_drop_min ? s.price_drop_min.percent : null
-  const below = s.price_drop_min && 'below' in s.price_drop_min ? s.price_drop_min.below : null
-  const e = s.events
-  const t = now()
+  const { sid } = await authenticate(request, env, ctx);
+  const s = parseSubscription(await readJSON(request));
+  const sku = s.sku ?? '';
+  const region = s.region ?? '';
+  const pct = s.price_drop_min && 'percent' in s.price_drop_min ? s.price_drop_min.percent : null;
+  const below = s.price_drop_min && 'below' in s.price_drop_min ? s.price_drop_min.below : null;
+  const e = s.events;
+  const t = now();
   const settings = [
     bit(e.restock),
     bit(e.price_drop),
@@ -196,7 +196,7 @@ export async function addSubscription(request: Request, env: Env, ctx: Execution
     bit(e.other_status),
     bit(e.price_increase),
     bit(s.paused),
-  ]
+  ];
   const [, inserted, found] = await env.DB.batch([
     env.DB.prepare(
       `UPDATE subscriptions SET restock = ?1, price_drop = ?2, price_drop_percent = ?3, price_below = ?4,
@@ -216,17 +216,17 @@ export async function addSubscription(request: Request, env: Env, ctx: Execution
       sku,
       region,
     ),
-  ])
-  const row = found?.results[0] as SubscriptionRow | undefined
+  ]);
+  const row = found?.results[0] as SubscriptionRow | undefined;
   if (!row) {
     throw new HttpError(
       409,
       'subscription_limit',
       `An ID can have at most ${MAX_SUBSCRIPTIONS} subscriptions. Remove some first.`,
-    )
+    );
   }
   // meta.changes counts the feed's trigger row too, but is 0 when nothing was inserted.
-  return json(subscriptionJSON(row), (inserted?.meta.changes ?? 0) > 0 ? 201 : 200)
+  return json(subscriptionJSON(row), (inserted?.meta.changes ?? 0) > 0 ? 201 : 200);
 }
 
 // PATCH /api/v1/subscriptions/{id}: change its events, its price drop minimum,
@@ -237,21 +237,22 @@ export async function updateSubscription(
   ctx: ExecutionContext,
   id: string,
 ): Promise<Response> {
-  const { sid } = await authenticate(request, env, ctx)
-  const body = await readJSON(request)
+  const { sid } = await authenticate(request, env, ctx);
+  const body = await readJSON(request);
   const row = await env.DB.prepare('SELECT * FROM subscriptions WHERE id = ? AND sid = ?')
     .bind(id, sid)
-    .first<SubscriptionRow>()
+    .first<SubscriptionRow>();
   if (!row) {
-    throw new HttpError(404, 'not_found', 'No such subscription.')
+    throw new HttpError(404, 'not_found', 'No such subscription.');
   }
-  const current = subscriptionJSON(row)
-  const events = parseEvents(body.events, current.events)
-  const min = 'price_drop_min' in body ? parsePriceDropMin(body.price_drop_min, current.region) : current.price_drop_min
+  const current = subscriptionJSON(row);
+  const events = parseEvents(body.events, current.events);
+  const min =
+    'price_drop_min' in body ? parsePriceDropMin(body.price_drop_min, current.region) : current.price_drop_min;
   if (body.paused !== undefined && typeof body.paused !== 'boolean') {
-    throw new HttpError(400, 'invalid', 'paused must be true or false.')
+    throw new HttpError(400, 'invalid', 'paused must be true or false.');
   }
-  const paused = typeof body.paused === 'boolean' ? body.paused : current.paused
+  const paused = typeof body.paused === 'boolean' ? body.paused : current.paused;
   const updated = await env.DB.prepare(
     `UPDATE subscriptions SET restock = ?, price_drop = ?, price_drop_percent = ?, price_below = ?, sold_out = ?,
        other_status = ?, price_increase = ?, paused = ?, updated_at = ?
@@ -270,11 +271,11 @@ export async function updateSubscription(
       id,
       sid,
     )
-    .first<SubscriptionRow>()
+    .first<SubscriptionRow>();
   if (!updated) {
-    throw new HttpError(404, 'not_found', 'No such subscription.')
+    throw new HttpError(404, 'not_found', 'No such subscription.');
   }
-  return json(subscriptionJSON(updated))
+  return json(subscriptionJSON(updated));
 }
 
 // DELETE /api/v1/subscriptions/{id}
@@ -284,35 +285,35 @@ export async function removeSubscription(
   ctx: ExecutionContext,
   id: string,
 ): Promise<Response> {
-  const { sid } = await authenticate(request, env, ctx)
+  const { sid } = await authenticate(request, env, ctx);
   const res = await env.DB.prepare('DELETE FROM subscriptions WHERE id = ? AND sid = ? RETURNING id')
     .bind(id, sid)
-    .run()
+    .run();
   if (res.results.length === 0) {
-    throw new HttpError(404, 'not_found', 'No such subscription.')
+    throw new HttpError(404, 'not_found', 'No such subscription.');
   }
-  return noContent()
+  return noContent();
 }
 
 // DELETE /api/v1/subscriptions: remove every alert, plan watches included,
 // keeping the ID and devices.
 export async function removeAllSubscriptions(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const { sid } = await authenticate(request, env, ctx)
+  const { sid } = await authenticate(request, env, ctx);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM subscriptions WHERE sid = ?').bind(sid),
     env.DB.prepare('DELETE FROM plans WHERE sid = ?').bind(sid),
-  ])
-  return noContent()
+  ]);
+  return noContent();
 }
 
 // POST /api/v1/plans: watch a plan, or update the watch for the plan with
 // this key (its lines, name, events and paused), as the device sends it again
 // whenever the plan changes.
 export async function addPlan(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const { sid } = await authenticate(request, env, ctx)
-  const p = parsePlan(await readJSON(request))
-  const t = now()
-  const e = p.events
+  const { sid } = await authenticate(request, env, ctx);
+  const p = parsePlan(await readJSON(request));
+  const t = now();
+  const e = p.events;
   const fields = [
     p.name,
     JSON.stringify(p.lines),
@@ -320,7 +321,7 @@ export async function addPlan(request: Request, env: Env, ctx: ExecutionContext)
     bit(e.line_back),
     bit(e.line_price_drop),
     bit(p.paused),
-  ]
+  ];
   const [, inserted, found] = await env.DB.batch([
     env.DB.prepare(
       `UPDATE plans SET name = ?1, lines = ?2, buyable = ?3, line_back = ?4, line_price_drop = ?5, paused = ?6, updated_at = ?7
@@ -333,46 +334,46 @@ export async function addPlan(request: Request, env: Env, ctx: ExecutionContext)
          AND NOT EXISTS (SELECT 1 FROM plans WHERE sid = ?8 AND key = ?9)`,
     ).bind(...fields, t, sid, p.key, newKey(), MAX_PLANS),
     env.DB.prepare('SELECT * FROM plans WHERE sid = ? AND key = ?').bind(sid, p.key),
-  ])
-  const row = found?.results[0] as PlanRow | undefined
+  ]);
+  const row = found?.results[0] as PlanRow | undefined;
   if (!row) {
-    throw new HttpError(409, 'plan_limit', `An ID can watch at most ${MAX_PLANS} plans. Remove one first.`)
+    throw new HttpError(409, 'plan_limit', `An ID can watch at most ${MAX_PLANS} plans. Remove one first.`);
   }
-  return json(planJSON(row), (inserted?.meta.changes ?? 0) > 0 ? 201 : 200)
+  return json(planJSON(row), (inserted?.meta.changes ?? 0) > 0 ? 201 : 200);
 }
 
 // PATCH /api/v1/plans/{id}: change its events, or pause it. Its lines and name
 // change by sending the plan again.
 export async function updatePlan(request: Request, env: Env, ctx: ExecutionContext, id: string): Promise<Response> {
-  const { sid } = await authenticate(request, env, ctx)
-  const body = await readJSON(request)
-  const row = await env.DB.prepare('SELECT * FROM plans WHERE id = ? AND sid = ?').bind(id, sid).first<PlanRow>()
+  const { sid } = await authenticate(request, env, ctx);
+  const body = await readJSON(request);
+  const row = await env.DB.prepare('SELECT * FROM plans WHERE id = ? AND sid = ?').bind(id, sid).first<PlanRow>();
   if (!row) {
-    throw new HttpError(404, 'not_found', 'No such plan watch.')
+    throw new HttpError(404, 'not_found', 'No such plan watch.');
   }
-  const events = parsePlanEvents(body.events, planEventsOf(row))
+  const events = parsePlanEvents(body.events, planEventsOf(row));
   if (body.paused !== undefined && typeof body.paused !== 'boolean') {
-    throw new HttpError(400, 'invalid', 'paused must be true or false.')
+    throw new HttpError(400, 'invalid', 'paused must be true or false.');
   }
-  const paused = typeof body.paused === 'boolean' ? body.paused : row.paused === 1
+  const paused = typeof body.paused === 'boolean' ? body.paused : row.paused === 1;
   const updated = await env.DB.prepare(
     `UPDATE plans SET buyable = ?, line_back = ?, line_price_drop = ?, paused = ?, updated_at = ?
      WHERE id = ? AND sid = ? RETURNING *`,
   )
     .bind(bit(events.buyable), bit(events.line_back), bit(events.line_price_drop), bit(paused), now(), id, sid)
-    .first<PlanRow>()
+    .first<PlanRow>();
   if (!updated) {
-    throw new HttpError(404, 'not_found', 'No such plan watch.')
+    throw new HttpError(404, 'not_found', 'No such plan watch.');
   }
-  return json(planJSON(updated))
+  return json(planJSON(updated));
 }
 
 // DELETE /api/v1/plans/{id}
 export async function removePlan(request: Request, env: Env, ctx: ExecutionContext, id: string): Promise<Response> {
-  const { sid } = await authenticate(request, env, ctx)
-  const res = await env.DB.prepare('DELETE FROM plans WHERE id = ? AND sid = ? RETURNING id').bind(id, sid).run()
+  const { sid } = await authenticate(request, env, ctx);
+  const res = await env.DB.prepare('DELETE FROM plans WHERE id = ? AND sid = ? RETURNING id').bind(id, sid).run();
   if (res.results.length === 0) {
-    throw new HttpError(404, 'not_found', 'No such plan watch.')
+    throw new HttpError(404, 'not_found', 'No such plan watch.');
   }
-  return noContent()
+  return noContent();
 }

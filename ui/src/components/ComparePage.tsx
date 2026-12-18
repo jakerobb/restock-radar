@@ -1,26 +1,26 @@
-import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
-import { Fragment, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { useDerived, useProducts, useSpecsOf } from '../api/queries'
-import type { Product } from '../api/types'
-import { buildCatalog, stockInfo, type CatalogRow } from '../lib/catalog'
-import { useComparison } from '../hooks/useComparison'
-import { useRegion } from '../hooks/useRegion'
-import { buildComparison, cleanRefs, MAX_COMPARE, productRef } from '../lib/compare'
-import { cn } from '../lib/cn'
-import { counterpart } from '../lib/convertPlan'
-import { decodeComparison, encodeComparison } from '../lib/compareShare'
-import { matchesQuery, nameHasPhrase, typeOf } from '../lib/filter'
-import { regionName } from '../lib/region'
-import { buildSpecSections, withSpecs } from '../lib/specCompare'
-import { AddToPlan } from './AddToPlan'
-import { PageTitle } from './PageTitle'
-import { Flag } from './RegionPicker'
-import { ShareLink } from './ShareLink'
-import { Badge } from './ui/Badge'
-import { Button } from './ui/Button'
-import { Card } from './ui/Card'
-import { Notice } from './ui/Notice'
-import { TextInput } from './ui/TextInput'
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Fragment, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useDerived, useProducts, useSpecsOf } from '../api/queries';
+import type { Product } from '../api/types';
+import { buildCatalog, stockInfo, type CatalogRow } from '../lib/catalog';
+import { useComparison } from '../hooks/useComparison';
+import { useRegion } from '../hooks/useRegion';
+import { buildComparison, cleanRefs, MAX_COMPARE, productRef } from '../lib/compare';
+import { cn } from '../lib/cn';
+import { counterpart } from '../lib/convertPlan';
+import { decodeComparison, encodeComparison } from '../lib/compareShare';
+import { matchesQuery, nameHasPhrase, typeOf } from '../lib/filter';
+import { regionName } from '../lib/region';
+import { buildSpecSections, withSpecs } from '../lib/specCompare';
+import { AddToPlan } from './AddToPlan';
+import { PageTitle } from './PageTitle';
+import { Flag } from './RegionPicker';
+import { ShareLink } from './ShareLink';
+import { Badge } from './ui/Badge';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
+import { Notice } from './ui/Notice';
+import { TextInput } from './ui/TextInput';
 
 /**
  * A comparison named in the URL as products, as links were once shared; it is shown like one shared by its slug.
@@ -28,13 +28,13 @@ import { TextInput } from './ui/TextInput'
  */
 export interface CompareSearch {
   /** Products as "region/slug". */
-  p?: string[]
+  p?: string[];
 }
 
 export function validateCompareSearch(raw: Record<string, unknown>): CompareSearch {
-  const list = Array.isArray(raw.p) ? raw.p : raw.p === undefined ? [] : [raw.p]
-  const refs = cleanRefs(list.filter((x): x is string => typeof x === 'string'))
-  return { p: refs.length > 0 ? refs : undefined }
+  const list = Array.isArray(raw.p) ? raw.p : raw.p === undefined ? [] : [raw.p];
+  const refs = cleanRefs(list.filter((x): x is string => typeof x === 'string'));
+  return { p: refs.length > 0 ? refs : undefined };
 }
 
 /** A search box that offers products to add, the first product's type first, then those named as typed. Pick one by click, or arrows and Enter. */
@@ -44,20 +44,20 @@ function AddProduct({
   count,
   onAdd,
 }: {
-  catalog: CatalogRow[]
-  chosen: CatalogRow[]
-  /** How many slots the comparison has, shown or not. */ count: number
-  onAdd: (ref: string) => void
+  catalog: CatalogRow[];
+  chosen: CatalogRow[];
+  /** How many slots the comparison has, shown or not. */ count: number;
+  onAdd: (ref: string) => void;
 }) {
-  const [text, setText] = useState('')
-  const [active, setActive] = useState(0)
-  const input = useRef<HTMLInputElement>(null)
+  const [text, setText] = useState('');
+  const [active, setActive] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
   const suggestions = useMemo(() => {
     if (text.trim() === '') {
-      return []
+      return [];
     }
-    const taken = new Set(chosen.map((r) => productRef(r.product)))
-    const type = chosen[0] ? typeOf(chosen[0].product) : ''
+    const taken = new Set(chosen.map((r) => productRef(r.product)));
+    const type = chosen[0] ? typeOf(chosen[0].product) : '';
     return catalog
       .filter((r) => !taken.has(productRef(r.product)) && matchesQuery(r.product, text))
       .sort(
@@ -66,31 +66,31 @@ function AddProduct({
           Number(nameHasPhrase(b.product, text)) - Number(nameHasPhrase(a.product, text)) ||
           a.product.title.localeCompare(b.product.title),
       )
-      .slice(0, 8)
-  }, [catalog, chosen, text])
-  const full = count >= MAX_COMPARE
-  const listed = suggestions.length > 0
-  const current = Math.min(active, suggestions.length - 1)
-  const optionId = (i: number) => `compare-add-option-${i}`
+      .slice(0, 8);
+  }, [catalog, chosen, text]);
+  const full = count >= MAX_COMPARE;
+  const listed = suggestions.length > 0;
+  const current = Math.min(active, suggestions.length - 1);
+  const optionId = (i: number) => `compare-add-option-${i}`;
 
   const add = (row: CatalogRow) => {
-    onAdd(productRef(row.product))
-    setText('')
+    onAdd(productRef(row.product));
+    setText('');
     // Ready for the next one.
-    input.current?.focus()
-  }
+    input.current?.focus();
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     if (!listed) {
-      return
+      return;
     }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault()
-      setActive((current + (e.key === 'ArrowDown' ? 1 : suggestions.length - 1)) % suggestions.length)
+      e.preventDefault();
+      setActive((current + (e.key === 'ArrowDown' ? 1 : suggestions.length - 1)) % suggestions.length);
     } else if (e.key === 'Enter') {
-      e.preventDefault()
-      add(suggestions[current]!)
+      e.preventDefault();
+      add(suggestions[current]!);
     }
-  }
+  };
 
   return (
     <div className="mt-4 min-w-0 grow-[100] basis-48 sm:max-w-sm">
@@ -106,8 +106,8 @@ function AddProduct({
         autoComplete="off"
         value={text}
         onChange={(e) => {
-          setText(e.target.value)
-          setActive(0)
+          setText(e.target.value);
+          setActive(0);
         }}
         onKeyDown={onKeyDown}
         placeholder={full ? `Up to ${MAX_COMPARE} products` : 'Add a product by name'}
@@ -143,17 +143,17 @@ function AddProduct({
         </ul>
       )}
     </div>
-  )
+  );
 }
 
 /** What a slot of the comparison shows: the product it names in the picked region, or why there is none. */
 interface Slot {
   /** What the URL holds, which is where the slot comes from whichever region is picked. */
-  ref: string
+  ref: string;
   /** The product the slot names, when it is tracked. */
-  source?: CatalogRow
+  source?: CatalogRow;
   /** The picked region's version of it. */
-  shown?: CatalogRow
+  shown?: CatalogRow;
 }
 
 /** The header of a slot with no product in the picked region: says so, and where it is sold. */
@@ -164,17 +164,17 @@ function UnavailableHeader({
   products,
   onRemove,
 }: {
-  slot: Slot
-  region: string
-  regions: string[]
-  products: Product[]
-  /** Absent on a shared comparison, which isn't edited. */ onRemove?: () => void
+  slot: Slot;
+  region: string;
+  regions: string[];
+  products: Product[];
+  /** Absent on a shared comparison, which isn't edited. */ onRemove?: () => void;
 }) {
-  const source = slot.source!.product
+  const source = slot.source!.product;
   const elsewhere = regions.flatMap((r) => {
-    const p = r === source.region ? source : counterpart(source, r, products)
-    return p ? [p] : []
-  })
+    const p = r === source.region ? source : counterpart(source, r, products);
+    return p ? [p] : [];
+  });
   return (
     <th scope="col" className="min-w-44 px-3 py-3 text-left font-normal">
       <div className="font-semibold">{source.title}</div>
@@ -206,12 +206,12 @@ function UnavailableHeader({
         </button>
       )}
     </th>
-  )
+  );
 }
 
 /** Removes every product from the comparison, after asking, as clearing a plan does. */
 function ClearComparison({ onClear }: { onClear: () => void }) {
-  const [confirming, setConfirming] = useState(false)
+  const [confirming, setConfirming] = useState(false);
   if (!confirming) {
     return (
       <button
@@ -221,7 +221,7 @@ function ClearComparison({ onClear }: { onClear: () => void }) {
       >
         Clear the comparison
       </button>
-    )
+    );
   }
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
@@ -237,40 +237,40 @@ function ClearComparison({ onClear }: { onClear: () => void }) {
         Keep it
       </button>
     </div>
-  )
+  );
 }
 
 export default function ComparePage() {
-  const search = useSearch({ strict: false }) as CompareSearch
-  const { slug } = useParams({ strict: false }) as { slug?: string }
-  const navigate = useNavigate()
-  const { data: productData, isPending, isError } = useProducts()
-  const { data: derived, isError: derivedError } = useDerived()
-  const { region } = useRegion()
-  const mine = useComparison()
+  const search = useSearch({ strict: false }) as CompareSearch;
+  const { slug } = useParams({ strict: false }) as { slug?: string };
+  const navigate = useNavigate();
+  const { data: productData, isPending, isError } = useProducts();
+  const { data: derived, isError: derivedError } = useDerived();
+  const { region } = useRegion();
+  const mine = useComparison();
 
-  const shared = slug !== undefined || search.p !== undefined
+  const shared = slug !== undefined || search.p !== undefined;
   // Numbers in a link mean something only next to the catalog, so a shared comparison waits for it.
   const decoded = useMemo(
     () => (slug === undefined || !productData ? undefined : decodeComparison(slug, productData.products)),
     [slug, productData],
-  )
+  );
   const refs = useMemo(
     () => (slug !== undefined ? (decoded?.refs ?? []) : (search.p ?? mine.refs)),
     [slug, decoded, search.p, mine.refs],
-  )
+  );
   const catalog = useMemo(
     () => buildCatalog(productData?.products ?? [], derived ?? []),
     [productData?.products, derived],
-  )
-  const byRef = useMemo(() => new Map(catalog.map((r) => [productRef(r.product), r])), [catalog])
+  );
+  const byRef = useMemo(() => new Map(catalog.map((r) => [productRef(r.product), r])), [catalog]);
   // Each slot keeps the product it was made with; what it shows is that product's equivalent in the picked region.
   const slots = useMemo<Slot[]>(
     () =>
       refs.flatMap((ref) => {
-        const source = byRef.get(ref)
+        const source = byRef.get(ref);
         if (!source) {
-          return []
+          return [];
         }
         const shown =
           source.product.region === region
@@ -279,24 +279,24 @@ export default function ComparePage() {
                 productRef(
                   counterpart(source.product, region, productData?.products ?? []) ?? { region: '', slug: '' },
                 ),
-              )
-        return [{ ref, source, shown }]
+              );
+        return [{ ref, source, shown }];
       }),
     [refs, byRef, region, productData?.products],
-  )
-  const rows = useMemo(() => slots.flatMap((s) => s.shown ?? []), [slots])
-  const missing = productData ? refs.filter((ref) => !byRef.has(ref)) : []
-  const specs = useSpecsOf(rows.map((r) => r.product))
+  );
+  const rows = useMemo(() => slots.flatMap((s) => s.shown ?? []), [slots]);
+  const missing = productData ? refs.filter((ref) => !byRef.has(ref)) : [];
+  const specs = useSpecsOf(rows.map((r) => r.product));
   // The specifications go in once they have all been read, so the table doesn't grow column by column.
   const sections = useMemo(
     () => withSpecs(buildComparison(rows), specs.isPending ? [] : buildSpecSections(specs.specs)),
     [rows, specs],
-  )
+  );
 
-  const setRefs = mine.setRefs
-  const leaveShared = () => void navigate({ to: '/compare', replace: true })
+  const setRefs = mine.setRefs;
+  const leaveShared = () => void navigate({ to: '/compare', replace: true });
   // The link holds what is shown: a product the catalog doesn't have is left out of it.
-  const shareSlug = encodeComparison(refs, productData?.products ?? [])
+  const shareSlug = encodeComparison(refs, productData?.products ?? []);
 
   return (
     <main className="px-4 pt-6 pb-12 md:pt-3">
@@ -340,8 +340,8 @@ export default function ComparePage() {
                   variant="secondary"
                   className="py-1 text-sm"
                   onClick={() => {
-                    setRefs(slots.map((s) => s.ref))
-                    leaveShared()
+                    setRefs(slots.map((s) => s.ref));
+                    leaveShared();
                   }}
                 >
                   {mine.refs.length > 0 ? 'Replace my comparison with this one' : 'Save as my comparison'}
@@ -410,7 +410,7 @@ export default function ComparePage() {
                       {/* The labels stay put while the products scroll sideways past them. */}
                       <td className="sticky left-0 bg-surface" />
                       {slots.map((slot) => {
-                        const r = slot.shown
+                        const r = slot.shown;
                         if (!r) {
                           return (
                             <UnavailableHeader
@@ -421,9 +421,9 @@ export default function ComparePage() {
                               products={productData.products}
                               onRemove={shared ? undefined : () => setRefs(refs.filter((x) => x !== slot.ref))}
                             />
-                          )
+                          );
                         }
-                        const status = stockInfo(r.price.stock)
+                        const status = stockInfo(r.price.stock);
                         return (
                           <th
                             key={productRef(r.product)}
@@ -452,14 +452,14 @@ export default function ComparePage() {
                               </button>
                             )}
                           </th>
-                        )
+                        );
                       })}
                     </tr>
                   </thead>
                   {sections.map((s) => {
-                    const lines = mine.diff ? s.lines.filter((l) => l.differs) : s.lines
+                    const lines = mine.diff ? s.lines.filter((l) => l.differs) : s.lines;
                     if (lines.length === 0) {
-                      return null
+                      return null;
                     }
                     return (
                       <tbody key={s.title} aria-label={s.title}>
@@ -496,15 +496,15 @@ export default function ComparePage() {
                                 <div className="max-w-24 sm:max-w-56">{l.label}</div>
                               </th>
                               {slots.map((slot) => {
-                                const i = slot.shown ? rows.indexOf(slot.shown) : -1
+                                const i = slot.shown ? rows.indexOf(slot.shown) : -1;
                                 if (i < 0) {
                                   return (
                                     <td key={slot.ref} className="px-3 py-2 text-muted">
                                       –
                                     </td>
-                                  )
+                                  );
                                 }
-                                const cell = l.cells[i]
+                                const cell = l.cells[i];
                                 return (
                                   <td
                                     key={slot.ref}
@@ -520,13 +520,13 @@ export default function ComparePage() {
                                       {l.best[i] && <span className="sr-only"> (best)</span>}
                                     </div>
                                   </td>
-                                )
+                                );
                               })}
                             </tr>
                           </Fragment>
                         ))}
                       </tbody>
-                    )
+                    );
                   })}
                 </table>
               </div>
@@ -542,5 +542,5 @@ export default function ComparePage() {
         </>
       )}
     </main>
-  )
+  );
 }

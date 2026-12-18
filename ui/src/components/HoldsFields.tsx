@@ -1,15 +1,15 @@
-import { useId, useMemo, useState } from 'react'
-import { usePlan } from '../hooks/usePlan'
-import type { CatalogRow } from '../lib/catalog'
-import { matchesQuery, nameHasPhrase } from '../lib/filter'
-import { linesFor, rackNeeds } from '../lib/rackFinder'
-import { describeNeeds, readRackFields, RackFields, type RackFieldValues } from './RackFinder'
-import { Button } from './ui/Button'
-import { TextInput } from './ui/TextInput'
+import { useId, useMemo, useState } from 'react';
+import { usePlan } from '../hooks/usePlan';
+import type { CatalogRow } from '../lib/catalog';
+import { matchesQuery, nameHasPhrase } from '../lib/filter';
+import { linesFor, rackNeeds } from '../lib/rackFinder';
+import { describeNeeds, readRackFields, RackFields, type RackFieldValues } from './RackFinder';
+import { Button } from './ui/Button';
+import { TextInput } from './ui/TextInput';
 
 export interface Held {
-  slug: string
-  qty: number
+  slug: string;
+  qty: number;
 }
 
 /**
@@ -23,60 +23,60 @@ export function HoldsFields({
   fields,
   onFields,
 }: {
-  gear: CatalogRow[]
-  items: Held[]
-  onItems: (next: Held[]) => void
-  fields: RackFieldValues
-  onFields: (next: RackFieldValues) => void
+  gear: CatalogRow[];
+  items: Held[];
+  onItems: (next: Held[]) => void;
+  fields: RackFieldValues;
+  onFields: (next: RackFieldValues) => void;
 }) {
-  const listId = useId()
-  const [query, setQuery] = useState('')
-  const [miss, setMiss] = useState<false | 'many' | 'none'>(false)
-  const { lines: planLines } = usePlan()
-  const bySlug = useMemo(() => new Map(gear.map((r) => [r.product.slug, r])), [gear])
-  const byTitle = useMemo(() => new Map(gear.map((r) => [r.product.title.toLowerCase(), r])), [gear])
+  const listId = useId();
+  const [query, setQuery] = useState('');
+  const [miss, setMiss] = useState<false | 'many' | 'none'>(false);
+  const { lines: planLines } = usePlan();
+  const bySlug = useMemo(() => new Map(gear.map((r) => [r.product.slug, r])), [gear]);
+  const byTitle = useMemo(() => new Map(gear.map((r) => [r.product.title.toLowerCase(), r])), [gear]);
   // What goes in a rack among the plan's lines, by slug: the plan may be from another region, whose slugs are the same.
   const fromPlan = useMemo(() => {
-    const out = new Map<string, number>()
+    const out = new Map<string, number>();
     for (const l of planLines) {
-      const slug = l.ref.slice(l.ref.indexOf('/') + 1)
+      const slug = l.ref.slice(l.ref.indexOf('/') + 1);
       if (bySlug.has(slug)) {
-        out.set(slug, (out.get(slug) ?? 0) + l.qty)
+        out.set(slug, (out.get(slug) ?? 0) + l.qty);
       }
     }
-    return [...out].map(([slug, qty]) => ({ slug, qty }))
-  }, [planLines, bySlug])
-  const read = readRackFields(fields)
+    return [...out].map(([slug, qty]) => ({ slug, qty }));
+  }, [planLines, bySlug]);
+  const read = readRackFields(fields);
   const needs = useMemo(
     () => rackNeeds(linesFor(items, gear), typeof read === 'string' ? undefined : read.other),
     [items, gear, read],
-  )
+  );
 
   const pick = () => {
     // The exact name, or the one product the words match (or, of those, the one whose name has them as typed).
-    const matches = query.trim() === '' ? [] : gear.filter((r) => matchesQuery(r.product, query))
-    const named = matches.filter((r) => nameHasPhrase(r.product, query))
+    const matches = query.trim() === '' ? [] : gear.filter((r) => matchesQuery(r.product, query));
+    const named = matches.filter((r) => nameHasPhrase(r.product, query));
     const row =
       byTitle.get(query.trim().toLowerCase()) ??
-      (matches.length === 1 ? matches[0] : named.length === 1 ? named[0] : undefined)
+      (matches.length === 1 ? matches[0] : named.length === 1 ? named[0] : undefined);
     if (!row) {
-      return setMiss(query.trim() !== '' ? (matches.length > 1 ? 'many' : 'none') : false)
+      return setMiss(query.trim() !== '' ? (matches.length > 1 ? 'many' : 'none') : false);
     }
-    setMiss(false)
-    setQuery('')
-    const have = items.find((i) => i.slug === row.product.slug)
+    setMiss(false);
+    setQuery('');
+    const have = items.find((i) => i.slug === row.product.slug);
     onItems(
       have
         ? items.map((i) => (i === have ? { ...i, qty: i.qty + 1 } : i))
         : [...items, { slug: row.product.slug, qty: 1 }],
-    )
-  }
+    );
+  };
   const setQty = (slug: string, text: string) => {
-    const n = Number(text)
+    const n = Number(text);
     if (Number.isInteger(n) && n >= 1) {
-      onItems(items.map((i) => (i.slug === slug ? { ...i, qty: n } : i)))
+      onItems(items.map((i) => (i.slug === slug ? { ...i, qty: n } : i)));
     }
-  }
+  };
 
   return (
     <div className="basis-full space-y-3">
@@ -87,14 +87,14 @@ export function HoldsFields({
             list={listId}
             value={query}
             onChange={(e) => {
-              setQuery(e.target.value)
-              setMiss(false)
+              setQuery(e.target.value);
+              setMiss(false);
             }}
             onKeyDown={(e) => {
               // Enter picks the product rather than adding the requirement.
               if (e.key === 'Enter') {
-                e.preventDefault()
-                pick()
+                e.preventDefault();
+                pick();
               }
             }}
             placeholder="Search for a product"
@@ -157,5 +157,5 @@ export function HoldsFields({
         <p className="text-sm">{describeNeeds(needs, typeof read === 'string' ? 0 : read.free)}</p>
       )}
     </div>
-  )
+  );
 }
