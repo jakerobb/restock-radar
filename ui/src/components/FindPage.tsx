@@ -269,8 +269,9 @@ export default function FindPage() {
   const matches = useMemo(() => sortScored(scored.filter((s) => s.judgement.verdict === 'match')), [scored, sort, dir]) // eslint-disable-line react-hooks/exhaustive-deps
   const unknown = useMemo(
     () => sortScored(scored.filter((s) => s.judgement.verdict === 'unknown')),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [scored, sort, dir],
-  ) // eslint-disable-line react-hooks/exhaustive-deps
+  )
   const ruledOut = scored.length - matches.length - unknown.length
 
   const onSort = (key: string) => {
