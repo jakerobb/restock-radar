@@ -32,10 +32,10 @@ import { RecoveryLink } from './alerts/RecoveryLink';
 import { PLAN_EVENT_LABELS } from './alerts/PlanWatchDialog';
 import { alertsErrorMessage, EVENT_LABELS, SubscribeDialog } from './alerts/SubscribeDialog';
 import { Dialog } from './Dialog';
-import { PageTitle } from './PageTitle';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
 import { Notice } from './ui/Notice';
+import { Page, PageMessage } from './ui/Page';
 
 /** Runs one change against the service, with its busy state and error, and reads everything again after it. */
 function useAction() {
@@ -544,8 +544,7 @@ export default function AlertsPage() {
   const offer = linked !== null && linked !== id;
 
   return (
-    <main className="max-w-3xl space-y-5 px-4 pt-6 pb-12 md:pt-3">
-      <PageTitle>Alerts</PageTitle>
+    <Page title="Alerts" width="3xl" className="space-y-5">
       {offer && <Adopt linked={linked} current={id} onDone={() => setLinked(null)} />}
       {id === null ? (
         <Card title="You have no alerts yet" titleClassName="mb-2 text-lg">
@@ -557,7 +556,7 @@ export default function AlertsPage() {
           </p>
         </Card>
       ) : isPending ? (
-        <p className="py-8 text-center text-muted">Loading…</p>
+        <PageMessage>Loading…</PageMessage>
       ) : error || !data ? (
         <Notice tone="bad">{alertsErrorMessage(error)}</Notice>
       ) : (
@@ -575,6 +574,6 @@ export default function AlertsPage() {
           What alerts store
         </Link>
       </p>
-    </main>
+    </Page>
   );
 }

@@ -5,7 +5,6 @@ import { useRegion } from './hooks/useRegion';
 import { useSidebarOpen } from './hooks/useSidebarOpen';
 import { useSort } from './hooks/useSort';
 import { HistoryRangePicker } from './components/HistoryRangePicker';
-import { PageTitle } from './components/PageTitle';
 import { ProductList } from './components/ProductList';
 import { SearchBox } from './components/SearchBox';
 import { SidebarTab } from './components/SidebarTab';
@@ -18,6 +17,7 @@ import { cn } from './lib/cn';
 import { groupProducts } from './lib/group';
 import { filterProducts, prefixCounts, tagCounts, typeCounts } from './lib/filter';
 import { inRegion } from './lib/region';
+import { Page, PageMessage } from './components/ui/Page';
 
 export default function App() {
   const { data: allData, isPending, isError, refetch } = useProducts();
@@ -72,9 +72,7 @@ export default function App() {
 
   return (
     // On wide screens the page itself never scrolls: the filter column and the results each scroll on their own.
-    <main className="flex flex-col px-4 pt-6 pb-12 md:pt-3 lg:h-[calc(100dvh-3.5rem)] lg:pb-4">
-      <PageTitle>Products</PageTitle>
-
+    <Page title="Products" className="flex flex-col lg:h-[calc(100dvh-3.5rem)] lg:pb-4">
       {data && <TypeFilter types={types} selected={activeType} total={withoutType.length} onChange={setType} />}
 
       <div
@@ -122,7 +120,7 @@ export default function App() {
             </div>
           </div>
 
-          {isPending && <p className="py-8 text-center text-muted">Loading…</p>}
+          {isPending && <PageMessage>Loading…</PageMessage>}
           {isError && !data && (
             <Notice tone="bad">
               Couldn't load products.{' '}
@@ -142,6 +140,6 @@ export default function App() {
           )}
         </div>
       </div>
-    </main>
+    </Page>
   );
 }

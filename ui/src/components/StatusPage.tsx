@@ -9,12 +9,12 @@ import { formatExact } from '../lib/format';
 import { regionName } from '../lib/region';
 import { statusInfo } from '../lib/status';
 import { AddProductDialog } from './AddProductDialog';
-import { PageTitle } from './PageTitle';
 import { RelativeTime } from './RelativeTime';
 import { SpecOverridesTab } from './SpecOverridesTab';
 import { Card } from './ui/Card';
 import { Notice } from './ui/Notice';
 import { Tabs } from './ui/Tabs';
+import { Page, PageMessage } from './ui/Page';
 
 const nf = new Intl.NumberFormat();
 
@@ -613,9 +613,8 @@ function CategoriesCard({
 export default function StatusPage() {
   const { data, isPending, isError, refetch } = useStatus();
   return (
-    <main className="max-w-6xl px-4 pt-6 pb-12 md:pt-3">
-      <PageTitle>Status</PageTitle>
-      {isPending && <p className="py-8 text-center text-muted">Loading…</p>}
+    <Page title="Status" width="6xl">
+      {isPending && <PageMessage>Loading…</PageMessage>}
       {isError && !data && (
         <Notice tone="bad" className="mt-4">
           Couldn't load the status.{' '}
@@ -625,6 +624,6 @@ export default function StatusPage() {
         </Notice>
       )}
       {data && <StatusContent s={data} />}
-    </main>
+    </Page>
   );
 }

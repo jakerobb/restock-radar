@@ -29,7 +29,6 @@ import {
   type Requirement,
 } from '../lib/requirements';
 import { AddToPlan } from './AddToPlan';
-import { PageTitle } from './PageTitle';
 import { RequirementChips, RequirementForm, withRequirement } from './RequirementForm';
 import { TypeFilter } from './TypeFilter';
 import { Badge } from './ui/Badge';
@@ -37,6 +36,7 @@ import { Card } from './ui/Card';
 import { Notice } from './ui/Notice';
 import { TextInput } from './ui/TextInput';
 import { cn } from '../lib/cn';
+import { Page, PageMessage } from './ui/Page';
 
 /** What the finder keeps in the URL, so a search can be bookmarked and shared. */
 export interface FindSearch {
@@ -287,13 +287,12 @@ export default function FindPage() {
   const setReqs = (next: Requirement[]) => update({ r: next.length > 0 ? next.map(serializeRequirement) : undefined });
 
   return (
-    <main className="max-w-6xl px-4 pt-6 pb-12 md:pt-3">
-      <PageTitle>Product finder</PageTitle>
+    <Page title="Product finder" width="6xl">
       <p className="mt-1 text-sm text-muted">
         Say what you need; see which products can do it, with current price and stock.
       </p>
 
-      {isPending && <p className="py-8 text-center text-muted">Loading…</p>}
+      {isPending && <PageMessage>Loading…</PageMessage>}
       {(isError || derivedError) && (
         <Notice tone="bad" className="mt-4">
           Couldn't load the catalog.
@@ -432,6 +431,6 @@ export default function FindPage() {
           </section>
         </>
       )}
-    </main>
+    </Page>
   );
 }

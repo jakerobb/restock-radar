@@ -6,6 +6,7 @@ import { indexHistory } from '../lib/history';
 import { sortProducts, type SortKey } from '../lib/sort';
 import { PendingList } from './PendingList';
 import { ProductCard } from './ProductCard';
+import { PageMessage } from './ui/Page';
 
 interface ProductListProps {
   data: ProductsResponse;
@@ -24,10 +25,10 @@ export function ProductList({ data, products: shown, filtered, historyDays, sort
   const products = useMemo(() => sortProducts(shown, sort), [shown, sort]);
   const showRegion = data.regions.length > 1;
   if (data.products.length === 0 && data.pending.length === 0) {
-    return <p className="py-8 text-center text-muted">No products tracked yet.</p>;
+    return <PageMessage>No products tracked yet.</PageMessage>;
   }
   if (filtered && products.length === 0) {
-    return <p className="py-8 text-center text-muted">No products match your search.</p>;
+    return <PageMessage>No products match your search.</PageMessage>;
   }
   return (
     <div className="flex flex-col gap-3">
