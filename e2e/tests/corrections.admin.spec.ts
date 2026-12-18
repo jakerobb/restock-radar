@@ -2,7 +2,7 @@ import { test, expect } from './test';
 
 // The admin project: the owner, with every permission.
 
-test('the server gives the admin every permission', async ({ request }) => {
+test('the server gives the admin every permission', { tag: '@local' }, async ({ request }) => {
   const me = await (await request.get('/v1/me')).json();
   expect(me).toMatchObject({ mode: 'proxy', authenticated: true, roles: ['admin'] });
   expect(me.permissions).toEqual(

@@ -21,7 +21,8 @@ with it, so it can't be mistaken for the real site.
    each push, to `ghcr.io/jakerobb/restock-radar-preview:pr-<N>-<head sha>`,
    labels the PR `preview`, and adds or updates its comment. It passes the
    PR's number to the build as `PREVIEW_PR`, which both UI builds read as
-   `VITE_PREVIEW_PR` for the heading and title.
+   `VITE_PREVIEW_PR` for the heading and title, and the commit as `REVISION`,
+   which `/health` reports.
 2. The homelab repo's `restock-radar-preview` ApplicationSet lists the open
    PRs with that label every minute, and deploys each as an Application from
    `manifests/restock-radar-preview/app/`, with that image. A new head commit
@@ -30,6 +31,9 @@ with it, so it can't be mistaken for the real site.
 3. The pod copies production's newest nightly backup, makes the public
    snapshot from it with `restock-radar snapshot`, then serves the web UI and
    API from the server and the snapshot from a static file server.
+4. `preview.yml`'s `e2e` job waits until the preview's `/health` reports the
+   PR's head commit, then runs the end-to-end tests against both (see
+   [e2e/README.md](../e2e/README.md#against-a-preview)).
 
 The homelab side is described in its `docs/restock-radar-previews.md`.
 

@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 // The end-to-end tests run the real server (serve.sh: the binary build-server.sh
 // built, on a database loaded from fixture.sql) and drive the web UI in Chromium.
-// See README.md.
+// See README.md. playwright.preview.config.ts runs them against a PR preview.
 
 const port = 18080;
 const ci = !!process.env.CI;

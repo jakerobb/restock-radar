@@ -2,7 +2,8 @@
 
 [Playwright](https://playwright.dev) tests that run the real server and drive
 its web UI in Chromium, as somebody would use it. CI runs them on every pull
-request (the `e2e` job in [ci.yml](../.github/workflows/ci.yml)).
+request (the `e2e` job in [ci.yml](../.github/workflows/ci.yml)), and again
+against the PR's preview when it has one ([below](#against-a-preview)).
 
 ## Running them
 
@@ -40,6 +41,33 @@ Authelia. The tests are the proxy: each Playwright project sends the
 
 Authelia itself isn't involved; what it does is outside what these test.
 
+## Against a preview
+
+[playwright.preview.config.ts](playwright.preview.config.ts) runs the same
+tests against a PR's [preview](../docs/pr-previews.md): the PR's Docker image,
+on last night's full production database, in every region, behind the
+homelab's Gateway and Authelia. CI does that in `preview.yml`'s `e2e` job,
+from the in-cluster runners (the previews' hostnames resolve to the LAN),
+once the preview's `/health` reports the PR's head commit. Previews skip
+forks, Renovate's PRs and the fixture refresh, so this job can't be a
+required check; `ci.yml`'s can.
+
+| Project | Where | Runs |
+|---|---|---|
+| `web` | the web UI and API | everything but `@local` |
+| `site` | the public site, built from the preview's database | everything but `@local`, `@server` and the admin tests |
+
+A preview has no auth of its own (Authelia guards it), so in `web` the tests
+are the admin, and their changes go to the preview's copy. The tests log in
+to Authelia as its `preview-e2e` user, sending the `PREVIEW_E2E_PASSWORD`
+secret as HTTP Basic auth. That user can reach previews and nothing else;
+the homelab repo's `docs/restock-radar-previews.md` explains it.
+
+The password works only from inside the cluster, so these run from CI. The
+config reads `PREVIEW_URL`, `PREVIEW_SITE_URL` and `PREVIEW_E2E_PASSWORD`;
+pointed at a local server in `open` mode and a `restock-radar snapshot`
+served with an `index.html` fallback, it runs without a cluster.
+
 ## Writing tests
 
 - Import `test` and `expect` from [tests/test.ts](tests/test.ts), not from
@@ -54,6 +82,10 @@ Authelia itself isn't involved; what it does is outside what these test.
   one that won't go away (the Cloud Gateway Fiber, `ucg-fiber`).
 - Tests run in parallel against one server, so a test that changes data should
   change something no other test looks at, and undo it.
+- Tests run against previews too, on production's data in every region. Tag a
+  test that only holds against the local server `@local` (permissions, which
+  need its proxy auth), and one that needs the server rather than the public
+  site's snapshot `@server`: `test('...', { tag: '@local' }, async ...)`.
 
 ## The fixture
 

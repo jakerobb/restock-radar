@@ -4,7 +4,8 @@ name: Preview
 # the PR's image, labels the PR `preview`, and keeps one comment on it with the
 # links. The homelab repo's restock-radar-preview ApplicationSet deploys every
 # open PR with that label, and removes the preview when the PR closes or the
-# label comes off. See docs/pr-previews.md.
+# label comes off. Then the e2e job runs the end-to-end tests against it. See
+# docs/pr-previews.md.
 on:
   pull_request:
     types: [opened, reopened, synchronize]
@@ -62,8 +63,12 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/restock-radar-preview:pr-${{ env.PR }}-${{ env.SHA }}
-          # The UI shows "PR #<N>" in place of its name (the Dockerfile's PREVIEW_PR).
-          build-args: PREVIEW_PR=${{ env.PR }}
+          # The UI shows "PR #<N>" in place of its name (the Dockerfile's
+          # PREVIEW_PR). /health reports REVISION, which the end-to-end tests
+          # wait for (e2e.yml).
+          build-args: |
+            PREVIEW_PR=${{ env.PR }}
+            REVISION=${{ env.SHA }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ env.SHA }}
@@ -105,3 +110,75 @@ jobs:
           else
             gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$body"
           fi
+
+  # The end-to-end tests (e2e/), against this preview rather than a local
+  # server: the PR's image, on last night's full database, in every region,
+  # through the Gateway and Authelia, and its public site too. On the
+  # in-cluster runners, since the previews' hostnames resolve to the LAN; the
+  # homelab repo's docs/restock-radar-previews.md says how they get in. Not a
+  # required check (yet): ci.yml's e2e is the one that gates.
+  e2e:
+    needs: build
+    runs-on: arc-runner-restock-radar
+    # The cluster picks the image up within a couple of minutes; a new pod
+    # then copies the backup and migrates it.
+    timeout-minutes: 30
+
+    env:
+      PREVIEW_URL: https://pr${{ github.event.pull_request.number }}-restock-radar.jakerobb.org
+      PREVIEW_SITE_URL: https://pr${{ github.event.pull_request.number }}-restock-radar-dev.jakerobb.org
+      PREVIEW_E2E_PASSWORD: ${{ secrets.PREVIEW_E2E_PASSWORD }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+
+    defaults:
+      run:
+        working-directory: e2e
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: e2e/.nvmrc
+
+      - name: Install
+        run: npm ci
+
+      # Into the runners' cache volume (PLAYWRIGHT_BROWSERS_PATH); the runner
+      # image has the libraries, so no --with-deps.
+      - name: Install Chromium
+        run: npx playwright install chromium
+
+      # Until then, the preview is still the previous commit's, or not up.
+      - name: Wait for the preview to run this commit
+        run: |
+          if [ -z "$PREVIEW_E2E_PASSWORD" ]; then
+            echo "::error::No PREVIEW_E2E_PASSWORD secret (homelab docs/restock-radar-previews.md, Setup)"
+            exit 1
+          fi
+          for _ in $(seq 1 120); do
+            revision=$(curl -fsS -m 10 -u "preview-e2e:$PREVIEW_E2E_PASSWORD" "$PREVIEW_URL/health" 2>/dev/null \
+              | python3 -c 'import json,sys; print(json.load(sys.stdin).get("revision", ""))' 2>/dev/null || true)
+            if [ "$revision" = "$SHA" ]; then
+              echo "the preview runs $SHA"
+              exit 0
+            fi
+            echo "waiting: the preview runs '${revision:-nothing yet}'"
+            sleep 10
+          done
+          echo "::error::The preview didn't run $SHA within 20 minutes"
+          exit 1
+
+      - name: Test
+        run: npx playwright test -c playwright.preview.config.ts
+
+      # Traces of failed and retried tests: open with `npx playwright show-report`.
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-preview
+          path: e2e/playwright-report/
+          retention-days: 14
