@@ -18,7 +18,6 @@ import { useComparison } from '../hooks/useComparison';
 import { useRegion } from '../hooks/useRegion';
 import { ProductCard } from './ProductCard';
 import { AddFact, EntryEditor, OverrideHistory, RemoveOverrideButton } from './OverrideEditor';
-import { PageTitle } from './PageTitle';
 import { Flag } from './RegionPicker';
 import { RegionBanner } from './RegionBanner';
 import { RefreshButton } from './RefreshButton';
@@ -27,6 +26,7 @@ import { HistoryRangePicker } from './HistoryRangePicker';
 import { Badge } from './ui/Badge';
 import { Card } from './ui/Card';
 import { Notice } from './ui/Notice';
+import { Page, PageMessage } from './ui/Page';
 
 const ORIGIN_LABEL: Record<string, string> = { override: 'Overridden', added: 'Added' };
 
@@ -414,16 +414,14 @@ export default function ProductPage() {
 
   if (isPending || (specs.isPending && !product)) {
     return (
-      <main className="max-w-4xl px-4 pt-6 pb-12">
-        <PageTitle>Product</PageTitle>
-        <p className="py-8 text-center text-muted">Loading…</p>
-      </main>
+      <Page title="Product" width="4xl">
+        <PageMessage>Loading…</PageMessage>
+      </Page>
     );
   }
   if (!product && specs.isError) {
     return (
-      <main className="max-w-4xl px-4 pt-6 pb-12">
-        <PageTitle>Product</PageTitle>
+      <Page title="Product" width="4xl">
         <Notice tone="bad" className="mt-4">
           We aren't tracking a product called{' '}
           <code>
@@ -434,14 +432,13 @@ export default function ProductPage() {
             Find one
           </Link>
         </Notice>
-      </main>
+      </Page>
     );
   }
 
   const title = product?.title ?? specs.data?.title ?? slug;
   return (
-    <main className="px-4 pt-6 pb-12">
-      <h1 className="text-2xl font-bold">{title}</h1>
+    <Page title={title} showTitle>
       {product && productData && chosen !== region && (
         <ProductRegionBanner
           product={product}
@@ -557,6 +554,6 @@ export default function ProductPage() {
           {canEdit && <OverrideHistory region={region} slug={slug} />}
         </div>
       </div>
-    </main>
+    </Page>
   );
 }

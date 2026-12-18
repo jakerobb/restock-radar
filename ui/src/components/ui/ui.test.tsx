@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Badge } from './Badge';
 import { Notice } from './Notice';
+import { Page } from './Page';
 import { Tabs } from './Tabs';
 import { toneClasses } from './tone';
 
@@ -64,5 +65,21 @@ describe('Tabs', () => {
     expect(screen.getByRole('tab', { name: 'Gamma' })).toHaveFocus();
     await userEvent.keyboard('{Home}');
     expect(screen.getByRole('tab', { name: 'Alpha' })).toHaveFocus();
+  });
+});
+
+describe('Page', () => {
+  it('is a main landmark headed by its title, hidden on wide screens unless shown', () => {
+    render(
+      <>
+        <Page title="Status">body</Page>
+        <Page title="UDM Pro" showTitle />
+      </>,
+    );
+    const [hidden, shown] = screen.getAllByRole('main');
+    expect(hidden).toHaveClass('md:pt-3');
+    expect(screen.getByRole('heading', { level: 1, name: 'Status' })).toHaveClass('md:sr-only');
+    expect(shown).not.toHaveClass('md:pt-3');
+    expect(screen.getByRole('heading', { level: 1, name: 'UDM Pro' })).not.toHaveClass('md:sr-only');
   });
 });

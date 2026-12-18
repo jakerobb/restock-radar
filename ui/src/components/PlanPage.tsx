@@ -54,7 +54,6 @@ import { APP_NAME, HOSTED_ROLES, type HostedRole, type Hosting } from '../lib/ro
 import { availabilityNotes, statusInfo } from '../lib/status';
 import { MAX_PLANS, nameTaken, uniqueName } from '../lib/planStore';
 import { Dialog } from './Dialog';
-import { PageTitle } from './PageTitle';
 import { TopologyGraph } from './TopologyGraph';
 import { RoleFinder } from './RoleFinder';
 import { NvrFinder } from './NvrFinder';
@@ -76,6 +75,7 @@ import { Card } from './ui/Card';
 import { Notice } from './ui/Notice';
 import { Select } from './ui/Select';
 import type { Tone } from './ui/tone';
+import { Page, PageMessage } from './ui/Page';
 
 const STATE: Record<LineState, { label: string; tone: Tone }> = {
   in: statusInfo('Available'),
@@ -918,8 +918,7 @@ export default function PlanPage() {
   );
 
   return (
-    <main className="max-w-4xl px-4 pt-6 pb-12 md:pt-3 xl:max-w-[88rem]">
-      <PageTitle>Build plan</PageTitle>
+    <Page title="Build plan" width="4xl" className="xl:max-w-[88rem]">
       <p className="mt-1 text-sm text-muted">
         What you intend to use, with current prices and whether it adds up. Nothing is bought here. Your plans are kept
         in this browser.
@@ -1090,7 +1089,7 @@ export default function PlanPage() {
           onClose={() => setSaving(false)}
         />
       )}
-      {isPending && <p className="py-8 text-center text-muted">Loading…</p>}
+      {isPending && <PageMessage>Loading…</PageMessage>}
       {isError && (
         <Notice tone="bad" className="mt-4">
           Couldn't load the catalog.
@@ -1565,6 +1564,6 @@ export default function PlanPage() {
             </>
           );
         })()}
-    </main>
+    </Page>
   );
 }

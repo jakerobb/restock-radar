@@ -13,7 +13,6 @@ import { matchesQuery, nameHasPhrase, typeOf } from '../lib/filter';
 import { regionName } from '../lib/region';
 import { buildSpecSections, withSpecs } from '../lib/specCompare';
 import { AddToPlan } from './AddToPlan';
-import { PageTitle } from './PageTitle';
 import { Flag } from './RegionPicker';
 import { ShareLink } from './ShareLink';
 import { Badge } from './ui/Badge';
@@ -21,6 +20,7 @@ import { Button } from './ui/Button';
 import { Card } from './ui/Card';
 import { Notice } from './ui/Notice';
 import { TextInput } from './ui/TextInput';
+import { Page, PageMessage } from './ui/Page';
 
 /**
  * A comparison named in the URL as products, as links were once shared; it is shown like one shared by its slug.
@@ -299,13 +299,12 @@ export default function ComparePage() {
   const shareSlug = encodeComparison(refs, productData?.products ?? []);
 
   return (
-    <main className="px-4 pt-6 pb-12 md:pt-3">
-      <PageTitle>Compare</PageTitle>
+    <Page title="Compare">
       <p className="mt-1 text-sm text-muted">
         Products side by side. Corrections to the published specifications are included.
       </p>
 
-      {isPending && <p className="py-8 text-center text-muted">Loading…</p>}
+      {isPending && <PageMessage>Loading…</PageMessage>}
       {(isError || derivedError) && (
         <Notice tone="bad" className="mt-4">
           Couldn't load the catalog.
@@ -541,6 +540,6 @@ export default function ComparePage() {
           {!shared && refs.length > 0 && <ClearComparison onClear={() => setRefs([])} />}
         </>
       )}
-    </main>
+    </Page>
   );
 }

@@ -19,12 +19,12 @@ import {
   type Recommendations,
 } from '../lib/recommendations';
 import { regionName } from '../lib/region';
-import { PageTitle } from './PageTitle';
 import { PriceTag } from './PriceTag';
 import { StatusBadge } from './StatusBadge';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
 import { Notice } from './ui/Notice';
+import { Page, PageMessage } from './ui/Page';
 
 const SETS: Recommendations = recommendations;
 
@@ -219,10 +219,9 @@ export default function RecommendationsPage() {
   const { region } = useRegion();
   const list = validateRecommendationsSearch(useSearch({ strict: false })).list ?? LISTS[0].id;
   return (
-    <main className="max-w-3xl px-4 pt-6 pb-12 md:pt-3">
-      <PageTitle>Recommendations</PageTitle>
+    <Page title="Recommendations" width="3xl">
       <ListSelector chosen={list} />
-      {isPending && <p className="py-8 text-center text-muted">Loading…</p>}
+      {isPending && <PageMessage>Loading…</PageMessage>}
       {isError && !data && (
         <Notice tone="bad" className="mt-4">
           Couldn't load products.{' '}
@@ -238,6 +237,6 @@ export default function RecommendationsPage() {
           ))}
         </div>
       )}
-    </main>
+    </Page>
   );
 }
