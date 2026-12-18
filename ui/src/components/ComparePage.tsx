@@ -1,9 +1,10 @@
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { Fragment, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { useDerived, useProducts, useSpecsOf } from '../api/queries';
 import type { Product } from '../api/types';
 import { buildCatalog, stockInfo, type CatalogRow } from '../lib/catalog';
 import { useComparison } from '../hooks/useComparison';
+import { suggestionClasses, useCombobox } from '../hooks/useCombobox';
 import { useRegion } from '../hooks/useRegion';
 import { buildComparison, cleanRefs, MAX_COMPARE, productRef } from '../lib/compare';
 import { cn } from '../lib/cn';
@@ -50,7 +51,6 @@ function AddProduct({
   onAdd: (ref: string) => void;
 }) {
   const [text, setText] = useState('');
-  const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const suggestions = useMemo(() => {
     if (text.trim() === '') {
@@ -69,9 +69,6 @@ function AddProduct({
       .slice(0, 8);
   }, [catalog, chosen, text]);
   const full = count >= MAX_COMPARE;
-  const listed = suggestions.length > 0;
-  const current = Math.min(active, suggestions.length - 1);
-  const optionId = (i: number) => `compare-add-option-${i}`;
 
   const add = (row: CatalogRow) => {
     onAdd(productRef(row.product));
@@ -79,18 +76,7 @@ function AddProduct({
     // Ready for the next one.
     input.current?.focus();
   };
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (!listed) {
-      return;
-    }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      setActive((current + (e.key === 'ArrowDown' ? 1 : suggestions.length - 1)) % suggestions.length);
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      add(suggestions[current]!);
-    }
-  };
+  const combo = useCombobox({ items: suggestions, onPick: add });
 
   return (
     <div className="mt-4 min-w-0 grow-[100] basis-48 sm:max-w-sm">
@@ -98,42 +84,29 @@ function AddProduct({
         ref={input}
         type="search"
         className="w-full"
-        role="combobox"
-        aria-expanded={listed}
-        aria-controls={listed ? 'compare-add-results' : undefined}
-        aria-activedescendant={listed ? optionId(current) : undefined}
-        aria-autocomplete="list"
-        autoComplete="off"
+        {...combo.inputProps}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
-          setActive(0);
+          combo.setActive(0);
         }}
-        onKeyDown={onKeyDown}
         placeholder={full ? `Up to ${MAX_COMPARE} products` : 'Add a product by name'}
         aria-label="Add a product"
         disabled={full}
       />
-      {listed && (
+      {suggestions.length > 0 && (
         <ul
-          id="compare-add-results"
-          role="listbox"
-          className="mt-1 max-w-sm divide-y divide-line rounded-lg border border-line bg-surface text-sm"
+          {...combo.listProps}
+          className="mt-1 max-w-sm divide-y divide-line rounded-lg border border-line bg-surface"
           aria-label="Suggestions"
         >
           {suggestions.map((r, i) => (
             <li
               key={productRef(r.product)}
-              id={optionId(i)}
-              role="option"
-              aria-selected={i === current}
-              className={cn(
-                'flex cursor-pointer items-baseline justify-between gap-3 px-3 py-1.5',
-                i === current && 'bg-accent/10',
-              )}
+              {...combo.optionProps(i)}
+              className={suggestionClasses(i === combo.current)}
               // The box keeps the focus, so a phone's keyboard stays up for the next one.
               onMouseDown={(e) => e.preventDefault()}
-              onMouseMove={() => i !== current && setActive(i)}
               onClick={() => add(r)}
             >
               <span>{r.product.title}</span>

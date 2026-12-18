@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Product } from '../api/types';
+import { suggestionClasses, useCombobox } from '../hooks/useCombobox';
 import { productRef } from '../lib/compare';
 import { matchesQuery, typeOf } from '../lib/filter';
 import { formatPrice } from '../lib/format';
 import { defaultVariant, lineFor, type PlanLine } from '../lib/plan';
-import { cn } from '../lib/cn';
 import { Dialog } from './Dialog';
 import { PlanRegionNotice } from './PlanRegionNotice';
 import { Badge } from './ui/Badge';
@@ -43,14 +43,10 @@ export function PlanSearch({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState(0);
   const [added, setAdded] = useState<string | null>(null);
-  const listRef = useRef<HTMLUListElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const matches = useMemo(() => searchProducts(products, query), [products, query]);
   const shown = matches.slice(0, MAX_RESULTS);
-  const current = Math.min(active, shown.length - 1);
-  const optionId = (i: number) => `plan-search-option-${i}`;
 
   const pick = (p: Product) => {
     const line = lineFor(p);
@@ -60,28 +56,7 @@ export function PlanSearch({
     onAdd(line);
     setAdded(p.title);
   };
-  const move = (to: number) => {
-    setActive(to);
-    listRef.current?.children[to]?.scrollIntoView?.({ block: 'nearest' });
-  };
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (shown.length === 0) {
-      return;
-    }
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      move((current + 1) % shown.length);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      move((current - 1 + shown.length) % shown.length);
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      const p = shown[current];
-      if (p) {
-        pick(p);
-      }
-    }
-  };
+  const combo = useCombobox({ items: shown, onPick: pick });
 
   return (
     <Dialog title="Add a product" onClose={onClose}>
@@ -90,21 +65,15 @@ export function PlanSearch({
         ref={inputRef}
         data-autofocus
         className="w-full"
-        role="combobox"
-        aria-expanded={shown.length > 0}
-        aria-controls="plan-search-results"
-        aria-activedescendant={shown.length > 0 ? optionId(current) : undefined}
-        aria-autocomplete="list"
+        {...combo.inputProps}
         aria-label="Search products to add"
         placeholder="Name, SKU, category…"
-        autoComplete="off"
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
-          setActive(0);
+          combo.setActive(0);
           setAdded(null);
         }}
-        onKeyDown={onKeyDown}
       />
       <p className="mt-2 min-h-5 text-sm text-muted" role="status">
         {added
@@ -114,9 +83,7 @@ export function PlanSearch({
             : 'Click a result, or use ↑ ↓ and Enter, to add it.'}
       </p>
       <ul
-        ref={listRef}
-        id="plan-search-results"
-        role="listbox"
+        {...combo.listProps}
         aria-label="Matching products"
         className="mt-1 max-h-80 divide-y divide-line overflow-y-auto"
       >
@@ -127,14 +94,8 @@ export function PlanSearch({
           return (
             <li
               key={productRef(p)}
-              id={optionId(i)}
-              role="option"
-              aria-selected={i === current}
-              className={cn(
-                'flex cursor-pointer items-baseline justify-between gap-3 px-2 py-2 text-sm',
-                i === current && 'bg-accent/10',
-              )}
-              onMouseMove={() => i !== current && setActive(i)}
+              {...combo.optionProps(i)}
+              className={suggestionClasses(i === combo.current)}
               onClick={() => pick(p)}
             >
               <span className="min-w-0">
