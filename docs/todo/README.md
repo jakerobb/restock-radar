@@ -8,6 +8,10 @@ Features:
 - [UI roadmap](ui-roadmap.md): the UI features not built yet
 - [Third-party equipment: what's left](third-party-equipment.md)
 
+Testing:
+
+- [End-to-end tests: what's left](e2e-tests.md): the weekly fixture refresh, a required check, preview checks
+
 For public alerts:
 
 - [New-product alerts](new-product-alerts.md)

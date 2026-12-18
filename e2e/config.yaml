@@ -1,0 +1,20 @@
+# The server's config for the end-to-end tests (serve.sh): offline, so it never
+# contacts the store or sends anything, on a database loaded from fixture.sql.
+# With offline set, the watch list is the database's, so there are no items here.
+offline: true
+http_port: 18080
+db_path: .server/restock-radar.db
+
+# The regions fixture.sql keeps (`restock-radar fixture make`'s default).
+regions:
+  - id: us
+  - { id: uk, poll_every: 1h }
+
+# As behind Authelia: the tests are the proxy, sending Remote-User and
+# Remote-Groups from loopback (playwright.config.ts's projects).
+auth:
+  mode: proxy
+  trusted_proxies: ['127.0.0.1/32', '::1/128']
+  roles:
+    admin: [admins]
+    editor: [editors]
