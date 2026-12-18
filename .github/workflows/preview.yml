@@ -159,13 +159,18 @@ jobs:
             exit 1
           fi
           for _ in $(seq 1 120); do
-            revision=$(curl -fsS -m 10 -u "preview-e2e:$PREVIEW_E2E_PASSWORD" "$PREVIEW_URL/health" 2>/dev/null \
-              | python3 -c 'import json,sys; print(json.load(sys.stdin).get("revision", ""))' 2>/dev/null || true)
-            if [ "$revision" = "$SHA" ]; then
-              echo "the preview runs $SHA"
-              exit 0
+            # Say why each try failed: blocked (a timeout), refused by Authelia
+            # (401 or a 302 to its login page) or not up yet (502, 503).
+            if body=$(curl -fsS -m 10 -u "preview-e2e:$PREVIEW_E2E_PASSWORD" "$PREVIEW_URL/health" 2>&1); then
+              revision=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("revision", ""))' <<<"$body" 2>/dev/null || true)
+              if [ "$revision" = "$SHA" ]; then
+                echo "the preview runs $SHA"
+                exit 0
+              fi
+              echo "waiting: the preview runs '${revision:-an unknown revision}'"
+            else
+              echo "waiting: $body"
             fi
-            echo "waiting: the preview runs '${revision:-nothing yet}'"
             sleep 10
           done
           echo "::error::The preview didn't run $SHA within 20 minutes"

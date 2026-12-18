@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import type { BasicAuth } from './tests/test';
 
 // The same tests against a pull request's preview on the homelab cluster: the
 // PR's Docker image, on a copy of last night's full production database, in
@@ -24,12 +25,20 @@ const site = need('PREVIEW_SITE_URL');
 const password = process.env.PREVIEW_E2E_PASSWORD;
 const ci = !!process.env.CI;
 
-/** Authelia's login for the preview-e2e user, sent up front, and only to this origin. */
+/**
+ * Authelia's login for the preview-e2e user, sent up front, and only to this
+ * origin: httpCredentials for the tests' API requests, basicAuth (tests/test.ts)
+ * for the browser's.
+ */
 function login(origin: string) {
-  return password ? { httpCredentials: { username: 'preview-e2e', password, origin, send: 'always' as const } } : {};
+  if (!password) {
+    return {};
+  }
+  const basicAuth: BasicAuth = { username: 'preview-e2e', password, origin };
+  return { basicAuth, httpCredentials: { ...basicAuth, send: 'always' as const } };
 }
 
-export default defineConfig({
+export default defineConfig<{ basicAuth: BasicAuth | undefined }>({
   testDir: 'tests',
   fullyParallel: true,
   forbidOnly: ci,
