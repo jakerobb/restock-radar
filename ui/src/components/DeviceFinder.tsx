@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import type { Derived, Product } from '../api/types';
 import { buildCatalog, type CatalogRow } from '../lib/catalog';
@@ -16,17 +15,13 @@ import {
   type CameraForm,
   type ListedDevice,
 } from '../lib/deviceFinder';
-import { formatPrice } from '../lib/format';
 import { cameraClass, CLASS_LABEL } from '../lib/nvrChecks';
 import { lineFor, MAX_QTY, type PlanLine } from '../lib/plan';
 import type { DerivedLine } from '../lib/planChecks';
 import type { Powering } from '../lib/powering';
 import { formatSpeed } from '../lib/requirements';
 import type { Hosting } from '../lib/roles';
-import { PlanRegionNotice } from './PlanRegionNotice';
-import { Badge } from './ui/Badge';
-import { Button } from './ui/Button';
-import { Card } from './ui/Card';
+import { FinderCard, FinderFact, FinderOption, MoreOptions, OptionList } from './Finder';
 import { Select } from './ui/Select';
 
 export type DeviceKind = 'ap' | 'camera';
@@ -97,48 +92,27 @@ function DeviceRow({
   label?: string;
   onAdd: (lines: PlanLine[]) => void;
 }) {
-  const title = o.row.product.title;
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
-      <div className="min-w-0 flex-1 basis-56 text-sm">
-        {label && <div className="text-xs font-medium tracking-wide text-muted uppercase">{label}</div>}
-        <div className="mt-0.5">
-          {o.qty > 1 && `${o.qty} × `}
-          <Link
-            to="/p/$region/$slug"
-            params={{ region: o.row.product.region, slug: o.row.product.slug }}
-            className="text-accent underline-offset-2 hover:underline"
-          >
-            {title}
-          </Link>
-          <span className="ml-2 font-medium tabular-nums">
-            {o.cents === null ? 'n/a' : formatPrice(o.cents, o.currency)}
-          </span>
-          <Badge tone={o.inStock ? 'ok' : 'bad'} className="ml-2">
-            {o.inStock ? 'In stock' : 'Not in stock'}
-          </Badge>
-        </div>
-        <div className="mt-0.5 text-muted">{kind === 'ap' ? apFacts(o.row) : cameraFacts(o.row)}</div>
-        <div className={`mt-0.5 ${o.problems.length === 0 ? 'text-ok' : 'text-warn'}`}>
-          {o.problems.length === 0
-            ? 'The plan takes it as it is.'
-            : `The plan would then fall short on: ${o.problems.map((c) => c.label).join(', ')}.`}
-        </div>
-      </div>
-      <Button
-        variant="secondary"
-        className="shrink-0 py-1 text-sm"
-        aria-label={`Add ${o.qty > 1 ? `${o.qty} × ` : ''}${title} to the plan`}
-        onClick={() => {
-          const line = lineFor(o.row.product, o.qty);
-          if (line) {
-            onAdd([line]);
-          }
-        }}
-      >
-        Add to plan
-      </Button>
-    </li>
+    <FinderOption
+      label={label}
+      parts={[{ product: o.row.product, qty: o.qty }]}
+      cents={o.cents}
+      currency={o.currency}
+      inStock={o.inStock}
+      onAdd={() => {
+        const line = lineFor(o.row.product, o.qty);
+        if (line) {
+          onAdd([line]);
+        }
+      }}
+    >
+      <FinderFact>{kind === 'ap' ? apFacts(o.row) : cameraFacts(o.row)}</FinderFact>
+      <FinderFact className={o.problems.length === 0 ? 'text-ok' : 'text-warn'}>
+        {o.problems.length === 0
+          ? 'The plan takes it as it is.'
+          : `The plan would then fall short on: ${o.problems.map((c) => c.label).join(', ')}.`}
+      </FinderFact>
+    </FinderOption>
   );
 }
 
@@ -207,21 +181,7 @@ export function DeviceFinder({
   const heading = `${kind === 'ap' ? 'Access points' : 'Cameras'} to add`;
 
   return (
-    <Card
-      className="mt-5"
-      title={heading}
-      titleClassName="text-lg"
-      aside={
-        <button
-          type="button"
-          className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink"
-          onClick={onClose}
-        >
-          Close
-        </button>
-      }
-    >
-      <PlanRegionNotice refs={plan.map((l) => l.view.line.ref)} />
+    <FinderCard title={heading} plan={plan} onClose={onClose}>
       <p className="mt-1 text-sm text-muted">
         Each is tried in the plan, as many as you ask for, and says whether the plan takes {qty === 1 ? 'it' : 'them'}{' '}
         as it is or what it would then fall short on
@@ -326,24 +286,25 @@ export function DeviceFinder({
           No {noun.one} we track{filtering ? ' fits the filters' : ''}.
         </p>
       ) : (
-        <ul className="mt-2 divide-y divide-line">
+        <OptionList>
           {found.options.map((o) => (
             <DeviceRow key={o.label} o={o} kind={kind} label={o.label} onAdd={onAdd} />
           ))}
-        </ul>
+        </OptionList>
       )}
       {extra > 0 && (
-        <details className="mt-2 text-sm">
-          <summary className="cursor-pointer text-muted">
-            {found.all.length} {noun.many} in all
-          </summary>
-          <ul className="mt-1 divide-y divide-line">
-            {found.all.map((o) => (
-              <DeviceRow key={`${o.row.product.region}/${o.row.product.slug}`} o={o} kind={kind} onAdd={onAdd} />
-            ))}
-          </ul>
-        </details>
+        <MoreOptions
+          summary={
+            <>
+              {found.all.length} {noun.many} in all
+            </>
+          }
+        >
+          {found.all.map((o) => (
+            <DeviceRow key={`${o.row.product.region}/${o.row.product.slug}`} o={o} kind={kind} onAdd={onAdd} />
+          ))}
+        </MoreOptions>
       )}
-    </Card>
+    </FinderCard>
   );
 }
