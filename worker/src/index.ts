@@ -3,21 +3,21 @@
 // they subscribe to, and serves them to the home server, which matches events
 // and sends the pushes. It never sends a push and never reaches the home
 // network. See README.md.
-import * as device from './device'
-import { HttpError, corsHeaders, errorResponse, json, noContent, withHeaders } from './http'
-import { maintain } from './maintenance'
-import * as sync from './sync'
+import * as device from './device';
+import { HttpError, corsHeaders, errorResponse, json, noContent, withHeaders } from './http';
+import { maintain } from './maintenance';
+import * as sync from './sync';
 
-type Handler = (request: Request, env: Env, ctx: ExecutionContext, param: string) => Promise<Response>
+type Handler = (request: Request, env: Env, ctx: ExecutionContext, param: string) => Promise<Response>;
 
 interface Route {
-  pattern: RegExp
-  methods: Record<string, Handler>
+  pattern: RegExp;
+  methods: Record<string, Handler>;
   // Device routes answer CORS for the store apps; sync routes don't.
-  cors: boolean
+  cors: boolean;
 }
 
-const KEY = '([a-z2-7]{26})'
+const KEY = '([a-z2-7]{26})';
 
 const routes: Route[] = [
   {
@@ -46,42 +46,48 @@ const routes: Route[] = [
   },
   { pattern: /^\/api\/v1\/sync\/changes$/, methods: { GET: sync.changes }, cors: false },
   { pattern: /^\/api\/v1\/sync\/reports$/, methods: { POST: sync.reports }, cors: false },
-]
+];
 
 async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const { pathname } = new URL(request.url)
+  const { pathname } = new URL(request.url);
   for (const r of routes) {
-    const m = r.pattern.exec(pathname)
-    if (!m) continue
-    const cors = r.cors ? corsHeaders(request) : {}
-    if (request.method === 'OPTIONS' && r.cors) return withHeaders(noContent(), cors)
-    const handler = r.methods[request.method]
+    const m = r.pattern.exec(pathname);
+    if (!m) {
+      continue;
+    }
+    const cors = r.cors ? corsHeaders(request) : {};
+    if (request.method === 'OPTIONS' && r.cors) {
+      return withHeaders(noContent(), cors);
+    }
+    const handler = r.methods[request.method];
     if (!handler) {
-      const res = json({ error: 'method_not_allowed', message: `${request.method} isn't allowed here.` }, 405)
-      res.headers.set('Allow', Object.keys(r.methods).join(', '))
-      return withHeaders(res, cors)
+      const res = json({ error: 'method_not_allowed', message: `${request.method} isn't allowed here.` }, 405);
+      res.headers.set('Allow', Object.keys(r.methods).join(', '));
+      return withHeaders(res, cors);
     }
     try {
-      return withHeaders(await handler(request, env, ctx, m[1] ?? ''), cors)
+      return withHeaders(await handler(request, env, ctx, m[1] ?? ''), cors);
     } catch (err) {
-      if (err instanceof HttpError) return withHeaders(errorResponse(err), cors)
-      throw err
+      if (err instanceof HttpError) {
+        return withHeaders(errorResponse(err), cors);
+      }
+      throw err;
     }
   }
-  return json({ error: 'not_found', message: 'No such route.' }, 404)
+  return json({ error: 'not_found', message: 'No such route.' }, 404);
 }
 
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     try {
-      return await route(request, env, ctx)
+      return await route(request, env, ctx);
     } catch (err) {
-      console.error('unhandled error', err)
-      return json({ error: 'internal', message: 'Something went wrong.' }, 500)
+      console.error('unhandled error', err);
+      return json({ error: 'internal', message: 'Something went wrong.' }, 500);
     }
   },
 
   async scheduled(_controller, env, ctx): Promise<void> {
-    ctx.waitUntil(maintain(env).then((r) => console.log('maintenance', r)))
+    ctx.waitUntil(maintain(env).then((r) => console.log('maintenance', r)));
   },
-} satisfies ExportedHandler<Env>
+} satisfies ExportedHandler<Env>;

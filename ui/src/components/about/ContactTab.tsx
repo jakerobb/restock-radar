@@ -1,6 +1,6 @@
-import { Card } from '../ui/Card'
+import { Card } from '../ui/Card';
 
-const link = 'text-accent underline-offset-2 hover:underline'
+const link = 'text-accent underline-offset-2 hover:underline';
 
 /** The About page's Contact tab: where to find the owner, and where feedback goes. */
 export default function ContactTab() {
@@ -23,18 +23,23 @@ export default function ContactTab() {
         </p>
         <p>
           To learn more about me and my other projects, visit my personal website at{' '}
-          <a className={link} href="https://jakerobb.dev">jakerobb.dev</a>.
+          <a className={link} href="https://jakerobb.dev">
+            jakerobb.dev
+          </a>
+          .
         </p>
       </Card>
 
       <Card title="How can I send feedback?">
         <p>
           Ideas, bugs, complaints, and questions are all welcome. Submit them{' '}
-          <a className={link} href="https://github.com/jakerobb/restock-radar/issues">on GitHub</a>. If you&apos;re
-          up for it, fork the project and address it yourself in a pull request. I can&apos;t promise promptness,
-          but I&apos;ll do my best to review and respond.
+          <a className={link} href="https://github.com/jakerobb/restock-radar/issues">
+            on GitHub
+          </a>
+          . If you&apos;re up for it, fork the project and address it yourself in a pull request. I can&apos;t promise
+          promptness, but I&apos;ll do my best to review and respond.
         </p>
       </Card>
     </>
-  )
+  );
 }

@@ -1,9 +1,11 @@
-import type { PendingItem } from '../api/types'
-import { Card } from './ui/Card'
+import type { PendingItem } from '../api/types';
+import { Card } from './ui/Card';
 
 /** Items on the watch list that haven't been checked successfully yet. */
 export function PendingList({ items }: { items: PendingItem[] }) {
-  if (items.length === 0) return null
+  if (items.length === 0) {
+    return null;
+  }
   return (
     <Card className="text-muted">
       Waiting for a first check:
@@ -15,5 +17,5 @@ export function PendingList({ items }: { items: PendingItem[] }) {
         ))}
       </ul>
     </Card>
-  )
+  );
 }

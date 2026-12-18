@@ -1,24 +1,26 @@
-import { useState, type FormEvent } from 'react'
-import { ApiError } from '../api/client'
-import { useAddProduct } from '../api/queries'
-import { useRegion } from '../hooks/useRegion'
-import { Button } from './ui/Button'
-import { Notice } from './ui/Notice'
-import { TextInput } from './ui/TextInput'
+import { useState, type FormEvent } from 'react';
+import { ApiError } from '../api/client';
+import { useAddProduct } from '../api/queries';
+import { useRegion } from '../hooks/useRegion';
+import { Button } from './ui/Button';
+import { Notice } from './ui/Notice';
+import { TextInput } from './ui/TextInput';
 
 /** Adds a product by slug or store URL, and reports what happened. The region starts as the one the site is showing. */
 export function AddProductForm({ regions }: { regions: string[] }) {
-  const [item, setItem] = useState('')
-  const [chosen, setRegion] = useState<string | null>(null)
-  const { region: shown } = useRegion()
-  const region = chosen ?? (regions.includes(shown) ? shown : (regions[0] ?? ''))
-  const add = useAddProduct()
+  const [item, setItem] = useState('');
+  const [chosen, setRegion] = useState<string | null>(null);
+  const { region: shown } = useRegion();
+  const region = chosen ?? (regions.includes(shown) ? shown : (regions[0] ?? ''));
+  const add = useAddProduct();
 
   const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!item.trim()) return
-    add.mutate({ item, region: regions.length > 1 ? region : undefined }, { onSuccess: () => setItem('') })
-  }
+    event.preventDefault();
+    if (!item.trim()) {
+      return;
+    }
+    add.mutate({ item, region: regions.length > 1 ? region : undefined }, { onSuccess: () => setItem('') });
+  };
 
   return (
     <div>
@@ -27,8 +29,10 @@ export function AddProductForm({ regions }: { regions: string[] }) {
           className="min-w-64 flex-1"
           value={item}
           onChange={(e) => {
-            setItem(e.target.value)
-            if (!add.isIdle) add.reset()
+            setItem(e.target.value);
+            if (!add.isIdle) {
+              add.reset();
+            }
           }}
           placeholder="Slug (ucg-fiber) or store URL"
           autoFocus
@@ -64,9 +68,11 @@ export function AddProductForm({ regions }: { regions: string[] }) {
       )}
       {add.isError && (
         <Notice tone="bad" className="mt-3">
-          {add.error instanceof ApiError ? `Couldn't add that: ${add.error.message}.` : "Couldn't reach the server. Try again."}
+          {add.error instanceof ApiError
+            ? `Couldn't add that: ${add.error.message}.`
+            : "Couldn't reach the server. Try again."}
         </Notice>
       )}
     </div>
-  )
+  );
 }

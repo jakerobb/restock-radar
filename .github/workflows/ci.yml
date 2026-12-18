@@ -66,6 +66,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Check formatting
+        run: npm run format:check
+
       # Only what ships: build and test tooling is not in the image, and an advisory
       # with no fix (as picomatch's had) would otherwise block every PR.
       - name: Vulnerability scan
@@ -110,6 +113,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
 
       - name: Test
         run: npm test

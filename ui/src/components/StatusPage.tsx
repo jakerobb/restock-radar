@@ -1,36 +1,38 @@
-import { useState, type ReactNode } from 'react'
-import { Link } from '@tanstack/react-router'
-import { useCan, useDerived, usePinCategory, useSetSpecsNotExpected, useSpecsGaps, useStatus } from '../api/queries'
-import { PUBLIC } from '../api/site'
-import type { Presence, StatusCategory, StatusRegion, StatusResponse } from '../api/types'
-import { baseSlug } from '../lib/convertPlan'
-import { cn } from '../lib/cn'
-import { formatExact } from '../lib/format'
-import { regionName } from '../lib/region'
-import { statusInfo } from '../lib/status'
-import { AddProductDialog } from './AddProductDialog'
-import { PageTitle } from './PageTitle'
-import { RelativeTime } from './RelativeTime'
-import { SpecOverridesTab } from './SpecOverridesTab'
-import { Card } from './ui/Card'
-import { Notice } from './ui/Notice'
-import { Tabs } from './ui/Tabs'
+import { useState, type ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useCan, useDerived, usePinCategory, useSetSpecsNotExpected, useSpecsGaps, useStatus } from '../api/queries';
+import { PUBLIC } from '../api/site';
+import type { Presence, StatusCategory, StatusRegion, StatusResponse } from '../api/types';
+import { baseSlug } from '../lib/convertPlan';
+import { cn } from '../lib/cn';
+import { formatExact } from '../lib/format';
+import { regionName } from '../lib/region';
+import { statusInfo } from '../lib/status';
+import { AddProductDialog } from './AddProductDialog';
+import { PageTitle } from './PageTitle';
+import { RelativeTime } from './RelativeTime';
+import { SpecOverridesTab } from './SpecOverridesTab';
+import { Card } from './ui/Card';
+import { Notice } from './ui/Notice';
+import { Tabs } from './ui/Tabs';
 
-const nf = new Intl.NumberFormat()
+const nf = new Intl.NumberFormat();
 
 /** "physical-security-nvr" -> "physical security nvr". */
-const categoryName = (id: string) => id.replaceAll('-', ' ')
+const categoryName = (id: string) => id.replaceAll('-', ' ');
 
 function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`
-  const units = ['KB', 'MB', 'GB']
-  let value = n
-  let i = -1
+  if (n < 1024) {
+    return `${n} B`;
+  }
+  const units = ['KB', 'MB', 'GB'];
+  let value = n;
+  let i = -1;
   do {
-    value /= 1024
-    i++
-  } while (value >= 1024 && i < units.length - 1)
-  return `${value.toFixed(1)} ${units[i]}`
+    value /= 1024;
+    i++;
+  } while (value >= 1024 && i < units.length - 1);
+  return `${value.toFixed(1)} ${units[i]}`;
 }
 
 function Stat({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
@@ -40,11 +42,13 @@ function Stat({ label, children, hint }: { label: string; children: ReactNode; h
       <dd className="text-2xl font-semibold tabular-nums">{children}</dd>
       {hint && <dd className="text-xs text-muted">{hint}</dd>}
     </div>
-  )
+  );
 }
 
 function Time({ iso }: { iso: string | null }) {
-  if (!iso) return <span className="text-muted">never</span>
+  if (!iso) {
+    return <span className="text-muted">never</span>;
+  }
   return (
     <>
       <time dateTime={iso}>{formatExact(iso)}</time>
@@ -52,25 +56,32 @@ function Time({ iso }: { iso: string | null }) {
         <RelativeTime iso={iso} />
       </span>
     </>
-  )
+  );
 }
 
 /** "5 minutes", "1 hour": how often something is read. */
 export function every(seconds: number): string {
-  if (seconds % 3600 === 0) return seconds === 3600 ? '1 hour' : `${seconds / 3600} hours`
-  if (seconds % 60 === 0) return seconds === 60 ? '1 minute' : `${seconds / 60} minutes`
-  return `${seconds} seconds`
+  if (seconds % 3600 === 0) {
+    return seconds === 3600 ? '1 hour' : `${seconds / 3600} hours`;
+  }
+  if (seconds % 60 === 0) {
+    return seconds === 60 ? '1 minute' : `${seconds / 60} minutes`;
+  }
+  return `${seconds} seconds`;
 }
 
 /** What each region holds and how fresh it is, judged against how often that region is read. */
 function RegionsCard({ regions }: { regions: StatusRegion[] }) {
-  const sum = (pick: (r: StatusRegion) => number) => regions.reduce((n, r) => n + pick(r), 0)
+  const sum = (pick: (r: StatusRegion) => number) => regions.reduce((n, r) => n + pick(r), 0);
   // The newest of the newest checks, and the stalest of the stalest; null when no region has been checked.
   const extreme = (pick: (r: StatusRegion) => string | null, newest: boolean): string | null =>
-    regions.map(pick).filter((t): t is string => t !== null).sort((a, b) => Date.parse(newest ? b : a) - Date.parse(newest ? a : b))[0] ?? null
-  const lastCheck = extreme((r) => r.last_check, true)
-  const oldestCheck = extreme((r) => r.oldest_check, false)
-  const overdue = sum((r) => r.overdue_variants)
+    regions
+      .map(pick)
+      .filter((t): t is string => t !== null)
+      .sort((a, b) => Date.parse(newest ? b : a) - Date.parse(newest ? a : b))[0] ?? null;
+  const lastCheck = extreme((r) => r.last_check, true);
+  const oldestCheck = extreme((r) => r.oldest_check, false);
+  const overdue = sum((r) => r.overdue_variants);
   return (
     <Card title="Regions" className="overflow-x-auto sm:col-span-2">
       <table className="mt-2 w-full min-w-max border-collapse text-sm">
@@ -97,7 +108,9 @@ function RegionsCard({ regions }: { regions: StatusRegion[] }) {
               <td className="px-3 py-1.5 text-right tabular-nums">{nf.format(r.in_stock)}</td>
               <td className="px-3 py-1.5 text-right tabular-nums">{nf.format(r.categories)}</td>
               <td className="px-3 py-1.5 whitespace-nowrap">{every(r.read_every_seconds)}</td>
-              <td className="px-3 py-1.5 whitespace-nowrap">{r.last_check ? <RelativeTime iso={r.last_check} /> : <span className="text-muted">never</span>}</td>
+              <td className="px-3 py-1.5 whitespace-nowrap">
+                {r.last_check ? <RelativeTime iso={r.last_check} /> : <span className="text-muted">never</span>}
+              </td>
               <td className="py-1.5 pl-3 whitespace-nowrap">
                 {r.oldest_check ? <RelativeTime iso={r.oldest_check} /> : <span className="text-muted">never</span>}
                 {r.overdue_variants > 0 && (
@@ -119,7 +132,9 @@ function RegionsCard({ regions }: { regions: StatusRegion[] }) {
             <td className="px-3 py-1.5 text-right tabular-nums">{nf.format(sum((r) => r.in_stock))}</td>
             <td className="px-3 py-1.5 text-right tabular-nums">{nf.format(sum((r) => r.categories))}</td>
             <td className="px-3 py-1.5" />
-            <td className="px-3 py-1.5 font-normal whitespace-nowrap">{lastCheck ? <RelativeTime iso={lastCheck} /> : <span className="text-muted">never</span>}</td>
+            <td className="px-3 py-1.5 font-normal whitespace-nowrap">
+              {lastCheck ? <RelativeTime iso={lastCheck} /> : <span className="text-muted">never</span>}
+            </td>
             <td className="py-1.5 pl-3 font-normal whitespace-nowrap">
               {oldestCheck ? <RelativeTime iso={oldestCheck} /> : <span className="text-muted">never</span>}
               {overdue > 0 && <span className="block font-semibold text-bad">{nf.format(overdue)} overdue</span>}
@@ -127,21 +142,30 @@ function RegionsCard({ regions }: { regions: StatusRegion[] }) {
           </tr>
         </tfoot>
       </table>
-      <p className="mt-2 text-xs text-muted">A variant is overdue when it has gone unchecked for three of its region's read intervals. A product the store has dropped from a region can stay overdue for good.</p>
+      <p className="mt-2 text-xs text-muted">
+        A variant is overdue when it has gone unchecked for three of its region's read intervals. A product the store
+        has dropped from a region can stay overdue for good.
+      </p>
     </Card>
-  )
+  );
 }
 
 /** A with/without split as a bar, so coverage reads at a glance. */
-function PresenceCard({ title, data, withLabel, withoutLabel, notCheckedLabel }: {
-  title: string
-  data: Presence
-  withLabel: string
-  withoutLabel: string
-  notCheckedLabel: string
+function PresenceCard({
+  title,
+  data,
+  withLabel,
+  withoutLabel,
+  notCheckedLabel,
+}: {
+  title: string;
+  data: Presence;
+  withLabel: string;
+  withoutLabel: string;
+  notCheckedLabel: string;
 }) {
-  const total = data.with + data.without
-  const pct = total === 0 ? 0 : Math.round((data.with / total) * 100)
+  const total = data.with + data.without;
+  const pct = total === 0 ? 0 : Math.round((data.with / total) * 100);
   return (
     <Card title={title}>
       <div
@@ -156,17 +180,33 @@ function PresenceCard({ title, data, withLabel, withoutLabel, notCheckedLabel }:
       </div>
       <dl className="grid grid-cols-2 gap-3">
         <Stat label={withLabel}>{nf.format(data.with)}</Stat>
-        <Stat label={withoutLabel} hint={data.not_checked > 0 ? `${nf.format(data.not_checked)} ${notCheckedLabel}` : undefined}>
+        <Stat
+          label={withoutLabel}
+          hint={data.not_checked > 0 ? `${nf.format(data.not_checked)} ${notCheckedLabel}` : undefined}
+        >
           {nf.format(data.without)}
         </Stat>
       </dl>
     </Card>
-  )
+  );
 }
 
 /** A row of toggle buttons choosing which region's products a list shows, or all of them. */
-function RegionFilter({ regions, total, region, onChange }: { regions: { id: string; count: number }[]; total: number; region: string | null; onChange: (region: string | null) => void }) {
-  const options = [{ id: null, label: 'All regions', count: total }, ...regions.map((r) => ({ id: r.id, label: regionName(r.id), count: r.count }))]
+function RegionFilter({
+  regions,
+  total,
+  region,
+  onChange,
+}: {
+  regions: { id: string; count: number }[];
+  total: number;
+  region: string | null;
+  onChange: (region: string | null) => void;
+}) {
+  const options = [
+    { id: null, label: 'All regions', count: total },
+    ...regions.map((r) => ({ id: r.id, label: regionName(r.id), count: r.count })),
+  ];
   return (
     <div role="group" aria-label="Region" className="mt-3 flex items-center gap-2 text-sm">
       <span className="text-muted">Region:</span>
@@ -188,7 +228,7 @@ function RegionFilter({ regions, total, region, onChange }: { regions: { id: str
         ))}
       </div>
     </div>
-  )
+  );
 }
 
 /**
@@ -199,30 +239,55 @@ function RegionFilter({ regions, total, region, onChange }: { regions: { id: str
  * Marking one marks it in every region.
  */
 function NoSpecsCard() {
-  const { data } = useSpecsGaps()
-  const canEdit = useCan('overrides:write')
-  const { mark, unmark } = useSetSpecsNotExpected()
-  const [picked, setPicked] = useState<string | null>(null)
-  if (!data) return null
-  const read = data.products.filter((g) => g.fetched_at !== null)
-  const perRegion = new Map<string, number>()
-  for (const g of read) perRegion.set(g.region, (perRegion.get(g.region) ?? 0) + 1)
-  const regions = [...perRegion].map(([id, count]) => ({ id, count })).sort((a, b) => regionName(a.id).localeCompare(regionName(b.id)))
-  // A region that has dropped out of the list falls back to all of them.
-  const region = picked !== null && perRegion.has(picked) ? picked : null
-  const rows = new Map<string, { slug: string; title: string; regions: { region: string; slug: string }[]; notExpected: boolean; published: boolean }>()
-  for (const g of read) {
-    if (region !== null && g.region !== region) continue
-    const key = baseSlug(g.slug)
-    const row = rows.get(key) ?? { slug: key, title: g.title, regions: [], notExpected: g.not_expected, published: g.published }
-    row.regions.push({ region: g.region, slug: g.slug })
-    rows.set(key, row)
+  const { data } = useSpecsGaps();
+  const canEdit = useCan('overrides:write');
+  const { mark, unmark } = useSetSpecsNotExpected();
+  const [picked, setPicked] = useState<string | null>(null);
+  if (!data) {
+    return null;
   }
-  const list = [...rows.values()]
-  if (read.length === 0) return <p className="py-4 text-muted">No products are missing tech specs.</p>
-  const open = list.filter((r) => !r.notExpected)
-  const notExpected = list.filter((r) => r.notExpected)
-  const error = mark.error ?? unmark.error
+  const read = data.products.filter((g) => g.fetched_at !== null);
+  const perRegion = new Map<string, number>();
+  for (const g of read) {
+    perRegion.set(g.region, (perRegion.get(g.region) ?? 0) + 1);
+  }
+  const regions = [...perRegion]
+    .map(([id, count]) => ({ id, count }))
+    .sort((a, b) => regionName(a.id).localeCompare(regionName(b.id)));
+  // A region that has dropped out of the list falls back to all of them.
+  const region = picked !== null && perRegion.has(picked) ? picked : null;
+  const rows = new Map<
+    string,
+    {
+      slug: string;
+      title: string;
+      regions: { region: string; slug: string }[];
+      notExpected: boolean;
+      published: boolean;
+    }
+  >();
+  for (const g of read) {
+    if (region !== null && g.region !== region) {
+      continue;
+    }
+    const key = baseSlug(g.slug);
+    const row = rows.get(key) ?? {
+      slug: key,
+      title: g.title,
+      regions: [],
+      notExpected: g.not_expected,
+      published: g.published,
+    };
+    row.regions.push({ region: g.region, slug: g.slug });
+    rows.set(key, row);
+  }
+  const list = [...rows.values()];
+  if (read.length === 0) {
+    return <p className="py-4 text-muted">No products are missing tech specs.</p>;
+  }
+  const open = list.filter((r) => !r.notExpected);
+  const notExpected = list.filter((r) => r.notExpected);
+  const error = mark.error ?? unmark.error;
   const item = (r: (typeof list)[number]) => (
     <li key={r.slug} className="flex items-center justify-between gap-x-3 border-b border-line py-1.5">
       <span className="min-w-0">
@@ -245,15 +310,27 @@ function NoSpecsCard() {
         </button>
       )}
     </li>
-  )
+  );
   return (
     <Card title="Products with no usable tech specs">
-      {regions.length > 1 && <RegionFilter regions={regions} total={new Set(read.map((g) => baseSlug(g.slug))).size} region={region} onChange={setPicked} />}
+      {regions.length > 1 && (
+        <RegionFilter
+          regions={regions}
+          total={new Set(read.map((g) => baseSlug(g.slug))).size}
+          region={region}
+          onChange={setPicked}
+        />
+      )}
       <p className="mt-2 text-sm text-muted">
         {region !== null && `In ${regionName(region)}, `}
-        {nf.format(open.length)} of {nf.format(list.length)} {list.length === 1 ? 'product is' : 'products are'} not marked as having none to expect. Plans holding an unmarked one are called unsure.
+        {nf.format(open.length)} of {nf.format(list.length)} {list.length === 1 ? 'product is' : 'products are'} not
+        marked as having none to expect. Plans holding an unmarked one are called unsure.
       </p>
-      {error && <p role="alert" className="mt-1 text-sm text-bad">{error.message}</p>}
+      {error && (
+        <p role="alert" className="mt-1 text-sm text-bad">
+          {error.message}
+        </p>
+      )}
       {open.length > 0 && (
         <ul className="mt-2" aria-label="Specs expected">
           {open.map(item)}
@@ -268,7 +345,7 @@ function NoSpecsCard() {
         </>
       )}
     </Card>
-  )
+  );
 }
 
 /**
@@ -277,19 +354,29 @@ function NoSpecsCard() {
  * is derived from whatever could be read. They are here for whoever keeps the parsers and the overrides.
  */
 function IssuesCard() {
-  const { data } = useDerived()
-  const rows = (data ?? []).filter((d) => d.issues.length > 0).sort((a, b) => a.title.localeCompare(b.title) || a.region.localeCompare(b.region))
-  if (rows.length === 0) return <p className="py-4 text-muted">No parser issues.</p>
-  const total = rows.reduce((n, d) => n + d.issues.length, 0)
+  const { data } = useDerived();
+  const rows = (data ?? [])
+    .filter((d) => d.issues.length > 0)
+    .sort((a, b) => a.title.localeCompare(b.title) || a.region.localeCompare(b.region));
+  if (rows.length === 0) {
+    return <p className="py-4 text-muted">No parser issues.</p>;
+  }
+  const total = rows.reduce((n, d) => n + d.issues.length, 0);
   return (
     <Card title="Specs the parsers couldn't read or had doubts about">
       <p className="mt-1 text-sm text-muted">
-        {nf.format(total)} {total === 1 ? 'issue' : 'issues'} in {nf.format(rows.length)} {rows.length === 1 ? 'product' : 'products'}. The checks use what could be read; a correction or a parser fix clears one.
+        {nf.format(total)} {total === 1 ? 'issue' : 'issues'} in {nf.format(rows.length)}{' '}
+        {rows.length === 1 ? 'product' : 'products'}. The checks use what could be read; a correction or a parser fix
+        clears one.
       </p>
       <ul className="mt-2">
         {rows.map((d) => (
           <li key={`${d.region}/${d.slug}`} className="border-b border-line py-1.5">
-            <Link to="/p/$region/$slug" params={{ region: d.region, slug: d.slug }} className="underline underline-offset-2">
+            <Link
+              to="/p/$region/$slug"
+              params={{ region: d.region, slug: d.slug }}
+              className="underline underline-offset-2"
+            >
               {d.title}
             </Link>{' '}
             <span className="text-sm text-muted">{regionName(d.region)}</span>
@@ -306,7 +393,7 @@ function IssuesCard() {
         ))}
       </ul>
     </Card>
-  )
+  );
 }
 
 const ALL_TABS = [
@@ -314,14 +401,14 @@ const ALL_TABS = [
   { id: 'no-specs', label: 'Products without tech specs' },
   { id: 'issues', label: 'Parser issues' },
   { id: 'overrides', label: 'Spec overrides' },
-] as const
-type TabId = (typeof ALL_TABS)[number]['id']
+] as const;
+type TabId = (typeof ALL_TABS)[number]['id'];
 
 /** The public site leaves out the overrides: their notes and sources are private, and nothing can be changed there. */
-const TABS = PUBLIC ? ALL_TABS.filter((t) => t.id !== 'overrides') : ALL_TABS
+const TABS = PUBLIC ? ALL_TABS.filter((t) => t.id !== 'overrides') : ALL_TABS;
 
 function StatusContent({ s }: { s: StatusResponse }) {
-  const [tab, setTab] = useState<TabId>('stats')
+  const [tab, setTab] = useState<TabId>('stats');
   return (
     <Tabs label="Status sections" tabs={TABS} selected={tab} onSelect={setTab} className="mt-4" panelClassName="mt-4">
       {tab === 'stats' && <StatsTab s={s} />}
@@ -329,15 +416,15 @@ function StatusContent({ s }: { s: StatusResponse }) {
       {tab === 'issues' && <IssuesCard />}
       {tab === 'overrides' && <SpecOverridesTab />}
     </Tabs>
-  )
+  );
 }
 
 function StatsTab({ s }: { s: StatusResponse }) {
-  const canAdd = useCan('watchlist:write')
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const regions = Object.entries(s.regions).sort(([a], [b]) => a.localeCompare(b))
-  const multiRegion = regions.length > 1 || new Set(s.categories.map((c) => c.region)).size > 1
-  const variantStatuses = Object.entries(s.variants_by_status).sort(([, a], [, b]) => b - a)
+  const canAdd = useCan('watchlist:write');
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const regions = Object.entries(s.regions).sort(([a], [b]) => a.localeCompare(b));
+  const multiRegion = regions.length > 1 || new Set(s.categories.map((c) => c.region)).size > 1;
+  const variantStatuses = Object.entries(s.variants_by_status).sort(([, a], [, b]) => b - a);
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -356,7 +443,13 @@ function StatsTab({ s }: { s: StatusResponse }) {
 
       {s.by_region.length > 1 && <RegionsCard regions={s.by_region} />}
 
-      <PresenceCard title="Tech specs collected" data={s.specs} withLabel="With specs" withoutLabel="Without specs" notCheckedLabel="not fetched yet" />
+      <PresenceCard
+        title="Tech specs collected"
+        data={s.specs}
+        withLabel="With specs"
+        withoutLabel="Without specs"
+        notCheckedLabel="not fetched yet"
+      />
       <PresenceCard
         title="techspecs.ui.com page"
         data={s.techspecs_url}
@@ -394,7 +487,9 @@ function StatsTab({ s }: { s: StatusResponse }) {
           <Stat label="Notifications pending">{nf.format(s.pending_events)}</Stat>
           <Stat label="Notifications failed">{nf.format(s.failed_events)}</Stat>
         </dl>
-        <p className="mt-2 text-sm text-muted">Latest change: {s.latest_event ? <RelativeTime iso={s.latest_event} /> : 'none yet'}</p>
+        <p className="mt-2 text-sm text-muted">
+          Latest change: {s.latest_event ? <RelativeTime iso={s.latest_event} /> : 'none yet'}
+        </p>
       </Card>
 
       <Card title="Catalog" aside={canAdd && <AddProductDialog regions={s.by_region.map((r) => r.region)} />}>
@@ -413,7 +508,7 @@ function StatsTab({ s }: { s: StatusResponse }) {
 
       <CategoriesCard categories={s.categories} uncategorized={s.uncategorized} multiRegion={multiRegion} />
     </div>
-  )
+  );
 }
 
 /**
@@ -421,19 +516,31 @@ function StatsTab({ s }: { s: StatusResponse }) {
  * only that region's. Pinning one has the server read its page every minute between cycles, as it does the pages of
  * products likely to restock soon, for demand those rules can't see coming.
  */
-function CategoriesCard({ categories: all, uncategorized, multiRegion }: { categories: StatusCategory[]; uncategorized: number; multiRegion: boolean }) {
-  const canPin = useCan('categories:pin')
-  const pin = usePinCategory()
-  const [picked, setPicked] = useState<string | null>(null)
-  const perRegion = new Map<string, number>()
-  for (const c of all) perRegion.set(c.region, (perRegion.get(c.region) ?? 0) + 1)
-  const regions = [...perRegion].map(([id, count]) => ({ id, count })).sort((a, b) => regionName(a.id).localeCompare(regionName(b.id)))
+function CategoriesCard({
+  categories: all,
+  uncategorized,
+  multiRegion,
+}: {
+  categories: StatusCategory[];
+  uncategorized: number;
+  multiRegion: boolean;
+}) {
+  const canPin = useCan('categories:pin');
+  const pin = usePinCategory();
+  const [picked, setPicked] = useState<string | null>(null);
+  const perRegion = new Map<string, number>();
+  for (const c of all) {
+    perRegion.set(c.region, (perRegion.get(c.region) ?? 0) + 1);
+  }
+  const regions = [...perRegion]
+    .map(([id, count]) => ({ id, count }))
+    .sort((a, b) => regionName(a.id).localeCompare(regionName(b.id)));
   // A region that has dropped out of the list falls back to all of them.
-  const region = picked !== null && perRegion.has(picked) ? picked : null
-  const categories = region === null ? all : all.filter((c) => c.region === region)
+  const region = picked !== null && perRegion.has(picked) ? picked : null;
+  const categories = region === null ? all : all.filter((c) => c.region === region);
   // Which region a category is in only needs saying when more than one is shown.
-  const showRegion = multiRegion && region === null
-  const pinned = categories.filter((c) => c.pinned)
+  const showRegion = multiRegion && region === null;
+  const pinned = categories.filter((c) => c.pinned);
   return (
     <Card
       aria-label="Categories"
@@ -447,8 +554,10 @@ function CategoriesCard({ categories: all, uncategorized, multiRegion }: { categ
       {regions.length > 1 && <RegionFilter regions={regions} total={all.length} region={region} onChange={setPicked} />}
       {(canPin || pinned.length > 0) && (
         <p className="mt-1 text-sm text-muted">
-          A pinned category's page is read every minute between cycles, as are the pages of products that sold out within a day or whose restock date has come.
-          {pinned.length > 0 && ` Pinned: ${pinned.map((c) => categoryName(c.id) + (showRegion ? ` (${c.region})` : '')).join(', ')}.`}
+          A pinned category's page is read every minute between cycles, as are the pages of products that sold out
+          within a day or whose restock date has come.
+          {pinned.length > 0 &&
+            ` Pinned: ${pinned.map((c) => categoryName(c.id) + (showRegion ? ` (${c.region})` : '')).join(', ')}.`}
         </p>
       )}
       {pin.error && (
@@ -461,7 +570,10 @@ function CategoriesCard({ categories: all, uncategorized, multiRegion }: { categ
       ) : (
         <ul className="mt-2 columns-1 gap-8 sm:columns-2">
           {categories.map((c) => (
-            <li key={`${c.region}/${c.id}`} className="flex break-inside-avoid items-center justify-between gap-3 border-b border-line py-1.5">
+            <li
+              key={`${c.region}/${c.id}`}
+              className="flex break-inside-avoid items-center justify-between gap-3 border-b border-line py-1.5"
+            >
               <span>
                 {categoryName(c.id)}
                 {showRegion && <span className="text-muted"> · {c.region}</span>}
@@ -495,11 +607,11 @@ function CategoriesCard({ categories: all, uncategorized, multiRegion }: { categ
         </p>
       )}
     </Card>
-  )
+  );
 }
 
 export default function StatusPage() {
-  const { data, isPending, isError, refetch } = useStatus()
+  const { data, isPending, isError, refetch } = useStatus();
   return (
     <main className="max-w-6xl px-4 pt-6 pb-12 md:pt-3">
       <PageTitle>Status</PageTitle>
@@ -514,5 +626,5 @@ export default function StatusPage() {
       )}
       {data && <StatusContent s={data} />}
     </main>
-  )
+  );
 }

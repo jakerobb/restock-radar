@@ -2,14 +2,16 @@
   "network": [
     {
       "title": "UniFi Network Mesh kit",
-      "text": ["Great for ISP speeds up to 2.3gig where you don't want to mess with running wires or mounting anything. Just plug in and go!\n\nIf this is out of stock, switch to the single-unit variant and increase the quantity. You'll pay slightly more for the privilege of having it now."],
-      "items": [
-        { "slug": "ux7", "variant": "ux7-3", "qty": 1 }
-      ]
+      "text": [
+        "Great for ISP speeds up to 2.3gig where you don't want to mess with running wires or mounting anything. Just plug in and go!\n\nIf this is out of stock, switch to the single-unit variant and increase the quantity. You'll pay slightly more for the privilege of having it now."
+      ],
+      "items": [{ "slug": "ux7", "variant": "ux7-3", "qty": 1 }]
     },
     {
       "title": "UniFi Network Residential Multi-Gig Starter Kit for small homes",
-      "text": ["If your ISP provides between 1gig and 2.5gig speeds and you have a small home, this setup is a great starting point."],
+      "text": [
+        "If your ISP provides between 1gig and 2.5gig speeds and you have a small home, this setup is a great starting point."
+      ],
       "items": [
         { "slug": "u7-pro-xg", "qty": 1 },
         { "slug": "ucg-fiber", "qty": 1 }
@@ -17,7 +19,9 @@
     },
     {
       "title": "UniFi Network Residential Multi-Gig Starter Kit for mid-sized homes",
-      "text": ["If your ISP provides between 1gig and 2.5gig speeds and you have a typical home, this setup is a great starting point."],
+      "text": [
+        "If your ISP provides between 1gig and 2.5gig speeds and you have a typical home, this setup is a great starting point."
+      ],
       "items": [
         { "slug": "u7-pro-xg", "qty": 3 },
         { "slug": "usw-flex-2-5g-8-poe", "qty": 1 },
@@ -101,7 +105,9 @@
     },
     {
       "title": "UniFi Network+Protect Advanced Kit",
-      "text": ["Check all the boxes. 10gig networking, unbeatable Wi-Fi, tons of NVR storage, and a barrage of cameras."],
+      "text": [
+        "Check all the boxes. 10gig networking, unbeatable Wi-Fi, tons of NVR storage, and a barrage of cameras."
+      ],
       "items": [
         { "slug": "uvc-g6-turret", "qty": 10 },
         { "slug": "uvc-g6-pro-entry", "qty": 1 },

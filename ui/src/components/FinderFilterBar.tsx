@@ -1,22 +1,22 @@
-import type { CatalogRow } from '../lib/catalog'
-import { idsSteps, isFiltering, NO_FILTERS, type FinderFilters } from '../lib/finderFilters'
-import { formatRate } from '../lib/roles'
-import { Select } from './ui/Select'
+import type { CatalogRow } from '../lib/catalog';
+import { idsSteps, isFiltering, NO_FILTERS, type FinderFilters } from '../lib/finderFilters';
+import { formatRate } from '../lib/roles';
+import { Select } from './ui/Select';
 
 interface Props {
-  filters: FinderFilters
-  onChange: (next: FinderFilters) => void
+  filters: FinderFilters;
+  onChange: (next: FinderFilters) => void;
   /** The catalog, for the throughputs on offer; given where gateways are among what is being found. */
-  gatewayRows?: CatalogRow[]
+  gatewayRows?: CatalogRow[];
   /** Leave out the hot-swappable power supplies box, for a finder that puts it elsewhere. */
-  hideHotSwap?: boolean
+  hideHotSwap?: boolean;
 }
 
-const check = 'inline-flex cursor-pointer items-center gap-1.5'
+const check = 'inline-flex cursor-pointer items-center gap-1.5';
 
 /** What a plan's finder can be narrowed to. The gateway ones only show where gateways are among the suggestions. */
 export function FinderFilterBar({ filters, onChange, gatewayRows, hideHotSwap = false }: Props) {
-  const set = (over: Partial<FinderFilters>) => onChange({ ...filters, ...over })
+  const set = (over: Partial<FinderFilters>) => onChange({ ...filters, ...over });
   return (
     <fieldset className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
       <legend className="sr-only">Narrow the suggestions</legend>
@@ -26,7 +26,12 @@ export function FinderFilterBar({ filters, onChange, gatewayRows, hideHotSwap = 
       </label>
       <label className="inline-flex items-center gap-1.5">
         <span className="text-muted">Mounting:</span>
-        <Select className="py-1 text-sm" aria-label="Mounting" value={filters.rack} onChange={(e) => set({ rack: e.target.value as FinderFilters['rack'] })}>
+        <Select
+          className="py-1 text-sm"
+          aria-label="Mounting"
+          value={filters.rack}
+          onChange={(e) => set({ rack: e.target.value as FinderFilters['rack'] })}
+        >
           <option value="any">Any</option>
           <option value="rack">Rackmount</option>
           <option value="desk">Not rackmount</option>
@@ -45,7 +50,12 @@ export function FinderFilterBar({ filters, onChange, gatewayRows, hideHotSwap = 
           </label>
           <label className="inline-flex items-center gap-1.5">
             <span className="text-muted">IDS/IPS:</span>
-            <Select className="py-1 text-sm" aria-label="Minimum IDS/IPS throughput" value={filters.minIdsMbps} onChange={(e) => set({ minIdsMbps: Number(e.target.value) })}>
+            <Select
+              className="py-1 text-sm"
+              aria-label="Minimum IDS/IPS throughput"
+              value={filters.minIdsMbps}
+              onChange={(e) => set({ minIdsMbps: Number(e.target.value) })}
+            >
               <option value={0}>Any throughput</option>
               {idsSteps(gatewayRows).map((v) => (
                 <option key={v} value={v}>
@@ -57,20 +67,28 @@ export function FinderFilterBar({ filters, onChange, gatewayRows, hideHotSwap = 
         </>
       )}
       {isFiltering(filters) && (
-        <button type="button" className="cursor-pointer text-muted underline underline-offset-2 hover:text-ink" onClick={() => onChange(NO_FILTERS)}>
+        <button
+          type="button"
+          className="cursor-pointer text-muted underline underline-offset-2 hover:text-ink"
+          onClick={() => onChange(NO_FILTERS)}
+        >
           Clear filters
         </button>
       )}
     </fieldset>
-  )
+  );
 }
 
 /** The hot-swappable power supplies (CRPS) box. */
 export function HotSwapBox({ filters, onChange }: { filters: FinderFilters; onChange: (next: FinderFilters) => void }) {
   return (
     <label className={check}>
-      <input type="checkbox" checked={filters.hotSwap} onChange={(e) => onChange({ ...filters, hotSwap: e.target.checked })} />
+      <input
+        type="checkbox"
+        checked={filters.hotSwap}
+        onChange={(e) => onChange({ ...filters, hotSwap: e.target.checked })}
+      />
       Hot-swappable power supplies (CRPS)
     </label>
-  )
+  );
 }

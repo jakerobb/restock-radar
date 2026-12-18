@@ -1,7 +1,7 @@
-import type { Derived, Metric, Port } from '../api/types'
-import type { LineView } from './plan'
-import type { DerivedLine } from './planChecks'
-import { POE_CLASSES } from './requirements'
+import type { Derived, Metric, Port } from '../api/types';
+import type { LineView } from './plan';
+import type { DerivedLine } from './planChecks';
+import { POE_CLASSES } from './requirements';
 
 /**
  * What a plan holds that isn't a store product, described by what the checks need to know of it:
@@ -13,89 +13,104 @@ import { POE_CLASSES } from './requirements'
  */
 
 /** The kinds of port that can be described: copper, or an SFP-style cage. */
-export const DEVICE_MEDIA = ['rj45', 'sfp', 'sfp+', 'sfp28'] as const
-export type DeviceMedia = (typeof DEVICE_MEDIA)[number]
+export const DEVICE_MEDIA = ['rj45', 'sfp', 'sfp+', 'sfp28'] as const;
+export type DeviceMedia = (typeof DEVICE_MEDIA)[number];
 
-export const MEDIA_LABEL: Record<DeviceMedia, string> = { rj45: 'RJ45', sfp: 'SFP', 'sfp+': 'SFP+', sfp28: 'SFP28' }
+export const MEDIA_LABEL: Record<DeviceMedia, string> = { rj45: 'RJ45', sfp: 'SFP', 'sfp+': 'SFP+', sfp28: 'SFP28' };
 
 /** The speeds each kind of port can be given, in Mbps. A cage's speed is its kind's. */
-export const MEDIA_SPEEDS: Record<DeviceMedia, readonly number[]> = { rj45: [100, 1000, 2500, 5000, 10000], sfp: [1000], 'sfp+': [10000], sfp28: [25000] }
+export const MEDIA_SPEEDS: Record<DeviceMedia, readonly number[]> = {
+  rj45: [100, 1000, 2500, 5000, 10000],
+  sfp: [1000],
+  'sfp+': [10000],
+  sfp28: [25000],
+};
 
-export type DevicePoe = '' | (typeof POE_CLASSES)[number]
+export type DevicePoe = '' | (typeof POE_CLASSES)[number];
 
 /** The most a powered device of each class can draw, in watts (IEEE 802.3af, at, bt Type 3 and Type 4): what one is taken to draw when no figure is given. */
-export const POE_CLASS_WATTS: Record<(typeof POE_CLASSES)[number], number> = { PoE: 12.95, 'PoE+': 25.5, 'PoE++': 51, 'PoE+++': 71.3 }
+export const POE_CLASS_WATTS: Record<(typeof POE_CLASSES)[number], number> = {
+  PoE: 12.95,
+  'PoE+': 25.5,
+  'PoE++': 51,
+  'PoE+++': 71.3,
+};
 
 /** The kinds of thing that can be described. */
-export const DEVICE_KINDS = ['device', 'switch', 'gateway', 'rack'] as const
-export type DeviceKind = (typeof DEVICE_KINDS)[number]
+export const DEVICE_KINDS = ['device', 'switch', 'gateway', 'rack'] as const;
+export type DeviceKind = (typeof DEVICE_KINDS)[number];
 /** The kinds of third-party equipment, as opposed to devices that plug into it. */
-export const GEAR_KINDS = ['switch', 'gateway', 'rack'] as const
-export type GearKind = (typeof GEAR_KINDS)[number]
+export const GEAR_KINDS = ['switch', 'gateway', 'rack'] as const;
+export type GearKind = (typeof GEAR_KINDS)[number];
 
-export const KIND_LABEL: Record<DeviceKind, string> = { device: 'Device', switch: 'Switch', gateway: 'Gateway', rack: 'Rack' }
+export const KIND_LABEL: Record<DeviceKind, string> = {
+  device: 'Device',
+  switch: 'Switch',
+  gateway: 'Gateway',
+  rack: 'Rack',
+};
 
 interface Described {
   /** Tells them apart in this browser; not part of a share link. */
-  id: string
+  id: string;
   /** What the user calls it ("Office drops", "NAS", "MikroTik CRS"); may be empty. */
-  name: string
-  count: number
+  name: string;
+  count: number;
 }
 
 /** A device or drop that needs a port. */
 export interface EndDevice extends Described {
-  kind: 'device'
-  media: DeviceMedia
-  speedMbps: number
+  kind: 'device';
+  media: DeviceMedia;
+  speedMbps: number;
   /** The PoE class it is powered by; '' for none. Only a copper port takes PoE. */
-  poe: DevicePoe
+  poe: DevicePoe;
   /** What one draws over PoE, in watts; absent for the class's maximum. */
-  watts?: number
+  watts?: number;
 }
 
 /** A run of alike ports on a third-party switch or gateway. */
 export interface PortGroup {
-  count: number
-  media: DeviceMedia
-  speedMbps: number
+  count: number;
+  media: DeviceMedia;
+  speedMbps: number;
   /** The PoE class the ports give out; '' for none. Only copper ports give PoE. */
-  poe: DevicePoe
+  poe: DevicePoe;
 }
 
 /** A third-party switch, or a gateway (by its LAN ports; its WAN and the internet aren't modelled, as for a UniFi one). */
 export interface NetGear extends Described {
-  kind: 'switch' | 'gateway'
-  ports: PortGroup[]
+  kind: 'switch' | 'gateway';
+  ports: PortGroup[];
   /** PoE budget of one, in watts; absent when not known (then the PoE checks can't tell). */
-  budgetW?: number
+  budgetW?: number;
   /** Rack units one takes; 0 for one that sits on a shelf or desk. */
-  rackUnits: number
+  rackUnits: number;
   /** How deep one is, in mm; absent when not known. */
-  depthMm?: number
+  depthMm?: number;
 }
 
 /** A third-party rack. */
 export interface RackGear extends Described {
-  kind: 'rack'
+  kind: 'rack';
   /** Rack units it holds. */
-  units: number
-  posts: 2 | 4
+  units: number;
+  posts: 2 | 4;
   /** The farthest apart its posts can be set, in mm; absent when not known. */
-  depthMm?: number
+  depthMm?: number;
 }
 
-export type PlanDevice = EndDevice | NetGear | RackGear
+export type PlanDevice = EndDevice | NetGear | RackGear;
 
-export const MAX_DEVICES = 20
-export const MAX_DEVICE_COUNT = 99
-export const MAX_DEVICE_NAME = 40
+export const MAX_DEVICES = 20;
+export const MAX_DEVICE_COUNT = 99;
+export const MAX_DEVICE_NAME = 40;
 /** The most runs of alike ports one switch or gateway can be given, and ports in one run. */
-export const MAX_PORT_GROUPS = 6
-export const MAX_GROUP_PORTS = 64
-export const MAX_RACK_UNITS = 60
-export const MAX_DEPTH_MM = 2000
-export const MAX_BUDGET_W = 9999
+export const MAX_PORT_GROUPS = 6;
+export const MAX_GROUP_PORTS = 64;
+export const MAX_RACK_UNITS = 60;
+export const MAX_DEPTH_MM = 2000;
+export const MAX_BUDGET_W = 9999;
 
 /** Starting points for the device form: they fill the fields, and the device is kept as those fields. */
 export const DEVICE_PRESETS: readonly { label: string; device: Omit<EndDevice, 'id' | 'count'> }[] = [
@@ -104,32 +119,65 @@ export const DEVICE_PRESETS: readonly { label: string; device: Omit<EndDevice, '
   { label: 'TV or console', device: { kind: 'device', name: 'TV', media: 'rj45', speedMbps: 1000, poe: '' } },
   { label: 'NAS', device: { kind: 'device', name: 'NAS', media: 'rj45', speedMbps: 10000, poe: '' } },
   { label: 'Server (SFP+)', device: { kind: 'device', name: 'Server', media: 'sfp+', speedMbps: 10000, poe: '' } },
-  { label: 'PoE camera or phone', device: { kind: 'device', name: 'PoE device', media: 'rj45', speedMbps: 100, poe: 'PoE' } },
-]
+  {
+    label: 'PoE camera or phone',
+    device: { kind: 'device', name: 'PoE device', media: 'rj45', speedMbps: 100, poe: 'PoE' },
+  },
+];
 
-export const newDeviceId = (): string => Math.random().toString(36).slice(2, 10)
+export const newDeviceId = (): string => Math.random().toString(36).slice(2, 10);
 
 const cleanText = (raw: unknown): string =>
-  typeof raw !== 'string' ? '' : Array.from(raw.replace(/\p{Cc}+/gu, ' ').replace(/\s+/g, ' ').trim()).slice(0, MAX_DEVICE_NAME).join('').trim()
+  typeof raw !== 'string'
+    ? ''
+    : Array.from(
+        raw
+          .replace(/\p{Cc}+/gu, ' ')
+          .replace(/\s+/g, ' ')
+          .trim(),
+      )
+        .slice(0, MAX_DEVICE_NAME)
+        .join('')
+        .trim();
 
 /** A whole number from lo to hi, or the fallback for anything else. */
-const intIn = (raw: unknown, lo: number, hi: number, fallback: number): number => (typeof raw === 'number' && Number.isFinite(raw) ? Math.min(hi, Math.max(lo, Math.round(raw))) : fallback)
+const intIn = (raw: unknown, lo: number, hi: number, fallback: number): number =>
+  typeof raw === 'number' && Number.isFinite(raw) ? Math.min(hi, Math.max(lo, Math.round(raw))) : fallback;
 /** A positive whole number no more than hi (a fraction rounded up to 1 at least), or undefined; with hi Infinity, any positive number as it is. */
 const positive = (raw: unknown, hi: number): number | undefined =>
-  typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? (hi === Infinity ? raw : Math.min(hi, Math.max(1, Math.round(raw)))) : undefined
+  typeof raw === 'number' && Number.isFinite(raw) && raw > 0
+    ? hi === Infinity
+      ? raw
+      : Math.min(hi, Math.max(1, Math.round(raw)))
+    : undefined;
 
-const mediaOf = (raw: unknown): DeviceMedia | undefined => DEVICE_MEDIA.find((m) => m === raw)
+const mediaOf = (raw: unknown): DeviceMedia | undefined => DEVICE_MEDIA.find((m) => m === raw);
 /** A speed the port can have: the one given if it can, else 1 GbE if that is one, else its only speed. */
-const speedFor = (media: DeviceMedia, raw: unknown): number => (typeof raw === 'number' && MEDIA_SPEEDS[media].includes(raw) ? raw : MEDIA_SPEEDS[media].includes(1000) ? 1000 : MEDIA_SPEEDS[media][0]!)
-const poeFor = (media: DeviceMedia, raw: unknown): DevicePoe => (media === 'rj45' ? (POE_CLASSES.find((c) => c === raw) ?? '') : '')
-const idOf = (raw: unknown): string => (typeof raw === 'string' && /^[a-z0-9]{1,16}$/.test(raw) ? raw : newDeviceId())
+const speedFor = (media: DeviceMedia, raw: unknown): number =>
+  typeof raw === 'number' && MEDIA_SPEEDS[media].includes(raw)
+    ? raw
+    : MEDIA_SPEEDS[media].includes(1000)
+      ? 1000
+      : MEDIA_SPEEDS[media][0]!;
+const poeFor = (media: DeviceMedia, raw: unknown): DevicePoe =>
+  media === 'rj45' ? (POE_CLASSES.find((c) => c === raw) ?? '') : '';
+const idOf = (raw: unknown): string => (typeof raw === 'string' && /^[a-z0-9]{1,16}$/.test(raw) ? raw : newDeviceId());
 
 function cleanGroup(raw: unknown): PortGroup | null {
-  if (!raw || typeof raw !== 'object') return null
-  const r = raw as Record<string, unknown>
-  const media = mediaOf(r.media)
-  if (!media) return null
-  return { count: intIn(r.count, 1, MAX_GROUP_PORTS, 1), media, speedMbps: speedFor(media, r.speedMbps), poe: poeFor(media, r.poe) }
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const r = raw as Record<string, unknown>;
+  const media = mediaOf(r.media);
+  if (!media) {
+    return null;
+  }
+  return {
+    count: intIn(r.count, 1, MAX_GROUP_PORTS, 1),
+    media,
+    speedMbps: speedFor(media, r.speedMbps),
+    poe: poeFor(media, r.poe),
+  };
 }
 
 /**
@@ -137,105 +185,156 @@ function cleanGroup(raw: unknown): PortGroup | null {
  * clamped, PoE only on copper. What was kept before kinds existed is a device.
  */
 export function cleanDevice(raw: unknown): PlanDevice | null {
-  if (!raw || typeof raw !== 'object') return null
-  const r = raw as Record<string, unknown>
-  const base = { id: idOf(r.id), name: cleanText(r.name), count: intIn(r.count, 1, MAX_DEVICE_COUNT, 1) }
-  const kind = r.kind === undefined ? 'device' : DEVICE_KINDS.find((k) => k === r.kind)
-  const depthMm = positive(r.depthMm, MAX_DEPTH_MM)
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const r = raw as Record<string, unknown>;
+  const base = { id: idOf(r.id), name: cleanText(r.name), count: intIn(r.count, 1, MAX_DEVICE_COUNT, 1) };
+  const kind = r.kind === undefined ? 'device' : DEVICE_KINDS.find((k) => k === r.kind);
+  const depthMm = positive(r.depthMm, MAX_DEPTH_MM);
   switch (kind) {
     case 'device': {
-      const media = mediaOf(r.media)
-      if (!media) return null
-      const poe = poeFor(media, r.poe)
+      const media = mediaOf(r.media);
+      if (!media) {
+        return null;
+      }
+      const poe = poeFor(media, r.poe);
       // Kept to one decimal (rounded so no float's tail is left), and no more than the class allows.
-      const given = poe ? positive(r.watts, Infinity) : undefined
-      const watts = given === undefined || !poe ? undefined : Math.min(POE_CLASS_WATTS[poe], Math.max(0.1, Math.round(given * 10) / 10))
-      return { ...base, kind, media, speedMbps: speedFor(media, r.speedMbps), poe, ...(watts !== undefined ? { watts } : {}) }
+      const given = poe ? positive(r.watts, Infinity) : undefined;
+      const watts =
+        given === undefined || !poe
+          ? undefined
+          : Math.min(POE_CLASS_WATTS[poe], Math.max(0.1, Math.round(given * 10) / 10));
+      return {
+        ...base,
+        kind,
+        media,
+        speedMbps: speedFor(media, r.speedMbps),
+        poe,
+        ...(watts !== undefined ? { watts } : {}),
+      };
     }
     case 'switch':
     case 'gateway': {
-      const ports = (Array.isArray(r.ports) ? r.ports : []).map(cleanGroup).filter((g): g is PortGroup => g !== null).slice(0, MAX_PORT_GROUPS)
-      if (ports.length === 0) return null
-      const budgetW = ports.some((g) => g.poe) ? positive(r.budgetW, MAX_BUDGET_W) : undefined
-      return { ...base, kind, ports, ...(budgetW !== undefined ? { budgetW } : {}), rackUnits: intIn(r.rackUnits, 0, MAX_RACK_UNITS, 0), ...(depthMm !== undefined ? { depthMm } : {}) }
+      const ports = (Array.isArray(r.ports) ? r.ports : [])
+        .map(cleanGroup)
+        .filter((g): g is PortGroup => g !== null)
+        .slice(0, MAX_PORT_GROUPS);
+      if (ports.length === 0) {
+        return null;
+      }
+      const budgetW = ports.some((g) => g.poe) ? positive(r.budgetW, MAX_BUDGET_W) : undefined;
+      return {
+        ...base,
+        kind,
+        ports,
+        ...(budgetW !== undefined ? { budgetW } : {}),
+        rackUnits: intIn(r.rackUnits, 0, MAX_RACK_UNITS, 0),
+        ...(depthMm !== undefined ? { depthMm } : {}),
+      };
     }
     case 'rack':
-      return { ...base, kind, units: intIn(r.units, 1, MAX_RACK_UNITS, 12), posts: r.posts === 2 ? 2 : 4, ...(depthMm !== undefined ? { depthMm } : {}) }
+      return {
+        ...base,
+        kind,
+        units: intIn(r.units, 1, MAX_RACK_UNITS, 12),
+        posts: r.posts === 2 ? 2 : 4,
+        ...(depthMm !== undefined ? { depthMm } : {}),
+      };
     default:
-      return null
+      return null;
   }
 }
 
 /** The devices in a list, skipping what isn't one and giving repeated ids new ones. */
 export function parseDevices(list: unknown): PlanDevice[] {
-  if (!Array.isArray(list)) return []
-  const out: PlanDevice[] = []
-  const ids = new Set<string>()
-  for (const item of list) {
-    const d = cleanDevice(item)
-    if (!d) continue
-    if (ids.has(d.id)) d.id = newDeviceId()
-    ids.add(d.id)
-    out.push(d)
-    if (out.length >= MAX_DEVICES) break
+  if (!Array.isArray(list)) {
+    return [];
   }
-  return out
+  const out: PlanDevice[] = [];
+  const ids = new Set<string>();
+  for (const item of list) {
+    const d = cleanDevice(item);
+    if (!d) {
+      continue;
+    }
+    if (ids.has(d.id)) {
+      d.id = newDeviceId();
+    }
+    ids.add(d.id);
+    out.push(d);
+    if (out.length >= MAX_DEVICES) {
+      break;
+    }
+  }
+  return out;
 }
 
 /** "1 GbE", "2.5 GbE", "100 Mbps". */
-export const speedLabel = (mbps: number): string => (mbps >= 1000 ? `${mbps / 1000} GbE` : `${mbps} Mbps`)
+export const speedLabel = (mbps: number): string => (mbps >= 1000 ? `${mbps / 1000} GbE` : `${mbps} Mbps`);
 
 /** What a device's port is, as "RJ45 1 GbE, PoE+ (up to 25.5 W)". */
 export function portSummary(d: Pick<EndDevice, 'media' | 'speedMbps' | 'poe' | 'watts'>): string {
-  const poe = d.poe ? `, ${d.poe} (${d.watts !== undefined ? `${d.watts} W` : `up to ${POE_CLASS_WATTS[d.poe]} W`})` : ''
-  return `${MEDIA_LABEL[d.media]} ${speedLabel(d.speedMbps)}${poe}`
+  const poe = d.poe
+    ? `, ${d.poe} (${d.watts !== undefined ? `${d.watts} W` : `up to ${POE_CLASS_WATTS[d.poe]} W`})`
+    : '';
+  return `${MEDIA_LABEL[d.media]} ${speedLabel(d.speedMbps)}${poe}`;
 }
 
 /** A run of ports, as "8 × RJ45 1 GbE PoE+". */
-export const groupSummary = (g: PortGroup): string => `${g.count} × ${MEDIA_LABEL[g.media]} ${speedLabel(g.speedMbps)}${g.poe ? ` ${g.poe}` : ''}`
+export const groupSummary = (g: PortGroup): string =>
+  `${g.count} × ${MEDIA_LABEL[g.media]} ${speedLabel(g.speedMbps)}${g.poe ? ` ${g.poe}` : ''}`;
 
 /** What something described is, in a line: its port, its ports, or its size. */
 export function deviceSummary(d: PlanDevice): string {
   switch (d.kind) {
     case 'device':
-      return portSummary(d)
+      return portSummary(d);
     case 'switch':
     case 'gateway': {
       const parts = [
         `${d.kind === 'gateway' ? 'LAN ' : ''}${d.ports.map(groupSummary).join(', ')}`,
         d.ports.some((g) => g.poe) && (d.budgetW !== undefined ? `${d.budgetW} W PoE budget` : 'PoE budget not given'),
         d.rackUnits > 0 ? `${d.rackUnits}U rack-mount` : 'desktop',
-      ]
-      return parts.filter(Boolean).join('; ')
+      ];
+      return parts.filter(Boolean).join('; ');
     }
     case 'rack':
-      return `${d.units}U, ${d.posts}-post${d.depthMm !== undefined ? `, up to ${d.depthMm} mm deep` : ''}`
+      return `${d.units}U, ${d.posts}-post${d.depthMm !== undefined ? `, up to ${d.depthMm} mm deep` : ''}`;
   }
 }
 
 /** What something described is called in the checks and the topology: its name, or what it is. */
 export function deviceTitle(d: PlanDevice): string {
-  if (d.name) return d.name
+  if (d.name) {
+    return d.name;
+  }
   switch (d.kind) {
     case 'device':
-      return `${MEDIA_LABEL[d.media]} ${speedLabel(d.speedMbps)} device`
+      return `${MEDIA_LABEL[d.media]} ${speedLabel(d.speedMbps)} device`;
     case 'switch':
-      return `${d.ports.reduce((n, g) => n + g.count, 0)}-port switch`
+      return `${d.ports.reduce((n, g) => n + g.count, 0)}-port switch`;
     case 'gateway':
-      return 'Gateway'
+      return 'Gateway';
     case 'rack':
-      return `${d.units}U rack`
+      return `${d.units}U rack`;
   }
 }
 
 /** A described line's ref. It names no region (nothing before the slash), so it is never counted as one of the plan's stores. */
-const refOf = (d: PlanDevice) => `/device-${d.id}`
+const refOf = (d: PlanDevice) => `/device-${d.id}`;
 
-export const isDescribed = (l: DerivedLine): boolean => l.view.line.ref.startsWith('/device-')
+export const isDescribed = (l: DerivedLine): boolean => l.view.line.ref.startsWith('/device-');
 
-const metric = (name: string, value: number, unit = ''): Metric => ({ name, value, unit, at_least: false, raw: '' })
+const metric = (name: string, value: number, unit = ''): Metric => ({ name, value, unit, at_least: false, raw: '' });
 
-const portOf = (media: DeviceMedia, speedMbps: number, count: number, poe: DevicePoe, direction: 'in' | 'out'): Port => ({
+const portOf = (
+  media: DeviceMedia,
+  speedMbps: number,
+  count: number,
+  poe: DevicePoe,
+  direction: 'in' | 'out',
+): Port => ({
   label: `${speedLabel(speedMbps)} ${MEDIA_LABEL[media]}`,
   media,
   role: 'data',
@@ -244,7 +343,7 @@ const portOf = (media: DeviceMedia, speedMbps: number, count: number, poe: Devic
   speeds_mbps: [speedMbps],
   poe_class: poe,
   poe_direction: poe ? direction : '',
-})
+});
 
 /** The specification something described stands for: its ports, PoE and rack facts, and nothing else. */
 function derivedOf(d: PlanDevice): Derived {
@@ -267,10 +366,10 @@ function derivedOf(d: PlanDevice): Derived {
     known: { ports: false, poe: false, radios: false, rack: false, dims: false },
     issues: [],
     overridden: { ports: false, poe_budget: false, radios: false, rack: false, dims: false, metrics: [] },
-  }
+  };
   switch (d.kind) {
     case 'device': {
-      const watts = d.poe ? (d.watts ?? POE_CLASS_WATTS[d.poe]) : null
+      const watts = d.poe ? (d.watts ?? POE_CLASS_WATTS[d.poe]) : null;
       return {
         ...base,
         ports: [portOf(d.media, d.speedMbps, 1, d.poe, 'in')],
@@ -278,7 +377,7 @@ function derivedOf(d: PlanDevice): Derived {
         power: d.poe ? [{ kind: 'poe', poe_class: d.poe, detail: '' }] : [],
         metrics: watts === null ? [] : [metric('power_draw_max_w', watts, 'W')],
         known: { ...base.known, ports: true, poe: true },
-      }
+      };
     }
     case 'switch':
     case 'gateway':
@@ -291,12 +390,16 @@ function derivedOf(d: PlanDevice): Derived {
         rack: { mountable: d.rackUnits > 0, units: d.rackUnits, full_depth: false },
         ...(d.depthMm !== undefined ? { dims: { min_mm: 0, mid_mm: 0, max_mm: d.depthMm, depth_mm: d.depthMm } } : {}),
         known: { ...base.known, ports: true, poe: true, rack: true, dims: d.depthMm !== undefined },
-      }
+      };
     case 'rack':
       return {
         ...base,
-        metrics: [metric('rack_capacity_u', d.units, 'U'), metric('rack_posts', d.posts), ...(d.depthMm !== undefined ? [metric('rack_mount_depth_max_mm', d.depthMm, 'mm')] : [])],
-      }
+        metrics: [
+          metric('rack_capacity_u', d.units, 'U'),
+          metric('rack_posts', d.posts),
+          ...(d.depthMm !== undefined ? [metric('rack_mount_depth_max_mm', d.depthMm, 'mm')] : []),
+        ],
+      };
   }
 }
 
@@ -310,8 +413,13 @@ export function deviceLine(d: PlanDevice): DerivedLine {
     currency: 'USD',
     state: 'in',
     wasCents: null,
-  }
-  return { view, derived: derivedOf(d), label: deviceTitle(d), ...(d.kind === 'switch' || d.kind === 'gateway' ? { stands: d.kind } : {}) }
+  };
+  return {
+    view,
+    derived: derivedOf(d),
+    label: deviceTitle(d),
+    ...(d.kind === 'switch' || d.kind === 'gateway' ? { stands: d.kind } : {}),
+  };
 }
 
-export const deviceLines = (devices: readonly PlanDevice[]): DerivedLine[] => devices.map(deviceLine)
+export const deviceLines = (devices: readonly PlanDevice[]): DerivedLine[] => devices.map(deviceLine);

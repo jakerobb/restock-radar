@@ -1,59 +1,77 @@
-import { useMemo, useState } from 'react'
-import type { Product } from '../api/types'
-import { convertPlan } from '../lib/convertPlan'
-import { encodePlan, type PlanLine } from '../lib/plan'
-import { regionName } from '../lib/region'
-import type { PlanDevice } from '../lib/devices'
-import type { Powering } from '../lib/powering'
-import type { Hosting } from '../lib/roles'
-import { Dialog } from './Dialog'
-import { Button } from './ui/Button'
-import { Notice } from './ui/Notice'
-import { Select } from './ui/Select'
+import { useMemo, useState } from 'react';
+import type { Product } from '../api/types';
+import { convertPlan } from '../lib/convertPlan';
+import { encodePlan, type PlanLine } from '../lib/plan';
+import { regionName } from '../lib/region';
+import type { PlanDevice } from '../lib/devices';
+import type { Powering } from '../lib/powering';
+import type { Hosting } from '../lib/roles';
+import { Dialog } from './Dialog';
+import { Button } from './ui/Button';
+import { Notice } from './ui/Notice';
+import { Select } from './ui/Select';
 
 const WHY = {
   untracked: "isn't tracked here",
   'not-sold': 'is not sold there',
   'no-variant': 'is sold there, but not in this variant',
-} as const
+} as const;
 
 /** A bulleted list that scrolls past ten lines (text-sm lines are 1.25rem tall). */
-const LIST = 'mt-1 max-h-[12.5rem] list-disc overflow-y-auto pl-5'
+const LIST = 'mt-1 max-h-[12.5rem] list-disc overflow-y-auto pl-5';
 
 interface ConvertPlanProps {
   /** The plan's name, which the converted plan keeps. */
-  name: string
-  lines: PlanLine[]
-  hosting: Hosting
-  powering: Powering
+  name: string;
+  lines: PlanLine[];
+  hosting: Hosting;
+  powering: Powering;
   /** The devices described in the plan, which go with it unchanged: they belong to no store. */
-  devices?: readonly PlanDevice[]
+  devices?: readonly PlanDevice[];
   /** Every tracked product, in every region. */
-  products: Product[]
-  regions: string[]
+  products: Product[];
+  regions: string[];
   /** The region to offer first. */
-  suggested: string
+  suggested: string;
   /** Draws the button as the call to action, and says where to, as it is the fix for a warning. */
-  cta?: boolean
+  cta?: boolean;
 }
 
 /** Offers to make the plan again from another store's products, opened as a new plan (in a new tab) so the two can be compared. */
-export function ConvertPlan({ name, lines, hosting, powering, devices = [], products, regions, suggested, cta = false }: ConvertPlanProps) {
-  const [open, setOpen] = useState(false)
-  const [target, setTarget] = useState(suggested)
-  const conversion = useMemo(() => (open ? convertPlan(lines, powering, products, target) : null), [open, lines, powering, products, target])
-  if (regions.length < 2 || lines.length === 0) return null
-  const slug = conversion && conversion.lines.length > 0 ? encodePlan(conversion.lines, products, hosting, conversion.powering, name, devices) : ''
-  const counterparts = conversion?.outcomes.filter((o) => o.result === 'counterpart') ?? []
-  const left = conversion?.outcomes.filter((o) => o.result === 'left') ?? []
+export function ConvertPlan({
+  name,
+  lines,
+  hosting,
+  powering,
+  devices = [],
+  products,
+  regions,
+  suggested,
+  cta = false,
+}: ConvertPlanProps) {
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState(suggested);
+  const conversion = useMemo(
+    () => (open ? convertPlan(lines, powering, products, target) : null),
+    [open, lines, powering, products, target],
+  );
+  if (regions.length < 2 || lines.length === 0) {
+    return null;
+  }
+  const slug =
+    conversion && conversion.lines.length > 0
+      ? encodePlan(conversion.lines, products, hosting, conversion.powering, name, devices)
+      : '';
+  const counterparts = conversion?.outcomes.filter((o) => o.result === 'counterpart') ?? [];
+  const left = conversion?.outcomes.filter((o) => o.result === 'left') ?? [];
   return (
     <>
       <Button
         variant={cta ? 'primary' : 'secondary'}
         className="py-1 text-sm"
         onClick={() => {
-          setTarget(suggested)
-          setOpen(true)
+          setTarget(suggested);
+          setOpen(true);
         }}
       >
         {cta ? `Convert plan to ${regionName(suggested)}` : 'Convert to another region'}
@@ -113,10 +131,12 @@ export function ConvertPlan({ name, lines, hosting, powering, devices = [], prod
                 Open the converted plan in a new tab
               </a>
             ) : null}
-            <span className="text-sm text-muted">Your plan isn't changed. The new one opens as a shared plan, which you can keep from there.</span>
+            <span className="text-sm text-muted">
+              Your plan isn't changed. The new one opens as a shared plan, which you can keep from there.
+            </span>
           </div>
         </Dialog>
       )}
     </>
-  )
+  );
 }

@@ -1,8 +1,8 @@
-import { RelativeTime } from './RelativeTime'
+import { RelativeTime } from './RelativeTime';
 
 interface SyncStatusProps {
-  lastSync: string | null
-  productCount: number
+  lastSync: string | null;
+  productCount: number;
 }
 
 export function SyncStatus({ lastSync, productCount }: SyncStatusProps) {
@@ -18,5 +18,5 @@ export function SyncStatus({ lastSync, productCount }: SyncStatusProps) {
       {' · '}
       {productCount} {productCount === 1 ? 'product' : 'products'}
     </p>
-  )
+  );
 }

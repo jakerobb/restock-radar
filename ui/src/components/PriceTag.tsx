@@ -1,8 +1,11 @@
-import type { Variant } from '../api/types'
-import { formatPrice, onSale, priceLines, priceTitle, totalCents } from '../lib/format'
+import type { Variant } from '../api/types';
+import { formatPrice, onSale, priceLines, priceTitle, totalCents } from '../lib/format';
 
 interface PriceTagProps {
-  variant: Pick<Variant, 'price_cents' | 'regular_price_cents' | 'price_with_surcharges_cents' | 'surcharge_types' | 'currency'>
+  variant: Pick<
+    Variant,
+    'price_cents' | 'regular_price_cents' | 'price_with_surcharges_cents' | 'surcharge_types' | 'currency'
+  >;
 }
 
 /**
@@ -10,12 +13,19 @@ interface PriceTagProps {
  * each surcharge broken out beneath it and in a tooltip.
  */
 export function PriceTag({ variant }: PriceTagProps) {
-  const lines = priceLines(variant)
+  const lines = priceLines(variant);
   return (
-    <span className="inline-flex flex-col items-end whitespace-nowrap tabular-nums" title={lines.length ? priceTitle(variant) : undefined}>
+    <span
+      className="inline-flex flex-col items-end whitespace-nowrap tabular-nums"
+      title={lines.length ? priceTitle(variant) : undefined}
+    >
       <span className="text-base font-semibold">
         {/* With surcharges the regular price is in the breakdown; without, it sits right beside the price. */}
-        {onSale(variant) && lines.length === 0 && <s className="mr-1.5 text-sm font-normal text-muted">{formatPrice(variant.regular_price_cents, variant.currency)}</s>}
+        {onSale(variant) && lines.length === 0 && (
+          <s className="mr-1.5 text-sm font-normal text-muted">
+            {formatPrice(variant.regular_price_cents, variant.currency)}
+          </s>
+        )}
         {formatPrice(totalCents(variant), variant.currency)}
       </span>
       {lines.length > 0 && (
@@ -28,5 +38,5 @@ export function PriceTag({ variant }: PriceTagProps) {
         </span>
       )}
     </span>
-  )
+  );
 }

@@ -1,156 +1,201 @@
-import { createPlan, deletePlan, getDevices, setDevices, nameTaken, uniqueName, getActiveId, getPlan, getPlanName, getPlans, renamePlan, resetPlanStore, selectPlan, setPlan, subscribePlan } from './planStore'
-import { serializeLine } from './plan'
+import {
+  createPlan,
+  deletePlan,
+  getDevices,
+  setDevices,
+  nameTaken,
+  uniqueName,
+  getActiveId,
+  getPlan,
+  getPlanName,
+  getPlans,
+  renamePlan,
+  resetPlanStore,
+  selectPlan,
+  setPlan,
+  subscribePlan,
+} from './planStore';
+import { serializeLine } from './plan';
 
-const KEY = 'restock-radar.plans'
-const l = { ref: 'us/a', sku: 'S', qty: 2, addedCents: 100 }
+const KEY = 'restock-radar.plans';
+const l = { ref: 'us/a', sku: 'S', qty: 2, addedCents: 100 };
 
 describe('planStore', () => {
   it('keeps the plan across a reload of the page', () => {
-    setPlan([l])
-    resetPlanStore() // as if the page were opened afresh
-    expect(getPlan()).toEqual([l])
-  })
+    setPlan([l]);
+    resetPlanStore(); // as if the page were opened afresh
+    expect(getPlan()).toEqual([l]);
+  });
 
   it('hands out the same array until the plan changes', () => {
-    expect(getPlan()).toBe(getPlan())
-    const before = getPlan()
-    setPlan([l])
-    expect(getPlan()).not.toBe(before)
-  })
+    expect(getPlan()).toBe(getPlan());
+    const before = getPlan();
+    setPlan([l]);
+    expect(getPlan()).not.toBe(before);
+  });
 
   it('starts empty when what is stored is damaged', () => {
-    localStorage.setItem(KEY, '{not json')
-    expect(getPlan()).toEqual([])
-    resetPlanStore()
-    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: ['junk', serializeLine(l)] }] }))
-    expect(getPlan()).toEqual([l])
-  })
+    localStorage.setItem(KEY, '{not json');
+    expect(getPlan()).toEqual([]);
+    resetPlanStore();
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: ['junk', serializeLine(l)] }] }),
+    );
+    expect(getPlan()).toEqual([l]);
+  });
 
   it('still works, in memory, when the browser won’t store anything', () => {
     const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new Error('blocked')
-    })
+      throw new Error('blocked');
+    });
     const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('blocked')
-    })
-    expect(getPlan()).toEqual([])
-    setPlan([l])
-    expect(getPlan()).toEqual([l])
-    get.mockRestore()
-    set.mockRestore()
-  })
+      throw new Error('blocked');
+    });
+    expect(getPlan()).toEqual([]);
+    setPlan([l]);
+    expect(getPlan()).toEqual([l]);
+    get.mockRestore();
+    set.mockRestore();
+  });
 
   it('tells listeners about a change here and one from another tab, and stops when they leave', () => {
-    const seen = vi.fn()
-    const off = subscribePlan(seen)
-    setPlan([l])
-    expect(seen).toHaveBeenCalledTimes(1)
-    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [serializeLine({ ...l, qty: 5 })] }] }))
-    window.dispatchEvent(new StorageEvent('storage', { key: KEY }))
-    expect(seen).toHaveBeenCalledTimes(2)
-    expect(getPlan()[0]!.qty).toBe(5)
-    window.dispatchEvent(new StorageEvent('storage', { key: 'something-else' }))
-    expect(seen).toHaveBeenCalledTimes(2)
-    off()
-    setPlan([])
-    expect(seen).toHaveBeenCalledTimes(2)
-  })
+    const seen = vi.fn();
+    const off = subscribePlan(seen);
+    setPlan([l]);
+    expect(seen).toHaveBeenCalledTimes(1);
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [serializeLine({ ...l, qty: 5 })] }] }),
+    );
+    window.dispatchEvent(new StorageEvent('storage', { key: KEY }));
+    expect(seen).toHaveBeenCalledTimes(2);
+    expect(getPlan()[0]!.qty).toBe(5);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'something-else' }));
+    expect(seen).toHaveBeenCalledTimes(2);
+    off();
+    setPlan([]);
+    expect(seen).toHaveBeenCalledTimes(2);
+  });
 
   it('starts with one plan, called My Plan', () => {
-    expect(getPlans()).toHaveLength(1)
-    expect(getPlanName()).toBe('My Plan')
-  })
+    expect(getPlans()).toHaveLength(1);
+    expect(getPlanName()).toBe('My Plan');
+  });
 
   it('renames the plan, tidying the name and keeping it to 50 characters', () => {
-    renamePlan('  Garage   rack ')
-    expect(getPlanName()).toBe('Garage rack')
-    renamePlan('x'.repeat(80))
-    expect(getPlanName()).toBe('x'.repeat(50))
-    renamePlan('   ')
-    expect(getPlanName()).toBe('x'.repeat(50))
-  })
+    renamePlan('  Garage   rack ');
+    expect(getPlanName()).toBe('Garage rack');
+    renamePlan('x'.repeat(80));
+    expect(getPlanName()).toBe('x'.repeat(50));
+    renamePlan('   ');
+    expect(getPlanName()).toBe('x'.repeat(50));
+  });
 
   it('keeps plans apart, switching to a new one and back', () => {
-    setPlan([l])
-    const first = getActiveId()
-    createPlan('Second')
-    expect(getPlan()).toEqual([])
-    expect(getPlanName()).toBe('Second')
-    selectPlan(first)
-    expect(getPlan()).toEqual([l])
-    resetPlanStore()
-    expect(getPlans().map((p) => p.name)).toEqual(['My Plan', 'Second'])
-    expect(getActiveId()).toBe(first)
-  })
+    setPlan([l]);
+    const first = getActiveId();
+    createPlan('Second');
+    expect(getPlan()).toEqual([]);
+    expect(getPlanName()).toBe('Second');
+    selectPlan(first);
+    expect(getPlan()).toEqual([l]);
+    resetPlanStore();
+    expect(getPlans().map((p) => p.name)).toEqual(['My Plan', 'Second']);
+    expect(getActiveId()).toBe(first);
+  });
 
   it('deletes the plan being edited, and empties the last one instead', () => {
-    const first = getActiveId()
-    createPlan('Second', [l])
-    deletePlan()
-    expect(getActiveId()).toBe(first)
-    expect(getPlans()).toHaveLength(1)
-    setPlan([l])
-    renamePlan('Mine')
-    deletePlan()
-    expect(getPlans()).toHaveLength(1)
-    expect(getPlan()).toEqual([])
-    expect(getPlanName()).toBe('My Plan')
-  })
+    const first = getActiveId();
+    createPlan('Second', [l]);
+    deletePlan();
+    expect(getActiveId()).toBe(first);
+    expect(getPlans()).toHaveLength(1);
+    setPlan([l]);
+    renamePlan('Mine');
+    deletePlan();
+    expect(getPlans()).toHaveLength(1);
+    expect(getPlan()).toEqual([]);
+    expect(getPlanName()).toBe('My Plan');
+  });
 
   it('won’t give two plans the same name, however it is capitalised', () => {
-    createPlan('Garage')
-    expect(createPlan('garage ')).toBeNull()
-    expect(getPlans()).toHaveLength(2)
-    expect(renamePlan('MY PLAN')).toBe(false)
-    expect(getPlanName()).toBe('Garage')
-    expect(renamePlan('GARAGE')).toBe(true) // its own name, in other capitals
-    expect(nameTaken(getPlans(), 'my plan')).toBe(true)
-  })
+    createPlan('Garage');
+    expect(createPlan('garage ')).toBeNull();
+    expect(getPlans()).toHaveLength(2);
+    expect(renamePlan('MY PLAN')).toBe(false);
+    expect(getPlanName()).toBe('Garage');
+    expect(renamePlan('GARAGE')).toBe(true); // its own name, in other capitals
+    expect(nameTaken(getPlans(), 'my plan')).toBe(true);
+  });
 
   it('finds a free name by numbering, within 50 characters', () => {
-    createPlan('Garage')
-    createPlan('Garage (2)')
-    expect(uniqueName(getPlans(), 'Garage')).toBe('Garage (3)')
-    expect(uniqueName(getPlans(), 'Shop')).toBe('Shop')
-    createPlan('x'.repeat(50))
-    expect(uniqueName(getPlans(), 'x'.repeat(50))).toBe('x'.repeat(46) + ' (2)')
-  })
+    createPlan('Garage');
+    createPlan('Garage (2)');
+    expect(uniqueName(getPlans(), 'Garage')).toBe('Garage (3)');
+    expect(uniqueName(getPlans(), 'Shop')).toBe('Shop');
+    createPlan('x'.repeat(50));
+    expect(uniqueName(getPlans(), 'x'.repeat(50))).toBe('x'.repeat(46) + ' (2)');
+  });
 
   it('numbers duplicates it finds in storage', () => {
-    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'Same', lines: [] }, { id: 'b', name: 'same', lines: [] }] }))
-    expect(getPlans().map((p) => p.name)).toEqual(['Same', 'same (2)'])
-  })
-})
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        active: 'a',
+        plans: [
+          { id: 'a', name: 'Same', lines: [] },
+          { id: 'b', name: 'same', lines: [] },
+        ],
+      }),
+    );
+    expect(getPlans().map((p) => p.name)).toEqual(['Same', 'same (2)']);
+  });
+});
 
 describe('described devices in the store', () => {
-  const d = { kind: 'device' as const, id: 'nas1', name: 'NAS', media: 'rj45' as const, speedMbps: 10000, poe: '' as const, count: 1 }
+  const d = {
+    kind: 'device' as const,
+    id: 'nas1',
+    name: 'NAS',
+    media: 'rj45' as const,
+    speedMbps: 10000,
+    poe: '' as const,
+    count: 1,
+  };
 
   it('keeps them with their plan across a reload, and only that plan', () => {
-    setDevices([d])
-    resetPlanStore()
-    expect(getDevices()).toEqual([d])
-    createPlan('Other')
-    expect(getDevices()).toEqual([])
-  })
+    setDevices([d]);
+    resetPlanStore();
+    expect(getDevices()).toEqual([d]);
+    createPlan('Other');
+    expect(getDevices()).toEqual([]);
+  });
 
   it('reads a plan stored before devices existed as having none, and drops a damaged one', () => {
-    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [] }] }))
-    expect(getDevices()).toEqual([])
-    resetPlanStore()
-    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [], devices: [d, { media: 'coax' }] }] }))
-    expect(getDevices()).toEqual([d])
-  })
+    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [] }] }));
+    expect(getDevices()).toEqual([]);
+    resetPlanStore();
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [], devices: [d, { media: 'coax' }] }] }),
+    );
+    expect(getDevices()).toEqual([d]);
+  });
 
   it('reads a device stored before kinds existed as a device', () => {
-    const { kind: _kind, ...old } = d
-    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [], devices: [old] }] }))
-    expect(_kind).toBe('device')
-    expect(getDevices()).toEqual([d])
-  })
+    const { kind: _kind, ...old } = d;
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [], devices: [old] }] }),
+    );
+    expect(_kind).toBe('device');
+    expect(getDevices()).toEqual([d]);
+  });
 
   it('empties them with the last plan when it is deleted', () => {
-    setDevices([d])
-    deletePlan()
-    expect(getDevices()).toEqual([])
-  })
-})
+    setDevices([d]);
+    deletePlan();
+    expect(getDevices()).toEqual([]);
+  });
+});

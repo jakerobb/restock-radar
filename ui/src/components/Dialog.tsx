@@ -1,24 +1,29 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react';
 
 interface DialogProps {
-  title: string
+  title: string;
   /** 'wide' for content that would otherwise wrap. */
-  size?: 'normal' | 'wide'
-  onClose: () => void
-  children: ReactNode
+  size?: 'normal' | 'wide';
+  onClose: () => void;
+  children: ReactNode;
 }
 
 /** A modal dialog (native <dialog>: focus trap, Esc to close). Mount it to open it, unmount to close. An element marked data-autofocus gets the focus. */
 export function Dialog({ title, size = 'normal', onClose, children }: DialogProps) {
-  const ref = useRef<HTMLDialogElement>(null)
+  const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const el = ref.current
-    if (!el || el.open) return
-    if (typeof el.showModal === 'function') el.showModal()
-    else el.setAttribute('open', '')
+    const el = ref.current;
+    if (!el || el.open) {
+      return;
+    }
+    if (typeof el.showModal === 'function') {
+      el.showModal();
+    } else {
+      el.setAttribute('open', '');
+    }
     // showModal puts focus on the first thing it finds (the close button), after React's own autoFocus has run.
-    el.querySelector<HTMLElement>('[data-autofocus]')?.focus()
-  }, [])
+    el.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+  }, []);
   return (
     <dialog
       ref={ref}
@@ -41,5 +46,5 @@ export function Dialog({ title, size = 'normal', onClose, children }: DialogProp
       </div>
       {children}
     </dialog>
-  )
+  );
 }

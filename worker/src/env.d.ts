@@ -2,8 +2,8 @@
 // may be missing (before it's set, or in `wrangler dev` without .dev.vars); the
 // routes that need one answer 503 until it is.
 interface Secrets {
-  HOME_TOKEN?: string
-  TURNSTILE_SECRET?: string
+  HOME_TOKEN?: string;
+  TURNSTILE_SECRET?: string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type

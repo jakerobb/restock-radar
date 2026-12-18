@@ -1,7 +1,7 @@
-import { statusInfo } from '../lib/status'
-import { stockFill } from './HistoryChart'
+import { statusInfo } from '../lib/status';
+import { stockFill } from './HistoryChart';
 
-const STATUSES = ['Available', 'PreOrderRegister', 'ComingSoon', 'SoldOut']
+const STATUSES = ['Available', 'PreOrderRegister', 'ComingSoon', 'SoldOut'];
 
 /** What the chart backgrounds mean. */
 export function HistoryLegend({ days }: { days: number }) {
@@ -11,7 +11,13 @@ export function HistoryLegend({ days }: { days: number }) {
       {STATUSES.map((status) => (
         <li key={status} className="flex items-center gap-1">
           <svg width="10" height="10" aria-hidden="true">
-            <rect x="0.5" y="0.5" width="9" height="9" className={`${stockFill[statusInfo(status).tone]} stroke-muted`} />
+            <rect
+              x="0.5"
+              y="0.5"
+              width="9"
+              height="9"
+              className={`${stockFill[statusInfo(status).tone]} stroke-muted`}
+            />
           </svg>
           {statusInfo(status).label}
         </li>
@@ -23,5 +29,5 @@ export function HistoryLegend({ days }: { days: number }) {
         Not listed or not tracked
       </li>
     </ul>
-  )
+  );
 }

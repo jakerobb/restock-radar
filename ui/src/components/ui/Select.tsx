@@ -1,5 +1,5 @@
-import type { ComponentProps } from 'react'
-import { cn } from '../../lib/cn'
+import type { ComponentProps } from 'react';
+import { cn } from '../../lib/cn';
 
 export function Select({ className, ...props }: ComponentProps<'select'>) {
   return (
@@ -11,5 +11,5 @@ export function Select({ className, ...props }: ComponentProps<'select'>) {
       )}
       {...props}
     />
-  )
+  );
 }

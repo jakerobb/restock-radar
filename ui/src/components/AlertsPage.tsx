@@ -1,5 +1,5 @@
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import {
   AlertsError,
   changePlanWatch,
@@ -14,77 +14,85 @@ import {
   type AlertSubscription,
   type AlertTarget,
   type PlanWatch,
-} from '../api/alerts'
-import { useProducts } from '../api/queries'
-import type { Product } from '../api/types'
-import { useRefreshAlerts, useSubscriber, useThisDeviceEndpoint } from '../hooks/useAlerts'
-import { useRegion } from '../hooks/useRegion'
-import { forgetThisDevice, readyThisDevice, stopThisDevice } from '../lib/alertsDevice'
-import { formatPrice, formatRelative } from '../lib/format'
-import { askPermission, pushServiceName, pushSupport } from '../lib/push'
-import { regionName } from '../lib/region'
-import { variantName } from '../lib/status'
-import { getPlans } from '../lib/planStore'
-import { unmarkWatchedHere } from '../lib/planWatch'
-import { idFromHash, storeSubscriberId } from '../lib/subscriber'
-import { AddToHomeScreen } from './alerts/AddToHomeScreen'
-import { RecoveryLink } from './alerts/RecoveryLink'
-import { PLAN_EVENT_LABELS } from './alerts/PlanWatchDialog'
-import { alertsErrorMessage, EVENT_LABELS, SubscribeDialog } from './alerts/SubscribeDialog'
-import { Dialog } from './Dialog'
-import { PageTitle } from './PageTitle'
-import { Button } from './ui/Button'
-import { Card } from './ui/Card'
-import { Notice } from './ui/Notice'
+} from '../api/alerts';
+import { useProducts } from '../api/queries';
+import type { Product } from '../api/types';
+import { useRefreshAlerts, useSubscriber, useThisDeviceEndpoint } from '../hooks/useAlerts';
+import { useRegion } from '../hooks/useRegion';
+import { forgetThisDevice, readyThisDevice, stopThisDevice } from '../lib/alertsDevice';
+import { formatPrice, formatRelative } from '../lib/format';
+import { askPermission, pushServiceName, pushSupport } from '../lib/push';
+import { regionName } from '../lib/region';
+import { variantName } from '../lib/status';
+import { getPlans } from '../lib/planStore';
+import { unmarkWatchedHere } from '../lib/planWatch';
+import { idFromHash, storeSubscriberId } from '../lib/subscriber';
+import { AddToHomeScreen } from './alerts/AddToHomeScreen';
+import { RecoveryLink } from './alerts/RecoveryLink';
+import { PLAN_EVENT_LABELS } from './alerts/PlanWatchDialog';
+import { alertsErrorMessage, EVENT_LABELS, SubscribeDialog } from './alerts/SubscribeDialog';
+import { Dialog } from './Dialog';
+import { PageTitle } from './PageTitle';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
+import { Notice } from './ui/Notice';
 
 /** Runs one change against the service, with its busy state and error, and reads everything again after it. */
 function useAction() {
-  const refresh = useRefreshAlerts()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string>()
+  const refresh = useRefreshAlerts();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
   const run = async (f: () => Promise<unknown>) => {
-    setBusy(true)
-    setError(undefined)
+    setBusy(true);
+    setError(undefined);
     try {
-      await f()
-      await refresh()
+      await f();
+      await refresh();
     } catch (err) {
-      setError(alertsErrorMessage(err))
+      setError(alertsErrorMessage(err));
     } finally {
-      setBusy(false)
+      setBusy(false);
     }
-  }
-  return { busy, error, run }
+  };
+  return { busy, error, run };
 }
 
 /** The listing a subscription is shown with: its own region's, or, for any region, the one in the picked store if it is sold there. */
 function productFor(s: AlertSubscription, products: Product[], chosen: string): Product | undefined {
-  const same = products.filter((p) => p.id === s.product)
-  return same.find((p) => p.region === (s.region ?? chosen)) ?? same[0]
+  const same = products.filter((p) => p.id === s.product);
+  return same.find((p) => p.region === (s.region ?? chosen)) ?? same[0];
 }
 
 /** What a subscription alerts on, in a few words. */
 function describe(s: AlertSubscription, product: Product | undefined): string {
   const parts = EVENT_LABELS.filter(([k]) => s.events[k]).map(([k, label]) => {
-    if (k !== 'price_drop' || !s.price_drop_min) return label
-    if ('percent' in s.price_drop_min) return `${label} of at least ${s.price_drop_min.percent}%`
-    const currency = product?.variants[0]?.currency ?? ''
-    return `${label} to ${formatPrice(s.price_drop_min.below, currency)} or less`
-  })
-  return parts.length ? parts.join(' · ') : 'Nothing'
+    if (k !== 'price_drop' || !s.price_drop_min) {
+      return label;
+    }
+    if ('percent' in s.price_drop_min) {
+      return `${label} of at least ${s.price_drop_min.percent}%`;
+    }
+    const currency = product?.variants[0]?.currency ?? '';
+    return `${label} to ${formatPrice(s.price_drop_min.below, currency)} or less`;
+  });
+  return parts.length ? parts.join(' · ') : 'Nothing';
 }
 
 function SubscriptionRow({ id, s, product }: { id: string; s: AlertSubscription; product: Product | undefined }) {
-  const { busy, error, run } = useAction()
-  const [changing, setChanging] = useState(false)
-  const variant = s.sku ? product?.variants.find((v) => v.sku === s.sku) : undefined
-  const what = s.sku ? (variant ? variantName(variant).title : s.sku) : 'Any variant'
+  const { busy, error, run } = useAction();
+  const [changing, setChanging] = useState(false);
+  const variant = s.sku ? product?.variants.find((v) => v.sku === s.sku) : undefined;
+  const what = s.sku ? (variant ? variantName(variant).title : s.sku) : 'Any variant';
   return (
     <li className="py-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0">
           {product ? (
-            <Link to="/p/$region/$slug" params={{ region: product.region, slug: product.slug }} className="font-medium text-accent underline-offset-2 hover:underline">
+            <Link
+              to="/p/$region/$slug"
+              params={{ region: product.region, slug: product.slug }}
+              className="font-medium text-accent underline-offset-2 hover:underline"
+            >
               {product.title}
             </Link>
           ) : (
@@ -103,25 +111,54 @@ function SubscriptionRow({ id, s, product }: { id: string; s: AlertSubscription;
               Change
             </Button>
           )}
-          <Button variant="secondary" className="px-3 py-1 text-sm" disabled={busy} onClick={() => void run(() => changeSubscription(id, s.id, { paused: !s.paused }))}>
+          <Button
+            variant="secondary"
+            className="px-3 py-1 text-sm"
+            disabled={busy}
+            onClick={() => void run(() => changeSubscription(id, s.id, { paused: !s.paused }))}
+          >
             {s.paused ? 'Resume' : 'Pause'}
           </Button>
-          <Button variant="secondary" className="px-3 py-1 text-sm" disabled={busy} onClick={() => void run(() => deleteSubscription(id, s.id))}>
+          <Button
+            variant="secondary"
+            className="px-3 py-1 text-sm"
+            disabled={busy}
+            onClick={() => void run(() => deleteSubscription(id, s.id))}
+          >
             Remove
           </Button>
         </div>
       </div>
-      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
-      {changing && product && <SubscribeDialog product={product} sku={s.sku} anyRegion={s.region === null} onClose={() => setChanging(false)} />}
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
+      )}
+      {changing && product && (
+        <SubscribeDialog
+          product={product}
+          sku={s.sku}
+          anyRegion={s.region === null}
+          onClose={() => setChanging(false)}
+        />
+      )}
     </li>
-  )
+  );
 }
 
-function Subscriptions({ id, subscriptions, limit }: { id: string; subscriptions: AlertSubscription[]; limit: number }) {
-  const products = useProducts().data?.products ?? []
-  const { region } = useRegion()
-  const { busy, error, run } = useAction()
-  const [confirm, setConfirm] = useState(false)
+function Subscriptions({
+  id,
+  subscriptions,
+  limit,
+}: {
+  id: string;
+  subscriptions: AlertSubscription[];
+  limit: number;
+}) {
+  const products = useProducts().data?.products ?? [];
+  const { region } = useRegion();
+  const { busy, error, run } = useAction();
+  const [confirm, setConfirm] = useState(false);
   return (
     <Card
       title="Your alerts"
@@ -134,7 +171,10 @@ function Subscriptions({ id, subscriptions, limit }: { id: string; subscriptions
     >
       {subscriptions.length === 0 ? (
         <p className="mt-2 text-muted">
-          None. Open a product and choose Get alerts. <Link to="/" className="text-accent underline-offset-2 hover:underline">Products</Link>
+          None. Open a product and choose Get alerts.{' '}
+          <Link to="/" className="text-accent underline-offset-2 hover:underline">
+            Products
+          </Link>
         </p>
       ) : (
         <>
@@ -143,20 +183,29 @@ function Subscriptions({ id, subscriptions, limit }: { id: string; subscriptions
               <SubscriptionRow key={s.id} id={id} s={s} product={productFor(s, products, region)} />
             ))}
           </ul>
-          <Button variant="secondary" className="mt-2 px-3 py-1 text-sm" disabled={busy} onClick={() => setConfirm(true)}>
+          <Button
+            variant="secondary"
+            className="mt-2 px-3 py-1 text-sm"
+            disabled={busy}
+            onClick={() => setConfirm(true)}
+          >
             Remove all
           </Button>
         </>
       )}
-      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
+      )}
       {confirm && (
         <Dialog title="Remove all your alerts?" onClose={() => setConfirm(false)}>
           <p>Your plan watches go too. Your devices and recovery link stay, so you can add alerts again.</p>
           <div className="mt-4 flex gap-2">
             <Button
               onClick={() => {
-                setConfirm(false)
-                void run(() => deleteAllSubscriptions(id))
+                setConfirm(false);
+                void run(() => deleteAllSubscriptions(id));
               }}
             >
               Remove all
@@ -168,21 +217,25 @@ function Subscriptions({ id, subscriptions, limit }: { id: string; subscriptions
         </Dialog>
       )}
     </Card>
-  )
+  );
 }
 
 function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
-  const { busy, error, run } = useAction()
+  const { busy, error, run } = useAction();
   // A watch's plan is kept on the device it was made on.
-  const here = getPlans().some((p) => p.id === w.key)
-  const units = w.lines.reduce((n, l) => n + l.qty, 0)
-  const events = PLAN_EVENT_LABELS.filter(([k]) => w.events[k]).map(([, label]) => label)
+  const here = getPlans().some((p) => p.id === w.key);
+  const units = w.lines.reduce((n, l) => n + l.qty, 0);
+  const events = PLAN_EVENT_LABELS.filter(([k]) => w.events[k]).map(([, label]) => label);
   return (
     <li className="py-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0">
           {here ? (
-            <Link to="/plan" search={{ open: w.key }} className="font-medium text-accent underline-offset-2 hover:underline">
+            <Link
+              to="/plan"
+              search={{ open: w.key }}
+              className="font-medium text-accent underline-offset-2 hover:underline"
+            >
               {w.name}
             </Link>
           ) : (
@@ -196,7 +249,12 @@ function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
           <p className="mt-1 text-sm text-muted">{events.length ? events.join(' · ') : 'Nothing'}</p>
         </div>
         <div className="flex shrink-0 gap-2">
-          <Button variant="secondary" className="px-3 py-1 text-sm" disabled={busy} onClick={() => void run(() => changePlanWatch(id, w.id, { paused: !w.paused }))}>
+          <Button
+            variant="secondary"
+            className="px-3 py-1 text-sm"
+            disabled={busy}
+            onClick={() => void run(() => changePlanWatch(id, w.id, { paused: !w.paused }))}
+          >
             {w.paused ? 'Resume' : 'Pause'}
           </Button>
           <Button
@@ -205,8 +263,8 @@ function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
             disabled={busy}
             onClick={() =>
               void run(async () => {
-                await deletePlanWatch(id, w.id)
-                unmarkWatchedHere(w.key)
+                await deletePlanWatch(id, w.id);
+                unmarkWatchedHere(w.key);
               })
             }
           >
@@ -214,9 +272,13 @@ function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
           </Button>
         </div>
       </div>
-      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
+      )}
     </li>
-  )
+  );
 }
 
 function PlanWatches({ id, watches, limit }: { id: string; watches: PlanWatch[]; limit: number | undefined }) {
@@ -247,27 +309,39 @@ function PlanWatches({ id, watches, limit }: { id: string; watches: PlanWatch[];
         </ul>
       )}
     </Card>
-  )
+  );
 }
 
 /** Whether alerts come to this device, and a way to start or stop them. */
 function ThisDevice({ id, targets }: { id: string; targets: AlertTarget[] }) {
-  const endpoint = useThisDeviceEndpoint().data
-  const { busy, error, run } = useAction()
-  const support = pushSupport()
-  const mine = targets.find((t) => t.endpoint === endpoint)
-  let body: React.ReactNode
-  if (support === 'ios-install') body = <AddToHomeScreen />
-  else if (support === 'unsupported') body = <p>This browser can't receive push alerts. Open your recovery link in Chrome, Edge, Firefox or Safari to get them there.</p>
-  else if (mine) {
+  const endpoint = useThisDeviceEndpoint().data;
+  const { busy, error, run } = useAction();
+  const support = pushSupport();
+  const mine = targets.find((t) => t.endpoint === endpoint);
+  let body: React.ReactNode;
+  if (support === 'ios-install') {
+    body = <AddToHomeScreen />;
+  } else if (support === 'unsupported') {
+    body = (
+      <p>
+        This browser can't receive push alerts. Open your recovery link in Chrome, Edge, Firefox or Safari to get them
+        there.
+      </p>
+    );
+  } else if (mine) {
     body = (
       <div className="flex flex-wrap items-center gap-3">
         <p>Your alerts come to this device.</p>
-        <Button variant="secondary" className="px-3 py-1 text-sm" disabled={busy} onClick={() => void run(() => stopThisDevice(id, mine.id))}>
+        <Button
+          variant="secondary"
+          className="px-3 py-1 text-sm"
+          disabled={busy}
+          onClick={() => void run(() => stopThisDevice(id, mine.id))}
+        >
           Stop alerts here
         </Button>
       </div>
-    )
+    );
   } else {
     body = (
       <div className="flex flex-wrap items-center gap-3">
@@ -277,27 +351,31 @@ function ThisDevice({ id, targets }: { id: string; targets: AlertTarget[] }) {
           disabled={busy}
           onClick={() =>
             void run(async () => {
-              await askPermission()
-              await readyThisDevice(null)
+              await askPermission();
+              await readyThisDevice(null);
             })
           }
         >
           Send them here
         </Button>
       </div>
-    )
+    );
   }
   return (
     <Card title="This device" titleClassName="mb-2 text-lg">
       {body}
-      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
+      )}
     </Card>
-  )
+  );
 }
 
 function Devices({ id, targets, limit }: { id: string; targets: AlertTarget[]; limit: number }) {
-  const endpoint = useThisDeviceEndpoint().data
-  const { busy, error, run } = useAction()
+  const endpoint = useThisDeviceEndpoint().data;
+  const { busy, error, run } = useAction();
   return (
     <Card
       title="Devices your alerts go to"
@@ -323,7 +401,9 @@ function Devices({ id, targets, limit }: { id: string; targets: AlertTarget[]; l
                 variant="secondary"
                 className="px-3 py-1 text-sm"
                 disabled={busy}
-                onClick={() => void run(() => (t.endpoint === endpoint ? stopThisDevice(id, t.id) : deleteTarget(id, t.id)))}
+                onClick={() =>
+                  void run(() => (t.endpoint === endpoint ? stopThisDevice(id, t.id) : deleteTarget(id, t.id)))
+                }
               >
                 Remove
               </Button>
@@ -331,20 +411,30 @@ function Devices({ id, targets, limit }: { id: string; targets: AlertTarget[]; l
           ))}
         </ul>
       )}
-      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
+      )}
     </Card>
-  )
+  );
 }
 
 /** The recovery link, a new one for a link given away by mistake, and deleting everything. */
 function Keeping({ id }: { id: string }) {
-  const { busy, error, run } = useAction()
-  const [rotated, setRotated] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const { busy, error, run } = useAction();
+  const [rotated, setRotated] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   return (
     <Card title="Your recovery link" titleClassName="mb-2 text-lg">
-      <p className="mb-3">Open it on another device to get your alerts there too, or here again if this browser's data is cleared.</p>
-      {rotated && <Notice tone="ok" className="mb-3">This is your new link. The old one no longer works.</Notice>}
+      <p className="mb-3">
+        Open it on another device to get your alerts there too, or here again if this browser's data is cleared.
+      </p>
+      {rotated && (
+        <Notice tone="ok" className="mb-3">
+          This is your new link. The old one no longer works.
+        </Notice>
+      )}
       <RecoveryLink key={id} id={id} />
       <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
         <Button
@@ -352,9 +442,9 @@ function Keeping({ id }: { id: string }) {
           disabled={busy}
           onClick={() =>
             void run(async () => {
-              const r = await rotate(id)
-              storeSubscriberId(r.id)
-              setRotated(true)
+              const r = await rotate(id);
+              storeSubscriberId(r.id);
+              setRotated(true);
             })
           }
         >
@@ -364,19 +454,28 @@ function Keeping({ id }: { id: string }) {
           Delete everything
         </Button>
       </div>
-      <p className="mt-2 text-sm text-muted">A new link replaces this one everywhere: the old one stops working, and your other devices need the new one.</p>
-      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
+      <p className="mt-2 text-sm text-muted">
+        A new link replaces this one everywhere: the old one stops working, and your other devices need the new one.
+      </p>
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
+      )}
       {confirmDelete && (
         <Dialog title="Delete all your alerts?" onClose={() => setConfirmDelete(false)}>
-          <p>This deletes your alerts, your devices and your recovery link from the alerts service, everywhere, at once. It can't be undone.</p>
+          <p>
+            This deletes your alerts, your devices and your recovery link from the alerts service, everywhere, at once.
+            It can't be undone.
+          </p>
           <div className="mt-4 flex gap-2">
             <Button
               onClick={() => {
-                setConfirmDelete(false)
+                setConfirmDelete(false);
                 void run(async () => {
-                  await deleteSubscriber(id)
-                  await forgetThisDevice()
-                })
+                  await deleteSubscriber(id);
+                  await forgetThisDevice();
+                });
               }}
             >
               Delete everything
@@ -388,25 +487,31 @@ function Keeping({ id }: { id: string }) {
         </Dialog>
       )}
     </Card>
-  )
+  );
 }
 
 /** Offers to follow the alerts of a recovery link that was opened, in place of this device's own. */
 function Adopt({ linked, current, onDone }: { linked: string; current: string | null; onDone: () => void }) {
-  const { busy, error, run } = useAction()
+  const { busy, error, run } = useAction();
   return (
     <Card title="Use the alerts from this link?" titleClassName="mb-2 text-lg">
-      {current && <p className="mb-2">This device follows other alerts now. Keep their recovery link first if you want them back.</p>}
+      {current && (
+        <p className="mb-2">
+          This device follows other alerts now. Keep their recovery link first if you want them back.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           disabled={busy}
           onClick={() =>
             void run(async () => {
               await getSubscriber(linked).catch((err: unknown) => {
-                throw err instanceof AlertsError && err.code === 'unknown_id' ? new Error("The alerts in this link don't exist any more.") : err
-              })
-              storeSubscriberId(linked)
-              onDone()
+                throw err instanceof AlertsError && err.code === 'unknown_id'
+                  ? new Error("The alerts in this link don't exist any more.")
+                  : err;
+              });
+              storeSubscriberId(linked);
+              onDone();
             })
           }
         >
@@ -416,21 +521,27 @@ function Adopt({ linked, current, onDone }: { linked: string; current: string | 
           Not now
         </Button>
       </div>
-      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
+      )}
     </Card>
-  )
+  );
 }
 
 export default function AlertsPage() {
-  const { id, data, isPending, error } = useSubscriber()
+  const { id, data, isPending, error } = useSubscriber();
   // A recovery link's ID is taken out of the address at once, so it isn't left in the history or a screenshot.
-  const hash = useRouterState({ select: (s) => s.location.hash })
-  const navigate = useNavigate()
-  const [linked, setLinked] = useState(() => idFromHash(hash))
+  const hash = useRouterState({ select: (s) => s.location.hash });
+  const navigate = useNavigate();
+  const [linked, setLinked] = useState(() => idFromHash(hash));
   useEffect(() => {
-    if (hash) void navigate({ to: '/alerts', hash: '', replace: true })
-  }, [hash, navigate])
-  const offer = linked !== null && linked !== id
+    if (hash) {
+      void navigate({ to: '/alerts', hash: '', replace: true });
+    }
+  }, [hash, navigate]);
+  const offer = linked !== null && linked !== id;
 
   return (
     <main className="max-w-3xl space-y-5 px-4 pt-6 pb-12 md:pt-3">
@@ -465,5 +576,5 @@ export default function AlertsPage() {
         </Link>
       </p>
     </main>
-  )
+  );
 }

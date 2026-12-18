@@ -1,8 +1,8 @@
-import { SORT_OPTIONS, isSortKey, type SortKey } from '../lib/sort'
+import { SORT_OPTIONS, isSortKey, type SortKey } from '../lib/sort';
 
 interface SortPickerProps {
-  sort: SortKey
-  onChange: (sort: SortKey) => void
+  sort: SortKey;
+  onChange: (sort: SortKey) => void;
 }
 
 /** A dropdown choosing how the product list is ordered. */
@@ -22,5 +22,5 @@ export function SortPicker({ sort, onChange }: SortPickerProps) {
         ))}
       </select>
     </label>
-  )
+  );
 }

@@ -1,23 +1,23 @@
-import type { ReactNode } from 'react'
-import type { Restock, Variant } from '../api/types'
-import { nameIsSku } from '../lib/status'
-import { VariantRow } from './VariantRow'
+import type { ReactNode } from 'react';
+import type { Restock, Variant } from '../api/types';
+import { nameIsSku } from '../lib/status';
+import { VariantRow } from './VariantRow';
 
-const headerCell = 'pb-1 text-xs font-medium text-muted'
+const headerCell = 'pb-1 text-xs font-medium text-muted';
 
 interface VariantTableProps {
-  variants: Variant[]
+  variants: Variant[];
   /** Optionally supplies the chart shown beneath a variant's row. */
-  chartFor?: (variant: Variant) => ReactNode
+  chartFor?: (variant: Variant) => ReactNode;
   /** Optionally supplies the page a variant's name links to. */
-  hrefFor?: (variant: Variant) => string | undefined
+  hrefFor?: (variant: Variant) => string | undefined;
   /** The region's recent restocks, for how long restocks there usually last. */
-  regionRestocks?: readonly Restock[]
+  regionRestocks?: readonly Restock[];
 }
 
 export function VariantTable({ variants, chartFor, hrefFor, regionRestocks }: VariantTableProps) {
   // A column of nothing but SKUs, or of the same word, tells the reader nothing, so it is left out.
-  const named = !variants.every(nameIsSku)
+  const named = !variants.every(nameIsSku);
   return (
     <table className="w-full border-collapse text-left">
       <thead>
@@ -30,9 +30,16 @@ export function VariantTable({ variants, chartFor, hrefFor, regionRestocks }: Va
       </thead>
       <tbody>
         {variants.map((variant) => (
-          <VariantRow key={variant.id} variant={variant} named={named} href={hrefFor?.(variant)} chart={chartFor?.(variant)} regionRestocks={regionRestocks} />
+          <VariantRow
+            key={variant.id}
+            variant={variant}
+            named={named}
+            href={hrefFor?.(variant)}
+            chart={chartFor?.(variant)}
+            regionRestocks={regionRestocks}
+          />
         ))}
       </tbody>
     </table>
-  )
+  );
 }

@@ -3,5 +3,5 @@
  * only for screen readers there; it shows where the pages are tucked into the ☰ menu.
  */
 export function PageTitle({ children }: { children: string }) {
-  return <h1 className="text-2xl font-bold md:sr-only">{children}</h1>
+  return <h1 className="text-2xl font-bold md:sr-only">{children}</h1>;
 }

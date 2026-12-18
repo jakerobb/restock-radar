@@ -1,4 +1,4 @@
-import { ApiError } from './errors'
+import { ApiError } from './errors';
 
 /*
  * The public site's data: the snapshot the server publishes (src/internal/publish), read in place of the API.
@@ -11,69 +11,77 @@ import { ApiError } from './errors'
  */
 
 interface Pointer {
-  snapshot: string
-  index: string
+  snapshot: string;
+  index: string;
 }
 
 interface Index {
-  files: Record<string, string[]>
+  files: Record<string, string[]>;
 }
 
 interface Snapshot {
-  id: string
+  id: string;
   /** Where each file is, by its path in the snapshot. */
-  where: Promise<Map<string, string>>
+  where: Promise<Map<string, string>>;
 }
 
-let current: Snapshot | undefined
+let current: Snapshot | undefined;
 
 /** Told when the page moves to a newer snapshot, so what was read from the old one can be read again. */
-const listeners = new Set<() => void>()
+const listeners = new Set<() => void>();
 
 /** Calls `listener` whenever the page moves to a newer snapshot; returns what stops that. */
 export function onNewSnapshot(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 async function getJSON<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init)
-  if (!res.ok) throw new ApiError(`Couldn't read the published data (${res.status})`, res.status)
-  return (await res.json()) as T
+  const res = await fetch(url, init);
+  if (!res.ok) {
+    throw new ApiError(`Couldn't read the published data (${res.status})`, res.status);
+  }
+  return (await res.json()) as T;
 }
 
 /** latest.json, asked of the CDN rather than the browser's cache, which could otherwise keep it for 30 seconds more. */
-const readPointer = () => getJSON<Pointer>('/latest.json', { cache: 'no-cache' })
+const readPointer = () => getJSON<Pointer>('/latest.json', { cache: 'no-cache' });
 
 function open(ptr: Pointer): Snapshot {
   const snap: Snapshot = {
     id: ptr.snapshot,
     where: getJSON<Index>(`/${ptr.index}`).then((idx) => {
-      const where = new Map<string, string>()
+      const where = new Map<string, string>();
       for (const [holder, paths] of Object.entries(idx.files)) {
-        for (const path of paths) where.set(path, `/snap/${holder}/${path}`)
+        for (const path of paths) {
+          where.set(path, `/snap/${holder}/${path}`);
+        }
       }
-      return where
+      return where;
     }),
-  }
+  };
   // One whose index can't be read is forgotten, so the next read tries again.
   snap.where.catch(() => {
-    if (current === snap) current = undefined
-  })
-  return snap
+    if (current === snap) {
+      current = undefined;
+    }
+  });
+  return snap;
 }
 
 /** The first reads of a page share one request for latest.json. */
-let opening: Promise<Snapshot> | undefined
+let opening: Promise<Snapshot> | undefined;
 
 async function snapshot(): Promise<Snapshot> {
-  if (current) return current
+  if (current) {
+    return current;
+  }
   opening ??= readPointer()
     .then((ptr) => (current ??= open(ptr)))
     .finally(() => {
-      opening = undefined
-    })
-  return opening
+      opening = undefined;
+    });
+  return opening;
 }
 
 /**
@@ -83,14 +91,18 @@ async function snapshot(): Promise<Snapshot> {
  */
 export async function checkForNewSnapshot(): Promise<boolean> {
   if (!current) {
-    await snapshot()
-    return false
+    await snapshot();
+    return false;
   }
-  const ptr = await readPointer()
-  if (ptr.snapshot <= current.id) return false
-  current = open(ptr)
-  for (const listener of listeners) listener()
-  return true
+  const ptr = await readPointer();
+  if (ptr.snapshot <= current.id) {
+    return false;
+  }
+  current = open(ptr);
+  for (const listener of listeners) {
+    listener();
+  }
+  return true;
 }
 
 /**
@@ -98,42 +110,52 @@ export async function checkForNewSnapshot(): Promise<boolean> {
  * doesn't answer. The server writes the files the same way (documents() in src/internal/publish/publish.go).
  */
 export function snapshotPath(apiPath: string): string | undefined {
-  const url = new URL(apiPath, 'https://api.invalid')
-  const path = url.pathname.split('/').map(decodeURIComponent).join('/')
-  if (!path.startsWith('/v1/')) return undefined
-  if (path === '/v1/history') {
-    const days = url.searchParams.get('days')
-    return days && /^\d+$/.test(days) ? `v1/history-${days}.json` : undefined
+  const url = new URL(apiPath, 'https://api.invalid');
+  const path = url.pathname.split('/').map(decodeURIComponent).join('/');
+  if (!path.startsWith('/v1/')) {
+    return undefined;
   }
-  if (url.search) return undefined
-  return `${path.slice(1)}.json`
+  if (path === '/v1/history') {
+    const days = url.searchParams.get('days');
+    return days && /^\d+$/.test(days) ? `v1/history-${days}.json` : undefined;
+  }
+  if (url.search) {
+    return undefined;
+  }
+  return `${path.slice(1)}.json`;
 }
 
 /** What an API request answers, read from the snapshot being read; a 404 for what the public site doesn't have. */
 export async function readSnapshot<T>(apiPath: string): Promise<T> {
-  const path = snapshotPath(apiPath)
-  if (path === undefined) throw notHere()
+  const path = snapshotPath(apiPath);
+  if (path === undefined) {
+    throw notHere();
+  }
   try {
-    return await readFile<T>(path)
+    return await readFile<T>(path);
   } catch (e) {
     // The server keeps only the last few snapshots, so one a page has sat open on can be gone. Then the newest is
     // read instead, and the listeners read everything else again from it.
-    if (e instanceof ApiError && e.status === 404 && (await checkForNewSnapshot())) return readFile<T>(path)
-    throw e
+    if (e instanceof ApiError && e.status === 404 && (await checkForNewSnapshot())) {
+      return readFile<T>(path);
+    }
+    throw e;
   }
 }
 
 async function readFile<T>(path: string): Promise<T> {
-  const where = (await (await snapshot()).where).get(path)
-  if (!where) throw notHere()
-  return getJSON<T>(where)
+  const where = (await (await snapshot()).where).get(path);
+  if (!where) {
+    throw notHere();
+  }
+  return getJSON<T>(where);
 }
 
-const notHere = () => new ApiError("That isn't on the public site", 404)
+const notHere = () => new ApiError("That isn't on the public site", 404);
 
 /** Forgets the snapshot being read and the listeners; for tests. */
 export function resetSnapshot() {
-  current = undefined
-  opening = undefined
-  listeners.clear()
+  current = undefined;
+  opening = undefined;
+  listeners.clear();
 }

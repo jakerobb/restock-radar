@@ -1,15 +1,15 @@
-import { screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { vi } from 'vitest'
-import { encodePlan, type PlanLine } from '../lib/plan'
-import { setPlan, subscribePlan } from '../lib/planStore'
-import { derived, port, product, productsResponse, stored, variant } from '../test/fixtures'
-import { renderRoute, stubFetch } from '../test/render'
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { vi } from 'vitest';
+import { encodePlan, type PlanLine } from '../lib/plan';
+import { setPlan, subscribePlan } from '../lib/planStore';
+import { derived, port, product, productsResponse, stored, variant } from '../test/fixtures';
+import { renderRoute, stubFetch } from '../test/render';
 
-const known = { ports: true, poe: true, radios: true, rack: true, dims: true }
-const metric = (name: string, value: number) => ({ name, value, unit: 'W', at_least: false, raw: '' })
+const known = { ports: true, poe: true, radios: true, rack: true, dims: true };
+const metric = (name: string, value: number) => ({ name, value, unit: 'W', at_least: false, raw: '' });
 
-let products: ReturnType<typeof product>[] = []
+let products: ReturnType<typeof product>[] = [];
 const catalog = () => {
   products = [
     product({
@@ -17,1046 +17,1712 @@ const catalog = () => {
       slug: 'switch',
       title: 'PoE Switch',
       type: 'Switches',
-      variants: [variant({ id: 'a', num: 1, sku: 'SW-8', title: '8 port', price_cents: 20000 }), variant({ id: 'b', num: 2, sku: 'SW-16', title: '16 port', price_cents: 35000 })],
+      variants: [
+        variant({ id: 'a', num: 1, sku: 'SW-8', title: '8 port', price_cents: 20000 }),
+        variant({ id: 'b', num: 2, sku: 'SW-16', title: '16 port', price_cents: 35000 }),
+      ],
     }),
-    product({ id: '2', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] }),
-    product({ id: '3', slug: 'gone-stock', title: 'Sold Out Thing', type: 'Switches', variants: [variant({ id: 'd', num: 4, sku: 'SO-1', status: 'SoldOut', price_cents: 5000 })] }),
-  ]
+    product({
+      id: '2',
+      slug: 'ap',
+      title: 'Access Point',
+      type: 'WiFi',
+      variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })],
+    }),
+    product({
+      id: '3',
+      slug: 'gone-stock',
+      title: 'Sold Out Thing',
+      type: 'Switches',
+      variants: [variant({ id: 'd', num: 4, sku: 'SO-1', status: 'SoldOut', price_cents: 5000 })],
+    }),
+  ];
   const ds = [
-    derived({ slug: 'switch', known, ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })], metrics: [metric('poe_budget_w', 100)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] }),
-    derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] }),
+    derived({
+      slug: 'switch',
+      known,
+      ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })],
+      metrics: [metric('poe_budget_w', 100)],
+      power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+    }),
+    derived({
+      slug: 'ap',
+      known,
+      ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+      metrics: [metric('power_draw_max_w', 20)],
+    }),
     derived({ slug: 'gone-stock', known }),
-  ]
-  stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
-}
+  ];
+  stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } });
+};
 
-const line = (over: Partial<PlanLine>): PlanLine => ({ ref: 'us/switch', sku: 'SW-8', qty: 1, addedCents: 20000, ...over })
-const searchOptions = () => within(screen.getByRole('listbox', { name: 'Matching products' })).getAllByRole('option') // not the plan switcher's
-const rowFor = (name: string) => screen.getByRole('link', { name }).closest('tr')!
+const line = (over: Partial<PlanLine>): PlanLine => ({
+  ref: 'us/switch',
+  sku: 'SW-8',
+  qty: 1,
+  addedCents: 20000,
+  ...over,
+});
+const searchOptions = () => within(screen.getByRole('listbox', { name: 'Matching products' })).getAllByRole('option'); // not the plan switcher's
+const rowFor = (name: string) => screen.getByRole('link', { name }).closest('tr')!;
 
 describe('adding to the plan', () => {
   it('adds from the finder, counts it in the nav and remembers it', async () => {
-    catalog()
-    const user = userEvent.setup()
-    renderRoute('/find?type=Switches')
-    await user.click(await screen.findByRole('button', { name: 'Add PoE Switch to the plan' }))
-    expect(await screen.findByRole('link', { name: 'In plan (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Plan (1)' })).toBeInTheDocument()
-    expect(stored('lines')).toEqual(['us/switch:SW-8:1:20000']) // the cheaper variant
+    catalog();
+    const user = userEvent.setup();
+    renderRoute('/find?type=Switches');
+    await user.click(await screen.findByRole('button', { name: 'Add PoE Switch to the plan' }));
+    expect(await screen.findByRole('link', { name: 'In plan (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Plan (1)' })).toBeInTheDocument();
+    expect(stored('lines')).toEqual(['us/switch:SW-8:1:20000']); // the cheaper variant
 
-    await user.click(screen.getByRole('button', { name: 'Add PoE Switch to the plan' }))
-    expect(await screen.findByRole('link', { name: 'In plan (2)' })).toBeInTheDocument()
-  })
+    await user.click(screen.getByRole('button', { name: 'Add PoE Switch to the plan' }));
+    expect(await screen.findByRole('link', { name: 'In plan (2)' })).toBeInTheDocument();
+  });
 
   it('adds from a product card on the main page', async () => {
-    catalog()
-    const user = userEvent.setup()
-    renderRoute('/')
-    await user.click(await screen.findByRole('button', { name: 'Add Access Point to the plan' }))
-    expect(await screen.findByRole('link', { name: 'Plan (1)' })).toBeInTheDocument()
-    expect(stored('lines')).toEqual(['us/ap:AP-1:1:15000'])
-  })
+    catalog();
+    const user = userEvent.setup();
+    renderRoute('/');
+    await user.click(await screen.findByRole('button', { name: 'Add Access Point to the plan' }));
+    expect(await screen.findByRole('link', { name: 'Plan (1)' })).toBeInTheDocument();
+    expect(stored('lines')).toEqual(['us/ap:AP-1:1:15000']);
+  });
 
   it('adds from a product page and a comparison', async () => {
-    catalog()
-    const user = userEvent.setup()
+    catalog();
+    const user = userEvent.setup();
     stubFetch({
-      'GET /v1/products': { body: productsResponse({ products: [product({ slug: 'ap', title: 'Access Point', variants: [variant({ sku: 'AP-1' })] })] }) },
+      'GET /v1/products': {
+        body: productsResponse({
+          products: [product({ slug: 'ap', title: 'Access Point', variants: [variant({ sku: 'AP-1' })] })],
+        }),
+      },
       'GET /v1/derived': { body: [derived({ slug: 'ap' })] },
-      'GET /v1/products/us/ap/specs': { body: { region: 'us', slug: 'ap', title: 'Access Point', specs: [], overrides: [], derived: null } },
+      'GET /v1/products/us/ap/specs': {
+        body: { region: 'us', slug: 'ap', title: 'Access Point', specs: [], overrides: [], derived: null },
+      },
       'GET /v1/history?days=30': { body: { since: '', until: '', variants: [] } },
-    })
-    renderRoute('/p/us/ap')
-    await user.click(await screen.findByRole('button', { name: 'Add Access Point to the plan' }))
-    expect(await screen.findByRole('link', { name: 'Plan (1)' })).toBeInTheDocument()
-  })
-})
+    });
+    renderRoute('/p/us/ap');
+    await user.click(await screen.findByRole('button', { name: 'Add Access Point to the plan' }));
+    expect(await screen.findByRole('link', { name: 'Plan (1)' })).toBeInTheDocument();
+  });
+});
 
 describe('Find an NVR', () => {
   const nvrCatalog = () => {
     const prods = [
-      product({ id: 'c', slug: 'cam', title: 'Dome Camera', type: 'Cameras & Security', category: 'physical-security-dome-turret', variants: [variant({ id: 'c', num: 1, sku: 'CAM-1', price_cents: 15000 })] }),
-      product({ id: 'n', slug: 'nvr', title: 'The NVR', type: 'Cameras & Security', category: 'physical-security-nvr', variants: [variant({ id: 'n', num: 2, sku: 'NVR-1', price_cents: 30000 })] }),
-    ]
+      product({
+        id: 'c',
+        slug: 'cam',
+        title: 'Dome Camera',
+        type: 'Cameras & Security',
+        category: 'physical-security-dome-turret',
+        variants: [variant({ id: 'c', num: 1, sku: 'CAM-1', price_cents: 15000 })],
+      }),
+      product({
+        id: 'n',
+        slug: 'nvr',
+        title: 'The NVR',
+        type: 'Cameras & Security',
+        category: 'physical-security-nvr',
+        variants: [variant({ id: 'n', num: 2, sku: 'NVR-1', price_cents: 30000 })],
+      }),
+    ];
     const ds = [
-      derived({ slug: 'cam', known, metrics: [metric('camera_megapixels', 8), metric('power_draw_max_w', 8)], power: [{ kind: 'poe', poe_class: 'PoE', detail: 'PoE' }] }),
-      derived({ slug: 'nvr', known, metrics: [metric('nvr_cameras_hd', 60), metric('nvr_cameras_2k', 30), metric('nvr_cameras_4k', 18)] }),
-    ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
-  }
+      derived({
+        slug: 'cam',
+        known,
+        metrics: [metric('camera_megapixels', 8), metric('power_draw_max_w', 8)],
+        power: [{ kind: 'poe', poe_class: 'PoE', detail: 'PoE' }],
+      }),
+      derived({
+        slug: 'nvr',
+        known,
+        metrics: [metric('nvr_cameras_hd', 60), metric('nvr_cameras_2k', 30), metric('nvr_cameras_4k', 18)],
+      }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } });
+  };
 
   it('notes there is no NVR for the cameras and adds one', async () => {
-    nvrCatalog()
-    const user = userEvent.setup()
-    setPlan([line({ ref: 'us/cam', sku: 'CAM-1', qty: 4, addedCents: 15000 })])
-    renderRoute('/plan')
-    expect(await screen.findByLabelText('Does it add up?')).toHaveTextContent('4 cameras in the plan, and no NVR (Protect controller) to record them.')
-    await user.click(screen.getByRole('button', { name: 'Find an NVR' }))
-    const finder = await screen.findByLabelText('NVRs that would cover it')
-    expect(finder).toHaveTextContent('Cheapest that fits')
-    await user.click(within(finder).getByRole('button', { name: 'Add The NVR to the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('4 cameras use 22% of the NVR’s capacity.'))
-    expect(screen.queryByRole('button', { name: 'Find an NVR' })).not.toBeInTheDocument()
-  })
+    nvrCatalog();
+    const user = userEvent.setup();
+    setPlan([line({ ref: 'us/cam', sku: 'CAM-1', qty: 4, addedCents: 15000 })]);
+    renderRoute('/plan');
+    expect(await screen.findByLabelText('Does it add up?')).toHaveTextContent(
+      '4 cameras in the plan, and no NVR (Protect controller) to record them.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Find an NVR' }));
+    const finder = await screen.findByLabelText('NVRs that would cover it');
+    expect(finder).toHaveTextContent('Cheapest that fits');
+    await user.click(within(finder).getByRole('button', { name: 'Add The NVR to the plan' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('4 cameras use 22% of the NVR’s capacity.'),
+    );
+    expect(screen.queryByRole('button', { name: 'Find an NVR' })).not.toBeInTheDocument();
+  });
 
-  it('orders the Find buttons, and shows an open finder\'s button pressed rather than hiding it', async () => {
-    nvrCatalog()
-    const user = userEvent.setup()
-    setPlan([line({ ref: 'us/cam', sku: 'CAM-1', qty: 4, addedCents: 15000 })])
-    renderRoute('/plan')
-    await screen.findByLabelText('Does it add up?')
-    const order = ['Find an access point', 'Find a camera', 'Find a gateway', 'Find a controller', 'Find an NVR', 'Find a switch', 'Find a PoE injector', 'Find a rack']
-    const rank = (name: string) => order.findIndex((o) => name.startsWith(o))
-    const names = () => screen.getAllByRole('button', { name: /^Find / }).map((b) => b.textContent ?? '')
-    const shown = names()
-    expect(shown).toEqual(expect.arrayContaining(['Find an access point', 'Find a camera', 'Find an NVR', 'Find a switch']))
-    expect(shown.map(rank)).toEqual([...shown.map(rank)].sort((a, b) => a - b))
-    expect(shown.map(rank)).not.toContain(-1)
+  it("orders the Find buttons, and shows an open finder's button pressed rather than hiding it", async () => {
+    nvrCatalog();
+    const user = userEvent.setup();
+    setPlan([line({ ref: 'us/cam', sku: 'CAM-1', qty: 4, addedCents: 15000 })]);
+    renderRoute('/plan');
+    await screen.findByLabelText('Does it add up?');
+    const order = [
+      'Find an access point',
+      'Find a camera',
+      'Find a gateway',
+      'Find a controller',
+      'Find an NVR',
+      'Find a switch',
+      'Find a PoE injector',
+      'Find a rack',
+    ];
+    const rank = (name: string) => order.findIndex((o) => name.startsWith(o));
+    const names = () => screen.getAllByRole('button', { name: /^Find / }).map((b) => b.textContent ?? '');
+    const shown = names();
+    expect(shown).toEqual(
+      expect.arrayContaining(['Find an access point', 'Find a camera', 'Find an NVR', 'Find a switch']),
+    );
+    expect(shown.map(rank)).toEqual([...shown.map(rank)].sort((a, b) => a - b));
+    expect(shown.map(rank)).not.toContain(-1);
 
-    const nvr = screen.getByRole('button', { name: 'Find an NVR' })
-    expect(nvr).toHaveAttribute('aria-pressed', 'false')
-    await user.click(nvr)
-    expect(await screen.findByLabelText('NVRs that would cover it')).toHaveTextContent('Cheapest that fits')
-    expect(screen.getByRole('button', { name: 'Find an NVR' })).toHaveAttribute('aria-pressed', 'true')
-    expect(names()).toEqual(shown)
-    await user.click(screen.getByRole('button', { name: 'Find an NVR' }))
-    await waitFor(() => expect(screen.queryByText('Cheapest that fits')).not.toBeInTheDocument())
-    expect(screen.getByRole('button', { name: 'Find an NVR' })).toHaveAttribute('aria-pressed', 'false')
-  })
-})
+    const nvr = screen.getByRole('button', { name: 'Find an NVR' });
+    expect(nvr).toHaveAttribute('aria-pressed', 'false');
+    await user.click(nvr);
+    expect(await screen.findByLabelText('NVRs that would cover it')).toHaveTextContent('Cheapest that fits');
+    expect(screen.getByRole('button', { name: 'Find an NVR' })).toHaveAttribute('aria-pressed', 'true');
+    expect(names()).toEqual(shown);
+    await user.click(screen.getByRole('button', { name: 'Find an NVR' }));
+    await waitFor(() => expect(screen.queryByText('Cheapest that fits')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Find an NVR' })).toHaveAttribute('aria-pressed', 'false');
+  });
+});
 
 describe('Find an access point or a camera', () => {
   const deviceCatalog = () => {
     const prods = [
-      product({ id: 's', slug: 'switch', title: 'PoE Switch', type: 'Switches', variants: [variant({ id: 's', num: 1, sku: 'SW-8', price_cents: 20000 })] }),
-      product({ id: 'a', slug: 'ap', title: 'Access Point', type: 'WiFi', category: 'wifi-flagship', variants: [variant({ id: 'a', num: 2, sku: 'AP-1', price_cents: 15000 })] }),
-      product({ id: 'b', slug: 'big-ap', title: 'Big Access Point', type: 'WiFi', category: 'wifi-flagship', variants: [variant({ id: 'b', num: 3, sku: 'AP-2', price_cents: 9000 })] }),
-      product({ id: 'c', slug: 'cam', title: 'Dome Camera', type: 'Cameras & Security', category: 'physical-security-dome-turret', variants: [variant({ id: 'c', num: 4, sku: 'CAM-1', price_cents: 12000 })] }),
-    ]
+      product({
+        id: 's',
+        slug: 'switch',
+        title: 'PoE Switch',
+        type: 'Switches',
+        variants: [variant({ id: 's', num: 1, sku: 'SW-8', price_cents: 20000 })],
+      }),
+      product({
+        id: 'a',
+        slug: 'ap',
+        title: 'Access Point',
+        type: 'WiFi',
+        category: 'wifi-flagship',
+        variants: [variant({ id: 'a', num: 2, sku: 'AP-1', price_cents: 15000 })],
+      }),
+      product({
+        id: 'b',
+        slug: 'big-ap',
+        title: 'Big Access Point',
+        type: 'WiFi',
+        category: 'wifi-flagship',
+        variants: [variant({ id: 'b', num: 3, sku: 'AP-2', price_cents: 9000 })],
+      }),
+      product({
+        id: 'c',
+        slug: 'cam',
+        title: 'Dome Camera',
+        type: 'Cameras & Security',
+        category: 'physical-security-dome-turret',
+        variants: [variant({ id: 'c', num: 4, sku: 'CAM-1', price_cents: 12000 })],
+      }),
+    ];
     const ds = [
-      derived({ slug: 'switch', known, ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })], metrics: [metric('poe_budget_w', 100)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] }),
-      derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20), metric('wifi_generation', 7)], power: [{ kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }] }),
+      derived({
+        slug: 'switch',
+        known,
+        ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })],
+        metrics: [metric('poe_budget_w', 100)],
+        power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+      }),
+      derived({
+        slug: 'ap',
+        known,
+        ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+        metrics: [metric('power_draw_max_w', 20), metric('wifi_generation', 7)],
+        power: [{ kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }],
+      }),
       // Cheaper, but draws more than the switch has.
-      derived({ slug: 'big-ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 120), metric('wifi_generation', 6)], power: [{ kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }] }),
-      derived({ slug: 'cam', known, ports: [port({ count: 1, poe_class: 'PoE', poe_direction: 'in' })], metrics: [metric('camera_megapixels', 8), metric('power_draw_max_w', 8)], power: [{ kind: 'poe', poe_class: 'PoE', detail: 'PoE' }] }),
-    ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
-  }
+      derived({
+        slug: 'big-ap',
+        known,
+        ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+        metrics: [metric('power_draw_max_w', 120), metric('wifi_generation', 6)],
+        power: [{ kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }],
+      }),
+      derived({
+        slug: 'cam',
+        known,
+        ports: [port({ count: 1, poe_class: 'PoE', poe_direction: 'in' })],
+        metrics: [metric('camera_megapixels', 8), metric('power_draw_max_w', 8)],
+        power: [{ kind: 'poe', poe_class: 'PoE', detail: 'PoE' }],
+      }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } });
+  };
 
   it('always offers both, even with nothing short and nothing in the plan', async () => {
-    deviceCatalog()
-    renderRoute('/plan')
-    expect(await screen.findByText(/Nothing in the plan yet/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Find an access point' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Find a camera' })).toBeInTheDocument()
-  })
+    deviceCatalog();
+    renderRoute('/plan');
+    expect(await screen.findByText(/Nothing in the plan yet/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Find an access point' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Find a camera' })).toBeInTheDocument();
+  });
 
   it('tries as many access points as asked for, says which the plan takes as it is, and adds the one chosen', async () => {
-    deviceCatalog()
-    const user = userEvent.setup()
-    setPlan([line({})])
-    renderRoute('/plan')
-    await screen.findByLabelText('Does it add up?')
+    deviceCatalog();
+    const user = userEvent.setup();
+    setPlan([line({})]);
+    renderRoute('/plan');
+    await screen.findByLabelText('Does it add up?');
     // Nothing falls short: the switch finder is offered regardless, but nothing that only a shortfall brings.
-    expect(screen.queryByRole('button', { name: 'Find a PoE injector' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Find an access point' }))
-    const finder = await screen.findByLabelText('Access points to add')
-    expect(finder).toHaveTextContent('Cheapest that fits the plan')
-    expect(finder).toHaveTextContent('Cheaper, but the plan would need more')
-    expect(finder).toHaveTextContent('fall short on: PoE power')
-    expect(finder).not.toHaveTextContent('Dome Camera')
-    const count = within(finder).getByRole('spinbutton', { name: 'How many access points' })
-    await user.clear(count)
-    await user.type(count, '3')
-    await user.click(within(finder).getAllByRole('button', { name: 'Add 3 × Access Point to the plan' })[0]!)
-    await waitFor(() => expect(screen.queryByLabelText('Access points to add')).not.toBeInTheDocument())
-    expect(stored('lines')).toEqual(['us/switch:SW-8:1:20000', 'us/ap:AP-1:3:15000'])
-  })
+    expect(screen.queryByRole('button', { name: 'Find a PoE injector' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Find an access point' }));
+    const finder = await screen.findByLabelText('Access points to add');
+    expect(finder).toHaveTextContent('Cheapest that fits the plan');
+    expect(finder).toHaveTextContent('Cheaper, but the plan would need more');
+    expect(finder).toHaveTextContent('fall short on: PoE power');
+    expect(finder).not.toHaveTextContent('Dome Camera');
+    const count = within(finder).getByRole('spinbutton', { name: 'How many access points' });
+    await user.clear(count);
+    await user.type(count, '3');
+    await user.click(within(finder).getAllByRole('button', { name: 'Add 3 × Access Point to the plan' })[0]!);
+    await waitFor(() => expect(screen.queryByLabelText('Access points to add')).not.toBeInTheDocument());
+    expect(stored('lines')).toEqual(['us/switch:SW-8:1:20000', 'us/ap:AP-1:3:15000']);
+  });
 
   it('finds a camera, and adding it leaves the plan to find an NVR', async () => {
-    deviceCatalog()
-    const user = userEvent.setup()
-    setPlan([line({})])
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Find a camera' }))
-    const finder = await screen.findByLabelText('Cameras to add')
-    expect(finder).toHaveTextContent('4K (8 MP) · Dome or turret · PoE')
-    expect(finder).toHaveTextContent('The plan takes it as it is.')
-    await user.click(within(finder).getByRole('button', { name: 'Add Dome Camera to the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('1 camera in the plan, and no NVR'))
-    expect(screen.getByRole('button', { name: 'Find an NVR' })).toBeInTheDocument()
-  })
-})
+    deviceCatalog();
+    const user = userEvent.setup();
+    setPlan([line({})]);
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Find a camera' }));
+    const finder = await screen.findByLabelText('Cameras to add');
+    expect(finder).toHaveTextContent('4K (8 MP) · Dome or turret · PoE');
+    expect(finder).toHaveTextContent('The plan takes it as it is.');
+    await user.click(within(finder).getByRole('button', { name: 'Add Dome Camera to the plan' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('1 camera in the plan, and no NVR'),
+    );
+    expect(screen.getByRole('button', { name: 'Find an NVR' })).toBeInTheDocument();
+  });
+});
 
 describe('Find a gateway or controller', () => {
   it('notes the missing gateway and Network controller, and adds a product that fills both', async () => {
     const prods = [
-      product({ id: 'a', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })] }),
-      product({ id: 'g', slug: 'gw', title: 'The Gateway', type: 'Gateways', variants: [variant({ id: 'g', num: 2, sku: 'GW-1', price_cents: 30000 })] }),
-    ]
+      product({
+        id: 'a',
+        slug: 'ap',
+        title: 'Access Point',
+        type: 'WiFi',
+        variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })],
+      }),
+      product({
+        id: 'g',
+        slug: 'gw',
+        title: 'The Gateway',
+        type: 'Gateways',
+        variants: [variant({ id: 'g', num: 2, sku: 'GW-1', price_cents: 30000 })],
+      }),
+    ];
     const ds = [
       derived({ slug: 'ap', known, ports: [port({ count: 1 })], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] }),
-      derived({ slug: 'gw', known, ports: [port({ count: 4 })], metrics: [{ name: 'app_network', value: 1, unit: '', at_least: false, raw: '' }] }),
-    ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
-    const user = userEvent.setup()
-    setPlan([line({ ref: 'us/ap', sku: 'AP-1', qty: 1, addedCents: 15000 })])
-    renderRoute('/plan')
-    expect(await screen.findByLabelText('Does it add up?')).toHaveTextContent('No gateway in the plan')
-    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('No Network controller in the plan')
-    await user.click(screen.getByRole('button', { name: 'Find a gateway or controller' }))
-    const finder = await screen.findByLabelText(/^What would fill /)
-    await user.click(within(finder).getByRole('button', { name: 'Add The Gateway to the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('The Gateway is the gateway.'))
-    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('The Gateway runs UniFi Network.')
-    expect(screen.queryByRole('button', { name: /Find a gateway/ })).not.toBeInTheDocument()
-  })
-})
+      derived({
+        slug: 'gw',
+        known,
+        ports: [port({ count: 4 })],
+        metrics: [{ name: 'app_network', value: 1, unit: '', at_least: false, raw: '' }],
+      }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } });
+    const user = userEvent.setup();
+    setPlan([line({ ref: 'us/ap', sku: 'AP-1', qty: 1, addedCents: 15000 })]);
+    renderRoute('/plan');
+    expect(await screen.findByLabelText('Does it add up?')).toHaveTextContent('No gateway in the plan');
+    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('No Network controller in the plan');
+    await user.click(screen.getByRole('button', { name: 'Find a gateway or controller' }));
+    const finder = await screen.findByLabelText(/^What would fill /);
+    await user.click(within(finder).getByRole('button', { name: 'Add The Gateway to the plan' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('The Gateway is the gateway.'),
+    );
+    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('The Gateway runs UniFi Network.');
+    expect(screen.queryByRole('button', { name: /Find a gateway/ })).not.toBeInTheDocument();
+  });
+});
 
 describe('Running a controller elsewhere', () => {
   const setup = () => {
     const prods = [
-      product({ id: 'a', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })] }),
-      product({ id: 'g', slug: 'gw', title: 'The Gateway', type: 'Gateways', variants: [variant({ id: 'g', num: 2, sku: 'GW-1', price_cents: 30000 })] }),
-    ]
+      product({
+        id: 'a',
+        slug: 'ap',
+        title: 'Access Point',
+        type: 'WiFi',
+        variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })],
+      }),
+      product({
+        id: 'g',
+        slug: 'gw',
+        title: 'The Gateway',
+        type: 'Gateways',
+        variants: [variant({ id: 'g', num: 2, sku: 'GW-1', price_cents: 30000 })],
+      }),
+    ];
     const ds = [
       derived({ slug: 'ap', known, ports: [port({ count: 1 })], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] }),
-      derived({ slug: 'gw', known, ports: [port({ count: 4 })], metrics: [{ name: 'ids_ips_throughput_mbps', value: 5000, unit: 'Mbps', at_least: false, raw: '' }, { name: 'app_network', value: 1, unit: '', at_least: false, raw: '' }] }),
-    ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
-    setPlan([line({ ref: 'us/ap', sku: 'AP-1', qty: 1, addedCents: 15000 })])
-  }
+      derived({
+        slug: 'gw',
+        known,
+        ports: [port({ count: 4 })],
+        metrics: [
+          { name: 'ids_ips_throughput_mbps', value: 5000, unit: 'Mbps', at_least: false, raw: '' },
+          { name: 'app_network', value: 1, unit: '', at_least: false, raw: '' },
+        ],
+      }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } });
+    setPlan([line({ ref: 'us/ap', sku: 'AP-1', qty: 1, addedCents: 15000 })]);
+  };
 
   it('self-hosts the Network controller from the finder, as an entry in the plan, and can remove it', async () => {
-    setup()
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Find a gateway or controller' }))
-    const finder = await screen.findByLabelText(/^What would fill /)
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Find a gateway or controller' }));
+    const finder = await screen.findByLabelText(/^What would fill /);
     // The product's name is in the link, not repeated in the gray line under it.
-    expect(within(finder).getAllByText(/The Gateway/)).toHaveLength(1)
-    expect(finder).toHaveTextContent('5 Gbps gateway')
-    await user.click(within(finder).getByRole('button', { name: 'Self-host UniFi Network' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Self-hosted: you run UniFi Network yourself'))
-    expect(stored('hosting')).toEqual({ network: 'self' })
+    expect(within(finder).getAllByText(/The Gateway/)).toHaveLength(1);
+    expect(finder).toHaveTextContent('5 Gbps gateway');
+    await user.click(within(finder).getByRole('button', { name: 'Self-host UniFi Network' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Self-hosted: you run UniFi Network yourself'),
+    );
+    expect(stored('hosting')).toEqual({ network: 'self' });
     // Only the gateway is still missing, and it can't be run elsewhere.
-    expect(within(screen.getByLabelText(/^What would fill /)).queryByRole('button', { name: /Self-host/ })).not.toBeInTheDocument()
+    expect(
+      within(screen.getByLabelText(/^What would fill /)).queryByRole('button', { name: /Self-host/ }),
+    ).not.toBeInTheDocument();
     // It is an entry in the plan, not just a note in the checks.
-    expect(screen.getByLabelText('Plan')).toHaveTextContent('Self-hosted UniFi Network')
-    await user.click(screen.getByRole('button', { name: 'Remove self-hosted UniFi Network from the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('No Network controller in the plan'))
-  })
-})
+    expect(screen.getByLabelText('Plan')).toHaveTextContent('Self-hosted UniFi Network');
+    await user.click(screen.getByRole('button', { name: 'Remove self-hosted UniFi Network from the plan' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('No Network controller in the plan'),
+    );
+  });
+});
 
 describe('Sharing a plan with a self-hosted controller', () => {
   it('shows the entry, counts it in the checks, and has no way to remove it from someone else’s plan', async () => {
-    const ap = product({ id: 'a', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })] })
+    const ap = product({
+      id: 'a',
+      slug: 'ap',
+      title: 'Access Point',
+      type: 'WiFi',
+      variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })],
+    });
     stubFetch({
       'GET /v1/products': { body: productsResponse({ products: [ap] }) },
       'GET /v1/derived': { body: [derived({ slug: 'ap', known, ports: [port({ count: 1 })] })] },
-    })
-    const slug = encodePlan([line({ ref: 'us/ap', sku: 'AP-1', qty: 1, addedCents: null })], [ap], { network: 'self' })
-    renderRoute(`/plan/${slug}`)
-    expect(await screen.findByLabelText('Plan')).toHaveTextContent('Self-hosted UniFi Network')
-    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Self-hosted: you run UniFi Network yourself')
-    expect(screen.queryByRole('button', { name: /Remove self-hosted/ })).not.toBeInTheDocument()
-  })
-})
+    });
+    const slug = encodePlan([line({ ref: 'us/ap', sku: 'AP-1', qty: 1, addedCents: null })], [ap], { network: 'self' });
+    renderRoute(`/plan/${slug}`);
+    expect(await screen.findByLabelText('Plan')).toHaveTextContent('Self-hosted UniFi Network');
+    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Self-hosted: you run UniFi Network yourself');
+    expect(screen.queryByRole('button', { name: /Remove self-hosted/ })).not.toBeInTheDocument();
+  });
+});
 
 describe('Add product on the plan page', () => {
   it('puts the cursor in the search box, so you can type at once', async () => {
-    catalog()
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Add product' }))
-    expect(screen.getByRole('combobox', { name: 'Search products to add' })).toHaveFocus()
-    await user.keyboard('ap-1')
-    expect(searchOptions()).toHaveLength(1)
-  })
+    catalog();
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Add product' }));
+    expect(screen.getByRole('combobox', { name: 'Search products to add' })).toHaveFocus();
+    await user.keyboard('ap-1');
+    expect(searchOptions()).toHaveLength(1);
+  });
 
   it('searches by name or SKU, and adds the result you click', async () => {
-    catalog()
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Add product' }))
-    await user.type(screen.getByRole('combobox', { name: 'Search products to add' }), 'ap-1')
-    const options = searchOptions()
-    expect(options).toHaveLength(1)
-    expect(options[0]).toHaveTextContent('Access Point')
-    await user.click(options[0]!)
-    expect(stored('lines')).toEqual(['us/ap:AP-1:1:15000'])
-    expect(screen.getByRole('status')).toHaveTextContent('Added Access Point')
-  })
+    catalog();
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Add product' }));
+    await user.type(screen.getByRole('combobox', { name: 'Search products to add' }), 'ap-1');
+    const options = searchOptions();
+    expect(options).toHaveLength(1);
+    expect(options[0]).toHaveTextContent('Access Point');
+    await user.click(options[0]!);
+    expect(stored('lines')).toEqual(['us/ap:AP-1:1:15000']);
+    expect(screen.getByRole('status')).toHaveTextContent('Added Access Point');
+  });
 
   it('moves through the results with the arrow keys and adds the selected one with Enter', async () => {
-    catalog()
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Add product' }))
-    const box = screen.getByRole('combobox', { name: 'Search products to add' })
-    await user.type(box, 'o') // PoE Switch, Access Point, Sold Out Thing: in stock first
-    expect(searchOptions().map((o) => o.textContent)).toEqual([expect.stringContaining('PoE Switch'), expect.stringContaining('Access Point'), expect.stringContaining('Sold Out Thing')])
-    expect(searchOptions()[0]).toHaveAttribute('aria-selected', 'true')
-    await user.keyboard('{ArrowDown}')
-    expect(searchOptions()[1]).toHaveAttribute('aria-selected', 'true')
-    expect(box).toHaveAttribute('aria-activedescendant', searchOptions()[1]!.id)
-    await user.keyboard('{Enter}')
-    expect(stored('lines')).toEqual(['us/ap:AP-1:1:15000'])
-    await user.keyboard('{ArrowUp}{ArrowUp}{Enter}') // wraps to the last
-    expect(stored('lines')).toHaveLength(2)
-  })
+    catalog();
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Add product' }));
+    const box = screen.getByRole('combobox', { name: 'Search products to add' });
+    await user.type(box, 'o'); // PoE Switch, Access Point, Sold Out Thing: in stock first
+    expect(searchOptions().map((o) => o.textContent)).toEqual([
+      expect.stringContaining('PoE Switch'),
+      expect.stringContaining('Access Point'),
+      expect.stringContaining('Sold Out Thing'),
+    ]);
+    expect(searchOptions()[0]).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{ArrowDown}');
+    expect(searchOptions()[1]).toHaveAttribute('aria-selected', 'true');
+    expect(box).toHaveAttribute('aria-activedescendant', searchOptions()[1]!.id);
+    await user.keyboard('{Enter}');
+    expect(stored('lines')).toEqual(['us/ap:AP-1:1:15000']);
+    await user.keyboard('{ArrowUp}{ArrowUp}{Enter}'); // wraps to the last
+    expect(stored('lines')).toHaveLength(2);
+  });
 
   it('says when nothing matches', async () => {
-    catalog()
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Add product' }))
-    await user.type(screen.getByRole('combobox', { name: 'Search products to add' }), 'zzzz')
-    expect(screen.getByRole('status')).toHaveTextContent('Nothing matches')
-  })
-})
+    catalog();
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Add product' }));
+    await user.type(screen.getByRole('combobox', { name: 'Search products to add' }), 'zzzz');
+    expect(screen.getByRole('status')).toHaveTextContent('Nothing matches');
+  });
+});
 
 describe('PlanPage', () => {
   it('lists lines with live prices, adds up the total and flags what is not in stock', async () => {
-    catalog()
-    setPlan([line({ qty: 2 }), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }), line({ ref: 'us/gone-stock', sku: 'SO-1', addedCents: 5000 })])
-    renderRoute('/plan')
-    const row = await waitFor(() => rowFor('PoE Switch'))
-    expect(within(row).getByText('$200')).toBeInTheDocument()
-    expect(within(row).getByText('$400')).toBeInTheDocument() // 2 × 200
-    const totals = screen.getByLabelText('Totals')
-    expect(totals).toHaveTextContent('Total $600') // 400 + 150 + 50
-    expect(totals).not.toHaveTextContent('in stock')
-    const checks = screen.getByLabelText('Does it add up?')
-    expect(checks).toHaveTextContent("The following items aren't in stock:")
-    expect(checks).toHaveTextContent('Sold Out Thing')
-  })
+    catalog();
+    setPlan([
+      line({ qty: 2 }),
+      line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }),
+      line({ ref: 'us/gone-stock', sku: 'SO-1', addedCents: 5000 }),
+    ]);
+    renderRoute('/plan');
+    const row = await waitFor(() => rowFor('PoE Switch'));
+    expect(within(row).getByText('$200')).toBeInTheDocument();
+    expect(within(row).getByText('$400')).toBeInTheDocument(); // 2 × 200
+    const totals = screen.getByLabelText('Totals');
+    expect(totals).toHaveTextContent('Total $600'); // 400 + 150 + 50
+    expect(totals).not.toHaveTextContent('in stock');
+    const checks = screen.getByLabelText('Does it add up?');
+    expect(checks).toHaveTextContent("The following items aren't in stock:");
+    expect(checks).toHaveTextContent('Sold Out Thing');
+  });
 
   it('lists the lines that are not in stock under the stock check, dearest first, each with its status', async () => {
-    catalog()
-    setPlan([line({}), line({ ref: 'us/vanished', sku: 'X' }), line({ ref: 'us/gone-stock', sku: 'SO-1', addedCents: 5000 })])
-    renderRoute('/plan')
-    const intro = await screen.findByText(/The following items aren't in stock:/)
-    const items = within(intro.closest('li')!).getAllByRole('listitem')
-    expect(items).toHaveLength(2)
-    expect(items[0]).toHaveTextContent('Sold Out Thing') // priced, so ahead of the one with no price
-    expect(items[0]).toHaveTextContent('Sold out')
-    expect(items[0]).toHaveTextContent('$50')
-    expect(items[1]).toHaveTextContent('us/vanished')
-    expect(items[1]).toHaveTextContent('No longer tracked')
-  })
+    catalog();
+    setPlan([
+      line({}),
+      line({ ref: 'us/vanished', sku: 'X' }),
+      line({ ref: 'us/gone-stock', sku: 'SO-1', addedCents: 5000 }),
+    ]);
+    renderRoute('/plan');
+    const intro = await screen.findByText(/The following items aren't in stock:/);
+    const items = within(intro.closest('li')!).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('Sold Out Thing'); // priced, so ahead of the one with no price
+    expect(items[0]).toHaveTextContent('Sold out');
+    expect(items[0]).toHaveTextContent('$50');
+    expect(items[1]).toHaveTextContent('us/vanished');
+    expect(items[1]).toHaveTextContent('No longer tracked');
+  });
 
   it('scrolls by however far a quantity box moved when its change resized what is above it', async () => {
-    catalog()
-    const user = userEvent.setup()
-    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })])
-    renderRoute('/plan')
-    await waitFor(() => rowFor('PoE Switch'))
-    const qty = screen.getByLabelText('Quantity of Access Point')
+    catalog();
+    const user = userEvent.setup();
+    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })]);
+    renderRoute('/plan');
+    await waitFor(() => rowFor('PoE Switch'));
+    const qty = screen.getByLabelText('Quantity of Access Point');
     // jsdom has no layout: the box is at 300 until the plan changes, and 420 after, as if the topology grew by 120.
-    let top = 300
-    vi.spyOn(qty, 'getBoundingClientRect').mockImplementation(() => ({ top }) as DOMRect)
-    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    let top = 300;
+    vi.spyOn(qty, 'getBoundingClientRect').mockImplementation(() => ({ top }) as DOMRect);
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
     try {
-      const unsubscribe = subscribePlan(() => (top = 420))
-      await user.clear(qty)
-      await user.type(qty, '3')
-      unsubscribe()
-      expect(scrollBy).toHaveBeenCalledWith({ top: 120, behavior: 'instant' })
-      scrollBy.mockClear()
-      await user.type(qty, '{backspace}') // empty while typing: no change, so no scroll
-      expect(scrollBy).not.toHaveBeenCalled()
+      const unsubscribe = subscribePlan(() => (top = 420));
+      await user.clear(qty);
+      await user.type(qty, '3');
+      unsubscribe();
+      expect(scrollBy).toHaveBeenCalledWith({ top: 120, behavior: 'instant' });
+      scrollBy.mockClear();
+      await user.type(qty, '{backspace}'); // empty while typing: no change, so no scroll
+      expect(scrollBy).not.toHaveBeenCalled();
     } finally {
-      vi.restoreAllMocks()
+      vi.restoreAllMocks();
     }
-  })
+  });
 
   it('changes a quantity and a variant, and removes a line', async () => {
-    catalog()
-    const user = userEvent.setup()
-    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })])
-    renderRoute('/plan')
-    await waitFor(() => rowFor('PoE Switch'))
+    catalog();
+    const user = userEvent.setup();
+    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })]);
+    renderRoute('/plan');
+    await waitFor(() => rowFor('PoE Switch'));
 
-    const qty = screen.getByLabelText('Quantity of Access Point')
-    await user.clear(qty)
-    await user.type(qty, '3')
-    expect(screen.getByLabelText('Totals')).toHaveTextContent('Total $650') // 200 + 3 × 150
-    await user.clear(qty) // an empty box is allowed while typing, and changes nothing
-    expect(screen.getByLabelText('Totals')).toHaveTextContent('Total $650')
-    await user.type(qty, '0') // so is a number out of range
-    expect(screen.getByLabelText('Totals')).toHaveTextContent('Total $650')
-    await user.tab()
-    expect(qty).toHaveValue(3) // leaving the box shows the real quantity
+    const qty = screen.getByLabelText('Quantity of Access Point');
+    await user.clear(qty);
+    await user.type(qty, '3');
+    expect(screen.getByLabelText('Totals')).toHaveTextContent('Total $650'); // 200 + 3 × 150
+    await user.clear(qty); // an empty box is allowed while typing, and changes nothing
+    expect(screen.getByLabelText('Totals')).toHaveTextContent('Total $650');
+    await user.type(qty, '0'); // so is a number out of range
+    expect(screen.getByLabelText('Totals')).toHaveTextContent('Total $650');
+    await user.tab();
+    expect(qty).toHaveValue(3); // leaving the box shows the real quantity
 
-    await user.selectOptions(screen.getByLabelText('Variant of PoE Switch'), 'SW-16')
-    expect(screen.getByLabelText('Totals')).toHaveTextContent('Total $800') // 350 + 450
-    expect(stored('lines')).toContain('us/switch:SW-16:1:35000')
+    await user.selectOptions(screen.getByLabelText('Variant of PoE Switch'), 'SW-16');
+    expect(screen.getByLabelText('Totals')).toHaveTextContent('Total $800'); // 350 + 450
+    expect(stored('lines')).toContain('us/switch:SW-16:1:35000');
 
-    await user.click(screen.getByRole('button', { name: 'Remove Access Point from the plan' }))
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Access Point' })).not.toBeInTheDocument())
-    expect(screen.getByLabelText('Totals')).toHaveTextContent('Total $350')
-  })
+    await user.click(screen.getByRole('button', { name: 'Remove Access Point from the plan' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Access Point' })).not.toBeInTheDocument());
+    expect(screen.getByLabelText('Totals')).toHaveTextContent('Total $350');
+  });
 
-  it('offers the products sold with another (a gateway\'s SSDs) as a choice that adds them to the plan', async () => {
+  it("offers the products sold with another (a gateway's SSDs) as a choice that adds them to the plan", async () => {
     products = [
-      product({ id: '1', slug: 'gw', title: 'Gateway', variants: [variant({ id: 'a', num: 1, sku: 'GW', price_cents: 27900 })], linked: [{ slug: 'ssd-2', label: '2 TB' }, { slug: 'ssd-1', label: '1 TB' }], linked_none: 'No Storage' }),
-      product({ id: '2', slug: 'ssd-1', title: 'SSD-1TB', variants: [variant({ id: 'b', num: 2, sku: 'SSD-1', price_cents: 39000 })] }),
-      product({ id: '3', slug: 'ssd-2', title: 'SSD-2TB', variants: [variant({ id: 'c', num: 3, sku: 'SSD-2', status: 'SoldOut', price_cents: 73000 })] }),
-    ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } })
-    setPlan([line({ ref: 'us/gw', sku: 'GW', qty: 2, addedCents: 27900 })])
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    const choice = await screen.findByLabelText('Sold with Gateway')
-    expect(within(choice).getAllByRole('option').map((o) => o.textContent)).toEqual(['No Storage', '1 TB (+$390)', '2 TB (+$730) — sold out'])
-    await user.selectOptions(choice, 'ssd-1')
-    expect(stored('lines')).toEqual(['us/gw:GW:2:27900', 'us/ssd-1:SSD-1:2:39000'])
-    await user.selectOptions(choice, 'ssd-2') // replaces the other one
-    expect(stored('lines')).toEqual(['us/gw:GW:2:27900', 'us/ssd-2:SSD-2:2:73000'])
-    await user.selectOptions(choice, '')
-    expect(stored('lines')).toEqual(['us/gw:GW:2:27900'])
-  })
+      product({
+        id: '1',
+        slug: 'gw',
+        title: 'Gateway',
+        variants: [variant({ id: 'a', num: 1, sku: 'GW', price_cents: 27900 })],
+        linked: [
+          { slug: 'ssd-2', label: '2 TB' },
+          { slug: 'ssd-1', label: '1 TB' },
+        ],
+        linked_none: 'No Storage',
+      }),
+      product({
+        id: '2',
+        slug: 'ssd-1',
+        title: 'SSD-1TB',
+        variants: [variant({ id: 'b', num: 2, sku: 'SSD-1', price_cents: 39000 })],
+      }),
+      product({
+        id: '3',
+        slug: 'ssd-2',
+        title: 'SSD-2TB',
+        variants: [variant({ id: 'c', num: 3, sku: 'SSD-2', status: 'SoldOut', price_cents: 73000 })],
+      }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } });
+    setPlan([line({ ref: 'us/gw', sku: 'GW', qty: 2, addedCents: 27900 })]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    const choice = await screen.findByLabelText('Sold with Gateway');
+    expect(
+      within(choice)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['No Storage', '1 TB (+$390)', '2 TB (+$730) — sold out']);
+    await user.selectOptions(choice, 'ssd-1');
+    expect(stored('lines')).toEqual(['us/gw:GW:2:27900', 'us/ssd-1:SSD-1:2:39000']);
+    await user.selectOptions(choice, 'ssd-2'); // replaces the other one
+    expect(stored('lines')).toEqual(['us/gw:GW:2:27900', 'us/ssd-2:SSD-2:2:73000']);
+    await user.selectOptions(choice, '');
+    expect(stored('lines')).toEqual(['us/gw:GW:2:27900']);
+  });
 
   it('shows a line sold with another directly under it, without changing the stored order', async () => {
     products = [
-      product({ id: '1', slug: 'gw', title: 'Gateway', variants: [variant({ id: 'a', num: 1, sku: 'GW', price_cents: 27900 })], linked: [{ slug: 'ssd-1', label: '1 TB' }] }),
-      product({ id: '2', slug: 'ssd-1', title: 'SSD-1TB', variants: [variant({ id: 'b', num: 2, sku: 'SSD-1', price_cents: 39000 })] }),
-      product({ id: '3', slug: 'ap', title: 'Access Point', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] }),
-    ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } })
-    setPlan([line({ ref: 'us/gw', sku: 'GW', addedCents: 27900 }), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }), line({ ref: 'us/ssd-1', sku: 'SSD-1', addedCents: 39000 })])
-    renderRoute('/plan')
-    await screen.findByLabelText('Sold with Gateway')
-    const shown = within(screen.getByLabelText('Plan')).getAllByRole('link').map((a) => a.textContent)
-    expect(shown).toEqual(['Gateway', 'SSD-1TB', 'Access Point'])
-    expect(rowFor('SSD-1TB')).toHaveTextContent('for Gateway')
-    expect(rowFor('Access Point')).not.toHaveTextContent('for ')
-    expect(stored('lines')).toEqual(['us/gw:GW:1:27900', 'us/ap:AP-1:1:15000', 'us/ssd-1:SSD-1:1:39000'])
-  })
+      product({
+        id: '1',
+        slug: 'gw',
+        title: 'Gateway',
+        variants: [variant({ id: 'a', num: 1, sku: 'GW', price_cents: 27900 })],
+        linked: [{ slug: 'ssd-1', label: '1 TB' }],
+      }),
+      product({
+        id: '2',
+        slug: 'ssd-1',
+        title: 'SSD-1TB',
+        variants: [variant({ id: 'b', num: 2, sku: 'SSD-1', price_cents: 39000 })],
+      }),
+      product({
+        id: '3',
+        slug: 'ap',
+        title: 'Access Point',
+        variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })],
+      }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } });
+    setPlan([
+      line({ ref: 'us/gw', sku: 'GW', addedCents: 27900 }),
+      line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }),
+      line({ ref: 'us/ssd-1', sku: 'SSD-1', addedCents: 39000 }),
+    ]);
+    renderRoute('/plan');
+    await screen.findByLabelText('Sold with Gateway');
+    const shown = within(screen.getByLabelText('Plan'))
+      .getAllByRole('link')
+      .map((a) => a.textContent);
+    expect(shown).toEqual(['Gateway', 'SSD-1TB', 'Access Point']);
+    expect(rowFor('SSD-1TB')).toHaveTextContent('for Gateway');
+    expect(rowFor('Access Point')).not.toHaveTextContent('for ');
+    expect(stored('lines')).toEqual(['us/gw:GW:1:27900', 'us/ap:AP-1:1:15000', 'us/ssd-1:SSD-1:1:39000']);
+  });
 
   it('lets the drives of an NVR with bays be chosen by size and number, one drive line for all the NVRs', async () => {
     products = [
-      product({ id: '1', slug: 'unvr', title: 'UNVR', category: 'physical-security-nvr', variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })] }),
-      product({ id: '2', slug: 'uacc-hdd-s-4tb', title: '4 TB drive', variants: [variant({ id: 'b', num: 2, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })] }),
-      product({ id: '3', slug: 'uacc-hdd-e-16tb', title: '16 TB drive', variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-E-16TB', price_cents: 72900 })] }),
-      product({ id: '4', slug: 'uacc-hdd-e-8tb', title: '8 TB drive', variants: [variant({ id: 'd', num: 4, sku: 'UACC-HDD-E-8TB', price_cents: 37900 })] }),
-    ]
-    const ds = [derived({ slug: 'unvr', known, metrics: [metric('nvr_cameras_4k', 18), metric('nvr_drive_bays', 4)] })]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
-    setPlan([line({ ref: 'us/unvr', sku: 'UNVR', qty: 2, addedCents: 29900 })])
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    const size = await screen.findByLabelText('Drives for UNVR')
-    expect(within(size).getAllByRole('option').map((o) => o.textContent)).toEqual(['No drives', '4 TB drives (+$165 each)', '16 TB drives (+$729 each)']) // not the 8 TB
-    await user.selectOptions(size, 'uacc-hdd-e-16tb') // a full set in each of the two NVRs
-    expect(stored('lines')).toEqual(['us/unvr:UNVR:2:29900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:8:72900'])
-    await user.selectOptions(screen.getByLabelText('Number of drives for UNVR'), '3')
-    expect(stored('lines')).toEqual(['us/unvr:UNVR:2:29900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:6:72900'])
-    await user.selectOptions(size, '')
-    expect(stored('lines')).toEqual(['us/unvr:UNVR:2:29900'])
-  })
+      product({
+        id: '1',
+        slug: 'unvr',
+        title: 'UNVR',
+        category: 'physical-security-nvr',
+        variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })],
+      }),
+      product({
+        id: '2',
+        slug: 'uacc-hdd-s-4tb',
+        title: '4 TB drive',
+        variants: [variant({ id: 'b', num: 2, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })],
+      }),
+      product({
+        id: '3',
+        slug: 'uacc-hdd-e-16tb',
+        title: '16 TB drive',
+        variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-E-16TB', price_cents: 72900 })],
+      }),
+      product({
+        id: '4',
+        slug: 'uacc-hdd-e-8tb',
+        title: '8 TB drive',
+        variants: [variant({ id: 'd', num: 4, sku: 'UACC-HDD-E-8TB', price_cents: 37900 })],
+      }),
+    ];
+    const ds = [derived({ slug: 'unvr', known, metrics: [metric('nvr_cameras_4k', 18), metric('nvr_drive_bays', 4)] })];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } });
+    setPlan([line({ ref: 'us/unvr', sku: 'UNVR', qty: 2, addedCents: 29900 })]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    const size = await screen.findByLabelText('Drives for UNVR');
+    expect(
+      within(size)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['No drives', '4 TB drives (+$165 each)', '16 TB drives (+$729 each)']); // not the 8 TB
+    await user.selectOptions(size, 'uacc-hdd-e-16tb'); // a full set in each of the two NVRs
+    expect(stored('lines')).toEqual(['us/unvr:UNVR:2:29900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:8:72900']);
+    await user.selectOptions(screen.getByLabelText('Number of drives for UNVR'), '3');
+    expect(stored('lines')).toEqual(['us/unvr:UNVR:2:29900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:6:72900']);
+    await user.selectOptions(size, '');
+    expect(stored('lines')).toEqual(['us/unvr:UNVR:2:29900']);
+  });
 
-  it('keeps the drives of two NVRs apart, so choosing one\'s leaves the other\'s', async () => {
+  it("keeps the drives of two NVRs apart, so choosing one's leaves the other's", async () => {
     products = [
-      product({ id: '1', slug: 'unvr', title: 'UNVR', category: 'physical-security-nvr', variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })] }),
-      product({ id: '2', slug: 'unvr-pro', title: 'UNVR Pro', category: 'physical-security-nvr', variants: [variant({ id: 'b', num: 2, sku: 'UNVR-PRO', price_cents: 49900 })] }),
-      product({ id: '3', slug: 'uacc-hdd-s-4tb', title: '4 TB drive', variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })] }),
-      product({ id: '4', slug: 'uacc-hdd-e-16tb', title: '16 TB drive', variants: [variant({ id: 'd', num: 4, sku: 'UACC-HDD-E-16TB', price_cents: 72900 })] }),
-    ]
+      product({
+        id: '1',
+        slug: 'unvr',
+        title: 'UNVR',
+        category: 'physical-security-nvr',
+        variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })],
+      }),
+      product({
+        id: '2',
+        slug: 'unvr-pro',
+        title: 'UNVR Pro',
+        category: 'physical-security-nvr',
+        variants: [variant({ id: 'b', num: 2, sku: 'UNVR-PRO', price_cents: 49900 })],
+      }),
+      product({
+        id: '3',
+        slug: 'uacc-hdd-s-4tb',
+        title: '4 TB drive',
+        variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })],
+      }),
+      product({
+        id: '4',
+        slug: 'uacc-hdd-e-16tb',
+        title: '16 TB drive',
+        variants: [variant({ id: 'd', num: 4, sku: 'UACC-HDD-E-16TB', price_cents: 72900 })],
+      }),
+    ];
     const ds = [
       derived({ slug: 'unvr', known, metrics: [metric('nvr_cameras_4k', 18), metric('nvr_drive_bays', 4)] }),
       derived({ slug: 'unvr-pro', known, metrics: [metric('nvr_cameras_4k', 30), metric('nvr_drive_bays', 7)] }),
-    ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
-    setPlan([line({ ref: 'us/unvr', sku: 'UNVR', addedCents: 29900 }), line({ ref: 'us/unvr-pro', sku: 'UNVR-PRO', addedCents: 49900 })])
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    await user.selectOptions(await screen.findByLabelText('Drives for UNVR'), 'uacc-hdd-s-4tb')
-    await user.selectOptions(screen.getByLabelText('Drives for UNVR Pro'), 'uacc-hdd-s-4tb') // one line for both
-    expect(stored('lines')).toEqual(['us/unvr:UNVR:1:29900', 'us/uacc-hdd-s-4tb:UACC-HDD-S-4TB:11:16500', 'us/unvr-pro:UNVR-PRO:1:49900']) // stored after the first NVR
-    expect(screen.getByLabelText('Number of drives for UNVR')).toHaveValue('4')
-    expect(screen.getByLabelText('Number of drives for UNVR Pro')).toHaveValue('7')
-    expect(rowFor('4 TB drive')).toHaveTextContent('for UNVR and UNVR Pro')
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } });
+    setPlan([
+      line({ ref: 'us/unvr', sku: 'UNVR', addedCents: 29900 }),
+      line({ ref: 'us/unvr-pro', sku: 'UNVR-PRO', addedCents: 49900 }),
+    ]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.selectOptions(await screen.findByLabelText('Drives for UNVR'), 'uacc-hdd-s-4tb');
+    await user.selectOptions(screen.getByLabelText('Drives for UNVR Pro'), 'uacc-hdd-s-4tb'); // one line for both
+    expect(stored('lines')).toEqual([
+      'us/unvr:UNVR:1:29900',
+      'us/uacc-hdd-s-4tb:UACC-HDD-S-4TB:11:16500',
+      'us/unvr-pro:UNVR-PRO:1:49900',
+    ]); // stored after the first NVR
+    expect(screen.getByLabelText('Number of drives for UNVR')).toHaveValue('4');
+    expect(screen.getByLabelText('Number of drives for UNVR Pro')).toHaveValue('7');
+    expect(rowFor('4 TB drive')).toHaveTextContent('for UNVR and UNVR Pro');
 
-    await user.selectOptions(screen.getByLabelText('Drives for UNVR Pro'), 'uacc-hdd-e-16tb') // the UNVR keeps its four
-    expect(stored('lines')).toEqual(['us/unvr:UNVR:1:29900', 'us/uacc-hdd-s-4tb:UACC-HDD-S-4TB:4:16500', 'us/unvr-pro:UNVR-PRO:1:49900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:7:72900'])
-    expect(screen.getByLabelText('Drives for UNVR')).toHaveValue('uacc-hdd-s-4tb')
-    expect(rowFor('4 TB drive')).toHaveTextContent('for UNVR')
-    expect(rowFor('4 TB drive')).not.toHaveTextContent('UNVR Pro')
+    await user.selectOptions(screen.getByLabelText('Drives for UNVR Pro'), 'uacc-hdd-e-16tb'); // the UNVR keeps its four
+    expect(stored('lines')).toEqual([
+      'us/unvr:UNVR:1:29900',
+      'us/uacc-hdd-s-4tb:UACC-HDD-S-4TB:4:16500',
+      'us/unvr-pro:UNVR-PRO:1:49900',
+      'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:7:72900',
+    ]);
+    expect(screen.getByLabelText('Drives for UNVR')).toHaveValue('uacc-hdd-s-4tb');
+    expect(rowFor('4 TB drive')).toHaveTextContent('for UNVR');
+    expect(rowFor('4 TB drive')).not.toHaveTextContent('UNVR Pro');
 
-    await user.selectOptions(screen.getByLabelText('Drives for UNVR'), '')
-    expect(stored('lines')).toEqual(['us/unvr:UNVR:1:29900', 'us/unvr-pro:UNVR-PRO:1:49900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:7:72900'])
-  })
+    await user.selectOptions(screen.getByLabelText('Drives for UNVR'), '');
+    expect(stored('lines')).toEqual([
+      'us/unvr:UNVR:1:29900',
+      'us/unvr-pro:UNVR-PRO:1:49900',
+      'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:7:72900',
+    ]);
+  });
 
-  it('lets a drive line change size in place, and the NVR\'s drive picker follows', async () => {
+  it("lets a drive line change size in place, and the NVR's drive picker follows", async () => {
     products = [
-      product({ id: '1', slug: 'unvr', title: 'UNVR', category: 'physical-security-nvr', variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })] }),
-      product({ id: '2', slug: 'uacc-hdd-s-4tb', title: '4 TB drive', variants: [variant({ id: 'b', num: 2, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })] }),
-      product({ id: '3', slug: 'uacc-hdd-e-16tb', title: '16 TB drive', variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-E-16TB', price_cents: 72900 })] }),
-      product({ id: '4', slug: 'uacc-hdd-e-8tb', title: '8 TB drive', variants: [variant({ id: 'd', num: 4, sku: 'UACC-HDD-E-8TB', status: 'SoldOut', price_cents: 37900 })] }),
-    ]
-    const ds = [derived({ slug: 'unvr', known, metrics: [metric('nvr_cameras_4k', 18), metric('nvr_drive_bays', 4)] })]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
-    setPlan([line({ ref: 'us/unvr', sku: 'UNVR', qty: 1, addedCents: 29900 }), line({ ref: 'us/uacc-hdd-e-8tb', sku: 'UACC-HDD-E-8TB', qty: 2, owned: 1, addedCents: 37900 })])
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    const size = await screen.findByLabelText('Size of 8 TB drive')
+      product({
+        id: '1',
+        slug: 'unvr',
+        title: 'UNVR',
+        category: 'physical-security-nvr',
+        variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })],
+      }),
+      product({
+        id: '2',
+        slug: 'uacc-hdd-s-4tb',
+        title: '4 TB drive',
+        variants: [variant({ id: 'b', num: 2, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })],
+      }),
+      product({
+        id: '3',
+        slug: 'uacc-hdd-e-16tb',
+        title: '16 TB drive',
+        variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-E-16TB', price_cents: 72900 })],
+      }),
+      product({
+        id: '4',
+        slug: 'uacc-hdd-e-8tb',
+        title: '8 TB drive',
+        variants: [variant({ id: 'd', num: 4, sku: 'UACC-HDD-E-8TB', status: 'SoldOut', price_cents: 37900 })],
+      }),
+    ];
+    const ds = [derived({ slug: 'unvr', known, metrics: [metric('nvr_cameras_4k', 18), metric('nvr_drive_bays', 4)] })];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } });
+    setPlan([
+      line({ ref: 'us/unvr', sku: 'UNVR', qty: 1, addedCents: 29900 }),
+      line({ ref: 'us/uacc-hdd-e-8tb', sku: 'UACC-HDD-E-8TB', qty: 2, owned: 1, addedCents: 37900 }),
+    ]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    const size = await screen.findByLabelText('Size of 8 TB drive');
     // The 8 TB drive isn't offered to an NVR, but a line that has it keeps it as a choice.
-    expect(within(size).getAllByRole('option').map((o) => o.textContent)).toEqual(['4 TB (+$165 each)', '8 TB (+$379 each) — sold out', '16 TB (+$729 each)'])
-    expect(size).toHaveValue('uacc-hdd-e-8tb')
-    await user.selectOptions(size, 'uacc-hdd-e-16tb') // same place and quantity; the owned 8 TB drive isn't a 16 TB one
-    expect(stored('lines')).toEqual(['us/unvr:UNVR:1:29900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:2:72900'])
-    expect(await screen.findByLabelText('Size of 16 TB drive')).toHaveValue('uacc-hdd-e-16tb')
-    expect(screen.getByLabelText('Drives for UNVR')).toHaveValue('uacc-hdd-e-16tb')
-    expect(screen.getByLabelText('Number of drives for UNVR')).toHaveValue('2')
+    expect(
+      within(size)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['4 TB (+$165 each)', '8 TB (+$379 each) — sold out', '16 TB (+$729 each)']);
+    expect(size).toHaveValue('uacc-hdd-e-8tb');
+    await user.selectOptions(size, 'uacc-hdd-e-16tb'); // same place and quantity; the owned 8 TB drive isn't a 16 TB one
+    expect(stored('lines')).toEqual(['us/unvr:UNVR:1:29900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:2:72900']);
+    expect(await screen.findByLabelText('Size of 16 TB drive')).toHaveValue('uacc-hdd-e-16tb');
+    expect(screen.getByLabelText('Drives for UNVR')).toHaveValue('uacc-hdd-e-16tb');
+    expect(screen.getByLabelText('Number of drives for UNVR')).toHaveValue('2');
 
-    await user.selectOptions(screen.getByLabelText('Drives for UNVR'), 'uacc-hdd-s-4tb') // and the other way
-    expect(await screen.findByLabelText('Size of 4 TB drive')).toHaveValue('uacc-hdd-s-4tb')
-    expect(screen.queryByLabelText('Variant of 4 TB drive')).not.toBeInTheDocument()
-  })
+    await user.selectOptions(screen.getByLabelText('Drives for UNVR'), 'uacc-hdd-s-4tb'); // and the other way
+    expect(await screen.findByLabelText('Size of 4 TB drive')).toHaveValue('uacc-hdd-s-4tb');
+    expect(screen.queryByLabelText('Variant of 4 TB drive')).not.toBeInTheDocument();
+  });
 
   it('lets the way a switch is powered be chosen, and puts the adapter it runs on in the plan', async () => {
     products = [
-      product({ id: '1', slug: 'flex', title: 'Flex PoE', type: 'Switches', variants: [variant({ id: 'a', num: 1, sku: 'FLEX', price_cents: 19900 })] }),
-      product({ id: '2', slug: 'uacc-adapter-ac-210w', title: 'AC Adapter 210W', type: 'Accessories', variants: [variant({ id: 'b', num: 2, sku: 'ADAPTER', price_cents: 7900 })] }),
-    ]
-    const ds = [derived({ slug: 'flex', known, ports: [port({ count: 8, poe_class: 'PoE++', poe_direction: 'out' })], poe_budget: [{ name: 'PoE+ input', watts: 16, selected: false }, { name: '210W AC adapter input', watts: 196, selected: true }], power: [{ kind: 'ac', poe_class: '', detail: '(1) AC/DC adapter (Excluded)' }] })]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
-    setPlan([line({ ref: 'us/flex', sku: 'FLEX', qty: 2, addedCents: 19900 })])
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    const choice = await screen.findByLabelText('Power for Flex PoE')
-    expect(choice).toHaveValue('') // not chosen yet
-    await user.selectOptions(choice, screen.getByRole('option', { name: /210W AC adapter: 196 W/ }))
-    expect(stored('lines')).toEqual(['us/flex:FLEX:2:19900', 'us/uacc-adapter-ac-210w:ADAPTER:2:7900'])
-    expect(stored('powering')).toEqual({ 'us/flex:FLEX': expect.any(Number) })
-  })
+      product({
+        id: '1',
+        slug: 'flex',
+        title: 'Flex PoE',
+        type: 'Switches',
+        variants: [variant({ id: 'a', num: 1, sku: 'FLEX', price_cents: 19900 })],
+      }),
+      product({
+        id: '2',
+        slug: 'uacc-adapter-ac-210w',
+        title: 'AC Adapter 210W',
+        type: 'Accessories',
+        variants: [variant({ id: 'b', num: 2, sku: 'ADAPTER', price_cents: 7900 })],
+      }),
+    ];
+    const ds = [
+      derived({
+        slug: 'flex',
+        known,
+        ports: [port({ count: 8, poe_class: 'PoE++', poe_direction: 'out' })],
+        poe_budget: [
+          { name: 'PoE+ input', watts: 16, selected: false },
+          { name: '210W AC adapter input', watts: 196, selected: true },
+        ],
+        power: [{ kind: 'ac', poe_class: '', detail: '(1) AC/DC adapter (Excluded)' }],
+      }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } });
+    setPlan([line({ ref: 'us/flex', sku: 'FLEX', qty: 2, addedCents: 19900 })]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    const choice = await screen.findByLabelText('Power for Flex PoE');
+    expect(choice).toHaveValue(''); // not chosen yet
+    await user.selectOptions(choice, screen.getByRole('option', { name: /210W AC adapter: 196 W/ }));
+    expect(stored('lines')).toEqual(['us/flex:FLEX:2:19900', 'us/uacc-adapter-ac-210w:ADAPTER:2:7900']);
+    expect(stored('powering')).toEqual({ 'us/flex:FLEX': expect.any(Number) });
+  });
 
   it('adds an adapter for each switch that runs on one, when two products use the same adapter', async () => {
-    const budget = [{ name: 'PoE+ input', watts: 16, selected: false }, { name: '210W AC adapter input', watts: 196, selected: true }]
-    const ports = [port({ count: 8, poe_class: 'PoE++', poe_direction: 'out' })]
-    const power = [{ kind: 'ac' as const, poe_class: '', detail: '(1) AC/DC adapter (Excluded)' }]
+    const budget = [
+      { name: 'PoE+ input', watts: 16, selected: false },
+      { name: '210W AC adapter input', watts: 196, selected: true },
+    ];
+    const ports = [port({ count: 8, poe_class: 'PoE++', poe_direction: 'out' })];
+    const power = [{ kind: 'ac' as const, poe_class: '', detail: '(1) AC/DC adapter (Excluded)' }];
     products = [
-      product({ id: '1', slug: 'flex', title: 'Flex PoE', type: 'Switches', variants: [variant({ id: 'a', num: 1, sku: 'FLEX', price_cents: 19900 })] }),
-      product({ id: '2', slug: 'flex-xg', title: 'Flex XG', type: 'Switches', variants: [variant({ id: 'b', num: 2, sku: 'FLEX-XG', price_cents: 29900 })] }),
-      product({ id: '3', slug: 'uacc-adapter-ac-210w', title: 'AC Adapter 210W', type: 'Accessories', variants: [variant({ id: 'c', num: 3, sku: 'ADAPTER', price_cents: 7900 })] }),
-    ]
-    const ds = [derived({ slug: 'flex', known, ports, poe_budget: budget, power }), derived({ slug: 'flex-xg', known, ports, poe_budget: budget, power })]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
-    setPlan([line({ ref: 'us/flex', sku: 'FLEX', qty: 2, addedCents: 19900 }), line({ ref: 'us/flex-xg', sku: 'FLEX-XG', addedCents: 29900 })])
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    await user.selectOptions(await screen.findByLabelText('Power for Flex PoE'), screen.getAllByRole('option', { name: /210W AC adapter/ })[0]!)
-    await user.selectOptions(screen.getByLabelText('Power for Flex XG'), within(screen.getByLabelText('Power for Flex XG')).getByRole('option', { name: /210W AC adapter/ }))
-    expect(stored('lines')).toEqual(['us/flex:FLEX:2:19900', 'us/flex-xg:FLEX-XG:1:29900', 'us/uacc-adapter-ac-210w:ADAPTER:3:7900'])
-    await user.selectOptions(screen.getByLabelText('Power for Flex XG'), within(screen.getByLabelText('Power for Flex XG')).getByRole('option', { name: /210W AC adapter/ })) // again: no more
-    expect(stored('lines')).toEqual(['us/flex:FLEX:2:19900', 'us/flex-xg:FLEX-XG:1:29900', 'us/uacc-adapter-ac-210w:ADAPTER:3:7900'])
-  })
+      product({
+        id: '1',
+        slug: 'flex',
+        title: 'Flex PoE',
+        type: 'Switches',
+        variants: [variant({ id: 'a', num: 1, sku: 'FLEX', price_cents: 19900 })],
+      }),
+      product({
+        id: '2',
+        slug: 'flex-xg',
+        title: 'Flex XG',
+        type: 'Switches',
+        variants: [variant({ id: 'b', num: 2, sku: 'FLEX-XG', price_cents: 29900 })],
+      }),
+      product({
+        id: '3',
+        slug: 'uacc-adapter-ac-210w',
+        title: 'AC Adapter 210W',
+        type: 'Accessories',
+        variants: [variant({ id: 'c', num: 3, sku: 'ADAPTER', price_cents: 7900 })],
+      }),
+    ];
+    const ds = [
+      derived({ slug: 'flex', known, ports, poe_budget: budget, power }),
+      derived({ slug: 'flex-xg', known, ports, poe_budget: budget, power }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } });
+    setPlan([
+      line({ ref: 'us/flex', sku: 'FLEX', qty: 2, addedCents: 19900 }),
+      line({ ref: 'us/flex-xg', sku: 'FLEX-XG', addedCents: 29900 }),
+    ]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.selectOptions(
+      await screen.findByLabelText('Power for Flex PoE'),
+      screen.getAllByRole('option', { name: /210W AC adapter/ })[0]!,
+    );
+    await user.selectOptions(
+      screen.getByLabelText('Power for Flex XG'),
+      within(screen.getByLabelText('Power for Flex XG')).getByRole('option', { name: /210W AC adapter/ }),
+    );
+    expect(stored('lines')).toEqual([
+      'us/flex:FLEX:2:19900',
+      'us/flex-xg:FLEX-XG:1:29900',
+      'us/uacc-adapter-ac-210w:ADAPTER:3:7900',
+    ]);
+    await user.selectOptions(
+      screen.getByLabelText('Power for Flex XG'),
+      within(screen.getByLabelText('Power for Flex XG')).getByRole('option', { name: /210W AC adapter/ }),
+    ); // again: no more
+    expect(stored('lines')).toEqual([
+      'us/flex:FLEX:2:19900',
+      'us/flex-xg:FLEX-XG:1:29900',
+      'us/uacc-adapter-ac-210w:ADAPTER:3:7900',
+    ]);
+  });
 
   it('makes a switch with a 60 W or 210 W adapter in the box a matter of which product it is, in place', async () => {
-    const budget = [{ name: 'PoE+ input', watts: 16, selected: false }, { name: '60W AC adapter input', watts: 52, selected: false }, { name: '210W AC adapter input', watts: 202, selected: true }]
+    const budget = [
+      { name: 'PoE+ input', watts: 16, selected: false },
+      { name: '60W AC adapter input', watts: 52, selected: false },
+      { name: '210W AC adapter input', watts: 202, selected: true },
+    ];
     products = [
-      product({ id: '1', slug: 'usw-ultra', title: 'Switch Ultra', type: 'Switches', collection: 'pro-ultra', variants: [variant({ id: 'a', num: 1, sku: 'U', price_cents: 12900 })] }),
-      product({ id: '2', slug: 'usw-ultra-60w', title: 'Switch Ultra 60W', type: 'Switches', collection: 'pro-ultra', variants: [variant({ id: 'b', num: 2, sku: 'U60', price_cents: 15900 })] }),
-      product({ id: '3', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'c', num: 3, sku: 'AP', price_cents: 15000 })] }),
-    ]
-    const ports = [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })]
+      product({
+        id: '1',
+        slug: 'usw-ultra',
+        title: 'Switch Ultra',
+        type: 'Switches',
+        collection: 'pro-ultra',
+        variants: [variant({ id: 'a', num: 1, sku: 'U', price_cents: 12900 })],
+      }),
+      product({
+        id: '2',
+        slug: 'usw-ultra-60w',
+        title: 'Switch Ultra 60W',
+        type: 'Switches',
+        collection: 'pro-ultra',
+        variants: [variant({ id: 'b', num: 2, sku: 'U60', price_cents: 15900 })],
+      }),
+      product({
+        id: '3',
+        slug: 'ap',
+        title: 'Access Point',
+        type: 'WiFi',
+        variants: [variant({ id: 'c', num: 3, sku: 'AP', price_cents: 15000 })],
+      }),
+    ];
+    const ports = [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })];
     const ds = [
-      derived({ slug: 'usw-ultra', known, ports, poe_budget: budget, power: [{ kind: 'ac', poe_class: '', detail: '(1) AC/DC adapter (Excluded)' }] }),
-      derived({ slug: 'usw-ultra-60w', known, ports, poe_budget: budget.map((s) => ({ ...s, selected: s.name.startsWith('60W') })), power: [{ kind: 'ac', poe_class: '', detail: '(1) AC/DC adapter (Included)' }] }),
-    ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
-    setPlan([line({ ref: 'us/usw-ultra', sku: 'U', qty: 2, addedCents: 12900 }), line({ ref: 'us/ap', sku: 'AP', qty: 1, addedCents: 15000 })])
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    const choice = await screen.findByLabelText('Power for Switch Ultra')
-    expect(within(choice).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose how it is powered', 'PoE+: 16 W', '60W AC adapter: 52 W (as Switch Ultra 60W)', '210W AC adapter: 202 W (adapter added)']) // no 210 W product here, so that one is an adapter to buy
-    await user.selectOptions(choice, screen.getByRole('option', { name: /60W AC adapter/ }))
+      derived({
+        slug: 'usw-ultra',
+        known,
+        ports,
+        poe_budget: budget,
+        power: [{ kind: 'ac', poe_class: '', detail: '(1) AC/DC adapter (Excluded)' }],
+      }),
+      derived({
+        slug: 'usw-ultra-60w',
+        known,
+        ports,
+        poe_budget: budget.map((s) => ({ ...s, selected: s.name.startsWith('60W') })),
+        power: [{ kind: 'ac', poe_class: '', detail: '(1) AC/DC adapter (Included)' }],
+      }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } });
+    setPlan([
+      line({ ref: 'us/usw-ultra', sku: 'U', qty: 2, addedCents: 12900 }),
+      line({ ref: 'us/ap', sku: 'AP', qty: 1, addedCents: 15000 }),
+    ]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    const choice = await screen.findByLabelText('Power for Switch Ultra');
+    expect(
+      within(choice)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([
+      'Choose how it is powered',
+      'PoE+: 16 W',
+      '60W AC adapter: 52 W (as Switch Ultra 60W)',
+      '210W AC adapter: 202 W (adapter added)',
+    ]); // no 210 W product here, so that one is an adapter to buy
+    await user.selectOptions(choice, screen.getByRole('option', { name: /60W AC adapter/ }));
     // The line becomes the product that comes with it, where it was and as many; no adapter is added.
-    expect(stored('lines')).toEqual(['us/usw-ultra-60w:U60:2:15900', 'us/ap:AP:1:15000'])
-  })
+    expect(stored('lines')).toEqual(['us/usw-ultra-60w:U60:2:15900', 'us/ap:AP:1:15000']);
+  });
 
   it('shows a price that has changed since the line was added', async () => {
-    catalog()
-    setPlan([line({ addedCents: 25000 })])
-    renderRoute('/plan')
-    expect(await screen.findByText('was $250 when added')).toBeInTheDocument()
-  })
+    catalog();
+    setPlan([line({ addedCents: 25000 })]);
+    renderRoute('/plan');
+    expect(await screen.findByText('was $250 when added')).toBeInTheDocument();
+  });
 
   it('keeps a line whose product is no longer tracked, uncounted, rather than dropping it', async () => {
-    catalog()
-    setPlan([line({}), line({ ref: 'us/vanished', sku: 'X' })])
-    renderRoute('/plan')
-    await screen.findAllByText('No longer tracked')
-    const totals = screen.getByLabelText('Totals')
-    expect(totals).toHaveTextContent('Total $200')
-    expect(totals).toHaveTextContent('1 line has no price and isn\'t counted.')
-    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent("The following items aren't in stock:")
-  })
+    catalog();
+    setPlan([line({}), line({ ref: 'us/vanished', sku: 'X' })]);
+    renderRoute('/plan');
+    await screen.findAllByText('No longer tracked');
+    const totals = screen.getByLabelText('Totals');
+    expect(totals).toHaveTextContent('Total $200');
+    expect(totals).toHaveTextContent("1 line has no price and isn't counted.");
+    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent("The following items aren't in stock:");
+  });
 
   it('works out whether the PoE devices fit, from the derived specs', async () => {
-    catalog()
-    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 6, addedCents: 15000 })])
-    renderRoute('/plan')
-    const checks = await screen.findByLabelText('Does it add up?')
-    expect(checks).toHaveTextContent('Devices can draw up to 120 W, over the 100 W the plan supplies.')
-    expect(checks).toHaveTextContent('6 PoE+ devices for 8 PoE+ ports.')
-  })
+    catalog();
+    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 6, addedCents: 15000 })]);
+    renderRoute('/plan');
+    const checks = await screen.findByLabelText('Does it add up?');
+    expect(checks).toHaveTextContent('Devices can draw up to 120 W, over the 100 W the plan supplies.');
+    expect(checks).toHaveTextContent('6 PoE+ devices for 8 PoE+ ports.');
+  });
 
   it('offers to find a switch when the plan lacks power or ports, and adds the one chosen', async () => {
-    catalog()
-    const user = userEvent.setup()
+    catalog();
+    const user = userEvent.setup();
     // Six access points draw 120 W; the one switch in the plan supplies 100 W.
-    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 6, addedCents: 15000 })])
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Find a switch' }))
-    const finder = await screen.findByLabelText('Switches that would cover it')
-    expect(finder).toHaveTextContent('Cheapest that fits')
-    await user.click(within(finder).getByRole('button', { name: /^Add .*PoE Switch to the plan$/ }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('of the 200 W supplied'))
-    expect(screen.queryByLabelText('Switches that would cover it')).not.toBeInTheDocument()
-  })
+    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 6, addedCents: 15000 })]);
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Find a switch' }));
+    const finder = await screen.findByLabelText('Switches that would cover it');
+    expect(finder).toHaveTextContent('Cheapest that fits');
+    await user.click(within(finder).getByRole('button', { name: /^Add .*PoE Switch to the plan$/ }));
+    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('of the 200 W supplied'));
+    expect(screen.queryByLabelText('Switches that would cover it')).not.toBeInTheDocument();
+  });
 
   it('offers a PoE injector for the device the switch has no power left for, and adds the one chosen', async () => {
-    catalog()
-    const user = userEvent.setup()
-    const injector = product({ id: '9', slug: 'injector', title: 'PoE+ Injector', type: 'Accessories', variants: [variant({ id: 'i', num: 9, sku: 'INJ-30', price_cents: 1500 })] })
-    const weak = product({ id: '8', slug: 'weak', title: 'PoE Injector', type: 'Accessories', variants: [variant({ id: 'w', num: 8, sku: 'INJ-15', price_cents: 800 })] })
+    catalog();
+    const user = userEvent.setup();
+    const injector = product({
+      id: '9',
+      slug: 'injector',
+      title: 'PoE+ Injector',
+      type: 'Accessories',
+      variants: [variant({ id: 'i', num: 9, sku: 'INJ-30', price_cents: 1500 })],
+    });
+    const weak = product({
+      id: '8',
+      slug: 'weak',
+      title: 'PoE Injector',
+      type: 'Accessories',
+      variants: [variant({ id: 'w', num: 8, sku: 'INJ-15', price_cents: 800 })],
+    });
     const inj = (slug: string, cls: string, watts: number) =>
-      derived({ slug, known, ports: [port({ count: 1, source: 'injector' }), port({ count: 1, poe_class: cls, poe_direction: 'out', source: 'injector' })], metrics: [metric('poe_budget_w', watts)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] })
+      derived({
+        slug,
+        known,
+        ports: [
+          port({ count: 1, source: 'injector' }),
+          port({ count: 1, poe_class: cls, poe_direction: 'out', source: 'injector' }),
+        ],
+        metrics: [metric('poe_budget_w', watts)],
+        power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+      });
     const ds = [
-      derived({ slug: 'switch', known, ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })], metrics: [metric('poe_budget_w', 100)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] }),
-      derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] }),
+      derived({
+        slug: 'switch',
+        known,
+        ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })],
+        metrics: [metric('poe_budget_w', 100)],
+        power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+      }),
+      derived({
+        slug: 'ap',
+        known,
+        ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+        metrics: [metric('power_draw_max_w', 20)],
+      }),
       inj('injector', 'PoE+', 30),
       inj('weak', 'PoE', 15.4),
-    ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: [...products, injector, weak] }) }, 'GET /v1/derived': { body: ds } })
+    ];
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ products: [...products, injector, weak] }) },
+      'GET /v1/derived': { body: ds },
+    });
     // Six access points draw 120 W of the switch's 100 W, and it has ports to spare.
-    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 6, addedCents: 15000 })])
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Find a PoE injector' }))
-    const finder = await screen.findByLabelText(/^PoE injectors that would power /)
-    expect(finder).toHaveTextContent('Cheapest that fits')
-    expect(finder).toHaveTextContent('PoE+ Injector')
-    expect(finder).not.toHaveTextContent('1 × PoE Injector') // too low a class for a PoE+ device
-    await user.click(within(finder).getByRole('button', { name: 'Add PoE+ Injector to the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Devices draw up to 120 W of the 130 W supplied.'))
-    expect(screen.queryByRole('button', { name: 'Find a PoE injector' })).not.toBeInTheDocument()
-  })
+    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 6, addedCents: 15000 })]);
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Find a PoE injector' }));
+    const finder = await screen.findByLabelText(/^PoE injectors that would power /);
+    expect(finder).toHaveTextContent('Cheapest that fits');
+    expect(finder).toHaveTextContent('PoE+ Injector');
+    expect(finder).not.toHaveTextContent('1 × PoE Injector'); // too low a class for a PoE+ device
+    await user.click(within(finder).getByRole('button', { name: 'Add PoE+ Injector to the plan' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent(
+        'Devices draw up to 120 W of the 130 W supplied.',
+      ),
+    );
+    expect(screen.queryByRole('button', { name: 'Find a PoE injector' })).not.toBeInTheDocument();
+  });
 
   it('shows how each suggested switch is powered, with AC and PoE accepted and DC not by default', async () => {
-    catalog()
-    const user = userEvent.setup()
-    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 6, addedCents: 15000 })])
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Find a switch' }))
-    const finder = await screen.findByLabelText('Switches that would cover it')
-    expect(within(finder).getByRole('checkbox', { name: 'AC' })).toBeChecked()
-    expect(within(finder).getByRole('checkbox', { name: 'PoE' })).toBeChecked()
-    expect(within(finder).getByRole('checkbox', { name: 'DC' })).not.toBeChecked()
-    expect(finder).toHaveTextContent('Powered by AC')
-    await user.click(within(finder).getByRole('checkbox', { name: 'AC' }))
-    expect(finder).toHaveTextContent('No switch we track')
-    expect(finder).toHaveTextContent('would work on others')
-  })
+    catalog();
+    const user = userEvent.setup();
+    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 6, addedCents: 15000 })]);
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Find a switch' }));
+    const finder = await screen.findByLabelText('Switches that would cover it');
+    expect(within(finder).getByRole('checkbox', { name: 'AC' })).toBeChecked();
+    expect(within(finder).getByRole('checkbox', { name: 'PoE' })).toBeChecked();
+    expect(within(finder).getByRole('checkbox', { name: 'DC' })).not.toBeChecked();
+    expect(finder).toHaveTextContent('Powered by AC');
+    await user.click(within(finder).getByRole('checkbox', { name: 'AC' }));
+    expect(finder).toHaveTextContent('No switch we track');
+    expect(finder).toHaveTextContent('would work on others');
+  });
 
   it('still offers a switch when the plan already has the power and ports, to leave ports free', async () => {
-    catalog()
-    const user = userEvent.setup()
-    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 2, addedCents: 15000 })])
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Find a switch' }))
-    const finder = await screen.findByLabelText('Switches that would cover it')
-    expect(finder).toHaveTextContent('The plan already has the PoE power and switch ports its devices need.')
-    expect(finder).not.toHaveTextContent('No switch we track')
-  })
+    catalog();
+    const user = userEvent.setup();
+    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 2, addedCents: 15000 })]);
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Find a switch' }));
+    const finder = await screen.findByLabelText('Switches that would cover it');
+    expect(finder).toHaveTextContent('The plan already has the PoE power and switch ports its devices need.');
+    expect(finder).not.toHaveTextContent('No switch we track');
+  });
 
   it('says so when the plan is empty', async () => {
-    catalog()
-    renderRoute('/plan')
-    expect(await screen.findByText(/Nothing in the plan yet/)).toBeInTheDocument()
-    expect(screen.queryByLabelText('Does it add up?')).not.toBeInTheDocument()
-  })
+    catalog();
+    renderRoute('/plan');
+    expect(await screen.findByText(/Nothing in the plan yet/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Does it add up?')).not.toBeInTheDocument();
+  });
 
   it('clears the plan only after being asked twice', async () => {
-    catalog()
-    const user = userEvent.setup()
-    setPlan([line({})])
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Clear the plan' }))
-    await user.click(screen.getByRole('button', { name: 'Keep it' }))
-    expect(screen.getByRole('link', { name: 'PoE Switch' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Clear the plan' }))
-    await user.click(screen.getByRole('button', { name: 'Yes, clear the plan' }))
-    expect(await screen.findByText(/Nothing in the plan yet/)).toBeInTheDocument()
-    expect(stored('lines')).toEqual([])
-  })
+    catalog();
+    const user = userEvent.setup();
+    setPlan([line({})]);
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Clear the plan' }));
+    await user.click(screen.getByRole('button', { name: 'Keep it' }));
+    expect(screen.getByRole('link', { name: 'PoE Switch' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear the plan' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, clear the plan' }));
+    expect(await screen.findByText(/Nothing in the plan yet/)).toBeInTheDocument();
+    expect(stored('lines')).toEqual([]);
+  });
 
   it('offers a link that carries the plan', async () => {
-    catalog()
-    setPlan([line({ qty: 2 })])
-    renderRoute('/plan')
-    expect(screen.queryByLabelText('Link to this plan')).not.toBeInTheDocument() // behind the share button
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Share this plan' }))
-    const box = await screen.findByLabelText('Link to this plan')
-    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument()
-    expect(box).toHaveValue(`${window.location.origin}/plan/${encodePlan([line({ qty: 2 })], products, {}, {}, 'My Plan')}`)
-  })
-})
+    catalog();
+    setPlan([line({ qty: 2 })]);
+    renderRoute('/plan');
+    expect(screen.queryByLabelText('Link to this plan')).not.toBeInTheDocument(); // behind the share button
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Share this plan' }));
+    const box = await screen.findByLabelText('Link to this plan');
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+    expect(box).toHaveValue(
+      `${window.location.origin}/plan/${encodePlan([line({ qty: 2 })], products, {}, {}, 'My Plan')}`,
+    );
+  });
+});
 
 describe('the topology', () => {
   it('draws the gateway, what hangs from it and the devices on it, below the plan and shut when narrow', async () => {
     products = [
-      product({ id: '1', slug: 'gw', title: 'Gateway', type: 'Gateways', variants: [variant({ id: 'a', num: 1, sku: 'GW', price_cents: 20000 })] }),
-      product({ id: '2', slug: 'switch', title: 'PoE Switch', type: 'Switches', variants: [variant({ id: 'b', num: 2, sku: 'SW-8', price_cents: 20000 })] }),
-      product({ id: '3', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] }),
-    ]
+      product({
+        id: '1',
+        slug: 'gw',
+        title: 'Gateway',
+        type: 'Gateways',
+        variants: [variant({ id: 'a', num: 1, sku: 'GW', price_cents: 20000 })],
+      }),
+      product({
+        id: '2',
+        slug: 'switch',
+        title: 'PoE Switch',
+        type: 'Switches',
+        variants: [variant({ id: 'b', num: 2, sku: 'SW-8', price_cents: 20000 })],
+      }),
+      product({
+        id: '3',
+        slug: 'ap',
+        title: 'Access Point',
+        type: 'WiFi',
+        variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })],
+      }),
+    ];
     const ds = [
       derived({ slug: 'gw', known, ports: [port({ count: 2, max_speed_mbps: 1000 })] }),
-      derived({ slug: 'switch', known, ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })], metrics: [metric('poe_budget_w', 100)] }),
-      derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] }),
-    ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
-    setPlan([line({ ref: 'us/gw', sku: 'GW' }), line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 3 })])
-    renderRoute('/plan')
-    const tree = await screen.findByRole('list', { name: 'Device topology' })
-    const top = within(tree).getAllByRole('listitem')
-    expect(top[0]).toHaveTextContent('Gateway')
-    expect(within(tree).getByText(/Access Point/)).toHaveTextContent('Access Point × 3')
-    const section = screen.getByLabelText('Topology')
-    expect(section.querySelector('details')).not.toHaveAttribute('open') // no wide screen in a test
-    const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: 'Zoom in' }))
-    expect(screen.getByRole('button', { name: 'Reset zoom' })).toHaveTextContent('125%')
-    await user.click(screen.getByRole('button', { name: 'Zoom out' }))
-    await user.click(screen.getByRole('button', { name: 'Zoom out' }))
-    expect(screen.getByRole('button', { name: 'Reset zoom' })).toHaveTextContent('75%')
-    await user.click(screen.getByRole('button', { name: 'Reset zoom' }))
-    expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeDisabled()
-    const labels = [...document.querySelectorAll('[aria-label="Plan"],[aria-label="Topology"],[aria-label="Does it add up?"]')].map((e) => e.getAttribute('aria-label'))
-    expect(labels).toEqual(['Plan', 'Topology', 'Does it add up?'])
-  })
-})
+      derived({
+        slug: 'switch',
+        known,
+        ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })],
+        metrics: [metric('poe_budget_w', 100)],
+      }),
+      derived({
+        slug: 'ap',
+        known,
+        ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+        metrics: [metric('power_draw_max_w', 20)],
+      }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } });
+    setPlan([line({ ref: 'us/gw', sku: 'GW' }), line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 3 })]);
+    renderRoute('/plan');
+    const tree = await screen.findByRole('list', { name: 'Device topology' });
+    const top = within(tree).getAllByRole('listitem');
+    expect(top[0]).toHaveTextContent('Gateway');
+    expect(within(tree).getByText(/Access Point/)).toHaveTextContent('Access Point × 3');
+    const section = screen.getByLabelText('Topology');
+    expect(section.querySelector('details')).not.toHaveAttribute('open'); // no wide screen in a test
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toHaveTextContent('125%');
+    await user.click(screen.getByRole('button', { name: 'Zoom out' }));
+    await user.click(screen.getByRole('button', { name: 'Zoom out' }));
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toHaveTextContent('75%');
+    await user.click(screen.getByRole('button', { name: 'Reset zoom' }));
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeDisabled();
+    const labels = [
+      ...document.querySelectorAll('[aria-label="Plan"],[aria-label="Topology"],[aria-label="Does it add up?"]'),
+    ].map((e) => e.getAttribute('aria-label'));
+    expect(labels).toEqual(['Plan', 'Topology', 'Does it add up?']);
+  });
+});
 
 describe('several plans', () => {
   it('starts with “My Plan”, which can be renamed', async () => {
-    catalog()
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    expect(await screen.findByRole('combobox', { name: 'Which plan' })).toHaveDisplayValue('My Plan')
-    await user.click(screen.getByRole('button', { name: 'Rename' }))
-    await user.keyboard('Office{Enter}')
-    expect(screen.getByRole('combobox', { name: 'Which plan' })).toHaveDisplayValue('Office')
-    expect(stored('name')).toBe('Office')
-  })
+    catalog();
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    expect(await screen.findByRole('combobox', { name: 'Which plan' })).toHaveDisplayValue('My Plan');
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    await user.keyboard('Office{Enter}');
+    expect(screen.getByRole('combobox', { name: 'Which plan' })).toHaveDisplayValue('Office');
+    expect(stored('name')).toBe('Office');
+  });
 
   it('keeps each plan’s lines apart, and can start and delete them', async () => {
-    catalog()
-    setPlan([line({})])
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'New plan' }))
-    await user.keyboard('Second{Enter}')
-    expect(await screen.findByText(/Nothing in the plan yet/)).toBeInTheDocument()
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Which plan' }), 'My Plan')
-    expect(await screen.findByLabelText('Quantity of PoE Switch')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Delete' }))
-    await user.click(within(screen.getByRole('dialog', { name: 'Delete this plan?' })).getByRole('button', { name: 'Delete' }))
-    expect(screen.getByRole('combobox', { name: 'Which plan' })).toHaveDisplayValue('Second')
-    expect(screen.getByRole('combobox', { name: 'Which plan' }).querySelectorAll('option')).toHaveLength(1)
-  })
+    catalog();
+    setPlan([line({})]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'New plan' }));
+    await user.keyboard('Second{Enter}');
+    expect(await screen.findByText(/Nothing in the plan yet/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Which plan' }), 'My Plan');
+    expect(await screen.findByLabelText('Quantity of PoE Switch')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Delete this plan?' })).getByRole('button', { name: 'Delete' }),
+    );
+    expect(screen.getByRole('combobox', { name: 'Which plan' })).toHaveDisplayValue('Second');
+    expect(screen.getByRole('combobox', { name: 'Which plan' }).querySelectorAll('option')).toHaveLength(1);
+  });
 
   it('won’t take a name another plan has, and numbers the suggestion for a shared plan saved twice', async () => {
-    catalog()
-    const user = userEvent.setup()
-    const { router } = renderRoute(`/plan/${encodePlan([line({})], products, {}, {}, 'Garage rack')}`)
-    await user.click(await screen.findByRole('button', { name: 'Save as a new plan' }))
-    await user.keyboard('{Enter}')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/plan'))
-    await router.navigate({ to: '/plan/$slug', params: { slug: encodePlan([line({})], products, {}, {}, 'Garage rack') } })
-    await user.click(await screen.findByRole('button', { name: 'Save as a new plan' }))
-    expect(screen.getByRole('textbox')).toHaveValue('Garage rack (2)')
-    await user.clear(screen.getByRole('textbox'))
-    await user.type(screen.getByRole('textbox'), 'garage RACK')
-    expect(screen.getByRole('alert')).toHaveTextContent('already have a plan called')
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-    await user.keyboard('{Enter}')
-    expect(screen.getByRole('dialog', { name: 'Save as a new plan' })).toBeInTheDocument()
-  })
+    catalog();
+    const user = userEvent.setup();
+    const { router } = renderRoute(`/plan/${encodePlan([line({})], products, {}, {}, 'Garage rack')}`);
+    await user.click(await screen.findByRole('button', { name: 'Save as a new plan' }));
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/plan'));
+    await router.navigate({
+      to: '/plan/$slug',
+      params: { slug: encodePlan([line({})], products, {}, {}, 'Garage rack') },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Save as a new plan' }));
+    expect(screen.getByRole('textbox')).toHaveValue('Garage rack (2)');
+    await user.clear(screen.getByRole('textbox'));
+    await user.type(screen.getByRole('textbox'), 'garage RACK');
+    expect(screen.getByRole('alert')).toHaveTextContent('already have a plan called');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('dialog', { name: 'Save as a new plan' })).toBeInTheDocument();
+  });
 
   it('lists the plans alphabetically, numbers in order', async () => {
-    catalog()
-    const user = userEvent.setup()
-    renderRoute('/plan')
+    catalog();
+    const user = userEvent.setup();
+    renderRoute('/plan');
     for (const n of ['zebra', 'Plan 10', 'Plan 2', 'apple']) {
-      await user.click(await screen.findByRole('button', { name: 'New plan' }))
-      await user.keyboard(`${n}{Enter}`)
+      await user.click(await screen.findByRole('button', { name: 'New plan' }));
+      await user.keyboard(`${n}{Enter}`);
     }
-    const names = within(screen.getByRole('combobox', { name: 'Which plan' })).getAllByRole('option').map((o) => o.textContent)
-    expect(names).toEqual(['apple', 'My Plan', 'Plan 2', 'Plan 10', 'zebra'])
-  })
+    const names = within(screen.getByRole('combobox', { name: 'Which plan' }))
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(names).toEqual(['apple', 'My Plan', 'Plan 2', 'Plan 10', 'zebra']);
+  });
 
   it('keeps a name to 50 characters', async () => {
-    catalog()
-    renderRoute('/plan')
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Rename' }))
-    expect(screen.getByRole('textbox')).toHaveAttribute('maxlength', '50')
-  })
-})
+    catalog();
+    renderRoute('/plan');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Rename' }));
+    expect(screen.getByRole('textbox')).toHaveAttribute('maxlength', '50');
+  });
+});
 
 describe('a shared plan', () => {
-  const link = (lines: PlanLine[], name = '') => `/plan/${encodePlan(lines, products, {}, {}, name)}`
+  const link = (lines: PlanLine[], name = '') => `/plan/${encodePlan(lines, products, {}, {}, name)}`;
 
   it('is shown read-only, apart from the visitor’s own plan', async () => {
-    catalog()
-    setPlan([line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })])
-    renderRoute(link([line({ qty: 3 })]))
-    await screen.findByText(/someone shared with you/)
-    await waitFor(() => expect(rowFor('PoE Switch')).toHaveTextContent('$600'))
-    expect(screen.queryByRole('link', { name: 'Access Point' })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(/^Quantity of/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Clear the plan' })).not.toBeInTheDocument()
-  })
+    catalog();
+    setPlan([line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })]);
+    renderRoute(link([line({ qty: 3 })]));
+    await screen.findByText(/someone shared with you/);
+    await waitFor(() => expect(rowFor('PoE Switch')).toHaveTextContent('$600'));
+    expect(screen.queryByRole('link', { name: 'Access Point' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Quantity of/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear the plan' })).not.toBeInTheDocument();
+  });
 
   it('names the plan it carries, which the visitor sees', async () => {
-    catalog()
-    renderRoute(`/plan/${encodePlan([line({})], products, {}, {}, 'Garage rack')}`)
-    expect(await screen.findByText('Garage rack')).toBeInTheDocument()
-  })
+    catalog();
+    renderRoute(`/plan/${encodePlan([line({})], products, {}, {}, 'Garage rack')}`);
+    expect(await screen.findByText('Garage rack')).toBeInTheDocument();
+  });
 
   it('is saved as a new plan, under the name it came with, by one click and Enter, leaving the visitor’s own plan as it was', async () => {
-    catalog()
-    const user = userEvent.setup()
-    setPlan([line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })])
-    const { router } = renderRoute(link([line({ qty: 3 })], 'Garage rack'))
-    await user.click(await screen.findByRole('button', { name: 'Save as a new plan' }))
-    const dialog = screen.getByRole('dialog', { name: 'Save as a new plan' })
-    expect(within(dialog).getByRole('textbox')).toHaveValue('Garage rack')
-    expect(within(dialog).getByRole('textbox')).toHaveFocus()
-    await user.keyboard('{Enter}')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/plan'))
-    expect(stored('lines')).toEqual(['us/switch:SW-8:3:20000'])
-    expect(stored('name')).toBe('Garage rack')
-    expect(await screen.findByLabelText('Quantity of PoE Switch')).toHaveValue(3)
+    catalog();
+    const user = userEvent.setup();
+    setPlan([line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })]);
+    const { router } = renderRoute(link([line({ qty: 3 })], 'Garage rack'));
+    await user.click(await screen.findByRole('button', { name: 'Save as a new plan' }));
+    const dialog = screen.getByRole('dialog', { name: 'Save as a new plan' });
+    expect(within(dialog).getByRole('textbox')).toHaveValue('Garage rack');
+    expect(within(dialog).getByRole('textbox')).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/plan'));
+    expect(stored('lines')).toEqual(['us/switch:SW-8:3:20000']);
+    expect(stored('name')).toBe('Garage rack');
+    expect(await screen.findByLabelText('Quantity of PoE Switch')).toHaveValue(3);
     // The one she had is still there, under the switcher.
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Which plan' }), 'My Plan')
-    expect(await screen.findByRole('link', { name: 'Access Point' })).toBeInTheDocument()
-  })
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Which plan' }), 'My Plan');
+    expect(await screen.findByRole('link', { name: 'Access Point' })).toBeInTheDocument();
+  });
 
   it('can be saved under another name', async () => {
-    catalog()
-    const user = userEvent.setup()
-    renderRoute(link([line({})], 'Garage rack'))
-    await user.click(await screen.findByRole('button', { name: 'Save as a new plan' }))
-    await user.keyboard('Shop{Enter}')
-    await waitFor(() => expect(stored('name')).toBe('Shop'))
-  })
+    catalog();
+    const user = userEvent.setup();
+    renderRoute(link([line({})], 'Garage rack'));
+    await user.click(await screen.findByRole('button', { name: 'Save as a new plan' }));
+    await user.keyboard('Shop{Enter}');
+    await waitFor(() => expect(stored('name')).toBe('Shop'));
+  });
 
   it('“back” leaves the visitor’s plan untouched', async () => {
-    catalog()
-    const user = userEvent.setup()
-    renderRoute(link([line({})]))
-    await user.click(await screen.findByRole('button', { name: 'Back to my plan' }))
-    expect(await screen.findByText(/Nothing in the plan yet/)).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Which plan' }).querySelectorAll('option')).toHaveLength(1)
-  })
+    catalog();
+    const user = userEvent.setup();
+    renderRoute(link([line({})]));
+    await user.click(await screen.findByRole('button', { name: 'Back to my plan' }));
+    expect(await screen.findByText(/Nothing in the plan yet/)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Which plan' }).querySelectorAll('option')).toHaveLength(1);
+  });
 
   it('says so when the link holds no plan', async () => {
-    catalog()
-    renderRoute('/plan/!!!')
-    expect(await screen.findByText(/doesn't hold a plan/)).toBeInTheDocument()
-    expect(screen.queryByText(/someone shared/)).not.toBeInTheDocument()
-  })
+    catalog();
+    renderRoute('/plan/!!!');
+    expect(await screen.findByText(/doesn't hold a plan/)).toBeInTheDocument();
+    expect(screen.queryByText(/someone shared/)).not.toBeInTheDocument();
+  });
 
   it('says how many items it holds that are not tracked here', async () => {
-    catalog()
-    const stray = encodePlan([line({}), line({ ref: 'us/x', sku: 'X' })], [product({ id: 'x', slug: 'x', variants: [variant({ num: 99, sku: 'X' })] }), ...products])
-    renderRoute(`/plan/${stray}`)
-    expect(await screen.findByText(/1 item in it isn’t tracked here/)).toBeInTheDocument()
-    await waitFor(() => expect(rowFor('PoE Switch')).toBeInTheDocument())
-  })
-})
+    catalog();
+    const stray = encodePlan(
+      [line({}), line({ ref: 'us/x', sku: 'X' })],
+      [product({ id: 'x', slug: 'x', variants: [variant({ num: 99, sku: 'X' })] }), ...products],
+    );
+    renderRoute(`/plan/${stray}`);
+    expect(await screen.findByText(/1 item in it isn’t tracked here/)).toBeInTheDocument();
+    await waitFor(() => expect(rowFor('PoE Switch')).toBeInTheDocument());
+  });
+});
 
 describe('Converting to another region', () => {
   it('opens the plan as a new plan in the other region, and says what could not come along', async () => {
-    const eu = (over: Parameters<typeof product>[0]) => product({ region: 'eu', ...over })
+    const eu = (over: Parameters<typeof product>[0]) => product({ region: 'eu', ...over });
     const all = [
-      product({ id: '1', slug: 'switch', title: 'PoE Switch', variants: [variant({ id: 'a', num: 1, sku: 'SW-8', price_cents: 20000 })] }),
-      product({ id: '2', slug: 'ap', title: 'Access Point', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] }),
-      eu({ id: '1', slug: 'switch', title: 'PoE Switch', variants: [variant({ id: 'e', num: 11, sku: 'SW-8-EU', currency: 'EUR', price_cents: 18000 })] }),
-    ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: all }) }, 'GET /v1/derived': { body: [] } })
-    setPlan([line({ qty: 2 }), line({ ref: 'us/ap', sku: 'AP-1', qty: 1, addedCents: 15000 })])
-    const user = userEvent.setup()
-    renderRoute('/plan')
+      product({
+        id: '1',
+        slug: 'switch',
+        title: 'PoE Switch',
+        variants: [variant({ id: 'a', num: 1, sku: 'SW-8', price_cents: 20000 })],
+      }),
+      product({
+        id: '2',
+        slug: 'ap',
+        title: 'Access Point',
+        variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })],
+      }),
+      eu({
+        id: '1',
+        slug: 'switch',
+        title: 'PoE Switch',
+        variants: [variant({ id: 'e', num: 11, sku: 'SW-8-EU', currency: 'EUR', price_cents: 18000 })],
+      }),
+    ];
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: all }) },
+      'GET /v1/derived': { body: [] },
+    });
+    setPlan([line({ qty: 2 }), line({ ref: 'us/ap', sku: 'AP-1', qty: 1, addedCents: 15000 })]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
 
-    await user.click(await screen.findByRole('button', { name: 'Convert to another region' }))
-    const dialog = screen.getByRole('dialog', { name: 'Convert this plan' })
-    expect(within(dialog).getByRole('combobox')).toHaveValue('eu') // not the region it is in
-    expect(within(dialog).getByText(/1 of 2 lines carry over to Europe/)).toBeInTheDocument()
-    expect(within(dialog).getByText(/SW-8 → SW-8-EU/)).toBeInTheDocument()
-    expect(within(dialog).getByText(/Access Point is not sold there/)).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Convert to another region' }));
+    const dialog = screen.getByRole('dialog', { name: 'Convert this plan' });
+    expect(within(dialog).getByRole('combobox')).toHaveValue('eu'); // not the region it is in
+    expect(within(dialog).getByText(/1 of 2 lines carry over to Europe/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/SW-8 → SW-8-EU/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Access Point is not sold there/)).toBeInTheDocument();
 
-    const link = within(dialog).getByRole('link', { name: /Open the converted plan in a new tab/ })
-    expect(link).toHaveAttribute('target', '_blank')
-    const slug = link.getAttribute('href')!.replace('/plan/', '')
-    expect(slug).toBe(encodePlan([{ ref: 'eu/switch', sku: 'SW-8-EU', qty: 2, addedCents: null }], all, {}, {}, 'My Plan'))
+    const link = within(dialog).getByRole('link', { name: /Open the converted plan in a new tab/ });
+    expect(link).toHaveAttribute('target', '_blank');
+    const slug = link.getAttribute('href')!.replace('/plan/', '');
+    expect(slug).toBe(
+      encodePlan([{ ref: 'eu/switch', sku: 'SW-8-EU', qty: 2, addedCents: null }], all, {}, {}, 'My Plan'),
+    );
     // Hers is untouched.
-    expect(stored('lines')).toHaveLength(2)
-  })
-})
+    expect(stored('lines')).toHaveLength(2);
+  });
+});
 
 describe('A plan from another region than the picked one', () => {
-  const eu = (over: Parameters<typeof product>[0]) => product({ region: 'eu', ...over })
+  const eu = (over: Parameters<typeof product>[0]) => product({ region: 'eu', ...over });
   const all = () => [
-    product({ id: '1', slug: 'switch', title: 'PoE Switch', variants: [variant({ id: 'a', num: 1, sku: 'SW-8', price_cents: 20000 })] }),
-    eu({ id: '1', slug: 'switch', title: 'PoE Switch', variants: [variant({ id: 'e', num: 11, sku: 'SW-8-EU', currency: 'EUR', price_cents: 18000 })] }),
-    eu({ id: '2', slug: 'ap', title: 'Access Point', variants: [variant({ id: 'f', num: 12, sku: 'AP-1-EU', currency: 'EUR', price_cents: 15000 })] }),
-  ]
-  const serve = () => stubFetch({ 'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: all() }) }, 'GET /v1/derived': { body: [] } })
+    product({
+      id: '1',
+      slug: 'switch',
+      title: 'PoE Switch',
+      variants: [variant({ id: 'a', num: 1, sku: 'SW-8', price_cents: 20000 })],
+    }),
+    eu({
+      id: '1',
+      slug: 'switch',
+      title: 'PoE Switch',
+      variants: [variant({ id: 'e', num: 11, sku: 'SW-8-EU', currency: 'EUR', price_cents: 18000 })],
+    }),
+    eu({
+      id: '2',
+      slug: 'ap',
+      title: 'Access Point',
+      variants: [variant({ id: 'f', num: 12, sku: 'AP-1-EU', currency: 'EUR', price_cents: 15000 })],
+    }),
+  ];
+  const serve = () =>
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: all() }) },
+      'GET /v1/derived': { body: [] },
+    });
 
   it('says so, and offers to convert it to the picked region as the call to action', async () => {
-    serve()
-    setPlan([line({ ref: 'eu/switch', sku: 'SW-8-EU', qty: 1, addedCents: null })])
-    renderRoute('/plan')
+    serve();
+    setPlan([line({ ref: 'eu/switch', sku: 'SW-8-EU', qty: 1, addedCents: null })]);
+    renderRoute('/plan');
 
-    expect(await screen.findByText('This plan is made of Europe store products, but your region is set to United States.')).toBeInTheDocument()
-    const buttons = within(screen.getByRole('status')).getAllByRole('button').map((b) => b.textContent)
-    expect(buttons).toEqual(['Switch region to Europe', 'Convert plan to United States']) // the switch first, and not the call to action
-    await userEvent.click(screen.getByRole('button', { name: 'Convert plan to United States' }))
-    expect(within(screen.getByRole('dialog', { name: 'Convert this plan' })).getByRole('combobox')).toHaveValue('us')
-  })
+    expect(
+      await screen.findByText('This plan is made of Europe store products, but your region is set to United States.'),
+    ).toBeInTheDocument();
+    const buttons = within(screen.getByRole('status'))
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+    expect(buttons).toEqual(['Switch region to Europe', 'Convert plan to United States']); // the switch first, and not the call to action
+    await userEvent.click(screen.getByRole('button', { name: 'Convert plan to United States' }));
+    expect(within(screen.getByRole('dialog', { name: 'Convert this plan' })).getByRole('combobox')).toHaveValue('us');
+  });
 
-  it('switches the region to the plan\'s from the banner', async () => {
-    serve()
-    setPlan([line({ ref: 'eu/switch', sku: 'SW-8-EU', qty: 1, addedCents: null })])
-    renderRoute('/plan')
-    await userEvent.click(await screen.findByRole('button', { name: 'Switch region to Europe' }))
-    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
-    expect(localStorage.getItem('restock-radar.region')).toBe('eu')
-  })
+  it("switches the region to the plan's from the banner", async () => {
+    serve();
+    setPlan([line({ ref: 'eu/switch', sku: 'SW-8-EU', qty: 1, addedCents: null })]);
+    renderRoute('/plan');
+    await userEvent.click(await screen.findByRole('button', { name: 'Switch region to Europe' }));
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+    expect(localStorage.getItem('restock-radar.region')).toBe('eu');
+  });
 
   it('says nothing when the plan is in the picked region', async () => {
-    serve()
-    setPlan([line({ qty: 1 })])
-    renderRoute('/plan')
-    await screen.findByText('PoE Switch')
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
-  })
+    serve();
+    setPlan([line({ qty: 1 })]);
+    renderRoute('/plan');
+    await screen.findByText('PoE Switch');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
 
   it('says when it mixes stores, whichever is picked', async () => {
-    serve()
-    setPlan([line({ qty: 1 }), line({ ref: 'eu/ap', sku: 'AP-1-EU', qty: 1, addedCents: null })])
-    renderRoute('/plan')
-    expect(await screen.findByText(/This plan mixes stores: 1 line from United States, 1 line from Europe\./)).toBeInTheDocument()
-  })
-})
+    serve();
+    setPlan([line({ qty: 1 }), line({ ref: 'eu/ap', sku: 'AP-1-EU', qty: 1, addedCents: null })]);
+    renderRoute('/plan');
+    expect(
+      await screen.findByText(/This plan mixes stores: 1 line from United States, 1 line from Europe\./),
+    ).toBeInTheDocument();
+  });
+});
 
 describe('Adding to a plan from another region than the picked one', () => {
-  const eu = (over: Parameters<typeof product>[0]) => product({ region: 'eu', ...over })
+  const eu = (over: Parameters<typeof product>[0]) => product({ region: 'eu', ...over });
   const all = () => [
-    product({ id: '1', slug: 'switch', title: 'PoE Switch', variants: [variant({ id: 'a', num: 1, sku: 'SW-8', price_cents: 20000 })] }),
-    product({ id: '2', slug: 'ap', title: 'Access Point', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] }),
-    eu({ id: '1', slug: 'switch', title: 'PoE Switch', variants: [variant({ id: 'e', num: 11, sku: 'SW-8-EU', currency: 'EUR', price_cents: 18000 })] }),
-    eu({ id: '2', slug: 'ap', title: 'Access Point', variants: [variant({ id: 'f', num: 12, sku: 'AP-1-EU', currency: 'EUR', price_cents: 15000 })] }),
-  ]
-  const serve = () => stubFetch({ 'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: all() }) }, 'GET /v1/derived': { body: [] } })
+    product({
+      id: '1',
+      slug: 'switch',
+      title: 'PoE Switch',
+      variants: [variant({ id: 'a', num: 1, sku: 'SW-8', price_cents: 20000 })],
+    }),
+    product({
+      id: '2',
+      slug: 'ap',
+      title: 'Access Point',
+      variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })],
+    }),
+    eu({
+      id: '1',
+      slug: 'switch',
+      title: 'PoE Switch',
+      variants: [variant({ id: 'e', num: 11, sku: 'SW-8-EU', currency: 'EUR', price_cents: 18000 })],
+    }),
+    eu({
+      id: '2',
+      slug: 'ap',
+      title: 'Access Point',
+      variants: [variant({ id: 'f', num: 12, sku: 'AP-1-EU', currency: 'EUR', price_cents: 15000 })],
+    }),
+  ];
+  const serve = () =>
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: all() }) },
+      'GET /v1/derived': { body: [] },
+    });
 
-  it('warns in the add dialog, and switches to the plan\'s region on request', async () => {
-    serve()
-    setPlan([line({ ref: 'eu/switch', sku: 'SW-8-EU', addedCents: null })])
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Add product' }))
-    const dialog = screen.getByRole('dialog', { name: 'Add a product' })
-    expect(within(dialog).getByText(/Your region is set to United States, so what you add here comes from its store\. Most of this plan is from Europe\./)).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Switch to Europe' }))
-    await waitFor(() => expect(within(screen.getByRole('dialog', { name: 'Add a product' })).queryByText(/Your region is set to/)).not.toBeInTheDocument())
-    expect(localStorage.getItem('restock-radar.region')).toBe('eu')
-    expect(screen.getByRole('combobox', { name: 'Search products to add' })).toHaveFocus()
-  })
+  it("warns in the add dialog, and switches to the plan's region on request", async () => {
+    serve();
+    setPlan([line({ ref: 'eu/switch', sku: 'SW-8-EU', addedCents: null })]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Add product' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add a product' });
+    expect(
+      within(dialog).getByText(
+        /Your region is set to United States, so what you add here comes from its store\. Most of this plan is from Europe\./,
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Switch to Europe' }));
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('dialog', { name: 'Add a product' })).queryByText(/Your region is set to/),
+      ).not.toBeInTheDocument(),
+    );
+    expect(localStorage.getItem('restock-radar.region')).toBe('eu');
+    expect(screen.getByRole('combobox', { name: 'Search products to add' })).toHaveFocus();
+  });
 
   it('does not warn when the plan agrees with the picker, or is empty', async () => {
-    serve()
-    setPlan([])
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Add product' }))
-    expect(screen.queryByText(/Your region is set to/)).not.toBeInTheDocument()
-  })
+    serve();
+    setPlan([]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Add product' }));
+    expect(screen.queryByText(/Your region is set to/)).not.toBeInTheDocument();
+  });
 
-  it('offers to replace a line from another store with the main store\'s equivalent, in a plan that mixes them', async () => {
-    serve()
-    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }), line({ ref: 'eu/ap', sku: 'AP-1-EU', addedCents: null })])
-    const user = userEvent.setup()
-    renderRoute('/plan')
+  it("offers to replace a line from another store with the main store's equivalent, in a plan that mixes them", async () => {
+    serve();
+    setPlan([
+      line({}),
+      line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }),
+      line({ ref: 'eu/ap', sku: 'AP-1-EU', addedCents: null }),
+    ]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
     // Only the line that isn't the plan's main region's has it.
-    const link = await screen.findByRole('button', { name: 'Replace with United States equivalent' })
-    expect(screen.getAllByRole('button', { name: /^Replace with/ })).toHaveLength(1)
-    await user.click(link)
-    await waitFor(() => expect(stored('lines')).toHaveLength(2))
-    expect(screen.queryByRole('button', { name: /^Replace with/ })).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Quantity of Access Point')).toHaveValue(2) // folded into the line it already had
-  })
+    const link = await screen.findByRole('button', { name: 'Replace with United States equivalent' });
+    expect(screen.getAllByRole('button', { name: /^Replace with/ })).toHaveLength(1);
+    await user.click(link);
+    await waitFor(() => expect(stored('lines')).toHaveLength(2));
+    expect(screen.queryByRole('button', { name: /^Replace with/ })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Quantity of Access Point')).toHaveValue(2); // folded into the line it already had
+  });
 
   it('offers no replacement where the main store has no equivalent', async () => {
     stubFetch({
-      'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: [...all().slice(0, 3), eu({ id: '9', slug: 'exclusive', title: 'Exclusive', variants: [variant({ id: 'x', num: 20, sku: 'EX-1', currency: 'EUR', price_cents: 1000 })] })] }) },
+      'GET /v1/products': {
+        body: productsResponse({
+          regions: ['us', 'eu'],
+          products: [
+            ...all().slice(0, 3),
+            eu({
+              id: '9',
+              slug: 'exclusive',
+              title: 'Exclusive',
+              variants: [variant({ id: 'x', num: 20, sku: 'EX-1', currency: 'EUR', price_cents: 1000 })],
+            }),
+          ],
+        }),
+      },
       'GET /v1/derived': { body: [] },
-    })
-    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }), line({ ref: 'eu/exclusive', sku: 'EX-1', addedCents: null })])
-    renderRoute('/plan')
-    await screen.findByRole('link', { name: 'Exclusive' })
-    expect(screen.queryByRole('button', { name: /^Replace with/ })).not.toBeInTheDocument()
-  })
-})
+    });
+    setPlan([
+      line({}),
+      line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }),
+      line({ ref: 'eu/exclusive', sku: 'EX-1', addedCents: null }),
+    ]);
+    renderRoute('/plan');
+    await screen.findByRole('link', { name: 'Exclusive' });
+    expect(screen.queryByRole('button', { name: /^Replace with/ })).not.toBeInTheDocument();
+  });
+});
 
 describe('replacing a switch', () => {
   const switches = () => {
-    const sw = (id: string, num: number, title: string, price_cents: number) => product({ id, slug: id, title, type: 'Switches', variants: [variant({ id, num, sku: id.toUpperCase(), price_cents })] })
-    const prods = [sw('old', 1, 'Old Switch', 30000), sw('new', 2, 'New Switch', 20000), product({ id: 'ap', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] })]
-    const poeSwitch = (slug: string) => derived({ slug, known, ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })], metrics: [metric('poe_budget_w', 100)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] })
-    const ds = [poeSwitch('old'), poeSwitch('new'), derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] })]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
-  }
-  const ap = line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })
+    const sw = (id: string, num: number, title: string, price_cents: number) =>
+      product({
+        id,
+        slug: id,
+        title,
+        type: 'Switches',
+        variants: [variant({ id, num, sku: id.toUpperCase(), price_cents })],
+      });
+    const prods = [
+      sw('old', 1, 'Old Switch', 30000),
+      sw('new', 2, 'New Switch', 20000),
+      product({
+        id: 'ap',
+        slug: 'ap',
+        title: 'Access Point',
+        type: 'WiFi',
+        variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })],
+      }),
+    ];
+    const poeSwitch = (slug: string) =>
+      derived({
+        slug,
+        known,
+        ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })],
+        metrics: [metric('poe_budget_w', 100)],
+        power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+      });
+    const ds = [
+      poeSwitch('old'),
+      poeSwitch('new'),
+      derived({
+        slug: 'ap',
+        known,
+        ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+        metrics: [metric('power_draw_max_w', 20)],
+      }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } });
+  };
+  const ap = line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 });
 
   it('finds others as if the switch were not in the plan, and puts the chosen one where it was', async () => {
-    switches()
-    const user = userEvent.setup()
-    setPlan([line({ ref: 'us/old', sku: 'OLD', addedCents: 30000 }), ap])
-    renderRoute('/plan')
+    switches();
+    const user = userEvent.setup();
+    setPlan([line({ ref: 'us/old', sku: 'OLD', addedCents: 30000 }), ap]);
+    renderRoute('/plan');
 
-    await user.click(await screen.findByRole('button', { name: 'Replace Old Switch' }))
-    const finder = within(await screen.findByLabelText(/^Switches to replace /))
-    expect(finder.getByRole('heading', { name: 'Switches to replace Old Switch' })).toBeInTheDocument()
-    expect(finder.queryByRole('link', { name: 'Old Switch' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Replace Access Point' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Replace Old Switch' }));
+    const finder = within(await screen.findByLabelText(/^Switches to replace /));
+    expect(finder.getByRole('heading', { name: 'Switches to replace Old Switch' })).toBeInTheDocument();
+    expect(finder.queryByRole('link', { name: 'Old Switch' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Replace Access Point' })).not.toBeInTheDocument();
 
-    await user.click(finder.getByRole('button', { name: 'Replace Old Switch with New Switch' }))
-    await waitFor(() => expect(stored('lines')).toEqual(['us/new:NEW:1:20000', 'us/ap:AP-1:1:15000']))
-    expect(screen.queryByLabelText(/^Switches to replace /)).not.toBeInTheDocument()
-  })
+    await user.click(finder.getByRole('button', { name: 'Replace Old Switch with New Switch' }));
+    await waitFor(() => expect(stored('lines')).toEqual(['us/new:NEW:1:20000', 'us/ap:AP-1:1:15000']));
+    expect(screen.queryByLabelText(/^Switches to replace /)).not.toBeInTheDocument();
+  });
 
   it('says when nothing else needs a switch', async () => {
-    switches()
-    const user = userEvent.setup()
-    setPlan([line({ ref: 'us/old', sku: 'OLD', addedCents: 30000 })])
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Replace Old Switch' }))
-    expect(await screen.findByText(/Nothing else in the plan needs a switch/)).toBeInTheDocument()
-  })
-})
+    switches();
+    const user = userEvent.setup();
+    setPlan([line({ ref: 'us/old', sku: 'OLD', addedCents: 30000 })]);
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Replace Old Switch' }));
+    expect(await screen.findByText(/Nothing else in the plan needs a switch/)).toBeInTheDocument();
+  });
+});
 
 describe('replacing other kinds of product', () => {
   const item = (slug: string, num: number, title: string, type: string, price_cents: number, category = '') =>
-    product({ id: slug, slug, title, type, category, variants: [variant({ id: slug, num, sku: slug.toUpperCase(), price_cents })] })
-  const net = port({ count: 4 })
-  const nvr = [metric('nvr_cameras_hd', 60), metric('nvr_cameras_2k', 30), metric('nvr_cameras_4k', 18)]
-  const injectorPorts = [port({ count: 1, source: 'injector' }), port({ count: 1, poe_class: 'PoE+', poe_direction: 'out', source: 'injector' })]
+    product({
+      id: slug,
+      slug,
+      title,
+      type,
+      category,
+      variants: [variant({ id: slug, num, sku: slug.toUpperCase(), price_cents })],
+    });
+  const net = port({ count: 4 });
+  const nvr = [metric('nvr_cameras_hd', 60), metric('nvr_cameras_2k', 30), metric('nvr_cameras_4k', 18)];
+  const injectorPorts = [
+    port({ count: 1, source: 'injector' }),
+    port({ count: 1, poe_class: 'PoE+', poe_direction: 'out', source: 'injector' }),
+  ];
   const serve = () => {
     const prods = [
       item('sw', 1, 'Plain Switch', 'Switches', 10000),
@@ -1071,200 +1737,270 @@ describe('replacing other kinds of product', () => {
       item('ap', 10, 'Access Point', 'WiFi', 15000),
       item('key', 11, 'Controller Key', 'Cloud Keys', 18000),
       item('router', 12, 'Router Only', 'Gateways', 9000),
-    ]
-    const gateway = (slug: string, more: ReturnType<typeof metric>[] = []) => derived({ slug, known, ports: [net], metrics: [metric('app_network', 1), ...more] })
-    const injector = (slug: string) => derived({ slug, known, ports: injectorPorts, metrics: [metric('poe_budget_w', 30)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] })
+    ];
+    const gateway = (slug: string, more: ReturnType<typeof metric>[] = []) =>
+      derived({ slug, known, ports: [net], metrics: [metric('app_network', 1), ...more] });
+    const injector = (slug: string) =>
+      derived({
+        slug,
+        known,
+        ports: injectorPorts,
+        metrics: [metric('poe_budget_w', 30)],
+        power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+      });
     const ds = [
       derived({ slug: 'sw', known, ports: [net] }),
       gateway('gw-a'),
       gateway('gw-b'),
       derived({ slug: 'nvr-a', known, metrics: nvr }),
       derived({ slug: 'nvr-b', known, metrics: nvr }),
-      derived({ slug: 'cam', known, metrics: [metric('camera_megapixels', 8), metric('power_draw_max_w', 8)], power: [{ kind: 'poe', poe_class: 'PoE', detail: 'PoE' }] }),
+      derived({
+        slug: 'cam',
+        known,
+        metrics: [metric('camera_megapixels', 8), metric('power_draw_max_w', 8)],
+        power: [{ kind: 'poe', poe_class: 'PoE', detail: 'PoE' }],
+      }),
       gateway('console', nvr),
       derived({ slug: 'key', known, ports: [port({ count: 1 })], metrics: [metric('app_network', 1)] }),
       derived({ slug: 'router', known, ports: [net] }),
       injector('inj-a'),
       injector('inj-b'),
-      derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] }),
-    ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
-  }
-  const held = (slug: string, price: number) => line({ ref: `us/${slug}`, sku: slug.toUpperCase(), addedCents: price })
-  const refs = () => (stored('lines') as string[]).map((l) => l.split(':')[0])
+      derived({
+        slug: 'ap',
+        known,
+        ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+        metrics: [metric('power_draw_max_w', 20)],
+      }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } });
+  };
+  const held = (slug: string, price: number) => line({ ref: `us/${slug}`, sku: slug.toUpperCase(), addedCents: price });
+  const refs = () => (stored('lines') as string[]).map((l) => l.split(':')[0]);
   const open = async (plan: PlanLine[], title: string) => {
-    serve()
-    const user = userEvent.setup()
-    setPlan(plan)
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: `Replace ${title}` }))
-    return user
-  }
+    serve();
+    const user = userEvent.setup();
+    setPlan(plan);
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: `Replace ${title}` }));
+    return user;
+  };
 
   it('swaps a gateway for another', async () => {
-    const user = await open([held('gw-a', 20000), held('sw', 10000)], 'Gateway A')
-    const finder = within(await screen.findByLabelText(/^What could replace /))
-    expect(finder.queryByRole('link', { name: 'Gateway A' })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(/^NVRs to replace /)).not.toBeInTheDocument()
-    await user.click(finder.getAllByRole('button', { name: 'Replace Gateway A with Gateway B' })[0]!)
-    await waitFor(() => expect(refs()).toEqual(['us/gw-b', 'us/sw']))
-  })
+    const user = await open([held('gw-a', 20000), held('sw', 10000)], 'Gateway A');
+    const finder = within(await screen.findByLabelText(/^What could replace /));
+    expect(finder.queryByRole('link', { name: 'Gateway A' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^NVRs to replace /)).not.toBeInTheDocument();
+    await user.click(finder.getAllByRole('button', { name: 'Replace Gateway A with Gateway B' })[0]!);
+    await waitFor(() => expect(refs()).toEqual(['us/gw-b', 'us/sw']));
+  });
 
   it('keeps the gateway line when self-hosting does not cover everything it does', async () => {
-    const user = await open([held('gw-a', 20000), held('sw', 10000)], 'Gateway A')
-    const finder = within(await screen.findByLabelText(/^What could replace /))
-    await user.click(finder.getByRole('button', { name: 'Self-host UniFi Network' }))
+    const user = await open([held('gw-a', 20000), held('sw', 10000)], 'Gateway A');
+    const finder = within(await screen.findByLabelText(/^What could replace /));
+    await user.click(finder.getByRole('button', { name: 'Self-host UniFi Network' }));
     // The gateway role is still to be filled, so the line and the finder stay.
-    expect(refs()).toEqual(['us/gw-a', 'us/sw'])
-    expect(screen.getByLabelText(/^What could replace /)).toBeInTheDocument()
-  })
+    expect(refs()).toEqual(['us/gw-a', 'us/sw']);
+    expect(screen.getByLabelText(/^What could replace /)).toBeInTheDocument();
+  });
 
   it('removes a controller that is self-hosted instead', async () => {
-    const user = await open([held('router', 9000), held('key', 18000), held('sw', 10000)], 'Controller Key')
-    const finder = within(await screen.findByLabelText(/^What could replace /))
-    await user.click(finder.getByRole('button', { name: 'Self-host UniFi Network' }))
-    await waitFor(() => expect(refs()).toEqual(['us/router', 'us/sw']))
-  })
+    const user = await open([held('router', 9000), held('key', 18000), held('sw', 10000)], 'Controller Key');
+    const finder = within(await screen.findByLabelText(/^What could replace /));
+    await user.click(finder.getByRole('button', { name: 'Self-host UniFi Network' }));
+    await waitFor(() => expect(refs()).toEqual(['us/router', 'us/sw']));
+  });
 
   it('swaps an NVR for another', async () => {
-    const user = await open([held('cam', 15000), held('nvr-a', 30000)], 'Recorder A')
-    const finder = within(await screen.findByLabelText(/^NVRs to replace /))
-    expect(finder.queryByRole('link', { name: 'Recorder A' })).not.toBeInTheDocument()
-    await user.click(finder.getAllByRole('button', { name: 'Replace Recorder A with Recorder B' })[0]!)
-    await waitFor(() => expect(refs()).toEqual(['us/cam', 'us/nvr-b']))
-  })
+    const user = await open([held('cam', 15000), held('nvr-a', 30000)], 'Recorder A');
+    const finder = within(await screen.findByLabelText(/^NVRs to replace /));
+    expect(finder.queryByRole('link', { name: 'Recorder A' })).not.toBeInTheDocument();
+    await user.click(finder.getAllByRole('button', { name: 'Replace Recorder A with Recorder B' })[0]!);
+    await waitFor(() => expect(refs()).toEqual(['us/cam', 'us/nvr-b']));
+  });
 
   it('opens both finders for a console doing both jobs', async () => {
-    await open([held('console', 50000), held('cam', 15000), held('sw', 10000)], 'Big Console')
-    expect(await screen.findByLabelText(/^What could replace /)).toBeInTheDocument()
-    expect(screen.getByLabelText(/^NVRs to replace /)).toBeInTheDocument()
-  })
+    await open([held('console', 50000), held('cam', 15000), held('sw', 10000)], 'Big Console');
+    expect(await screen.findByLabelText(/^What could replace /)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^NVRs to replace /)).toBeInTheDocument();
+  });
 
   it('swaps a PoE injector for another', async () => {
-    const user = await open([held('sw', 10000), held('ap', 15000), held('inj-a', 1500)], 'Injector A')
-    const finder = within(await screen.findByLabelText(/^PoE injectors to replace /))
-    expect(finder.queryByRole('link', { name: 'Injector A' })).not.toBeInTheDocument()
-    await user.click(finder.getAllByRole('button', { name: 'Replace Injector A with Injector B' })[0]!)
-    await waitFor(() => expect(refs()).toEqual(['us/sw', 'us/ap', 'us/inj-b']))
-  })
-})
+    const user = await open([held('sw', 10000), held('ap', 15000), held('inj-a', 1500)], 'Injector A');
+    const finder = within(await screen.findByLabelText(/^PoE injectors to replace /));
+    expect(finder.queryByRole('link', { name: 'Injector A' })).not.toBeInTheDocument();
+    await user.click(finder.getAllByRole('button', { name: 'Replace Injector A with Injector B' })[0]!);
+    await waitFor(() => expect(refs()).toEqual(['us/sw', 'us/ap', 'us/inj-b']));
+  });
+});
 
 describe('Devices and drops', () => {
   const setup = () => {
-    const sw = product({ id: 's', slug: 'sw', title: 'Small Switch', type: 'Switches', variants: [variant({ id: 's', num: 1, sku: 'SW-5', price_cents: 5000 })] })
+    const sw = product({
+      id: 's',
+      slug: 'sw',
+      title: 'Small Switch',
+      type: 'Switches',
+      variants: [variant({ id: 's', num: 1, sku: 'SW-5', price_cents: 5000 })],
+    });
     stubFetch({
       'GET /v1/products': { body: productsResponse({ products: [sw] }) },
-      'GET /v1/derived': { body: [derived({ slug: 'sw', known, ports: [port({ count: 5, max_speed_mbps: 1000 })], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] })] },
-    })
-    setPlan([line({ ref: 'us/sw', sku: 'SW-5', qty: 1, addedCents: 5000 })])
-    return sw
-  }
+      'GET /v1/derived': {
+        body: [
+          derived({
+            slug: 'sw',
+            known,
+            ports: [port({ count: 5, max_speed_mbps: 1000 })],
+            power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+          }),
+        ],
+      },
+    });
+    setPlan([line({ ref: 'us/sw', sku: 'SW-5', qty: 1, addedCents: 5000 })]);
+    return sw;
+  };
 
   it('adds one from a preset, counts its ports in the checks, and can change and remove it', async () => {
-    setup()
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Add device or drop' }))
-    const dialog = screen.getByRole('dialog', { name: 'Add a device or drop' })
-    await user.click(within(dialog).getByRole('button', { name: 'Wall drop' }))
-    const count = within(dialog).getByLabelText('How many')
-    await user.clear(count)
-    await user.type(count, '8')
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Add device or drop' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add a device or drop' });
+    await user.click(within(dialog).getByRole('button', { name: 'Wall drop' }));
+    const count = within(dialog).getByLabelText('How many');
+    await user.clear(count);
+    await user.type(count, '8');
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
 
-    const plan = screen.getByLabelText('Plan')
-    expect(plan).toHaveTextContent('Wall drops')
-    expect(plan).toHaveTextContent('RJ45 1 GbE; your own, not a store product')
+    const plan = screen.getByLabelText('Plan');
+    expect(plan).toHaveTextContent('Wall drops');
+    expect(plan).toHaveTextContent('RJ45 1 GbE; your own, not a store product');
     // Five ports, one of them the switch's uplink, can't take eight drops.
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent(/4 of 9 ports needed can't be had \(Wall drops\)/))
-    expect(stored('devices')).toEqual([expect.objectContaining({ name: 'Wall drops', media: 'rj45', speedMbps: 1000, count: 8 })])
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent(
+        /4 of 9 ports needed can't be had \(Wall drops\)/,
+      ),
+    );
+    expect(stored('devices')).toEqual([
+      expect.objectContaining({ name: 'Wall drops', media: 'rj45', speedMbps: 1000, count: 8 }),
+    ]);
 
-    await user.click(screen.getByRole('button', { name: 'Change Wall drops' }))
-    const edit = screen.getByRole('dialog', { name: 'Change device' })
-    await user.clear(within(edit).getByLabelText('How many'))
-    await user.type(within(edit).getByLabelText('How many'), '2')
-    await user.click(within(edit).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('2 devices (Wall drops) and 1 switch uplink need a port'))
+    await user.click(screen.getByRole('button', { name: 'Change Wall drops' }));
+    const edit = screen.getByRole('dialog', { name: 'Change device' });
+    await user.clear(within(edit).getByLabelText('How many'));
+    await user.type(within(edit).getByLabelText('How many'), '2');
+    await user.click(within(edit).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent(
+        '2 devices (Wall drops) and 1 switch uplink need a port',
+      ),
+    );
 
-    await user.click(screen.getByRole('button', { name: 'Remove Wall drops from the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Plan')).not.toHaveTextContent('Wall drops'))
-    expect(stored('devices')).toBeUndefined()
-  })
+    await user.click(screen.getByRole('button', { name: 'Remove Wall drops from the plan' }));
+    await waitFor(() => expect(screen.getByLabelText('Plan')).not.toHaveTextContent('Wall drops'));
+    expect(stored('devices')).toBeUndefined();
+  });
 
   it('asks for the draw only of a PoE device, and no more than its class allows', async () => {
-    setup()
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Add device or drop' }))
-    const dialog = screen.getByRole('dialog', { name: 'Add a device or drop' })
-    expect(within(dialog).queryByLabelText(/Draw, watts/)).not.toBeInTheDocument()
-    await user.selectOptions(within(dialog).getByLabelText('Powered by PoE'), 'PoE')
-    await user.type(within(dialog).getByLabelText(/Draw, watts/), '20')
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('A PoE device draws at most 12.95 W.')
-    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled()
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Add device or drop' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add a device or drop' });
+    expect(within(dialog).queryByLabelText(/Draw, watts/)).not.toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText('Powered by PoE'), 'PoE');
+    await user.type(within(dialog).getByLabelText(/Draw, watts/), '20');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('A PoE device draws at most 12.95 W.');
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled();
     // A cage takes no PoE.
-    await user.selectOptions(within(dialog).getByLabelText('Port'), 'sfp+')
-    expect(within(dialog).queryByLabelText('Powered by PoE')).not.toBeInTheDocument()
-    expect(within(dialog).getByLabelText('Speed')).toBeDisabled()
-  })
+    await user.selectOptions(within(dialog).getByLabelText('Port'), 'sfp+');
+    expect(within(dialog).queryByLabelText('Powered by PoE')).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Speed')).toBeDisabled();
+  });
 
   it('travels in a share link, shown but not editable there', async () => {
-    const sw = setup()
-    const slug = encodePlan([line({ ref: 'us/sw', sku: 'SW-5', qty: 1, addedCents: null })], [sw], {}, {}, '', [{ kind: 'device', id: 'x', name: 'NAS', media: 'rj45', speedMbps: 10000, poe: '', count: 1 }])
-    renderRoute(`/plan/${slug}`)
-    expect(await screen.findByLabelText('Plan')).toHaveTextContent('NAS')
-    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('NAS (runs at 1 GbE)')
-    expect(screen.queryByRole('button', { name: /Remove NAS/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add device or drop' })).not.toBeInTheDocument()
-  })
-})
+    const sw = setup();
+    const slug = encodePlan([line({ ref: 'us/sw', sku: 'SW-5', qty: 1, addedCents: null })], [sw], {}, {}, '', [
+      { kind: 'device', id: 'x', name: 'NAS', media: 'rj45', speedMbps: 10000, poe: '', count: 1 },
+    ]);
+    renderRoute(`/plan/${slug}`);
+    expect(await screen.findByLabelText('Plan')).toHaveTextContent('NAS');
+    expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('NAS (runs at 1 GbE)');
+    expect(screen.queryByRole('button', { name: /Remove NAS/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add device or drop' })).not.toBeInTheDocument();
+  });
+});
 
 describe('Third-party gear', () => {
   it('adds a switch with PoE ports, counts it in the checks, and changes it', async () => {
-    const ap = product({ id: 'a', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })] })
+    const ap = product({
+      id: 'a',
+      slug: 'ap',
+      title: 'Access Point',
+      type: 'WiFi',
+      variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })],
+    });
     stubFetch({
       'GET /v1/products': { body: productsResponse({ products: [ap] }) },
-      'GET /v1/derived': { body: [derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] })] },
-    })
-    setPlan([line({ ref: 'us/ap', sku: 'AP-1', qty: 3, addedCents: 15000 })])
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Add third-party gear' }))
-    const dialog = screen.getByRole('dialog', { name: 'Add third-party gear' })
-    await user.type(within(dialog).getByLabelText(/^Name/), 'MikroTik')
-    const first = within(dialog).getByRole('group', { name: 'Ports 1' })
-    await user.selectOptions(within(first).getByLabelText('PoE out'), 'PoE+')
-    await user.type(within(dialog).getByLabelText('PoE budget, watts'), '50')
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+      'GET /v1/derived': {
+        body: [
+          derived({
+            slug: 'ap',
+            known,
+            ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+            metrics: [metric('power_draw_max_w', 20)],
+          }),
+        ],
+      },
+    });
+    setPlan([line({ ref: 'us/ap', sku: 'AP-1', qty: 3, addedCents: 15000 })]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Add third-party gear' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add third-party gear' });
+    await user.type(within(dialog).getByLabelText(/^Name/), 'MikroTik');
+    const first = within(dialog).getByRole('group', { name: 'Ports 1' });
+    await user.selectOptions(within(first).getByLabelText('PoE out'), 'PoE+');
+    await user.type(within(dialog).getByLabelText('PoE budget, watts'), '50');
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
 
-    expect(screen.getByLabelText('Plan')).toHaveTextContent('Third-party switch: 8 × RJ45 1 GbE PoE+, 2 × SFP+ 10 GbE; 50 W PoE budget; 1U rack-mount')
+    expect(screen.getByLabelText('Plan')).toHaveTextContent(
+      'Third-party switch: 8 × RJ45 1 GbE PoE+, 2 × SFP+ 10 GbE; 50 W PoE budget; 1U rack-mount',
+    );
     // Three 20 W access points on a 50 W budget.
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Devices can draw up to 60 W, over the 50 W the plan supplies.'))
-    expect(stored('devices')).toEqual([expect.objectContaining({ kind: 'switch', name: 'MikroTik', budgetW: 50 })])
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent(
+        'Devices can draw up to 60 W, over the 50 W the plan supplies.',
+      ),
+    );
+    expect(stored('devices')).toEqual([expect.objectContaining({ kind: 'switch', name: 'MikroTik', budgetW: 50 })]);
 
-    await user.click(screen.getByRole('button', { name: 'Change MikroTik' }))
-    const edit = screen.getByRole('dialog', { name: 'Change switch' })
-    expect(within(edit).queryByLabelText('What it is')).not.toBeInTheDocument()
-    await user.clear(within(edit).getByLabelText('PoE budget, watts'))
-    await user.type(within(edit).getByLabelText('PoE budget, watts'), '90')
-    await user.click(within(edit).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Devices draw up to 60 W of the 90 W supplied.'))
-  })
+    await user.click(screen.getByRole('button', { name: 'Change MikroTik' }));
+    const edit = screen.getByRole('dialog', { name: 'Change switch' });
+    expect(within(edit).queryByLabelText('What it is')).not.toBeInTheDocument();
+    await user.clear(within(edit).getByLabelText('PoE budget, watts'));
+    await user.type(within(edit).getByLabelText('PoE budget, watts'), '90');
+    await user.click(within(edit).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent(
+        'Devices draw up to 60 W of the 90 W supplied.',
+      ),
+    );
+  });
 
   it('adds a rack, which asks for its height, posts and depth instead of ports', async () => {
-    catalog()
-    setPlan([line({})])
-    const user = userEvent.setup()
-    renderRoute('/plan')
-    await user.click(await screen.findByRole('button', { name: 'Add third-party gear' }))
-    const dialog = screen.getByRole('dialog', { name: 'Add third-party gear' })
-    await user.selectOptions(within(dialog).getByLabelText('What it is'), 'rack')
-    expect(within(dialog).queryByRole('group', { name: 'Ports 1' })).not.toBeInTheDocument()
-    await user.clear(within(dialog).getByLabelText('Height, U'))
-    await user.type(within(dialog).getByLabelText('Height, U'), '9')
-    await user.type(within(dialog).getByLabelText('Mounting depth, mm'), '450')
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
-    expect(screen.getByLabelText('Plan')).toHaveTextContent('Third-party rack: 9U, 4-post, up to 450 mm deep')
-    expect(stored('devices')).toEqual([expect.objectContaining({ kind: 'rack', units: 9, posts: 4, depthMm: 450 })])
-  })
-})
+    catalog();
+    setPlan([line({})]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Add third-party gear' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add third-party gear' });
+    await user.selectOptions(within(dialog).getByLabelText('What it is'), 'rack');
+    expect(within(dialog).queryByRole('group', { name: 'Ports 1' })).not.toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText('Height, U'));
+    await user.type(within(dialog).getByLabelText('Height, U'), '9');
+    await user.type(within(dialog).getByLabelText('Mounting depth, mm'), '450');
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(screen.getByLabelText('Plan')).toHaveTextContent('Third-party rack: 9U, 4-post, up to 450 mm deep');
+    expect(stored('devices')).toEqual([expect.objectContaining({ kind: 'rack', units: 9, posts: 4, depthMm: 450 })]);
+  });
+});

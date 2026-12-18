@@ -25,6 +25,7 @@ npm ci              # also generates worker-configuration.d.ts (wrangler types)
 npm test            # in the Workers runtime, with a local D1 and the migrations applied
 npm run typecheck   # after changing wrangler.jsonc, run npm run types first
 npm run lint
+npm run format      # Prettier, rewriting in place (format:check only checks)
 npm run dev         # wrangler dev, on a local D1; put secrets in .dev.vars
 ```
 
