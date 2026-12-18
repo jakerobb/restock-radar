@@ -23,6 +23,11 @@ export default defineConfig({
   reporter: ci ? [['github'], ['html', { open: 'never' }]] : [['list'], ['html', { open: 'on-failure' }]],
   use: {
     baseURL: `http://127.0.0.1:${port}`,
+    // A page that takes more than 5 seconds isn't healthy. expect() already gives
+    // up after 5; without these, a click, fill or page load waits out the
+    // whole 30-second test timeout instead.
+    actionTimeout: 5_000,
+    navigationTimeout: 5_000,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     // The data's own times and the store's prices are American unless a test says otherwise.
