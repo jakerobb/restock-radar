@@ -12,15 +12,16 @@ import { SortPicker } from './components/SortPicker';
 import { SyncStatus } from './components/SyncStatus';
 import { TagFilter } from './components/TagFilter';
 import { TypeFilter } from './components/TypeFilter';
-import { Notice } from './components/ui/Notice';
 import { cn } from './lib/cn';
 import { groupProducts } from './lib/group';
 import { filterProducts, prefixCounts, tagCounts, typeCounts } from './lib/filter';
 import { inRegion } from './lib/region';
-import { Page, PageMessage } from './components/ui/Page';
+import { Page } from './components/ui/Page';
+import { LoadState } from './components/ui/LoadState';
 
 export default function App() {
-  const { data: allData, isPending, isError, refetch } = useProducts();
+  const productsQuery = useProducts();
+  const { data: allData } = productsQuery;
   const { region } = useRegion();
   const [historyDays, setHistoryDays] = useHistoryDays();
   const [sort, setSort] = useSort();
@@ -120,15 +121,7 @@ export default function App() {
             </div>
           </div>
 
-          {isPending && <PageMessage>Loading…</PageMessage>}
-          {isError && !data && (
-            <Notice tone="bad">
-              Couldn't load products.{' '}
-              <button className="cursor-pointer underline" onClick={() => refetch()}>
-                Retry
-              </button>
-            </Notice>
-          )}
+          <LoadState queries={[productsQuery]} what="products" />
           {data && (
             <ProductList
               data={data}

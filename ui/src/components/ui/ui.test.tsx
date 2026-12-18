@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Badge } from './Badge';
+import { LoadState } from './LoadState';
 import { Notice } from './Notice';
 import { Page } from './Page';
 import { Tabs } from './Tabs';
@@ -81,5 +82,40 @@ describe('Page', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Status' })).toHaveClass('md:sr-only');
     expect(shown).not.toHaveClass('md:pt-3');
     expect(screen.getByRole('heading', { level: 1, name: 'UDM Pro' })).not.toHaveClass('md:sr-only');
+  });
+});
+
+describe('LoadState', () => {
+  const q = (o: Partial<{ data: unknown; isPending: boolean; isError: boolean }> = {}) => ({
+    data: undefined,
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+    ...o,
+  });
+
+  it('says it is loading while the first query is pending, not while only another is', () => {
+    const { rerender } = render(<LoadState queries={[q({ isPending: true }), q()]} what="the catalog" />);
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    rerender(<LoadState queries={[q({ data: 1 }), q({ isPending: true })]} what="the catalog" />);
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+  });
+
+  it('says what failed and retries the queries that did, but not one that still has data', async () => {
+    const failed = q({ isError: true });
+    const stale = q({ isError: true, data: 1 });
+    render(<LoadState queries={[stale, failed]} what="the catalog" />);
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the catalog.");
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(failed.refetch).toHaveBeenCalled();
+    expect(stale.refetch).not.toHaveBeenCalled();
+  });
+
+  it('shows nothing for a failure with data to show, and draws a compact error as a line', () => {
+    const { rerender } = render(<LoadState queries={[q({ isError: true, data: 1 })]} what="the status" />);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    rerender(<LoadState queries={[q({ isError: true })]} what="the history" compact />);
+    expect(screen.getByRole('alert').tagName).toBe('P');
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the history. Retry");
   });
 });

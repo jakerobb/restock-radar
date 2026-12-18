@@ -21,7 +21,8 @@ import { Button } from './ui/Button';
 import { Card } from './ui/Card';
 import { Notice } from './ui/Notice';
 import { TextInput } from './ui/TextInput';
-import { Page, PageMessage } from './ui/Page';
+import { Page } from './ui/Page';
+import { LoadState } from './ui/LoadState';
 
 /**
  * A comparison named in the URL as products, as links were once shared; it is shown like one shared by its slug.
@@ -217,8 +218,10 @@ export default function ComparePage() {
   const search = useSearch({ strict: false }) as CompareSearch;
   const { slug } = useParams({ strict: false }) as { slug?: string };
   const navigate = useNavigate();
-  const { data: productData, isPending, isError } = useProducts();
-  const { data: derived, isError: derivedError } = useDerived();
+  const productsQuery = useProducts();
+  const derivedQuery = useDerived();
+  const { data: productData } = productsQuery;
+  const { data: derived } = derivedQuery;
   const { region } = useRegion();
   const mine = useComparison();
 
@@ -275,12 +278,7 @@ export default function ComparePage() {
     <Page title="Compare">
       <p className="hint mt-1">Products side by side. Corrections to the published specifications are included.</p>
 
-      {isPending && <PageMessage>Loading…</PageMessage>}
-      {(isError || derivedError) && (
-        <Notice tone="bad" className="mt-4">
-          Couldn't load the catalog.
-        </Notice>
-      )}
+      <LoadState queries={[productsQuery, derivedQuery]} what="the catalog" className="mt-4" />
       {missing.length > 0 && (
         <Notice tone="bad" className="mt-4">
           Not tracking {missing.map((m) => m).join(', ')}.{' '}

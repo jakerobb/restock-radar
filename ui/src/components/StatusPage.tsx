@@ -12,9 +12,9 @@ import { AddProductDialog } from './AddProductDialog';
 import { RelativeTime } from './RelativeTime';
 import { SpecOverridesTab } from './SpecOverridesTab';
 import { Card } from './ui/Card';
-import { Notice } from './ui/Notice';
 import { Tabs } from './ui/Tabs';
-import { Page, PageMessage } from './ui/Page';
+import { Page } from './ui/Page';
+import { LoadState } from './ui/LoadState';
 
 const nf = new Intl.NumberFormat();
 
@@ -609,18 +609,11 @@ function CategoriesCard({
 }
 
 export default function StatusPage() {
-  const { data, isPending, isError, refetch } = useStatus();
+  const status = useStatus();
+  const { data } = status;
   return (
     <Page title="Status" width="6xl">
-      {isPending && <PageMessage>Loading…</PageMessage>}
-      {isError && !data && (
-        <Notice tone="bad" className="mt-4">
-          Couldn't load the status.{' '}
-          <button className="cursor-pointer underline" onClick={() => refetch()}>
-            Retry
-          </button>
-        </Notice>
-      )}
+      <LoadState queries={[status]} what="the status" className="mt-4" />
       {data && <StatusContent s={data} />}
     </Page>
   );

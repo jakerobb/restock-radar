@@ -31,6 +31,7 @@ const routes = (refresh: { status?: number; body: unknown }) => ({
   'GET /v1/products': { body: productsResponse({ products: [product({ slug: 'widget', title: 'Widget' })] }) },
   'GET /v1/products/us/widget/specs': { body: specs() },
   'GET /v1/history?days=90': { body: historyResponse() },
+  'GET /v1/overrides/history?region=us&slug=widget': { body: [] },
   'POST /v1/products/us/widget/refresh': refresh,
 });
 
