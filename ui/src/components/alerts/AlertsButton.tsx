@@ -10,7 +10,11 @@ export function AlertsButton({ product }: { product: Product }) {
   const n = useSubscriber().data?.subscriptions.filter((s) => s.product === product.id).length ?? 0
   return (
     <>
-      <Button variant="secondary" className="inline-flex items-center gap-1.5 px-3 py-1 text-sm" onClick={() => setOpen(true)}>
+      <Button
+        variant="secondary"
+        className="inline-flex items-center gap-1.5 px-3 py-1 text-sm"
+        onClick={() => setOpen(true)}
+      >
         <span aria-hidden>🔔</span>
         {n === 0 ? 'Get alerts' : n === 1 ? 'Alerts on' : `Alerts on (${n})`}
       </Button>

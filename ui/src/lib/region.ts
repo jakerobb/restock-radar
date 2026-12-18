@@ -19,8 +19,37 @@ export function regionName(id: string): string {
 
 /** Countries whose people shop at the European store. */
 const EU_COUNTRIES = new Set([
-  'AT', 'BE', 'BG', 'CH', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IS', 'IT',
-  'LI', 'LT', 'LU', 'LV', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK',
+  'AT',
+  'BE',
+  'BG',
+  'CH',
+  'CY',
+  'CZ',
+  'DE',
+  'DK',
+  'EE',
+  'ES',
+  'FI',
+  'FR',
+  'GR',
+  'HR',
+  'HU',
+  'IE',
+  'IS',
+  'IT',
+  'LI',
+  'LT',
+  'LU',
+  'LV',
+  'MT',
+  'NL',
+  'NO',
+  'PL',
+  'PT',
+  'RO',
+  'SE',
+  'SI',
+  'SK',
 ])
 
 const COUNTRY_REGION: Record<string, string> = { US: 'us', CA: 'ca', GB: 'uk', JP: 'jp', BR: 'br', TW: 'tw', SG: 'sg' }
@@ -30,13 +59,22 @@ const LANGUAGE_REGION: Record<string, string> = { ja: 'jp' }
 export function regionForLanguage(tag: string): string | undefined {
   const parts = tag.split('-')
   const language = (parts[0] ?? '').toLowerCase()
-  const country = parts.slice(1).find((p) => /^[A-Za-z]{2}$/.test(p))?.toUpperCase()
+  const country = parts
+    .slice(1)
+    .find((p) => /^[A-Za-z]{2}$/.test(p))
+    ?.toUpperCase()
   if (country) {
-    if (COUNTRY_REGION[country]) return COUNTRY_REGION[country]
-    if (EU_COUNTRIES.has(country)) return 'eu'
+    if (COUNTRY_REGION[country]) {
+      return COUNTRY_REGION[country]
+    }
+    if (EU_COUNTRIES.has(country)) {
+      return 'eu'
+    }
     return undefined
   }
-  if (language === 'zh' && /hant/i.test(tag)) return 'tw'
+  if (language === 'zh' && /hant/i.test(tag)) {
+    return 'tw'
+  }
   // Brazil is the only region that speaks Portuguese without a country to say otherwise.
   return LANGUAGE_REGION[language] ?? (language === 'pt' ? 'br' : undefined)
 }
@@ -46,10 +84,14 @@ export function regionForLanguage(tag: string): string | undefined {
  * languages that points at an available region, else the US, else the first.
  */
 export function pickRegion(available: string[], stored: string | null, languages: readonly string[]): string {
-  if (stored && available.includes(stored)) return stored
+  if (stored && available.includes(stored)) {
+    return stored
+  }
   for (const tag of languages) {
     const region = regionForLanguage(tag)
-    if (region && available.includes(region)) return region
+    if (region && available.includes(region)) {
+      return region
+    }
   }
   return available.includes('us') ? 'us' : (available[0] ?? 'us')
 }

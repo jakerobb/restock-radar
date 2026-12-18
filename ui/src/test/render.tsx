@@ -14,13 +14,19 @@ export function renderWithClient(ui: ReactElement) {
 /** A fetch stub that answers by "METHOD /path". */
 export function stubFetch(routes: Record<string, { status?: number; body: unknown }>) {
   // Unless a test says otherwise, the server is one where nobody is asked who they are, so everything is allowed.
-  routes = { 'GET /v1/me': { body: openMe() }, 'GET /v1/specs/gaps': { body: { products: [], not_expected: [] } }, ...routes }
+  routes = {
+    'GET /v1/me': { body: openMe() },
+    'GET /v1/specs/gaps': { body: { products: [], not_expected: [] } },
+    ...routes,
+  }
   const calls: { key: string; body?: string }[] = []
   const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const key = `${init?.method ?? 'GET'} ${String(input)}`
     calls.push({ key, body: init?.body as string | undefined })
     const route = routes[key]
-    if (!route) throw new Error(`unexpected request: ${key}`)
+    if (!route) {
+      throw new Error(`unexpected request: ${key}`)
+    }
     return new Response(JSON.stringify(route.body), { status: route.status ?? 200 })
   })
   vi.stubGlobal('fetch', fn)
@@ -41,7 +47,13 @@ export function renderRoute(path: string) {
 
 /** What GET /v1/me says on a server where identity isn't asked for. */
 export function openMe(): Me {
-  return { mode: 'open', authenticated: false, open: true, roles: ['admin'], permissions: ['categories:pin', 'overrides:write', 'products:refresh', 'watchlist:write'] }
+  return {
+    mode: 'open',
+    authenticated: false,
+    open: true,
+    roles: ['admin'],
+    permissions: ['categories:pin', 'overrides:write', 'products:refresh', 'watchlist:write'],
+  }
 }
 
 /** What it says for somebody signed in through a proxy, with the given permissions. */

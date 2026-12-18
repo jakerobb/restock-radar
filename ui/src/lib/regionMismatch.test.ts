@@ -18,6 +18,13 @@ describe('planRegionState', () => {
     expect(planRegionState([], 'us')).toEqual({ kind: 'none' })
     expect(planRegionState(['us/a', 'us/b'], 'us')).toEqual({ kind: 'match', region: 'us' })
     expect(planRegionState(['eu/a'], 'us')).toEqual({ kind: 'elsewhere', region: 'eu' })
-    expect(planRegionState(['us/a', 'us/b', 'eu/c'], 'us')).toEqual({ kind: 'mixed', region: 'us', counts: [{ region: 'us', count: 2 }, { region: 'eu', count: 1 }] })
+    expect(planRegionState(['us/a', 'us/b', 'eu/c'], 'us')).toEqual({
+      kind: 'mixed',
+      region: 'us',
+      counts: [
+        { region: 'us', count: 2 },
+        { region: 'eu', count: 1 },
+      ],
+    })
   })
 })

@@ -10,7 +10,11 @@
 /** The fingerprinted files `doc` loads, sorted and joined: empty where it loads none, as under `npm run dev`. */
 export function buildOf(doc: Document): string {
   const refs = [...doc.querySelectorAll<HTMLScriptElement>('script[src]')].map((s) => s.getAttribute('src') ?? '')
-  refs.push(...[...doc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href]')].map((l) => l.getAttribute('href') ?? ''))
+  refs.push(
+    ...[...doc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href]')].map(
+      (l) => l.getAttribute('href') ?? '',
+    ),
+  )
   return refs
     .filter((r) => r.includes('/assets/'))
     .sort()
@@ -26,6 +30,8 @@ export const runningBuild = (): string => buildOf(document)
  */
 export async function deployedBuild(): Promise<string> {
   const res = await fetch('/index.html', { cache: 'no-cache' })
-  if (!res.ok) throw new Error(`Couldn't read index.html (${res.status})`)
+  if (!res.ok) {
+    throw new Error(`Couldn't read index.html (${res.status})`)
+  }
   return buildOf(new DOMParser().parseFromString(await res.text(), 'text/html'))
 }

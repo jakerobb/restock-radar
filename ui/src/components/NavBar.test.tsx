@@ -12,8 +12,15 @@ const setup = async (path: string) => {
   return { user: userEvent.setup(), bar, button: screen.getByRole('button', { name: 'Menu' }) }
 }
 
-const names = (nav: HTMLElement) => within(nav).getAllByRole('link').map((a) => a.textContent)
-const marked = (nav: HTMLElement) => within(nav).getAllByRole('link').filter((a) => a.hasAttribute('aria-current')).map((a) => a.textContent)
+const names = (nav: HTMLElement) =>
+  within(nav)
+    .getAllByRole('link')
+    .map((a) => a.textContent)
+const marked = (nav: HTMLElement) =>
+  within(nav)
+    .getAllByRole('link')
+    .filter((a) => a.hasAttribute('aria-current'))
+    .map((a) => a.textContent)
 
 const ALL = ['Products', 'Finder', 'Compare', 'Plan', 'Recommendations', 'Status', 'About']
 

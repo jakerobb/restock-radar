@@ -37,15 +37,33 @@ interface TabsProps<Id extends string> {
  * Tabs that swap what is shown on the page: ARIA tabs, moved between with the arrow keys, Home and End. For tabs that
  * are each a page of their own, use TabLinks.
  */
-export function Tabs<Id extends string>({ label, tabs, selected, onSelect, className, panelClassName, children }: TabsProps<Id>) {
+export function Tabs<Id extends string>({
+  label,
+  tabs,
+  selected,
+  onSelect,
+  className,
+  panelClassName,
+  children,
+}: TabsProps<Id>) {
   const base = useId()
   const tabId = (id: Id) => `${base}-tab-${id}`
   const panelId = (id: Id) => `${base}-panel-${id}`
 
   const move = (e: KeyboardEvent, i: number) => {
     const next =
-      e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null
-    if (next === null) return
+      e.key === 'ArrowRight'
+        ? i + 1
+        : e.key === 'ArrowLeft'
+          ? i - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? tabs.length - 1
+              : null
+    if (next === null) {
+      return
+    }
     e.preventDefault()
     const t = tabs[(next + tabs.length) % tabs.length]!
     onSelect(t.id)

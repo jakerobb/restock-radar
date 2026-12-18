@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import type { CatalogRow } from '../lib/catalog'
-import { BANDS, describeRequirement, METRICS, PORT_MEDIA, POE_CLASSES, serializeRequirement, type Requirement } from '../lib/requirements'
+import {
+  BANDS,
+  describeRequirement,
+  METRICS,
+  PORT_MEDIA,
+  POE_CLASSES,
+  serializeRequirement,
+  type Requirement,
+} from '../lib/requirements'
 import { HoldsFields, type Held } from './HoldsFields'
 import { EMPTY_RACK_FIELDS, readRackFields } from './RackFinder'
 import { Button } from './ui/Button'
@@ -19,7 +27,9 @@ const SPEEDS: [string, number][] = [
 ]
 
 const toNumber = (s: string): number | undefined => {
-  if (s.trim() === '') return undefined
+  if (s.trim() === '') {
+    return undefined
+  }
   const n = Number(s)
   return Number.isFinite(n) && n >= 0 ? n : undefined
 }
@@ -42,14 +52,32 @@ const KINDS: [Kind, string][] = [
 ]
 
 /** The requirements so far, as chips that can each be removed. */
-export function RequirementChips({ reqs, onRemove, titleOf }: { reqs: Requirement[]; onRemove: (i: number) => void; /** Names a product by its slug, for "a rack that holds". */ titleOf?: (slug: string) => string }) {
-  if (reqs.length === 0) return null
+export function RequirementChips({
+  reqs,
+  onRemove,
+  titleOf,
+}: {
+  reqs: Requirement[]
+  onRemove: (i: number) => void
+  /** Names a product by its slug, for "a rack that holds". */ titleOf?: (slug: string) => string
+}) {
+  if (reqs.length === 0) {
+    return null
+  }
   return (
     <ul className="flex flex-wrap gap-2" aria-label="Current requirements">
       {reqs.map((r, i) => (
-        <li key={serializeRequirement(r)} className="flex items-center gap-1.5 rounded-full border border-line bg-canvas py-1 pr-1 pl-3 text-sm">
+        <li
+          key={serializeRequirement(r)}
+          className="flex items-center gap-1.5 rounded-full border border-line bg-canvas py-1 pr-1 pl-3 text-sm"
+        >
           {describeRequirement(r, titleOf)}
-          <button type="button" aria-label={`Remove: ${describeRequirement(r, titleOf)}`} onClick={() => onRemove(i)} className="cursor-pointer rounded-full px-2 text-muted hover:bg-line hover:text-ink">
+          <button
+            type="button"
+            aria-label={`Remove: ${describeRequirement(r, titleOf)}`}
+            onClick={() => onRemove(i)}
+            className="cursor-pointer rounded-full px-2 text-muted hover:bg-line hover:text-ink"
+          >
             ✕
           </button>
         </li>
@@ -59,14 +87,27 @@ export function RequirementChips({ reqs, onRemove, titleOf }: { reqs: Requiremen
 }
 
 /** Adds `r` to the list, in place of one that says the same. */
-export const withRequirement = (reqs: Requirement[], r: Requirement): Requirement[] => [...reqs.filter((x) => serializeRequirement(x) !== serializeRequirement(r)), r]
+export const withRequirement = (reqs: Requirement[], r: Requirement): Requirement[] => [
+  ...reqs.filter((x) => serializeRequirement(x) !== serializeRequirement(r)),
+  r,
+]
 
 /**
  * Builds one requirement at a time; the page keeps the list. `kinds` limits what can be asked for; with only one, there is
  * no choosing, and `lead` (default "I need") labels the line instead, or nothing when it is empty. "A rack that holds" is
  * offered only given `rackGear`, the products it can be asked to hold.
  */
-export function RequirementForm({ onAdd, kinds: asked = ['port', 'radio', 'metric', 'rack', 'holds'], lead = 'I need', rackGear }: { onAdd: (r: Requirement) => void; kinds?: Kind[]; lead?: string; rackGear?: CatalogRow[] }) {
+export function RequirementForm({
+  onAdd,
+  kinds: asked = ['port', 'radio', 'metric', 'rack', 'holds'],
+  lead = 'I need',
+  rackGear,
+}: {
+  onAdd: (r: Requirement) => void
+  kinds?: Kind[]
+  lead?: string
+  rackGear?: CatalogRow[]
+}) {
   const kinds = asked.filter((k) => k !== 'holds' || rackGear)
   const [kind, setKind] = useState<Kind>(kinds[0] ?? 'port')
   const [speed, setSpeed] = useState('')
@@ -89,7 +130,9 @@ export function RequirementForm({ onAdd, kinds: asked = ['port', 'radio', 'metri
     switch (kind) {
       case 'port': {
         const n = toNumber(count)
-        if (count.trim() !== '' && (n === undefined || n < 1 || !Number.isInteger(n))) return 'How many ports must be a whole number of at least 1.'
+        if (count.trim() !== '' && (n === undefined || n < 1 || !Number.isInteger(n))) {
+          return 'How many ports must be a whole number of at least 1.'
+        }
         return {
           kind,
           minSpeedMbps: speed ? Number(speed) : undefined,
@@ -103,26 +146,40 @@ export function RequirementForm({ onAdd, kinds: asked = ['port', 'radio', 'metri
       case 'radio': {
         const t = toNumber(tx)
         const g = toNumber(gain)
-        if ((tx.trim() !== '' && t === undefined) || (gain.trim() !== '' && g === undefined)) return 'TX power and antenna gain must be numbers.'
+        if ((tx.trim() !== '' && t === undefined) || (gain.trim() !== '' && g === undefined)) {
+          return 'TX power and antenna gain must be numbers.'
+        }
         return { kind, band, minTxDbm: t, minGainDbi: g }
       }
       case 'metric': {
         const lo = toNumber(min)
         const hi = toNumber(max)
-        if ((min.trim() !== '' && lo === undefined) || (max.trim() !== '' && hi === undefined)) return 'Minimum and maximum must be numbers.'
-        if (lo === undefined && hi === undefined) return 'Give a minimum, a maximum, or both.'
-        if (lo !== undefined && hi !== undefined && lo > hi) return 'The minimum is above the maximum.'
+        if ((min.trim() !== '' && lo === undefined) || (max.trim() !== '' && hi === undefined)) {
+          return 'Minimum and maximum must be numbers.'
+        }
+        if (lo === undefined && hi === undefined) {
+          return 'Give a minimum, a maximum, or both.'
+        }
+        if (lo !== undefined && hi !== undefined && lo > hi) {
+          return 'The minimum is above the maximum.'
+        }
         return { kind, name: metric, min: lo, max: hi }
       }
       case 'rack': {
         const u = toNumber(units)
-        if (units.trim() !== '' && (u === undefined || !Number.isInteger(u) || u < 1)) return 'Rack height must be a whole number of units.'
+        if (units.trim() !== '' && (u === undefined || !Number.isInteger(u) || u < 1)) {
+          return 'Rack height must be a whole number of units.'
+        }
         return { kind, maxUnits: u }
       }
       case 'holds': {
         const read = readRackFields(rackFields)
-        if (typeof read === 'string') return read
-        if (held.length === 0 && !read.other && !read.free) return 'Pick equipment to go in the rack, give the size of other equipment, or rack units to leave free.'
+        if (typeof read === 'string') {
+          return read
+        }
+        if (held.length === 0 && !read.other && !read.free) {
+          return 'Pick equipment to go in the rack, give the size of other equipment, or rack units to leave free.'
+        }
         return {
           kind,
           items: held.length > 0 ? held : undefined,
@@ -138,7 +195,9 @@ export function RequirementForm({ onAdd, kinds: asked = ['port', 'radio', 'metri
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const r = build()
-    if (typeof r === 'string') return setError(r)
+    if (typeof r === 'string') {
+      return setError(r)
+    }
     setError('')
     onAdd(r)
   }
@@ -199,7 +258,13 @@ export function RequirementForm({ onAdd, kinds: asked = ['port', 'radio', 'metri
             </Select>
           </Field>
           <Field label="How many">
-            <TextInput inputMode="numeric" className="w-20" value={count} onChange={(e) => setCount(e.target.value)} placeholder="1" />
+            <TextInput
+              inputMode="numeric"
+              className="w-20"
+              value={count}
+              onChange={(e) => setCount(e.target.value)}
+              placeholder="1"
+            />
           </Field>
         </>
       )}
@@ -245,11 +310,19 @@ export function RequirementForm({ onAdd, kinds: asked = ['port', 'radio', 'metri
 
       {kind === 'rack' && (
         <Field label="No taller than (U)">
-          <TextInput inputMode="numeric" className="w-24" value={units} onChange={(e) => setUnits(e.target.value)} placeholder="any" />
+          <TextInput
+            inputMode="numeric"
+            className="w-24"
+            value={units}
+            onChange={(e) => setUnits(e.target.value)}
+            placeholder="any"
+          />
         </Field>
       )}
 
-      {kind === 'holds' && rackGear && <HoldsFields gear={rackGear} items={held} onItems={setHeld} fields={rackFields} onFields={setRackFields} />}
+      {kind === 'holds' && rackGear && (
+        <HoldsFields gear={rackGear} items={held} onItems={setHeld} fields={rackFields} onFields={setRackFields} />
+      )}
 
       <Button type="submit" variant="secondary">
         Add

@@ -1,12 +1,30 @@
 import { ApiError } from './errors'
 import { PUBLIC } from './site'
 import { readSnapshot } from './snapshot'
-import type { AddItemRequest, AddItemResult, Derived, HistoryResponse, Me, OverrideChange, OverrideRequest, ProductSpecsResponse, SpecOverride, SpecsGapsResponse, SpecsNotExpected, ProductsResponse, RefreshResult, StatusResponse, UnifiDevicesResponse } from './types'
+import type {
+  AddItemRequest,
+  AddItemResult,
+  Derived,
+  HistoryResponse,
+  Me,
+  OverrideChange,
+  OverrideRequest,
+  ProductSpecsResponse,
+  SpecOverride,
+  SpecsGapsResponse,
+  SpecsNotExpected,
+  ProductsResponse,
+  RefreshResult,
+  StatusResponse,
+  UnifiDevicesResponse,
+} from './types'
 
 export { ApiError }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  if (PUBLIC) return publicRequest<T>(path, init)
+  if (PUBLIC) {
+    return publicRequest<T>(path, init)
+  }
   const res = await fetch(path, init)
   const body: unknown = await res.json().catch(() => null)
   if (!res.ok) {
@@ -24,8 +42,12 @@ export const PUBLIC_ME: Me = { mode: 'closed', authenticated: false, open: false
 
 /** The public build's requests: what the API would answer, read from the published snapshot. Nothing can be changed. */
 export async function publicRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  if ((init?.method ?? 'GET') !== 'GET') throw new ApiError("That can't be changed on the public site", 405)
-  if (path === '/v1/me') return PUBLIC_ME as T
+  if ((init?.method ?? 'GET') !== 'GET') {
+    throw new ApiError("That can't be changed on the public site", 405)
+  }
+  if (path === '/v1/me') {
+    return PUBLIC_ME as T
+  }
   return readSnapshot<T>(path)
 }
 
@@ -49,7 +71,9 @@ export const addItem = (req: AddItemRequest) =>
 
 /** Asks the server to read one tracked product from the store now. */
 export const refreshProduct = (region: string, slug: string) =>
-  request<RefreshResult>(`/v1/products/${encodeURIComponent(region)}/${encodeURIComponent(slug)}/refresh`, { method: 'POST' })
+  request<RefreshResult>(`/v1/products/${encodeURIComponent(region)}/${encodeURIComponent(slug)}/refresh`, {
+    method: 'POST',
+  })
 
 export const getMe = () => request<Me>('/v1/me')
 
@@ -66,7 +90,9 @@ export const getOverrides = () => request<SpecOverride[]>('/v1/overrides')
 export const deleteOverride = (id: number) => request<null>(`/v1/overrides/${id}`, { method: 'DELETE' })
 
 export const getOverrideHistory = (region: string, slug: string) =>
-  request<OverrideChange[]>(`/v1/overrides/history?region=${encodeURIComponent(region)}&slug=${encodeURIComponent(slug)}`)
+  request<OverrideChange[]>(
+    `/v1/overrides/history?region=${encodeURIComponent(region)}&slug=${encodeURIComponent(slug)}`,
+  )
 
 export const getSpecsGaps = () => request<SpecsGapsResponse>('/v1/specs/gaps')
 
@@ -78,9 +104,11 @@ export const markSpecsNotExpected = (slug: string, reason = '') =>
     body: JSON.stringify({ slug, reason }),
   })
 
-export const unmarkSpecsNotExpected = (slug: string) => request<null>(`/v1/specs/not-expected/${encodeURIComponent(slug)}`, { method: 'DELETE' })
+export const unmarkSpecsNotExpected = (slug: string) =>
+  request<null>(`/v1/specs/not-expected/${encodeURIComponent(slug)}`, { method: 'DELETE' })
 
-const pinPath = (region: string, id: string) => `/v1/categories/${encodeURIComponent(region)}/${encodeURIComponent(id)}/pin`
+const pinPath = (region: string, id: string) =>
+  `/v1/categories/${encodeURIComponent(region)}/${encodeURIComponent(id)}/pin`
 
 /** Pins a category page hot, so the server reads it every minute between cycles. */
 export const pinCategory = (region: string, id: string) => request<null>(pinPath(region, id), { method: 'PUT' })

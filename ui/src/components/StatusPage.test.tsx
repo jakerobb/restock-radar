@@ -63,7 +63,16 @@ describe('StatusPage', () => {
 
   it('says so when nothing has synced or been enrolled', async () => {
     stubFetch({
-      'GET /v1/status': { body: status({ products: 0, last_sync: null, categories: [], regions: {}, variants_by_status: {}, db_bytes: null }) },
+      'GET /v1/status': {
+        body: status({
+          products: 0,
+          last_sync: null,
+          categories: [],
+          regions: {},
+          variants_by_status: {},
+          db_bytes: null,
+        }),
+      },
     })
     renderWithClient(<StatusPage />)
     expect(await screen.findByText('No categories enrolled yet.')).toBeInTheDocument()
@@ -121,13 +130,18 @@ describe('pinning categories', () => {
     await userEvent.click(pin)
     await waitFor(() => expect(calls.some((c) => c.key === 'PUT /v1/categories/us/cameras/pin')).toBe(true))
     await userEvent.click(unpin)
-    await waitFor(() => expect(calls.some((c) => c.key === 'DELETE /v1/categories/us/physical-security-sensors-alarms/pin')).toBe(true))
+    await waitFor(() =>
+      expect(calls.some((c) => c.key === 'DELETE /v1/categories/us/physical-security-sensors-alarms/pin')).toBe(true),
+    )
   })
 
   it('says why a pin was refused', async () => {
     stubFetch({
       'GET /v1/status': { body: pinnedStatus() },
-      'PUT /v1/categories/us/cameras/pin': { status: 409, body: { error: 'at most 10 categories can be pinned; unpin one first' } },
+      'PUT /v1/categories/us/cameras/pin': {
+        status: 409,
+        body: { error: 'at most 10 categories can be pinned; unpin one first' },
+      },
     })
     renderWithClient(<StatusPage />)
     const card = await screen.findByRole('region', { name: 'Categories' })
@@ -136,7 +150,10 @@ describe('pinning categories', () => {
   })
 
   it('only shows what is pinned to someone who may not pin', async () => {
-    stubFetch({ 'GET /v1/me': { body: signedInMe('kim', ['overrides:write']) }, 'GET /v1/status': { body: pinnedStatus() } })
+    stubFetch({
+      'GET /v1/me': { body: signedInMe('kim', ['overrides:write']) },
+      'GET /v1/status': { body: pinnedStatus() },
+    })
     renderWithClient(<StatusPage />)
     const card = await screen.findByRole('region', { name: 'Categories' })
     expect(await within(card).findByText(/· pinned/)).toBeInTheDocument()
@@ -160,7 +177,11 @@ describe('filtering categories by region', () => {
     renderWithClient(<StatusPage />)
     const card = await screen.findByRole('region', { name: 'Categories' })
     const filter = within(card).getByRole('group', { name: 'Region' })
-    expect(within(filter).getAllByRole('button').map((b) => b.textContent)).toEqual(['All regions 3', 'Europe 1', 'United States 2'])
+    expect(
+      within(filter)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['All regions 3', 'Europe 1', 'United States 2'])
     expect(within(filter).getByRole('button', { name: /All regions/ })).toHaveAttribute('aria-pressed', 'true')
     expect(card).toHaveTextContent('Enrolled categories (3)')
     expect(within(card).getAllByText(/· eu|· us/)).toHaveLength(3)
@@ -207,7 +228,18 @@ describe('the per-region breakdown', () => {
       'GET /v1/status': {
         body: status({
           regions: { us: 30, eu: 12 },
-          by_region: [region({}), region({ region: 'eu', products: 12, variants: 15, in_stock: 9, read_every_seconds: 3600, overdue_after_seconds: 10800, overdue_variants: 4 })],
+          by_region: [
+            region({}),
+            region({
+              region: 'eu',
+              products: 12,
+              variants: 15,
+              in_stock: 9,
+              read_every_seconds: 3600,
+              overdue_after_seconds: 10800,
+              overdue_variants: 4,
+            }),
+          ],
         }),
       },
     })
@@ -227,8 +259,27 @@ describe('the per-region breakdown', () => {
         body: status({
           regions: { us: 30, eu: 12 },
           by_region: [
-            region({ products: 30, variants: 40, in_stock: 25, categories: 7, last_check: '2026-11-15T11:58:00Z', oldest_check: '2026-11-15T11:50:00Z', overdue_variants: 1 }),
-            region({ region: 'eu', products: 12, variants: 15, in_stock: 9, categories: 5, last_check: '2026-11-15T11:30:00Z', oldest_check: '2026-11-15T10:00:00Z', read_every_seconds: 3600, overdue_after_seconds: 10800, overdue_variants: 4 }),
+            region({
+              products: 30,
+              variants: 40,
+              in_stock: 25,
+              categories: 7,
+              last_check: '2026-11-15T11:58:00Z',
+              oldest_check: '2026-11-15T11:50:00Z',
+              overdue_variants: 1,
+            }),
+            region({
+              region: 'eu',
+              products: 12,
+              variants: 15,
+              in_stock: 9,
+              categories: 5,
+              last_check: '2026-11-15T11:30:00Z',
+              oldest_check: '2026-11-15T10:00:00Z',
+              read_every_seconds: 3600,
+              overdue_after_seconds: 10800,
+              overdue_variants: 4,
+            }),
           ],
         }),
       },
@@ -245,7 +296,10 @@ describe('the per-region breakdown', () => {
       expect.stringMatching(/ago|now|minute/), // the newest check of all
       expect.stringContaining('5 overdue'),
     ])
-    expect(total.getAllByRole('time').map((t) => t.getAttribute('datetime'))).toEqual(['2026-11-15T11:58:00Z', '2026-11-15T10:00:00Z'])
+    expect(total.getAllByRole('time').map((t) => t.getAttribute('datetime'))).toEqual([
+      '2026-11-15T11:58:00Z',
+      '2026-11-15T10:00:00Z',
+    ])
   })
 
   it('is left out when there is only one region', async () => {
@@ -256,7 +310,11 @@ describe('the per-region breakdown', () => {
   })
 
   it('has no region dropdown, since every region is on the page', async () => {
-    stubFetch({ 'GET /v1/status': { body: status({ regions: { us: 30, eu: 12 }, by_region: [region({}), region({ region: 'eu' })] }) } })
+    stubFetch({
+      'GET /v1/status': {
+        body: status({ regions: { us: 30, eu: 12 }, by_region: [region({}), region({ region: 'eu' })] }),
+      },
+    })
     renderWithClient(<StatusPage />)
     await screen.findByRole('region', { name: 'Regions' })
     expect(screen.queryByRole('combobox', { name: 'Store region' })).not.toBeInTheDocument()
@@ -267,16 +325,31 @@ describe('the per-region breakdown', () => {
   })
 })
 
-
 describe('products with no tech specs', () => {
-  const gap = (o: object) => ({ region: 'us', id: 'p', slug: 'cable', title: 'Cable', category: 'accessories', fetched_at: '2026-11-15T10:00:00Z', published: false, not_expected: false, ...o })
+  const gap = (o: object) => ({
+    region: 'us',
+    id: 'p',
+    slug: 'cable',
+    title: 'Cable',
+    category: 'accessories',
+    fetched_at: '2026-11-15T10:00:00Z',
+    published: false,
+    not_expected: false,
+    ...o,
+  })
 
   it('lists the ones the store has been read for, once for all their regions, and lets an editor mark one', async () => {
     const calls = stubFetch({
       'GET /v1/status': { body: status() },
       'GET /v1/specs/gaps': {
         body: {
-          products: [gap({}), gap({ region: 'eu', id: 'p2', slug: 'cable-eu' }), gap({ id: 'p3', slug: 'soon', title: 'Soon', fetched_at: null }), gap({ id: 'p4', slug: 'tie', title: 'Tie', not_expected: true }), gap({ id: 'p5', slug: 'panels', title: 'Panels', published: true })],
+          products: [
+            gap({}),
+            gap({ region: 'eu', id: 'p2', slug: 'cable-eu' }),
+            gap({ id: 'p3', slug: 'soon', title: 'Soon', fetched_at: null }),
+            gap({ id: 'p4', slug: 'tie', title: 'Tie', not_expected: true }),
+            gap({ id: 'p5', slug: 'panels', title: 'Panels', published: true }),
+          ],
           not_expected: [{ slug: 'tie', reason: '', created_at: '2026-11-15T10:00:00Z' }],
         },
       },
@@ -288,15 +361,33 @@ describe('products with no tech specs', () => {
     expect(within(card).getAllByRole('listitem')).toHaveLength(3) // the cable (both regions), the tie and the panels; not the one yet to be read
     expect(within(card).queryByText('Soon')).not.toBeInTheDocument()
     expect(card).toHaveTextContent('2 of 3 products are not marked')
-    expect(within(card).getByText(/Panels/).closest('li')).toHaveTextContent('specs published, nothing usable')
+    expect(
+      within(card)
+        .getByText(/Panels/)
+        .closest('li'),
+    ).toHaveTextContent('specs published, nothing usable')
     const expected = within(card).getByRole('list', { name: 'Specs expected' })
     const none = within(card).getByRole('list', { name: 'None expected' })
-    expect(within(expected).getAllByRole('link').map((a) => a.textContent)).toEqual(['Cable', 'Panels'])
-    expect(within(none).getAllByRole('link').map((a) => a.textContent)).toEqual(['Tie'])
+    expect(
+      within(expected)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Cable', 'Panels'])
+    expect(
+      within(none)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Tie'])
     expect(expected.compareDocumentPosition(none) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // the marked ones come after
 
-    await userEvent.click(within(within(expected).getByText('Cable').closest('li')!).getByRole('button', { name: 'None expected' }))
-    expect(calls.some((c) => c.key === 'PUT /v1/specs/not-expected' && c.body === JSON.stringify({ slug: 'cable', reason: '' }))).toBe(true)
+    await userEvent.click(
+      within(within(expected).getByText('Cable').closest('li')!).getByRole('button', { name: 'None expected' }),
+    )
+    expect(
+      calls.some(
+        (c) => c.key === 'PUT /v1/specs/not-expected' && c.body === JSON.stringify({ slug: 'cable', reason: '' }),
+      ),
+    ).toBe(true)
   })
 
   it('narrows the list to one region, and back to all of them', async () => {
@@ -304,7 +395,11 @@ describe('products with no tech specs', () => {
       'GET /v1/status': { body: status() },
       'GET /v1/specs/gaps': {
         body: {
-          products: [gap({}), gap({ region: 'eu', id: 'p2', slug: 'cable-eu', published: true }), gap({ id: 'p3', slug: 'tie', title: 'Tie' })],
+          products: [
+            gap({}),
+            gap({ region: 'eu', id: 'p2', slug: 'cable-eu', published: true }),
+            gap({ id: 'p3', slug: 'tie', title: 'Tie' }),
+          ],
           not_expected: [],
         },
       },
@@ -313,18 +408,30 @@ describe('products with no tech specs', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Products without tech specs' }))
     const card = await screen.findByRole('region', { name: 'Products with no usable tech specs' })
     const filter = within(card).getByRole('group', { name: 'Region' })
-    expect(within(filter).getAllByRole('button').map((b) => b.textContent)).toEqual(['All regions 2', 'Europe 1', 'United States 2'])
+    expect(
+      within(filter)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['All regions 2', 'Europe 1', 'United States 2'])
     expect(within(filter).getByRole('button', { name: /All regions/ })).toHaveAttribute('aria-pressed', 'true')
     expect(within(card).getByText('Cable').closest('li')).toHaveTextContent('United States, Europe · none published')
 
     await userEvent.click(within(filter).getByRole('button', { name: /Europe/ }))
-    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['Cable'])
+    expect(
+      within(card)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Cable'])
     expect(within(card).getByText('Cable').closest('li')).toHaveTextContent(/^Cable specs published, nothing usable/) // that region's own, with no list of regions
     expect(within(card).getByRole('link', { name: 'Cable' })).toHaveAttribute('href', '/p/eu/cable-eu')
     expect(card).toHaveTextContent('In Europe, 1 of 1 product is not marked')
 
     await userEvent.click(within(filter).getByRole('button', { name: /All regions/ }))
-    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['Cable', 'Tie'])
+    expect(
+      within(card)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Cable', 'Tie'])
   })
 
   it('lists the products whose specs the parsers had trouble with, and what the trouble was', async () => {
@@ -333,8 +440,26 @@ describe('products with no tech specs', () => {
       'GET /v1/derived': {
         body: [
           derived({ slug: 'clean', title: 'Clean One' }),
-          derived({ slug: 'u-poe-plus', title: 'PoE+ Adapter', issues: [{ area: 'poe_injector', label: 'Output Voltage', value: '48V DC @ 0.65A', problem: 'its name says PoE++ but its output rating says PoE+; using PoE++' }] }),
-          derived({ slug: 'sw', title: 'A Switch', issues: [{ area: 'ports', label: 'Port Layout', value: '', problem: 'unrecognised port type' }, { area: 'ports', label: '', value: '', problem: 'no port count' }] }),
+          derived({
+            slug: 'u-poe-plus',
+            title: 'PoE+ Adapter',
+            issues: [
+              {
+                area: 'poe_injector',
+                label: 'Output Voltage',
+                value: '48V DC @ 0.65A',
+                problem: 'its name says PoE++ but its output rating says PoE+; using PoE++',
+              },
+            ],
+          }),
+          derived({
+            slug: 'sw',
+            title: 'A Switch',
+            issues: [
+              { area: 'ports', label: 'Port Layout', value: '', problem: 'unrecognised port type' },
+              { area: 'ports', label: '', value: '', problem: 'no port count' },
+            ],
+          }),
         ],
       },
     })
@@ -342,9 +467,13 @@ describe('products with no tech specs', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Parser issues' }))
     const card = await screen.findByRole('region', { name: "Specs the parsers couldn't read or had doubts about" })
     expect(card).toHaveTextContent('3 issues in 2 products')
-    const items = within(card).getAllByRole('link').map((a) => a.textContent)
+    const items = within(card)
+      .getAllByRole('link')
+      .map((a) => a.textContent)
     expect(items).toEqual(['A Switch', 'PoE+ Adapter']) // by name; the clean one isn't listed
-    expect(card).toHaveTextContent('poe_injector · Output Voltage: its name says PoE++ but its output rating says PoE+; using PoE++ (“48V DC @ 0.65A”)')
+    expect(card).toHaveTextContent(
+      'poe_injector · Output Voltage: its name says PoE++ but its output rating says PoE+; using PoE++ (“48V DC @ 0.65A”)',
+    )
     expect(card).toHaveTextContent('ports · Port Layout: unrecognised port type')
   })
 
@@ -353,13 +482,24 @@ describe('products with no tech specs', () => {
     renderRoute('/status')
     await userEvent.click(await screen.findByRole('tab', { name: 'Parser issues' }))
     expect(await screen.findByText('No parser issues.')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: "Specs the parsers couldn't read or had doubts about" })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('region', { name: "Specs the parsers couldn't read or had doubts about" }),
+    ).not.toBeInTheDocument()
   })
 
   it('splits the page into three tabs, showing only the stats at first', async () => {
-    stubFetch({ 'GET /v1/status': { body: status() }, 'GET /v1/derived': { body: [] }, 'GET /v1/specs/gaps': { body: { products: [], not_expected: [] } } })
+    stubFetch({
+      'GET /v1/status': { body: status() },
+      'GET /v1/derived': { body: [] },
+      'GET /v1/specs/gaps': { body: { products: [], not_expected: [] } },
+    })
     renderRoute('/status')
-    expect((await screen.findAllByRole('tab')).map((t) => t.textContent)).toEqual(['Stats', 'Products without tech specs', 'Parser issues', 'Spec overrides'])
+    expect((await screen.findAllByRole('tab')).map((t) => t.textContent)).toEqual([
+      'Stats',
+      'Products without tech specs',
+      'Parser issues',
+      'Spec overrides',
+    ])
     expect(screen.getByRole('tab', { name: 'Stats' })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByRole('region', { name: 'Overview' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Products with no usable tech specs' })).not.toBeInTheDocument()
@@ -371,13 +511,38 @@ describe('products with no tech specs', () => {
 })
 
 describe('spec overrides', () => {
-  const ov = (o: object) => ({ id: 1, region: 'us', slug: 'sw', action: 'set', section: 'Hardware', group: '', label: 'Max. Power', kind: 'text', value: '60 W', note: '', source_url: '', reason: 'teardown', status: 'overrides', stale: false, published_now: '30 W', ...o })
+  const ov = (o: object) => ({
+    id: 1,
+    region: 'us',
+    slug: 'sw',
+    action: 'set',
+    section: 'Hardware',
+    group: '',
+    label: 'Max. Power',
+    kind: 'text',
+    value: '60 W',
+    note: '',
+    source_url: '',
+    reason: 'teardown',
+    status: 'overrides',
+    stale: false,
+    published_now: '30 W',
+    ...o,
+  })
 
   it('lists every override by product, with the official value beside the override, and links the product', async () => {
     stubFetch({
       'GET /v1/status': { body: status() },
-      'GET /v1/derived': { body: [derived({ slug: 'sw', title: 'A Switch' }), derived({ slug: 'cam', title: 'A Camera' })] },
-      'GET /v1/overrides': { body: [ov({}), ov({ id: 2, label: 'Ports', value: '', action: 'hide', published_now: '8' }), ov({ id: 3, slug: 'cam', label: 'Night Vision', value: 'true', kind: 'flag', published_now: null })] },
+      'GET /v1/derived': {
+        body: [derived({ slug: 'sw', title: 'A Switch' }), derived({ slug: 'cam', title: 'A Camera' })],
+      },
+      'GET /v1/overrides': {
+        body: [
+          ov({}),
+          ov({ id: 2, label: 'Ports', value: '', action: 'hide', published_now: '8' }),
+          ov({ id: 3, slug: 'cam', label: 'Night Vision', value: 'true', kind: 'flag', published_now: null }),
+        ],
+      },
     })
     renderRoute('/status')
     await userEvent.click(await screen.findByRole('tab', { name: 'Spec overrides' }))
@@ -395,7 +560,9 @@ describe('spec overrides', () => {
   it('lets an editor change and remove an override, and add one to a product', async () => {
     const calls = stubFetch({
       'GET /v1/status': { body: status() },
-      'GET /v1/derived': { body: [derived({ slug: 'sw', title: 'A Switch' }), derived({ slug: 'cam', title: 'A Camera' })] },
+      'GET /v1/derived': {
+        body: [derived({ slug: 'sw', title: 'A Switch' }), derived({ slug: 'cam', title: 'A Camera' })],
+      },
       'GET /v1/overrides': { body: [ov({})] },
       'PUT /v1/overrides': { body: ov({ value: '65 W' }) },
       'DELETE /v1/overrides/1': { status: 204, body: null },
@@ -407,7 +574,11 @@ describe('spec overrides', () => {
     await userEvent.clear(value)
     await userEvent.type(value, '65 W')
     await userEvent.click(screen.getByRole('button', { name: 'Save correction' }))
-    await waitFor(() => expect(calls.some((c) => c.key === 'PUT /v1/overrides' && JSON.parse(c.body as string).value === '65 W')).toBe(true))
+    await waitFor(() =>
+      expect(calls.some((c) => c.key === 'PUT /v1/overrides' && JSON.parse(c.body as string).value === '65 W')).toBe(
+        true,
+      ),
+    )
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove the correction to Max. Power' }))
     await waitFor(() => expect(calls.some((c) => c.key === 'DELETE /v1/overrides/1')).toBe(true))
@@ -438,7 +609,15 @@ describe('spec overrides', () => {
       'GET /v1/overrides': {
         body: [
           ov({ stale: true, note: 'measured' }),
-          ov({ id: 2, label: 'Fan', kind: 'flag', value: 'false', status: 'orphan', reason: '', note: 'gone from the page' }),
+          ov({
+            id: 2,
+            label: 'Fan',
+            kind: 'flag',
+            value: 'false',
+            status: 'orphan',
+            reason: '',
+            note: 'gone from the page',
+          }),
           ov({ id: 3, label: 'Color', kind: 'flag', value: 'maybe', published_now: '' }),
           ov({ id: 4, slug: 'old', label: 'Weight', status: 'unknown_product' }),
         ],
@@ -461,27 +640,46 @@ describe('spec overrides', () => {
     const old = screen.getByRole('region', { name: /Overrides of old/ })
     expect(old).toHaveTextContent('unknown product')
     // Products by title, and each product's overrides by spec.
-    expect(screen.getAllByRole('region', { name: /^Overrides of/ }).map((r) => r.getAttribute('aria-label'))).toEqual(['Overrides of A Switch (United States)', 'Overrides of old (United States)'])
+    expect(screen.getAllByRole('region', { name: /^Overrides of/ }).map((r) => r.getAttribute('aria-label'))).toEqual([
+      'Overrides of A Switch (United States)',
+      'Overrides of old (United States)',
+    ])
     const sw = screen.getByRole('region', { name: /Overrides of A Switch/ })
-    expect(within(sw).getAllByText(/Hardware › /).map((e) => e.textContent?.replace('Spec: ', ''))).toEqual(['Hardware › Color', 'Hardware › Fan', 'Hardware › Max. Power'])
+    expect(
+      within(sw)
+        .getAllByText(/Hardware › /)
+        .map((e) => e.textContent?.replace('Spec: ', '')),
+    ).toEqual(['Hardware › Color', 'Hardware › Fan', 'Hardware › Max. Power'])
   })
 
   it('counts one override in the singular', async () => {
-    stubFetch({ 'GET /v1/status': { body: status() }, 'GET /v1/derived': { body: [] }, 'GET /v1/overrides': { body: [ov({})] } })
+    stubFetch({
+      'GET /v1/status': { body: status() },
+      'GET /v1/derived': { body: [] },
+      'GET /v1/overrides': { body: [ov({})] },
+    })
     renderRoute('/status')
     await userEvent.click(await screen.findByRole('tab', { name: 'Spec overrides' }))
     expect(await screen.findByText(/1 override on 1 product\./)).toBeInTheDocument()
   })
 
-  it('says so when the overrides can\'t be loaded', async () => {
-    stubFetch({ 'GET /v1/status': { body: status() }, 'GET /v1/derived': { body: [] }, 'GET /v1/overrides': { status: 500, body: { error: 'boom' } } })
+  it("says so when the overrides can't be loaded", async () => {
+    stubFetch({
+      'GET /v1/status': { body: status() },
+      'GET /v1/derived': { body: [] },
+      'GET /v1/overrides': { status: 500, body: { error: 'boom' } },
+    })
     renderRoute('/status')
     await userEvent.click(await screen.findByRole('tab', { name: 'Spec overrides' }))
     expect(await screen.findByText("Couldn't load the overrides.")).toBeInTheDocument()
   })
 
   it('says so when there are none', async () => {
-    stubFetch({ 'GET /v1/status': { body: status() }, 'GET /v1/derived': { body: [] }, 'GET /v1/overrides': { body: [] } })
+    stubFetch({
+      'GET /v1/status': { body: status() },
+      'GET /v1/derived': { body: [] },
+      'GET /v1/overrides': { body: [] },
+    })
     renderRoute('/status')
     await userEvent.click(await screen.findByRole('tab', { name: 'Spec overrides' }))
     expect(await screen.findByText(/No overrides yet\./)).toBeInTheDocument()

@@ -5,7 +5,9 @@ import { isHistoryRange, readStoredDays, storeDays } from '../lib/historyRange'
 export function useHistoryDays(): [number, (days: number) => void] {
   const [days, setDays] = useState(readStoredDays)
   const choose = useCallback((next: number) => {
-    if (!isHistoryRange(next)) return
+    if (!isHistoryRange(next)) {
+      return
+    }
     setDays(next)
     storeDays(next)
   }, [])

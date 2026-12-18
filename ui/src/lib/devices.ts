@@ -19,12 +19,22 @@ export type DeviceMedia = (typeof DEVICE_MEDIA)[number]
 export const MEDIA_LABEL: Record<DeviceMedia, string> = { rj45: 'RJ45', sfp: 'SFP', 'sfp+': 'SFP+', sfp28: 'SFP28' }
 
 /** The speeds each kind of port can be given, in Mbps. A cage's speed is its kind's. */
-export const MEDIA_SPEEDS: Record<DeviceMedia, readonly number[]> = { rj45: [100, 1000, 2500, 5000, 10000], sfp: [1000], 'sfp+': [10000], sfp28: [25000] }
+export const MEDIA_SPEEDS: Record<DeviceMedia, readonly number[]> = {
+  rj45: [100, 1000, 2500, 5000, 10000],
+  sfp: [1000],
+  'sfp+': [10000],
+  sfp28: [25000],
+}
 
 export type DevicePoe = '' | (typeof POE_CLASSES)[number]
 
 /** The most a powered device of each class can draw, in watts (IEEE 802.3af, at, bt Type 3 and Type 4): what one is taken to draw when no figure is given. */
-export const POE_CLASS_WATTS: Record<(typeof POE_CLASSES)[number], number> = { PoE: 12.95, 'PoE+': 25.5, 'PoE++': 51, 'PoE+++': 71.3 }
+export const POE_CLASS_WATTS: Record<(typeof POE_CLASSES)[number], number> = {
+  PoE: 12.95,
+  'PoE+': 25.5,
+  'PoE++': 51,
+  'PoE+++': 71.3,
+}
 
 /** The kinds of thing that can be described. */
 export const DEVICE_KINDS = ['device', 'switch', 'gateway', 'rack'] as const
@@ -33,7 +43,12 @@ export type DeviceKind = (typeof DEVICE_KINDS)[number]
 export const GEAR_KINDS = ['switch', 'gateway', 'rack'] as const
 export type GearKind = (typeof GEAR_KINDS)[number]
 
-export const KIND_LABEL: Record<DeviceKind, string> = { device: 'Device', switch: 'Switch', gateway: 'Gateway', rack: 'Rack' }
+export const KIND_LABEL: Record<DeviceKind, string> = {
+  device: 'Device',
+  switch: 'Switch',
+  gateway: 'Gateway',
+  rack: 'Rack',
+}
 
 interface Described {
   /** Tells them apart in this browser; not part of a share link. */
@@ -104,32 +119,65 @@ export const DEVICE_PRESETS: readonly { label: string; device: Omit<EndDevice, '
   { label: 'TV or console', device: { kind: 'device', name: 'TV', media: 'rj45', speedMbps: 1000, poe: '' } },
   { label: 'NAS', device: { kind: 'device', name: 'NAS', media: 'rj45', speedMbps: 10000, poe: '' } },
   { label: 'Server (SFP+)', device: { kind: 'device', name: 'Server', media: 'sfp+', speedMbps: 10000, poe: '' } },
-  { label: 'PoE camera or phone', device: { kind: 'device', name: 'PoE device', media: 'rj45', speedMbps: 100, poe: 'PoE' } },
+  {
+    label: 'PoE camera or phone',
+    device: { kind: 'device', name: 'PoE device', media: 'rj45', speedMbps: 100, poe: 'PoE' },
+  },
 ]
 
 export const newDeviceId = (): string => Math.random().toString(36).slice(2, 10)
 
 const cleanText = (raw: unknown): string =>
-  typeof raw !== 'string' ? '' : Array.from(raw.replace(/\p{Cc}+/gu, ' ').replace(/\s+/g, ' ').trim()).slice(0, MAX_DEVICE_NAME).join('').trim()
+  typeof raw !== 'string'
+    ? ''
+    : Array.from(
+        raw
+          .replace(/\p{Cc}+/gu, ' ')
+          .replace(/\s+/g, ' ')
+          .trim(),
+      )
+        .slice(0, MAX_DEVICE_NAME)
+        .join('')
+        .trim()
 
 /** A whole number from lo to hi, or the fallback for anything else. */
-const intIn = (raw: unknown, lo: number, hi: number, fallback: number): number => (typeof raw === 'number' && Number.isFinite(raw) ? Math.min(hi, Math.max(lo, Math.round(raw))) : fallback)
+const intIn = (raw: unknown, lo: number, hi: number, fallback: number): number =>
+  typeof raw === 'number' && Number.isFinite(raw) ? Math.min(hi, Math.max(lo, Math.round(raw))) : fallback
 /** A positive whole number no more than hi (a fraction rounded up to 1 at least), or undefined; with hi Infinity, any positive number as it is. */
 const positive = (raw: unknown, hi: number): number | undefined =>
-  typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? (hi === Infinity ? raw : Math.min(hi, Math.max(1, Math.round(raw)))) : undefined
+  typeof raw === 'number' && Number.isFinite(raw) && raw > 0
+    ? hi === Infinity
+      ? raw
+      : Math.min(hi, Math.max(1, Math.round(raw)))
+    : undefined
 
 const mediaOf = (raw: unknown): DeviceMedia | undefined => DEVICE_MEDIA.find((m) => m === raw)
 /** A speed the port can have: the one given if it can, else 1 GbE if that is one, else its only speed. */
-const speedFor = (media: DeviceMedia, raw: unknown): number => (typeof raw === 'number' && MEDIA_SPEEDS[media].includes(raw) ? raw : MEDIA_SPEEDS[media].includes(1000) ? 1000 : MEDIA_SPEEDS[media][0]!)
-const poeFor = (media: DeviceMedia, raw: unknown): DevicePoe => (media === 'rj45' ? (POE_CLASSES.find((c) => c === raw) ?? '') : '')
+const speedFor = (media: DeviceMedia, raw: unknown): number =>
+  typeof raw === 'number' && MEDIA_SPEEDS[media].includes(raw)
+    ? raw
+    : MEDIA_SPEEDS[media].includes(1000)
+      ? 1000
+      : MEDIA_SPEEDS[media][0]!
+const poeFor = (media: DeviceMedia, raw: unknown): DevicePoe =>
+  media === 'rj45' ? (POE_CLASSES.find((c) => c === raw) ?? '') : ''
 const idOf = (raw: unknown): string => (typeof raw === 'string' && /^[a-z0-9]{1,16}$/.test(raw) ? raw : newDeviceId())
 
 function cleanGroup(raw: unknown): PortGroup | null {
-  if (!raw || typeof raw !== 'object') return null
+  if (!raw || typeof raw !== 'object') {
+    return null
+  }
   const r = raw as Record<string, unknown>
   const media = mediaOf(r.media)
-  if (!media) return null
-  return { count: intIn(r.count, 1, MAX_GROUP_PORTS, 1), media, speedMbps: speedFor(media, r.speedMbps), poe: poeFor(media, r.poe) }
+  if (!media) {
+    return null
+  }
+  return {
+    count: intIn(r.count, 1, MAX_GROUP_PORTS, 1),
+    media,
+    speedMbps: speedFor(media, r.speedMbps),
+    poe: poeFor(media, r.poe),
+  }
 }
 
 /**
@@ -137,7 +185,9 @@ function cleanGroup(raw: unknown): PortGroup | null {
  * clamped, PoE only on copper. What was kept before kinds existed is a device.
  */
 export function cleanDevice(raw: unknown): PlanDevice | null {
-  if (!raw || typeof raw !== 'object') return null
+  if (!raw || typeof raw !== 'object') {
+    return null
+  }
   const r = raw as Record<string, unknown>
   const base = { id: idOf(r.id), name: cleanText(r.name), count: intIn(r.count, 1, MAX_DEVICE_COUNT, 1) }
   const kind = r.kind === undefined ? 'device' : DEVICE_KINDS.find((k) => k === r.kind)
@@ -145,22 +195,52 @@ export function cleanDevice(raw: unknown): PlanDevice | null {
   switch (kind) {
     case 'device': {
       const media = mediaOf(r.media)
-      if (!media) return null
+      if (!media) {
+        return null
+      }
       const poe = poeFor(media, r.poe)
       // Kept to one decimal (rounded so no float's tail is left), and no more than the class allows.
       const given = poe ? positive(r.watts, Infinity) : undefined
-      const watts = given === undefined || !poe ? undefined : Math.min(POE_CLASS_WATTS[poe], Math.max(0.1, Math.round(given * 10) / 10))
-      return { ...base, kind, media, speedMbps: speedFor(media, r.speedMbps), poe, ...(watts !== undefined ? { watts } : {}) }
+      const watts =
+        given === undefined || !poe
+          ? undefined
+          : Math.min(POE_CLASS_WATTS[poe], Math.max(0.1, Math.round(given * 10) / 10))
+      return {
+        ...base,
+        kind,
+        media,
+        speedMbps: speedFor(media, r.speedMbps),
+        poe,
+        ...(watts !== undefined ? { watts } : {}),
+      }
     }
     case 'switch':
     case 'gateway': {
-      const ports = (Array.isArray(r.ports) ? r.ports : []).map(cleanGroup).filter((g): g is PortGroup => g !== null).slice(0, MAX_PORT_GROUPS)
-      if (ports.length === 0) return null
+      const ports = (Array.isArray(r.ports) ? r.ports : [])
+        .map(cleanGroup)
+        .filter((g): g is PortGroup => g !== null)
+        .slice(0, MAX_PORT_GROUPS)
+      if (ports.length === 0) {
+        return null
+      }
       const budgetW = ports.some((g) => g.poe) ? positive(r.budgetW, MAX_BUDGET_W) : undefined
-      return { ...base, kind, ports, ...(budgetW !== undefined ? { budgetW } : {}), rackUnits: intIn(r.rackUnits, 0, MAX_RACK_UNITS, 0), ...(depthMm !== undefined ? { depthMm } : {}) }
+      return {
+        ...base,
+        kind,
+        ports,
+        ...(budgetW !== undefined ? { budgetW } : {}),
+        rackUnits: intIn(r.rackUnits, 0, MAX_RACK_UNITS, 0),
+        ...(depthMm !== undefined ? { depthMm } : {}),
+      }
     }
     case 'rack':
-      return { ...base, kind, units: intIn(r.units, 1, MAX_RACK_UNITS, 12), posts: r.posts === 2 ? 2 : 4, ...(depthMm !== undefined ? { depthMm } : {}) }
+      return {
+        ...base,
+        kind,
+        units: intIn(r.units, 1, MAX_RACK_UNITS, 12),
+        posts: r.posts === 2 ? 2 : 4,
+        ...(depthMm !== undefined ? { depthMm } : {}),
+      }
     default:
       return null
   }
@@ -168,16 +248,24 @@ export function cleanDevice(raw: unknown): PlanDevice | null {
 
 /** The devices in a list, skipping what isn't one and giving repeated ids new ones. */
 export function parseDevices(list: unknown): PlanDevice[] {
-  if (!Array.isArray(list)) return []
+  if (!Array.isArray(list)) {
+    return []
+  }
   const out: PlanDevice[] = []
   const ids = new Set<string>()
   for (const item of list) {
     const d = cleanDevice(item)
-    if (!d) continue
-    if (ids.has(d.id)) d.id = newDeviceId()
+    if (!d) {
+      continue
+    }
+    if (ids.has(d.id)) {
+      d.id = newDeviceId()
+    }
     ids.add(d.id)
     out.push(d)
-    if (out.length >= MAX_DEVICES) break
+    if (out.length >= MAX_DEVICES) {
+      break
+    }
   }
   return out
 }
@@ -187,12 +275,15 @@ export const speedLabel = (mbps: number): string => (mbps >= 1000 ? `${mbps / 10
 
 /** What a device's port is, as "RJ45 1 GbE, PoE+ (up to 25.5 W)". */
 export function portSummary(d: Pick<EndDevice, 'media' | 'speedMbps' | 'poe' | 'watts'>): string {
-  const poe = d.poe ? `, ${d.poe} (${d.watts !== undefined ? `${d.watts} W` : `up to ${POE_CLASS_WATTS[d.poe]} W`})` : ''
+  const poe = d.poe
+    ? `, ${d.poe} (${d.watts !== undefined ? `${d.watts} W` : `up to ${POE_CLASS_WATTS[d.poe]} W`})`
+    : ''
   return `${MEDIA_LABEL[d.media]} ${speedLabel(d.speedMbps)}${poe}`
 }
 
 /** A run of ports, as "8 × RJ45 1 GbE PoE+". */
-export const groupSummary = (g: PortGroup): string => `${g.count} × ${MEDIA_LABEL[g.media]} ${speedLabel(g.speedMbps)}${g.poe ? ` ${g.poe}` : ''}`
+export const groupSummary = (g: PortGroup): string =>
+  `${g.count} × ${MEDIA_LABEL[g.media]} ${speedLabel(g.speedMbps)}${g.poe ? ` ${g.poe}` : ''}`
 
 /** What something described is, in a line: its port, its ports, or its size. */
 export function deviceSummary(d: PlanDevice): string {
@@ -215,7 +306,9 @@ export function deviceSummary(d: PlanDevice): string {
 
 /** What something described is called in the checks and the topology: its name, or what it is. */
 export function deviceTitle(d: PlanDevice): string {
-  if (d.name) return d.name
+  if (d.name) {
+    return d.name
+  }
   switch (d.kind) {
     case 'device':
       return `${MEDIA_LABEL[d.media]} ${speedLabel(d.speedMbps)} device`
@@ -235,7 +328,13 @@ export const isDescribed = (l: DerivedLine): boolean => l.view.line.ref.startsWi
 
 const metric = (name: string, value: number, unit = ''): Metric => ({ name, value, unit, at_least: false, raw: '' })
 
-const portOf = (media: DeviceMedia, speedMbps: number, count: number, poe: DevicePoe, direction: 'in' | 'out'): Port => ({
+const portOf = (
+  media: DeviceMedia,
+  speedMbps: number,
+  count: number,
+  poe: DevicePoe,
+  direction: 'in' | 'out',
+): Port => ({
   label: `${speedLabel(speedMbps)} ${MEDIA_LABEL[media]}`,
   media,
   role: 'data',
@@ -295,7 +394,11 @@ function derivedOf(d: PlanDevice): Derived {
     case 'rack':
       return {
         ...base,
-        metrics: [metric('rack_capacity_u', d.units, 'U'), metric('rack_posts', d.posts), ...(d.depthMm !== undefined ? [metric('rack_mount_depth_max_mm', d.depthMm, 'mm')] : [])],
+        metrics: [
+          metric('rack_capacity_u', d.units, 'U'),
+          metric('rack_posts', d.posts),
+          ...(d.depthMm !== undefined ? [metric('rack_mount_depth_max_mm', d.depthMm, 'mm')] : []),
+        ],
       }
   }
 }
@@ -311,7 +414,12 @@ export function deviceLine(d: PlanDevice): DerivedLine {
     state: 'in',
     wasCents: null,
   }
-  return { view, derived: derivedOf(d), label: deviceTitle(d), ...(d.kind === 'switch' || d.kind === 'gateway' ? { stands: d.kind } : {}) }
+  return {
+    view,
+    derived: derivedOf(d),
+    label: deviceTitle(d),
+    ...(d.kind === 'switch' || d.kind === 'gateway' ? { stands: d.kind } : {}),
+  }
 }
 
 export const deviceLines = (devices: readonly PlanDevice[]): DerivedLine[] => devices.map(deviceLine)

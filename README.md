@@ -393,7 +393,8 @@ Web UI (Node 22.12+; `ui/.nvmrc` says 26):
 cd ui
 npm ci
 npm run dev        # http://localhost:5173, proxies /v1 to the Go server on :8080
-npm run lint && npm test && npm run build
+npm run format:check && npm run lint && npm test && npm run build
+npm run format     # Prettier, rewriting in place; ESLint enforces braces on every if/else/for/while
 npm run build:public   # the public site's build, into dist-public/
 npm run dev:public     # it, with the live site's data and /api/ sent to the Worker's npm run dev on :8787
 ```
@@ -416,7 +417,7 @@ Subscriber service (a Cloudflare Worker, not part of the image; see
 ```sh
 cd worker
 npm ci
-npm run typecheck && npm run lint && npm test
+npm run typecheck && npm run format:check && npm run lint && npm test
 ```
 
 ### UI structure

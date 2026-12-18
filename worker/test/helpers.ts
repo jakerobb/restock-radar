@@ -16,9 +16,15 @@ export interface Call {
 
 export async function call(path: string, c: Call = {}): Promise<Response> {
   const headers: Record<string, string> = { ...c.headers }
-  if (c.id) headers.Authorization = `Bearer ${c.id}`
-  if (c.token) headers.Authorization = `Bearer ${c.token}`
-  if (c.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (c.id) {
+    headers.Authorization = `Bearer ${c.id}`
+  }
+  if (c.token) {
+    headers.Authorization = `Bearer ${c.token}`
+  }
+  if (c.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+  }
   const request = new Request(`https://restock-radar.dev${path}`, {
     method: c.method ?? 'GET',
     headers,
@@ -35,7 +41,9 @@ export async function call(path: string, c: Call = {}): Promise<Response> {
 export function mockTurnstile(result: Record<string, unknown> = { success: true, action: 'register' }) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = input instanceof Request ? input.url : String(input)
-    if (url.startsWith('https://challenges.cloudflare.com/')) return Response.json(result)
+    if (url.startsWith('https://challenges.cloudflare.com/')) {
+      return Response.json(result)
+    }
     throw new Error(`unexpected fetch to ${url}`)
   })
 }
@@ -53,7 +61,9 @@ export async function registered(): Promise<string> {
     headers: { 'CF-Connecting-IP': `198.51.100.${++ipCounter % 250}` },
   })
   vi.restoreAllMocks()
-  if (res.status !== 201) throw new Error(`register: ${res.status} ${await res.text()}`)
+  if (res.status !== 201) {
+    throw new Error(`register: ${res.status} ${await res.text()}`)
+  }
   return id
 }
 
@@ -83,7 +93,9 @@ export interface Feed {
 export async function feed(since = 0, limit?: number): Promise<Feed> {
   const q = limit === undefined ? `since=${since}` : `since=${since}&limit=${limit}`
   const res = await call(`/api/v1/sync/changes?${q}`, { token: HOME })
-  if (res.status !== 200) throw new Error(`feed: ${res.status} ${await res.text()}`)
+  if (res.status !== 200) {
+    throw new Error(`feed: ${res.status} ${await res.text()}`)
+  }
   return res.json()
 }
 
@@ -93,6 +105,8 @@ export async function head(): Promise<number> {
   for (;;) {
     const page = await feed(since, 1000)
     since = page.next
-    if (!page.more) return since
+    if (!page.more) {
+      return since
+    }
   }
 }

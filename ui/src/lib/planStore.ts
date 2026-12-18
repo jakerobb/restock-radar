@@ -29,49 +29,93 @@ const listeners = new Set<() => void>()
 
 const newId = (): string => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 
-const blank = (name = DEFAULT_PLAN_NAME): NamedPlan => ({ id: newId(), name, lines: [], hosting: {}, powering: {}, devices: [] })
+const blank = (name = DEFAULT_PLAN_NAME): NamedPlan => ({
+  id: newId(),
+  name,
+  lines: [],
+  hosting: {},
+  powering: {},
+  devices: [],
+})
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
 
 /** Whether a plan other than `exceptId` already has this name (capitals don't tell names apart). */
-export const nameTaken = (plans: NamedPlan[], name: string, exceptId?: string): boolean => plans.some((p) => p.id !== exceptId && same(p.name, cleanName(name)))
+export const nameTaken = (plans: NamedPlan[], name: string, exceptId?: string): boolean =>
+  plans.some((p) => p.id !== exceptId && same(p.name, cleanName(name)))
 
 /** The name, or, when a plan has it, the name with " (2)", " (3)"... after it, cut to fit MAX_NAME. */
 export function uniqueName(plans: NamedPlan[], name: string, exceptId?: string): string {
   const base = cleanName(name) || DEFAULT_PLAN_NAME
   for (let n = 1; ; n++) {
     const suffix = n === 1 ? '' : ` (${n})`
-    const candidate = (Array.from(base).slice(0, MAX_NAME - suffix.length).join('').trim() + suffix).trim()
-    if (!nameTaken(plans, candidate, exceptId)) return candidate
+    const candidate = (
+      Array.from(base)
+        .slice(0, MAX_NAME - suffix.length)
+        .join('')
+        .trim() + suffix
+    ).trim()
+    if (!nameTaken(plans, candidate, exceptId)) {
+      return candidate
+    }
   }
 }
 
 function parseHosting(raw: unknown): Hosting {
   const out: Hosting = {}
-  if (raw && typeof raw === 'object') for (const role of HOSTED_ROLES) if ((raw as Record<string, unknown>)[role] === 'self') out[role] = 'self'
+  if (raw && typeof raw === 'object') {
+    for (const role of HOSTED_ROLES) {
+      if ((raw as Record<string, unknown>)[role] === 'self') {
+        out[role] = 'self'
+      }
+    }
+  }
   return out
 }
 
 function parsePowering(raw: unknown): Powering {
   const out: Powering = {}
-  if (raw && typeof raw === 'object') for (const [k, v] of Object.entries(raw)) if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 0xffff) out[k] = v
+  if (raw && typeof raw === 'object') {
+    for (const [k, v] of Object.entries(raw)) {
+      if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 0xffff) {
+        out[k] = v
+      }
+    }
+  }
   return out
 }
 
 function parsePlans(raw: unknown): State | null {
-  if (!raw || typeof raw !== 'object') return null
+  if (!raw || typeof raw !== 'object') {
+    return null
+  }
   const { plans, active } = raw as { plans?: unknown; active?: unknown }
-  if (!Array.isArray(plans)) return null
+  if (!Array.isArray(plans)) {
+    return null
+  }
   const out: NamedPlan[] = []
   const ids = new Set<string>()
   for (const p of plans as Record<string, unknown>[]) {
-    if (!p || typeof p !== 'object' || typeof p.id !== 'string' || p.id === '' || ids.has(p.id)) continue
+    if (!p || typeof p !== 'object' || typeof p.id !== 'string' || p.id === '' || ids.has(p.id)) {
+      continue
+    }
     ids.add(p.id)
-    out.push({ id: p.id, name: uniqueName(out, cleanName(p.name) || DEFAULT_PLAN_NAME), lines: parsePlan(p.lines), hosting: parseHosting(p.hosting), powering: parsePowering(p.powering), devices: parseDevices(p.devices) })
-    if (out.length >= MAX_PLANS) break
+    out.push({
+      id: p.id,
+      name: uniqueName(out, cleanName(p.name) || DEFAULT_PLAN_NAME),
+      lines: parsePlan(p.lines),
+      hosting: parseHosting(p.hosting),
+      powering: parsePowering(p.powering),
+      devices: parseDevices(p.devices),
+    })
+    if (out.length >= MAX_PLANS) {
+      break
+    }
   }
   const first = out[0]
-  if (!first) return null
+  if (!first) {
+    return null
+  }
   return { plans: out, active: out.some((p) => p.id === active) ? (active as string) : first.id }
 }
 
@@ -79,7 +123,9 @@ function load(): State {
   try {
     const raw = localStorage.getItem(KEY)
     const parsed = raw ? parsePlans(JSON.parse(raw)) : null
-    if (parsed) return parsed
+    if (parsed) {
+      return parsed
+    }
   } catch {
     // No storage (a private window, blocked site data) or a damaged value: start with an empty plan.
   }
@@ -97,7 +143,17 @@ function commit(next: State): void {
   try {
     localStorage.setItem(
       KEY,
-      JSON.stringify({ active: next.active, plans: next.plans.map((p) => ({ id: p.id, name: p.name, lines: p.lines.map(serializeLine), hosting: p.hosting, powering: p.powering, ...(p.devices.length > 0 ? { devices: p.devices } : {}) })) }),
+      JSON.stringify({
+        active: next.active,
+        plans: next.plans.map((p) => ({
+          id: p.id,
+          name: p.name,
+          lines: p.lines.map(serializeLine),
+          hosting: p.hosting,
+          powering: p.powering,
+          ...(p.devices.length > 0 ? { devices: p.devices } : {}),
+        })),
+      }),
     )
   } catch {
     // The plans last until the tab closes.
@@ -136,7 +192,9 @@ export const getPlanName = (): string => activePlan(read()).name
 /** Renames the plan being edited. A blank name, or one another plan has, leaves it as it was and says so (false). */
 export function renamePlan(name: string): boolean {
   const clean = cleanName(name)
-  if (!clean || nameTaken(read().plans, clean, read().active)) return false
+  if (!clean || nameTaken(read().plans, clean, read().active)) {
+    return false
+  }
   updateActive({ name: clean })
   return true
 }
@@ -149,14 +207,24 @@ export const getActiveId = (): string => read().active
 /** Switches to another plan, by id. */
 export function selectPlan(id: string): void {
   const s = read()
-  if (id !== s.active && s.plans.some((p) => p.id === id)) commit({ ...s, active: id })
+  if (id !== s.active && s.plans.some((p) => p.id === id)) {
+    commit({ ...s, active: id })
+  }
 }
 
 /** Adds a plan and switches to it; null when there are already as many as there can be, or another has the name. */
-export function createPlan(name: string, lines: PlanLine[] = [], hosting: Hosting = {}, powering: Powering = {}, devices: PlanDevice[] = []): string | null {
+export function createPlan(
+  name: string,
+  lines: PlanLine[] = [],
+  hosting: Hosting = {},
+  powering: Powering = {},
+  devices: PlanDevice[] = [],
+): string | null {
   const s = read()
   const clean = cleanName(name) || DEFAULT_PLAN_NAME
-  if (s.plans.length >= MAX_PLANS || nameTaken(s.plans, clean)) return null
+  if (s.plans.length >= MAX_PLANS || nameTaken(s.plans, clean)) {
+    return null
+  }
   const plan: NamedPlan = { ...blank(clean), lines, hosting, powering, devices }
   commit({ plans: [...s.plans, plan], active: plan.id })
   return plan.id
@@ -178,7 +246,9 @@ export function deletePlan(): void {
 export function subscribePlan(listener: () => void): () => void {
   listeners.add(listener)
   const onStorage = (e: StorageEvent) => {
-    if (e.key !== KEY && e.key !== null) return
+    if (e.key !== KEY && e.key !== null) {
+      return
+    }
     state = undefined
     listener()
   }

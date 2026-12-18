@@ -35,7 +35,9 @@ describe('VariantRow', () => {
         { at: ago(13 * day), ended_at: ago(13 * day - 6 * 60_000), ended_status: 'SoldOut' },
       ],
     })
-    expect(screen.getByText('Sold out after about 6 minutes. Back in stock 2 times in the last 30 days.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Sold out after about 6 minutes. Back in stock 2 times in the last 30 days.'),
+    ).toBeInTheDocument()
   })
 
   it('shows only when if what changed is unknown', () => {

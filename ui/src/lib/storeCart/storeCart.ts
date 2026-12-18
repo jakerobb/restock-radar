@@ -49,19 +49,31 @@ export function storeCarts(views: LineView[]): StoreCart[] {
   const carts = new Map<string, StoreCart>()
   for (const v of views) {
     const region = v.product?.region ?? v.line.ref.split('/')[0] ?? ''
-    if (region === '') continue
+    if (region === '') {
+      continue
+    }
     let cart = carts.get(region)
     if (!cart) {
       const where = storeWhere(v.product?.url)
       cart = { region, origin: where?.origin ?? '', path: where?.path ?? '', items: [], skipped: [] }
       carts.set(region, cart)
     }
-    if (!cart.origin && v.product?.url) Object.assign(cart, storeWhere(v.product.url))
-    const title = v.variant ? `${v.product?.title ?? v.line.sku}${v.variant.title && v.variant.title !== v.product?.title ? ` (${v.variant.title})` : ''}` : (v.product?.title ?? v.line.sku)
+    if (!cart.origin && v.product?.url) {
+      Object.assign(cart, storeWhere(v.product.url))
+    }
+    const title = v.variant
+      ? `${v.product?.title ?? v.line.sku}${v.variant.title && v.variant.title !== v.product?.title ? ` (${v.variant.title})` : ''}`
+      : (v.product?.title ?? v.line.sku)
     if (v.buy === 0) {
       cart.skipped.push({ title, why: 'already owned' })
     } else if (v.state === 'in' && v.variant && UUID.test(v.variant.id)) {
-      cart.items.push({ id: v.variant.id, sku: v.variant.sku, title, qty: v.buy, ...(v.buy < v.line.qty ? { owned: v.line.qty - v.buy } : {}) })
+      cart.items.push({
+        id: v.variant.id,
+        sku: v.variant.sku,
+        title,
+        qty: v.buy,
+        ...(v.buy < v.line.qty ? { owned: v.line.qty - v.buy } : {}),
+      })
     } else {
       cart.skipped.push({ title, why: WHY[v.state] ?? 'not available' })
     }
@@ -71,11 +83,15 @@ export function storeCarts(views: LineView[]): StoreCart[] {
 
 /** The store's origin and locale path from one of its product links ("https://store.ui.com/us/en/category/x/products/y"). */
 function storeWhere(url: string | undefined): { origin: string; path: string } | null {
-  if (!url) return null
+  if (!url) {
+    return null
+  }
   try {
     const u = new URL(url)
     const [region, language] = u.pathname.split('/').filter(Boolean)
-    if (!region || !language) return null
+    if (!region || !language) {
+      return null
+    }
     return { origin: u.origin, path: `${region}/${language}` }
   } catch {
     return null
@@ -89,7 +105,9 @@ export function cartPayload(name: string, region: string, items: CartItem[]): st
 
 /** The store page to open with the plan attached: any page works, the bookmarklet only reads the fragment. */
 export function storeUrl(cart: StoreCart, name: string): string | null {
-  if (!cart.origin || !cart.path) return null
+  if (!cart.origin || !cart.path) {
+    return null
+  }
   return `${cart.origin}/${cart.path}#rr=${encodeURIComponent(cartPayload(name, cart.region, cart.items))}`
 }
 

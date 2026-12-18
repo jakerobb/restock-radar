@@ -6,11 +6,27 @@ import { product, variant } from '../test/fixtures'
 import { renderWithClient, stubFetch } from '../test/render'
 import { ImportUnifi } from './ImportUnifi'
 
-vi.mock('../lib/unifiImport', async (original) => ({ ...(await original<typeof import('../lib/unifiImport')>()), readUnifiFile: vi.fn() }))
+vi.mock('../lib/unifiImport', async (original) => ({
+  ...(await original<typeof import('../lib/unifiImport')>()),
+  readUnifiFile: vi.fn(),
+}))
 
-const products = [product({ id: '1', slug: 'u7-pro-xgs', title: 'U7 Pro XGS', variants: [variant({ id: 'a', num: 1, sku: 'U7-Pro-XGS', price_cents: 19900 })] })]
+const products = [
+  product({
+    id: '1',
+    slug: 'u7-pro-xgs',
+    title: 'U7 Pro XGS',
+    variants: [variant({ id: 'a', num: 1, sku: 'U7-Pro-XGS', price_cents: 19900 })],
+  }),
+]
 const devices = [
-  { sku: 'U7-Pro-XGS', name: 'Access Point U7 Pro XGS', type: 'access-point', shortnames: ['U7PROXGS'], sysids: ['a6a4'] },
+  {
+    sku: 'U7-Pro-XGS',
+    name: 'Access Point U7 Pro XGS',
+    type: 'access-point',
+    shortnames: ['U7PROXGS'],
+    sysids: ['a6a4'],
+  },
   { sku: 'USW-Old', name: 'Switch Old', type: 'switch', shortnames: ['USOLD'], sysids: ['ed99'] },
 ]
 const found = [
@@ -53,7 +69,9 @@ describe('ImportUnifi', () => {
   })
 
   it('shows what is wrong with a file', async () => {
-    vi.mocked(importer.readUnifiFile).mockRejectedValue(new importer.ImportError('That is a UniFi OS backup (.unifi) of the whole console.'))
+    vi.mocked(importer.readUnifiFile).mockRejectedValue(
+      new importer.ImportError('That is a UniFi OS backup (.unifi) of the whole console.'),
+    )
     stubFetch({})
     const user = userEvent.setup()
     renderWithClient(<ImportUnifi products={products} region="us" />)

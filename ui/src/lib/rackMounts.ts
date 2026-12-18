@@ -35,7 +35,12 @@ export const OPEN_FRAME_POSTS: Record<string, number> = {
 }
 
 /** Rack equipment too shallow for depth to matter, whose size the store doesn't give in a way we can read. */
-export const SHALLOW: ReadonlySet<string> = new Set([...Object.keys(RACK_MOUNTS), 'uacc-rack-panel-ocd', 'uacc-rack-panel-patch-blank-24', 'usp-pdu-hd'])
+export const SHALLOW: ReadonlySet<string> = new Set([
+  ...Object.keys(RACK_MOUNTS),
+  'uacc-rack-panel-ocd',
+  'uacc-rack-panel-patch-blank-24',
+  'usp-pdu-hd',
+])
 
 /** Products sold as panels of several heights, one variant for each, which says so in its SKU ("...-Vented-2U"). */
 export const RACK_PANELS: ReadonlySet<string> = new Set(['uacc-rack-panel-ocd'])

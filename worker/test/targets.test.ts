@@ -87,7 +87,9 @@ describe('targets', () => {
   it("removes its own targets and no one else's", async () => {
     const a = await registered()
     const b = await registered()
-    const t = await (await call('/api/v1/targets', { method: 'POST', id: a, body: pushTarget(55) })).json<{ id: string }>()
+    const t = await (
+      await call('/api/v1/targets', { method: 'POST', id: a, body: pushTarget(55) })
+    ).json<{ id: string }>()
     expect((await call(`/api/v1/targets/${t.id}`, { method: 'DELETE', id: b })).status).toBe(404)
     expect((await call(`/api/v1/targets/${t.id}`, { method: 'DELETE', id: a })).status).toBe(204)
     expect((await call(`/api/v1/targets/${t.id}`, { method: 'DELETE', id: a })).status).toBe(404)

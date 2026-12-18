@@ -19,10 +19,14 @@ const MAX_CONFIG = 256 << 20
  */
 async function decrypt(data: Uint8Array): Promise<Uint8Array> {
   const subtle = globalThis.crypto?.subtle
-  if (!subtle) throw new ImportError('This browser can’t read backups (it has no WebCrypto here). Try a support file instead.')
+  if (!subtle) {
+    throw new ImportError('This browser can’t read backups (it has no WebCrypto here). Try a support file instead.')
+  }
   const key = await subtle.importKey('raw', KEY as BufferSource, 'AES-CBC', false, ['encrypt', 'decrypt'])
   const last = data.subarray(data.length - 16)
-  const pad = new Uint8Array(await subtle.encrypt({ name: 'AES-CBC', iv: last as BufferSource }, key, new Uint8Array(0)))
+  const pad = new Uint8Array(
+    await subtle.encrypt({ name: 'AES-CBC', iv: last as BufferSource }, key, new Uint8Array(0)),
+  )
   const full = new Uint8Array(data.length + pad.length)
   full.set(data)
   full.set(pad, data.length)
@@ -34,24 +38,36 @@ async function decrypt(data: Uint8Array): Promise<Uint8Array> {
  * configuration is read; the rest of the backup (administrators, networks, passwords) is neither looked at nor kept.
  */
 export async function readNetworkBackup(file: Blob, looksLikeOsBackup = false): Promise<FoundDevice[]> {
-  if (file.size > MAX_BACKUP || file.size < 32 || file.size % 16 !== 0) throw notABackup(looksLikeOsBackup)
+  if (file.size > MAX_BACKUP || file.size < 32 || file.size % 16 !== 0) {
+    throw notABackup(looksLikeOsBackup)
+  }
   let plain: Uint8Array
   try {
     plain = await decrypt(new Uint8Array(await file.arrayBuffer()))
   } catch (e) {
-    if (e instanceof ImportError) throw e
+    if (e instanceof ImportError) {
+      throw e
+    }
     throw notABackup(looksLikeOsBackup)
   }
   const entries = plain[0] === 0x50 && plain[1] === 0x4b ? zipEntries(plain) : null
-  if (!entries) throw notABackup(looksLikeOsBackup)
+  if (!entries) {
+    throw notABackup(looksLikeOsBackup)
+  }
   const config = entries.find((e) => e.name === 'db-config.jsonl.gz')
   if (!config) {
-    if (entries.some((e) => e.name === 'db.gz')) throw new ImportError('That backup is from an older version of UniFi Network, which this can’t read. Use a support file instead.')
+    if (entries.some((e) => e.name === 'db.gz')) {
+      throw new ImportError(
+        'That backup is from an older version of UniFi Network, which this can’t read. Use a support file instead.',
+      )
+    }
     throw new ImportError("That backup doesn't hold a UniFi Network configuration.")
   }
   const gz = await zipRead(plain, config, MAX_CONFIG)
   const unpacked = gz && (await readAll(decompressed(streamOf(gz), 'gzip'), MAX_CONFIG))
-  if (!unpacked) throw new ImportError('That backup’s configuration is too large or damaged to read.')
+  if (!unpacked) {
+    throw new ImportError('That backup’s configuration is too large or damaged to read.')
+  }
   return devicesFromConfig(new TextDecoder().decode(unpacked))
 }
 
@@ -67,7 +83,9 @@ export function devicesFromConfig(jsonl: string): FoundDevice[] {
   const out: FoundDevice[] = []
   let columns: string[] | null = null
   for (const line of jsonl.split('\n')) {
-    if (line === '') continue
+    if (line === '') {
+      continue
+    }
     let o: { _t?: string; table?: string; columns?: unknown; v?: unknown }
     try {
       o = JSON.parse(line)
@@ -80,7 +98,9 @@ export function devicesFromConfig(jsonl: string): FoundDevice[] {
       const at = (name: string) => o.v && (o.v as unknown[])[columns!.indexOf(name)]
       const model = at('model')
       const type = at('type')
-      if (typeof model !== 'string' || typeof type !== 'string' || at('adopted') === false) continue
+      if (typeof model !== 'string' || typeof type !== 'string' || at('adopted') === false) {
+        continue
+      }
       out.push({ model, shortname: '', sysid: '', type: type.toLowerCase() })
     }
   }

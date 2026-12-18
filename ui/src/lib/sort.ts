@@ -68,7 +68,8 @@ function byName(a: Product, b: Product): number {
  */
 export function sortProducts(products: Product[], key: SortKey): Product[] {
   const out = [...products]
-  const by = (value: (p: Product) => number, dir: 1 | -1) => out.sort((a, b) => dir * (value(a) - value(b)) || byName(a, b))
+  const by = (value: (p: Product) => number, dir: 1 | -1) =>
+    out.sort((a, b) => dir * (value(a) - value(b)) || byName(a, b))
   switch (key) {
     case 'date':
       return by(added, -1)
@@ -80,7 +81,9 @@ export function sortProducts(products: Product[], key: SortKey): Product[] {
       return out.sort((a, b) => {
         const pa = lowestPrice(a)
         const pb = lowestPrice(b)
-        if (pa === null || pb === null) return pa === pb ? byName(a, b) : pa === null ? 1 : -1
+        if (pa === null || pb === null) {
+          return pa === pb ? byName(a, b) : pa === null ? 1 : -1
+        }
         return dir * (pa - pb) || byName(a, b)
       })
     }

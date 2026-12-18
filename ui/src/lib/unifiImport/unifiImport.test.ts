@@ -34,18 +34,27 @@ describe('readSupportFile', () => {
 
   it('stops once it has the list, so what follows needn’t be readable', async () => {
     // Several megabytes that don't compress, then cut short: reading it to the end would fail.
-    const whole = tgz([{ name: 's/unifi/devices.json', data: devicesJson(SITE) }, { name: 's/other', data: randomBytes(6_000_000) }])
+    const whole = tgz([
+      { name: 's/unifi/devices.json', data: devicesJson(SITE) },
+      { name: 's/other', data: randomBytes(6_000_000) },
+    ])
     expect(await readSupportFile(blobOf(whole.subarray(0, whole.length - 1_000_000)))).toHaveLength(2)
   })
 
   it('says so when the archive has no device list, or isn’t a support file at all', async () => {
-    await expect(readSupportFile(blobOf(tgz([{ name: 's/system/x', data: 'x' }])))).rejects.toThrow(/no UniFi Network device list/)
+    await expect(readSupportFile(blobOf(tgz([{ name: 's/system/x', data: 'x' }])))).rejects.toThrow(
+      /no UniFi Network device list/,
+    )
     await expect(readSupportFile(blobOf(new Uint8Array([0x1f, 0x8b, 1, 2, 3])))).rejects.toBeInstanceOf(ImportError)
   })
 })
 
 describe('readNetworkBackup', () => {
-  const backup = (devices: { model: string; type: string; adopted: boolean }[]) => unf([{ name: 'backup.json', data: '{}' }, { name: 'db-config.jsonl.gz', data: gz(configDump(devices)) }])
+  const backup = (devices: { model: string; type: string; adopted: boolean }[]) =>
+    unf([
+      { name: 'backup.json', data: '{}' },
+      { name: 'db-config.jsonl.gz', data: gz(configDump(devices)) },
+    ])
 
   it('decrypts the backup and reads the adopted devices of its device table, and no other table', async () => {
     const file = backup([
@@ -73,15 +82,34 @@ describe('readNetworkBackup', () => {
 
 describe('readUnifiFile', () => {
   it('reads a support file or a backup, whichever it is given', async () => {
-    expect(await readUnifiFile(blobOf(tgz([{ name: 's/unifi/devices.json', data: devicesJson(SITE) }])))).toHaveLength(2)
-    expect(await readUnifiFile(blobOf(unf([{ name: 'db-config.jsonl.gz', data: gz(configDump([{ model: 'USMINI', type: 'USW', adopted: true }])) }])))).toHaveLength(1)
+    expect(await readUnifiFile(blobOf(tgz([{ name: 's/unifi/devices.json', data: devicesJson(SITE) }])))).toHaveLength(
+      2,
+    )
+    expect(
+      await readUnifiFile(
+        blobOf(
+          unf([
+            { name: 'db-config.jsonl.gz', data: gz(configDump([{ model: 'USMINI', type: 'USW', adopted: true }])) },
+          ]),
+        ),
+      ),
+    ).toHaveLength(1)
   })
 
   it('says so when a file has no devices in it', async () => {
-    await expect(readUnifiFile(blobOf(tgz([{ name: 's/unifi/devices.json', data: devicesJson([]) }])))).rejects.toThrow(/No devices/)
+    await expect(readUnifiFile(blobOf(tgz([{ name: 's/unifi/devices.json', data: devicesJson([]) }])))).rejects.toThrow(
+      /No devices/,
+    )
   })
 
   it('names a .unifi file as a UniFi OS backup', async () => {
-    await expect(readUnifiFile(blobOf(new Uint8Array(640).map((_, i) => (i * 13) & 255), 'unifi_os_backup_1.unifi'))).rejects.toThrow(/UniFi OS backup/)
+    await expect(
+      readUnifiFile(
+        blobOf(
+          new Uint8Array(640).map((_, i) => (i * 13) & 255),
+          'unifi_os_backup_1.unifi',
+        ),
+      ),
+    ).rejects.toThrow(/UniFi OS backup/)
   })
 })

@@ -5,7 +5,18 @@ const src = (kind: PowerSource['kind'], poe_class = ''): PowerSource => ({ kind,
 
 describe('powerSummary', () => {
   it('names each way, PoE by its class, in the order given', () => {
-    expect(powerSummary([src('poe', 'PoE++'), src('passive_poe'), src('ac'), src('rps'), src('dc'), src('usb'), src('battery'), src('other')])).toBe('PoE++, Passive PoE, AC, RPS, DC, USB, Battery, Other')
+    expect(
+      powerSummary([
+        src('poe', 'PoE++'),
+        src('passive_poe'),
+        src('ac'),
+        src('rps'),
+        src('dc'),
+        src('usb'),
+        src('battery'),
+        src('other'),
+      ]),
+    ).toBe('PoE++, Passive PoE, AC, RPS, DC, USB, Battery, Other')
   })
 
   it('is null when nothing is stated, so a table shows it as unknown rather than as “none”', () => {

@@ -30,10 +30,16 @@ const MAX_BODY = 16 * 1024
 // readJSON reads a request body of at most 16 KB as a JSON object.
 export async function readJSON(request: Request): Promise<Record<string, unknown>> {
   const declared = Number(request.headers.get('Content-Length') ?? '0')
-  if (declared > MAX_BODY) throw new HttpError(413, 'too_large', 'The request body is over 16 KB.')
+  if (declared > MAX_BODY) {
+    throw new HttpError(413, 'too_large', 'The request body is over 16 KB.')
+  }
   const text = await request.text()
-  if (text.length > MAX_BODY) throw new HttpError(413, 'too_large', 'The request body is over 16 KB.')
-  if (text.trim() === '') return {}
+  if (text.length > MAX_BODY) {
+    throw new HttpError(413, 'too_large', 'The request body is over 16 KB.')
+  }
+  if (text.trim() === '') {
+    return {}
+  }
   let body: unknown
   try {
     body = JSON.parse(text)
@@ -49,7 +55,9 @@ export async function readJSON(request: Request): Promise<Record<string, unknown
 // bearer returns the token in an Authorization: Bearer header, or null.
 export function bearer(request: Request): string | null {
   const header = request.headers.get('Authorization')
-  if (!header) return null
+  if (!header) {
+    return null
+  }
   const m = /^Bearer\s+(\S+)\s*$/i.exec(header)
   return m?.[1] ?? null
 }
@@ -60,7 +68,9 @@ const APP_ORIGINS = new Set(['capacitor://localhost', 'https://localhost'])
 
 export function corsHeaders(request: Request): Record<string, string> {
   const origin = request.headers.get('Origin')
-  if (!origin || !APP_ORIGINS.has(origin)) return {}
+  if (!origin || !APP_ORIGINS.has(origin)) {
+    return {}
+  }
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE',
@@ -71,8 +81,12 @@ export function corsHeaders(request: Request): Record<string, string> {
 }
 
 export function withHeaders(response: Response, headers: Record<string, string>): Response {
-  if (Object.keys(headers).length === 0) return response
+  if (Object.keys(headers).length === 0) {
+    return response
+  }
   const out = new Response(response.body, response)
-  for (const [k, v] of Object.entries(headers)) out.headers.set(k, v)
+  for (const [k, v] of Object.entries(headers)) {
+    out.headers.set(k, v)
+  }
   return out
 }

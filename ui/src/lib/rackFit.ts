@@ -68,28 +68,43 @@ interface Depth {
 /** Anything at least this wide is as wide as a 19-inch rack, so its depth is one of the other two dimensions. */
 const RACK_WIDE_MM = 430
 
-const metric = (l: DerivedLine, name: string): number | null => l.derived?.metrics.find((m) => m.name === name)?.value ?? null
+const metric = (l: DerivedLine, name: string): number | null =>
+  l.derived?.metrics.find((m) => m.name === name)?.value ?? null
 
-export const isRack = (l: DerivedLine): boolean => metric(l, 'rack_posts') !== null || metric(l, 'rack_open_frame') !== null
+export const isRack = (l: DerivedLine): boolean =>
+  metric(l, 'rack_posts') !== null || metric(l, 'rack_open_frame') !== null
 
 /** How deep a device is, from its specs or what is stated here; null when not known. */
 export function depthOf(l: DerivedLine): Depth | null {
-  if (SHALLOW.has(baseSlug(l.view.product?.slug ?? ''))) return { mm: 0, exact: false }
+  if (SHALLOW.has(baseSlug(l.view.product?.slug ?? ''))) {
+    return { mm: 0, exact: false }
+  }
   const d = l.derived?.known.dims ? l.derived.dims : null
-  if (!d) return null
-  if (d.depth_mm != null) return { mm: d.depth_mm, exact: true }
+  if (!d) {
+    return null
+  }
+  if (d.depth_mm != null) {
+    return { mm: d.depth_mm, exact: true }
+  }
   return { mm: d.max_mm >= RACK_WIDE_MM ? d.mid_mm : d.max_mm, exact: false }
 }
 
 function fitsDepth(rack: Rack, depth: Depth | null): 'yes' | 'no' | 'unknown' {
-  if (rack.open) return 'yes'
-  if (rack.depthMm === null || depth === null) return 'unknown'
-  if (depth.mm <= rack.depthMm) return 'yes'
+  if (rack.open) {
+    return 'yes'
+  }
+  if (rack.depthMm === null || depth === null) {
+    return 'unknown'
+  }
+  if (depth.mm <= rack.depthMm) {
+    return 'yes'
+  }
   return depth.exact ? 'no' : 'unknown'
 }
 
 /** Whether rails that need `min` mm between posts can go in; yes when that can't be told, so nothing is claimed. */
-const takesRails = (rack: Rack, min: number): boolean => rack.posts !== 2 && (rack.open || rack.depthMm === null || rack.depthMm >= min)
+const takesRails = (rack: Rack, min: number): boolean =>
+  rack.posts !== 2 && (rack.open || rack.depthMm === null || rack.depthMm >= min)
 
 const counted = (m: Map<string, number>): string[] => [...m].map(([name, n]) => (n > 1 ? `${n} × ${name}` : name))
 const bump = (m: Map<string, number>, key: string, n = 1) => m.set(key, (m.get(key) ?? 0) + n)
@@ -121,16 +136,41 @@ function racksOf(lines: DerivedLine[]): Rack[] {
  */
 export function rackFitCheck(lines: DerivedLine[], items: RackItem[], opts: RackFitOptions = {}): PlanCheck[] {
   const racks = racksOf(lines)
-  if (racks.length === 0) return []
+  if (racks.length === 0) {
+    return []
+  }
 
   const units = items
     .flatMap((item) => {
       const needs4 = metric(item.line, 'rack_requires_4_post') !== null
       const rails = item.units ? metric(item.line, 'rack_rails_min_depth_mm') : null
-      return Array.from({ length: item.count }, () => ({ name: item.name, units: item.units, depth: depthOf(item.line), needs4, rails }))
+      return Array.from({ length: item.count }, () => ({
+        name: item.name,
+        units: item.units,
+        depth: depthOf(item.line),
+        needs4,
+        rails,
+      }))
     })
-    .concat(opts.other ? [{ name: OTHER_GEAR, units: opts.other.units, depth: opts.other.depthMm ? { mm: opts.other.depthMm, exact: true } : { mm: 0, exact: false }, needs4: !!opts.other.needs4, rails: null }] : [])
-    .sort((a, b) => Number(b.needs4) - Number(a.needs4) || (b.depth?.mm ?? -1) - (a.depth?.mm ?? -1) || (b.units ?? 0) - (a.units ?? 0))
+    .concat(
+      opts.other
+        ? [
+            {
+              name: OTHER_GEAR,
+              units: opts.other.units,
+              depth: opts.other.depthMm ? { mm: opts.other.depthMm, exact: true } : { mm: 0, exact: false },
+              needs4: !!opts.other.needs4,
+              rails: null,
+            },
+          ]
+        : [],
+    )
+    .sort(
+      (a, b) =>
+        Number(b.needs4) - Number(a.needs4) ||
+        (b.depth?.mm ?? -1) - (a.depth?.mm ?? -1) ||
+        (b.units ?? 0) - (a.units ?? 0),
+    )
 
   const tooDeep = new Map<string, number>() // name and depth
   const noRoom = new Map<string, number>()
@@ -142,7 +182,9 @@ export function rackFitCheck(lines: DerivedLine[], items: RackItem[], opts: Rack
 
   for (const u of units) {
     const size = u.units ?? 0
-    if (u.units === null) noHeight.add(u.name)
+    if (u.units === null) {
+      noHeight.add(u.name)
+    }
     const deepEnough = racks.filter((r) => fitsDepth(r, u.depth) !== 'no')
     if (deepEnough.length === 0) {
       bump(tooDeep, `${u.name} (${u.depth!.mm} mm)`)
@@ -164,10 +206,17 @@ export function rackFitCheck(lines: DerivedLine[], items: RackItem[], opts: Rack
     }
     rack.used += size
     bump(rack.holds, u.name)
-    if (fitsDepth(rack, u.depth) === 'unknown') noDepth.add(u.name)
-    if (u.needs4 && rack.posts === 2) bump(twoPost, u.name)
+    if (fitsDepth(rack, u.depth) === 'unknown') {
+      noDepth.add(u.name)
+    }
+    if (u.needs4 && rack.posts === 2) {
+      bump(twoPost, u.name)
+    }
     if (u.rails !== null && !takesRails(rack, u.rails)) {
-      bump(noRails, `${u.name} (${rack.posts === 2 ? 'its rails need 4 posts' : `its rails need ${u.rails} mm; ${rack.name} gives up to ${rack.depthMm} mm`})`)
+      bump(
+        noRails,
+        `${u.name} (${rack.posts === 2 ? 'its rails need 4 posts' : `its rails need ${u.rails} mm; ${rack.name} gives up to ${rack.depthMm} mm`})`,
+      )
     }
   }
 
@@ -180,25 +229,70 @@ export function rackFitCheck(lines: DerivedLine[], items: RackItem[], opts: Rack
 
   type Group = NonNullable<PlanCheck['groups']>[number]
   const bad: Group[] = []
-  if (!unsized && needed > room) bad.push({ text: `Not enough rack units: the equipment needs ${needed}U and ${has}.` })
-  else if (!unsized && needed + free > room) bad.push({ text: `Not enough rack units to leave ${free}U free: the equipment needs ${needed}U and ${has}.` })
-  if (noRoom.size > 0) bad.push({ text: 'No room left for:', items: counted(noRoom) })
-  if (tooDeep.size > 0) bad.push({ text: `Too deep for ${theRacks}, which ${racks.length === 1 ? 'takes' : 'take'} up to ${deepest} mm:`, items: counted(tooDeep) })
-  const warn: Group[] = twoPost.size > 0 ? [{ text: 'Needs a 4-post rack, or a center-mount bracket or cantilever shelf on a 2-post one:', items: counted(twoPost) }] : []
+  if (!unsized && needed > room) {
+    bad.push({ text: `Not enough rack units: the equipment needs ${needed}U and ${has}.` })
+  } else if (!unsized && needed + free > room) {
+    bad.push({ text: `Not enough rack units to leave ${free}U free: the equipment needs ${needed}U and ${has}.` })
+  }
+  if (noRoom.size > 0) {
+    bad.push({ text: 'No room left for:', items: counted(noRoom) })
+  }
+  if (tooDeep.size > 0) {
+    bad.push({
+      text: `Too deep for ${theRacks}, which ${racks.length === 1 ? 'takes' : 'take'} up to ${deepest} mm:`,
+      items: counted(tooDeep),
+    })
+  }
+  const warn: Group[] =
+    twoPost.size > 0
+      ? [
+          {
+            text: 'Needs a 4-post rack, or a center-mount bracket or cantilever shelf on a 2-post one:',
+            items: counted(twoPost),
+          },
+        ]
+      : []
   const unknown: Group[] = [
-    ...(unsized ? [{ text: `Can't tell how many rack units there are${free > 0 ? `, or whether ${free}U are left free` : ''}: a rack's height isn't known.` }] : []),
+    ...(unsized
+      ? [
+          {
+            text: `Can't tell how many rack units there are${free > 0 ? `, or whether ${free}U are left free` : ''}: a rack's height isn't known.`,
+          },
+        ]
+      : []),
     ...(noHeight.size > 0 ? [{ text: "Can't tell how many rack units these take:", items: [...noHeight] }] : []),
     ...(noDepth.size > 0 ? [{ text: "Can't tell whether these are shallow enough:", items: [...noDepth] }] : []),
   ]
   const notes: Group[] = noRails.size > 0 ? [{ text: 'Fits, but not on its rails:', items: counted(noRails) }] : []
 
   const verdict = bad.length > 0 ? 'bad' : warn.length > 0 ? 'warn' : unknown.length > 0 ? 'unknown' : 'ok'
-  const summary: Group[] = verdict === 'ok' ? [{ text: needed > 0 ? `Everything fits: ${needed}U of ${room}U${free > 0 ? `, leaving ${room - needed}U free` : ''}.` : `Nothing to put in ${theRacks} yet: ${room}U free.` }] : []
+  const summary: Group[] =
+    verdict === 'ok'
+      ? [
+          {
+            text:
+              needed > 0
+                ? `Everything fits: ${needed}U of ${room}U${free > 0 ? `, leaving ${room - needed}U free` : ''}.`
+                : `Nothing to put in ${theRacks} yet: ${room}U free.`,
+          },
+        ]
+      : []
   const contents: Group[] = racks.map((r) => ({
     text: `${r.name}: ${r.used}${r.capacity === null ? 'U used' : ` of ${r.capacity}U used`}, ${[r.posts && `${r.posts}-post`, r.open ? 'open frame' : r.depthMm && `up to ${r.depthMm} mm deep`].filter(Boolean).join(', ')}`,
     items: counted(r.holds),
   }))
   const groups = [...summary, ...bad, ...warn, ...unknown, ...notes, ...contents]
-  const text = [...summary, ...bad, ...warn, ...unknown, ...notes].map((g) => (g.items ? `${g.text} ${g.items.join(', ')}.` : g.text)).join(' ')
-  return [{ id: 'rack-fit', label: 'Rack fit', verdict, text, groups, rackFit: { needed, room: unsized ? null : room, racks } }]
+  const text = [...summary, ...bad, ...warn, ...unknown, ...notes]
+    .map((g) => (g.items ? `${g.text} ${g.items.join(', ')}.` : g.text))
+    .join(' ')
+  return [
+    {
+      id: 'rack-fit',
+      label: 'Rack fit',
+      verdict,
+      text,
+      groups,
+      rackFit: { needed, room: unsized ? null : room, racks },
+    },
+  ]
 }

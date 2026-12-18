@@ -16,7 +16,9 @@ export function AddProductForm({ regions }: { regions: string[] }) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!item.trim()) return
+    if (!item.trim()) {
+      return
+    }
     add.mutate({ item, region: regions.length > 1 ? region : undefined }, { onSuccess: () => setItem('') })
   }
 
@@ -28,7 +30,9 @@ export function AddProductForm({ regions }: { regions: string[] }) {
           value={item}
           onChange={(e) => {
             setItem(e.target.value)
-            if (!add.isIdle) add.reset()
+            if (!add.isIdle) {
+              add.reset()
+            }
           }}
           placeholder="Slug (ucg-fiber) or store URL"
           autoFocus
@@ -64,7 +68,9 @@ export function AddProductForm({ regions }: { regions: string[] }) {
       )}
       {add.isError && (
         <Notice tone="bad" className="mt-3">
-          {add.error instanceof ApiError ? `Couldn't add that: ${add.error.message}.` : "Couldn't reach the server. Try again."}
+          {add.error instanceof ApiError
+            ? `Couldn't add that: ${add.error.message}.`
+            : "Couldn't reach the server. Try again."}
         </Notice>
       )}
     </div>

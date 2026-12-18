@@ -48,7 +48,16 @@ const status: StatusResponse = {
   db_bytes: 0,
 }
 
-const specs: ProductSpecsResponse = { region: 'us', id: 'p1', slug: 'widget', title: 'Widget', category: 'cameras', specs: [], overrides: [], derived: derived() }
+const specs: ProductSpecsResponse = {
+  region: 'us',
+  id: 'p1',
+  slug: 'widget',
+  title: 'Widget',
+  category: 'cameras',
+  specs: [],
+  overrides: [],
+  derived: derived(),
+}
 
 /** The bucket as the server publishes snapshot `id`, every file under it, for these products. */
 function snapshot(id: string, title: string) {

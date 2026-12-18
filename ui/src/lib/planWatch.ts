@@ -24,7 +24,9 @@ export function watchLines(lines: readonly PlanLine[], products: ReadonlyMap<str
   let skipped = 0
   for (const l of lines) {
     const qty = buyQty(l)
-    if (qty === 0) continue
+    if (qty === 0) {
+      continue
+    }
     const product = products.get(l.ref)
     if (!product || out.length >= MAX_WATCH_LINES) {
       skipped++
@@ -38,31 +40,48 @@ export function watchLines(lines: readonly PlanLine[], products: ReadonlyMap<str
 const lineId = (l: PlanWatchLine): string => `${l.region}/${l.product}/${l.sku}/${l.qty}`
 
 /** Whether a watch holds this name and these lines already, in any order. */
-export function watchMatches(watch: Pick<PlanWatch, 'name' | 'lines'>, name: string, lines: readonly PlanWatchLine[]): boolean {
-  if (watch.name !== name || watch.lines.length !== lines.length) return false
+export function watchMatches(
+  watch: Pick<PlanWatch, 'name' | 'lines'>,
+  name: string,
+  lines: readonly PlanWatchLine[],
+): boolean {
+  if (watch.name !== name || watch.lines.length !== lines.length) {
+    return false
+  }
   const have = new Set(watch.lines.map(lineId))
   return lines.every((l) => have.has(lineId(l)))
 }
 
 /** What keeping a watch in step with this device's plans calls for. */
-export type WatchStep = { kind: 'send'; watch: PlanWatch; lines: PlanWatchLine[]; name: string } | { kind: 'delete'; watch: PlanWatch }
+export type WatchStep =
+  { kind: 'send'; watch: PlanWatch; lines: PlanWatchLine[]; name: string } | { kind: 'delete'; watch: PlanWatch }
 
 /**
  * What to do to the watches so they follow the plans on this device: send again those whose plan changed, and delete
  * those whose plan was deleted here, or has nothing left to buy. A watch for a plan this device never watched belongs
  * to another device, and is left alone.
  */
-export function watchSteps(watches: readonly PlanWatch[], plans: readonly NamedPlan[], products: ReadonlyMap<string, Product>, watchedHere: ReadonlySet<string>): WatchStep[] {
+export function watchSteps(
+  watches: readonly PlanWatch[],
+  plans: readonly NamedPlan[],
+  products: ReadonlyMap<string, Product>,
+  watchedHere: ReadonlySet<string>,
+): WatchStep[] {
   const steps: WatchStep[] = []
   for (const watch of watches) {
     const plan = plans.find((p) => p.id === watch.key)
     if (!plan) {
-      if (watchedHere.has(watch.key)) steps.push({ kind: 'delete', watch })
+      if (watchedHere.has(watch.key)) {
+        steps.push({ kind: 'delete', watch })
+      }
       continue
     }
     const { lines } = watchLines(plan.lines, products)
-    if (lines.length === 0) steps.push({ kind: 'delete', watch })
-    else if (!watchMatches(watch, plan.name, lines)) steps.push({ kind: 'send', watch, lines, name: plan.name })
+    if (lines.length === 0) {
+      steps.push({ kind: 'delete', watch })
+    } else if (!watchMatches(watch, plan.name, lines)) {
+      steps.push({ kind: 'send', watch, lines, name: plan.name })
+    }
   }
   return steps
 }
@@ -97,5 +116,7 @@ export function markWatchedHere(key: string): void {
 
 export function unmarkWatchedHere(key: string): void {
   const keys = watchedHere()
-  if (keys.delete(key)) store(keys)
+  if (keys.delete(key)) {
+    store(keys)
+  }
 }

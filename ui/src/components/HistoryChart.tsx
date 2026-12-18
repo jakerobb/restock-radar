@@ -45,8 +45,12 @@ function useDrawingWidth() {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(MIN_WIDTH)
   useEffect(() => {
-    if (!ref.current || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(MIN_WIDTH, entry!.contentRect.width / MAX_SCALE)))
+    if (!ref.current || typeof ResizeObserver === 'undefined') {
+      return
+    }
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(Math.max(MIN_WIDTH, entry!.contentRect.width / MAX_SCALE)),
+    )
     observer.observe(ref.current)
     return () => observer.disconnect()
   }, [])
@@ -81,7 +85,9 @@ export function HistoryChart({ model, currency, label }: HistoryChartProps) {
     const last = markers[markers.length - 1]
     if (last && at - x(last.events[0]!.time) < MARKER_SPACING) {
       markers[markers.length - 1] = { ...marker, events: [...last.events, event] }
-    } else markers.push(marker)
+    } else {
+      markers.push(marker)
+    }
   }
   const active = markers.find((m) => m.events[0]!.time === activeTime)
   const describe = (event: ChangeEvent) => `${exactTime(event.time)}: ${describeChange(event, currency).join('; ')}`

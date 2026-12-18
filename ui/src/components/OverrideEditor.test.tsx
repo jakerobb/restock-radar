@@ -4,23 +4,68 @@ import type { Me, OverrideChange, ProductSpecsResponse, SpecEntry, SpecOverride 
 import { derived, historyResponse, product, productsResponse } from '../test/fixtures'
 import { anonymousMe, renderRoute, signedInMe, stubFetch } from '../test/render'
 
-const entry = (o: Partial<SpecEntry>): SpecEntry => ({ section_id: 'perf', section: 'Performance', section_type: 'Standard', feature_id: 'f', label: 'Thing', kind: 'text', value: 'x', origin: 'published', ...o })
+const entry = (o: Partial<SpecEntry>): SpecEntry => ({
+  section_id: 'perf',
+  section: 'Performance',
+  section_type: 'Standard',
+  feature_id: 'f',
+  label: 'Thing',
+  kind: 'text',
+  value: 'x',
+  origin: 'published',
+  ...o,
+})
 
 const override = (o: Partial<SpecOverride> = {}): SpecOverride => ({
-  id: 7, region: 'us', slug: 'widget', action: 'set', section: 'Performance', group: '', label: 'IDS/IPS Throughput', kind: 'text', value: '8+ Gbps', note: '',
-  source_url: 'https://example.com/teardown', reason: 'Measured in a teardown', status: 'overrides', stale: false, published_now: '5 Gbps', published_value: '5 Gbps',
-  created_by: 'kim', updated_by: 'lee', created_at: new Date(Date.now() - 86_400_000).toISOString(), updated_at: new Date().toISOString(), ...o,
+  id: 7,
+  region: 'us',
+  slug: 'widget',
+  action: 'set',
+  section: 'Performance',
+  group: '',
+  label: 'IDS/IPS Throughput',
+  kind: 'text',
+  value: '8+ Gbps',
+  note: '',
+  source_url: 'https://example.com/teardown',
+  reason: 'Measured in a teardown',
+  status: 'overrides',
+  stale: false,
+  published_now: '5 Gbps',
+  published_value: '5 Gbps',
+  created_by: 'kim',
+  updated_by: 'lee',
+  created_at: new Date(Date.now() - 86_400_000).toISOString(),
+  updated_at: new Date().toISOString(),
+  ...o,
 })
 
 const specs = (o: Partial<ProductSpecsResponse> = {}): ProductSpecsResponse => ({
-  region: 'us', id: 'p1', slug: 'widget', title: 'Widget', category: '',
+  region: 'us',
+  id: 'p1',
+  slug: 'widget',
+  title: 'Widget',
+  category: '',
   specs: [
-    entry({ label: 'IDS/IPS Throughput', value: '8+ Gbps', origin: 'override', published_value: '5 Gbps', override_id: 7, feature_id: 'ids' }),
+    entry({
+      label: 'IDS/IPS Throughput',
+      value: '8+ Gbps',
+      origin: 'override',
+      published_value: '5 Gbps',
+      override_id: 7,
+      feature_id: 'ids',
+    }),
     entry({ label: 'Switching Capacity', value: '112 Gbps', feature_id: 'sw' }),
     entry({ label: 'Max. TX Power', kind: 'group', value: undefined, feature_id: 'g-tx' }),
     entry({ label: '6 GHz', value: '23 dBm', parent_id: 'g-tx', feature_id: 'tx6' }),
     entry({ label: 'Hardware Offload', kind: 'flag', value: 'true', feature_id: 'off' }),
-    entry({ label: 'Teardown finding', value: 'Has a spare header', origin: 'added', override_id: 9, feature_id: 'added' }),
+    entry({
+      label: 'Teardown finding',
+      value: 'Has a spare header',
+      origin: 'added',
+      override_id: 9,
+      feature_id: 'added',
+    }),
   ],
   overrides: [override()],
   derived: derived(),
@@ -28,7 +73,16 @@ const specs = (o: Partial<ProductSpecsResponse> = {}): ProductSpecsResponse => (
 })
 
 const change = (o: Partial<OverrideChange>): OverrideChange => ({
-  id: 1, at: new Date().toISOString(), actor: 'kim', change: 'create', override_id: 7, region: 'us', slug: 'widget', before: null, after: override(), ...o,
+  id: 1,
+  at: new Date().toISOString(),
+  actor: 'kim',
+  change: 'create',
+  override_id: 7,
+  region: 'us',
+  slug: 'widget',
+  before: null,
+  after: override(),
+  ...o,
 })
 
 const routes = (me: Me, extra: Record<string, { status?: number; body: unknown }> = {}) => ({
@@ -36,13 +90,16 @@ const routes = (me: Me, extra: Record<string, { status?: number; body: unknown }
   'GET /v1/products': { body: productsResponse({ products: [product({ slug: 'widget', title: 'Widget' })] }) },
   'GET /v1/products/us/widget/specs': { body: specs() },
   'GET /v1/history?days=90': { body: historyResponse() },
-  'GET /v1/overrides/history?region=us&slug=widget': { body: [change({ id: 2, actor: 'lee', change: 'update', before: override({ value: '8 Gbps' }) }), change({ id: 1 })] },
+  'GET /v1/overrides/history?region=us&slug=widget': {
+    body: [change({ id: 2, actor: 'lee', change: 'update', before: override({ value: '8 Gbps' }) }), change({ id: 1 })],
+  },
   ...extra,
 })
 
 const editor = signedInMe('kim', ['overrides:write', 'products:refresh'])
 
-const startCorrecting = async (user: ReturnType<typeof userEvent.setup>) => user.click(await screen.findByRole('button', { name: 'Make corrections' }))
+const startCorrecting = async (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(await screen.findByRole('button', { name: 'Make corrections' }))
 
 describe('a visitor who may not change anything', () => {
   it('sees the specification and the corrections, but no way to change them', async () => {
@@ -51,7 +108,9 @@ describe('a visitor who may not change anything', () => {
 
     const hardware = await screen.findByRole('region', { name: 'Performance' })
     expect(hardware).toHaveTextContent('8+ Gbps')
-    expect(screen.getByRole('region', { name: 'Corrections to the published specification' })).toHaveTextContent('Measured in a teardown')
+    expect(screen.getByRole('region', { name: 'Corrections to the published specification' })).toHaveTextContent(
+      'Measured in a teardown',
+    )
     expect(screen.queryByRole('button', { name: /^Correct/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Make corrections' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Add a fact' })).not.toBeInTheDocument()
@@ -62,7 +121,13 @@ describe('a visitor who may not change anything', () => {
   })
 
   it('sees no one’s name', async () => {
-    stubFetch(routes(anonymousMe(), { 'GET /v1/products/us/widget/specs': { body: specs({ overrides: [override({ created_by: undefined, updated_by: undefined })] }) } }))
+    stubFetch(
+      routes(anonymousMe(), {
+        'GET /v1/products/us/widget/specs': {
+          body: specs({ overrides: [override({ created_by: undefined, updated_by: undefined })] }),
+        },
+      }),
+    )
     renderRoute('/p/us/widget')
     await screen.findByRole('region', { name: 'Corrections to the published specification' })
     expect(screen.queryByText(/By lee|Made by/)).not.toBeInTheDocument()
@@ -124,13 +189,25 @@ describe('an editor', () => {
     await user.type(within(form).getByLabelText('Reason'), 'measured')
     await user.click(within(form).getByRole('button', { name: 'Save correction' }))
 
-    await waitFor(() => expect(screen.queryByRole('form', { name: 'Correct Switching Capacity' })).not.toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.queryByRole('form', { name: 'Correct Switching Capacity' })).not.toBeInTheDocument(),
+    )
     const put = calls.find((c) => c.key === 'PUT /v1/overrides')!
     expect(JSON.parse(put.body!)).toEqual({
-      region: 'us', slug: 'widget', action: 'set', section: 'Performance', label: 'Switching Capacity', kind: 'text', value: '120 Gbps', source_url: 'https://example.com/t', reason: 'measured',
+      region: 'us',
+      slug: 'widget',
+      action: 'set',
+      section: 'Performance',
+      label: 'Switching Capacity',
+      kind: 'text',
+      value: '120 Gbps',
+      source_url: 'https://example.com/t',
+      reason: 'measured',
     })
     // What was shown is read again, now that it has changed.
-    await waitFor(() => expect(calls.filter((c) => c.key === 'GET /v1/products/us/widget/specs').length).toBeGreaterThan(1))
+    await waitFor(() =>
+      expect(calls.filter((c) => c.key === 'GET /v1/products/us/widget/specs').length).toBeGreaterThan(1),
+    )
   })
 
   it('names the group an entry sits under', async () => {
@@ -145,7 +222,12 @@ describe('an editor', () => {
     await user.type(within(form).getByLabelText('Value'), '30 dBm')
     await user.click(within(form).getByRole('button', { name: 'Save correction' }))
     await waitFor(() => expect(calls.some((c) => c.key === 'PUT /v1/overrides')).toBe(true))
-    expect(JSON.parse(calls.find((c) => c.key === 'PUT /v1/overrides')!.body!)).toMatchObject({ section: 'Performance', group: 'Max. TX Power', label: '6 GHz', value: '30 dBm' })
+    expect(JSON.parse(calls.find((c) => c.key === 'PUT /v1/overrides')!.body!)).toMatchObject({
+      section: 'Performance',
+      group: 'Max. TX Power',
+      label: '6 GHz',
+      value: '30 dBm',
+    })
   })
 
   it('edits a yes/no entry with a yes/no choice, not free text', async () => {
@@ -159,7 +241,11 @@ describe('an editor', () => {
     await user.selectOptions(within(form).getByLabelText('Value'), 'false')
     await user.click(within(form).getByRole('button', { name: 'Save correction' }))
     await waitFor(() => expect(calls.some((c) => c.key === 'PUT /v1/overrides')).toBe(true))
-    expect(JSON.parse(calls.find((c) => c.key === 'PUT /v1/overrides')!.body!)).toMatchObject({ kind: 'flag', value: 'false', label: 'Hardware Offload' })
+    expect(JSON.parse(calls.find((c) => c.key === 'PUT /v1/overrides')!.body!)).toMatchObject({
+      kind: 'flag',
+      value: 'false',
+      label: 'Hardware Offload',
+    })
   })
 
   it('hides an entry', async () => {
@@ -205,7 +291,11 @@ describe('an editor', () => {
   })
 
   it('shows the server’s reason when a correction is refused, and keeps the form', async () => {
-    stubFetch(routes(editor, { 'PUT /v1/overrides': { status: 400, body: { error: 'a value is required (to remove an entry, hide it)' } } }))
+    stubFetch(
+      routes(editor, {
+        'PUT /v1/overrides': { status: 400, body: { error: 'a value is required (to remove an entry, hide it)' } },
+      }),
+    )
     const user = userEvent.setup()
     renderRoute('/p/us/widget')
 
@@ -237,14 +327,18 @@ describe('an editor', () => {
   })
 
   it('adds a fact the store does not publish, offering the sections that exist', async () => {
-    const calls = stubFetch(routes(editor, { 'PUT /v1/overrides': { body: override({ label: 'Max. Bitrate', value: '8 Mbps' }) } }))
+    const calls = stubFetch(
+      routes(editor, { 'PUT /v1/overrides': { body: override({ label: 'Max. Bitrate', value: '8 Mbps' }) } }),
+    )
     const user = userEvent.setup()
     renderRoute('/p/us/widget')
 
     await startCorrecting(user)
     const card = screen.getByRole('region', { name: 'Add a fact' })
     // Below the specification.
-    expect(screen.getByRole('region', { name: 'Specification' }).compareDocumentPosition(card)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.getByRole('region', { name: 'Specification' }).compareDocumentPosition(card)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
     expect(card.querySelector('datalist')).toHaveTextContent('') // options are values, not text
     expect([...card.querySelectorAll('datalist option')].map((o) => o.getAttribute('value'))).toEqual(['Performance'])
 
@@ -256,7 +350,14 @@ describe('an editor', () => {
 
     expect(await within(card).findByRole('status')).toHaveTextContent('Added.')
     expect(JSON.parse(calls.find((c) => c.key === 'PUT /v1/overrides')!.body!)).toEqual({
-      region: 'us', slug: 'widget', action: 'set', section: 'Hardware', label: 'Max. Bitrate', kind: 'text', value: '8 Mbps', reason: 'teardown',
+      region: 'us',
+      slug: 'widget',
+      action: 'set',
+      section: 'Hardware',
+      label: 'Max. Bitrate',
+      kind: 'text',
+      value: '8 Mbps',
+      reason: 'teardown',
     })
     expect(within(card).getByLabelText('Label')).toHaveValue('') // ready for the next one
   })

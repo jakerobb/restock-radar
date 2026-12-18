@@ -22,7 +22,9 @@ describe('registering', () => {
     expect(sent.get('response')).toBe('tok')
     expect(sent.get('remoteip')).toBe('203.0.113.7')
 
-    const row = await env.DB.prepare('SELECT * FROM subscribers WHERE id_hash = ?').bind(await sha256(id)).first()
+    const row = await env.DB.prepare('SELECT * FROM subscribers WHERE id_hash = ?')
+      .bind(await sha256(id))
+      .first()
     expect(row).not.toBeNull()
     expect(JSON.stringify(row)).not.toContain(id)
   })
@@ -68,7 +70,9 @@ describe('registering', () => {
     const id = newSubscriberID()
     const res = await call('/api/v1/subscriber', { method: 'POST', id, body: { turnstile: 't' } })
     expect(res.status).toBe(503)
-    const row = await env.DB.prepare('SELECT 1 FROM subscribers WHERE id_hash = ?').bind(await sha256(id)).first()
+    const row = await env.DB.prepare('SELECT 1 FROM subscribers WHERE id_hash = ?')
+      .bind(await sha256(id))
+      .first()
     expect(row).toBeNull()
   })
 
@@ -139,7 +143,9 @@ describe('an ID', () => {
     })
     expect((await call('/api/v1/subscriber', { method: 'DELETE', id })).status).toBe(204)
     expect((await call('/api/v1/subscriber', { id })).status).toBe(401)
-    const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM subscriptions WHERE sid NOT IN (SELECT sid FROM subscribers)').first<number>('n')
+    const left = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM subscriptions WHERE sid NOT IN (SELECT sid FROM subscribers)',
+    ).first<number>('n')
     expect(left).toBe(0)
   })
 })

@@ -8,8 +8,25 @@ import { AddToStoreCart } from './AddToStoreCart'
 const A = '016bf38c-e845-40c8-8662-32c5e31dc8c1'
 
 const plan = () => {
-  const ap = product({ slug: 'u7-pro', title: 'U7 Pro', url: 'https://store.ui.com/us/en/category/wifi/products/u7-pro', variants: [variant({ id: A, sku: 'U7-Pro-US', title: 'U7 Pro' })] })
-  const gone = product({ slug: 'gone', title: 'Sold Out Thing', url: 'https://store.ui.com/us/en/products/gone', variants: [variant({ id: '2'.repeat(8) + '-0000-4000-8000-000000000000', sku: 'SO', title: 'Sold Out Thing', status: 'SoldOut' })] })
+  const ap = product({
+    slug: 'u7-pro',
+    title: 'U7 Pro',
+    url: 'https://store.ui.com/us/en/category/wifi/products/u7-pro',
+    variants: [variant({ id: A, sku: 'U7-Pro-US', title: 'U7 Pro' })],
+  })
+  const gone = product({
+    slug: 'gone',
+    title: 'Sold Out Thing',
+    url: 'https://store.ui.com/us/en/products/gone',
+    variants: [
+      variant({
+        id: '2'.repeat(8) + '-0000-4000-8000-000000000000',
+        sku: 'SO',
+        title: 'Sold Out Thing',
+        status: 'SoldOut',
+      }),
+    ],
+  })
   const map = new Map([ap, gone].map((p) => [`${p.region}/${p.slug}`, p]))
   return [ap, gone].map((p) => viewLine(lineFor(p, 2)!, map))
 }
@@ -29,7 +46,9 @@ describe('Add to UniFi cart', () => {
     expect(within(dialog).getByText(/2 × U7 Pro/)).toBeInTheDocument()
     expect(within(dialog).getByText(/Sold Out Thing \(sold out\)/)).toBeInTheDocument()
     // React refuses a javascript: href, so the link has to have got it another way.
-    const link = within(dialog).getByText(/Add plan to UniFi cart/).closest('a')!
+    const link = within(dialog)
+      .getByText(/Add plan to UniFi cart/)
+      .closest('a')!
     expect(link.getAttribute('href')).toMatch(/^javascript:void%20/)
   })
 
@@ -45,16 +64,30 @@ describe('Add to UniFi cart', () => {
     expect(String(url).startsWith('https://store.ui.com/us/en#rr=')).toBe(true)
     expect(target).toBe('_blank')
     expect(features).toBe('noopener')
-    expect(JSON.parse(decodeURIComponent(String(url).split('#rr=')[1]!))).toEqual({ v: 1, n: 'Rack', r: 'us', i: [[A, 'U7-Pro-US', 2]] })
+    expect(JSON.parse(decodeURIComponent(String(url).split('#rr=')[1]!))).toEqual({
+      v: 1,
+      n: 'Rack',
+      r: 'us',
+      i: [[A, 'U7-Pro-US', 2]],
+    })
     expect(write).toHaveBeenCalledWith(decodeURIComponent(String(url).split('#rr=')[1]!))
   })
 
   describe('when the plan buys from more than one store', () => {
     const EU = '3'.repeat(8) + '-0000-4000-8000-000000000000'
     const both = () => {
-      const eu = product({ region: 'eu', slug: 'u7-pro', title: 'U7 Pro EU', url: 'https://eu.store.ui.com/eu/en/products/u7-pro', variants: [variant({ id: EU, sku: 'U7-Pro-EU', title: 'U7 Pro EU', currency: 'EUR' })] })
+      const eu = product({
+        region: 'eu',
+        slug: 'u7-pro',
+        title: 'U7 Pro EU',
+        url: 'https://eu.store.ui.com/eu/en/products/u7-pro',
+        variants: [variant({ id: EU, sku: 'U7-Pro-EU', title: 'U7 Pro EU', currency: 'EUR' })],
+      })
       const map = new Map([[`eu/u7-pro`, eu]])
-      return [...plan(), viewLine(lineFor(eu, 1)!, new Map([...map, ...plan().map((v) => [v.line.ref, v.product!] as const)]))]
+      return [
+        ...plan(),
+        viewLine(lineFor(eu, 1)!, new Map([...map, ...plan().map((v) => [v.line.ref, v.product!] as const)])),
+      ]
     }
 
     it('offers one store at a time, starting on the one being browsed, and moves the button with the choice', async () => {

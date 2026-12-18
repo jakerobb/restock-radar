@@ -13,9 +13,14 @@ export function Dialog({ title, size = 'normal', onClose, children }: DialogProp
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const el = ref.current
-    if (!el || el.open) return
-    if (typeof el.showModal === 'function') el.showModal()
-    else el.setAttribute('open', '')
+    if (!el || el.open) {
+      return
+    }
+    if (typeof el.showModal === 'function') {
+      el.showModal()
+    } else {
+      el.setAttribute('open', '')
+    }
     // showModal puts focus on the first thing it finds (the close button), after React's own autoFocus has run.
     el.querySelector<HTMLElement>('[data-autofocus]')?.focus()
   }, [])

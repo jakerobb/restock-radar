@@ -33,7 +33,13 @@ export default function App() {
 
   // The site shows one store at a time.
   const data = useMemo(
-    () => allData && { ...allData, regions: [region], products: inRegion(allData.products, region), pending: allData.pending.filter((p) => p.region === region) },
+    () =>
+      allData && {
+        ...allData,
+        regions: [region],
+        products: inRegion(allData.products, region),
+        pending: allData.pending.filter((p) => p.region === region),
+      },
     [allData, region],
   )
   // Products the store files in one collection are a single product to it, so they are here too.
@@ -45,7 +51,8 @@ export default function App() {
   const tags = useMemo(() => tagCounts(products).filter((t) => t.count > 1), [products])
   // Likewise for tags: one the store dropped (a sale ending) mustn't keep filtering.
   const activeTags = useMemo(() => chosenTags.filter((t) => tags.some((c) => c.tag === t)), [chosenTags, tags])
-  const toggleTag = (tag: string) => setChosenTags(activeTags.includes(tag) ? activeTags.filter((t) => t !== tag) : [...activeTags, tag])
+  const toggleTag = (tag: string) =>
+    setChosenTags(activeTags.includes(tag) ? activeTags.filter((t) => t !== tag) : [...activeTags, tag])
   const shown = useMemo(
     () => filterProducts(products, query, activeType, activeTags, inStockOnly, onSaleOnly),
     [products, query, activeType, activeTags, inStockOnly, onSaleOnly],
@@ -77,7 +84,10 @@ export default function App() {
         )}
       >
         <SidebarTab open={sidebarOpen} onToggle={toggleSidebar} />
-        <aside aria-label="Search and filters" className={cn('lg:min-h-0', sidebarOpen ? 'lg:flex lg:flex-col lg:overflow-y-auto' : 'lg:hidden')}>
+        <aside
+          aria-label="Search and filters"
+          className={cn('lg:min-h-0', sidebarOpen ? 'lg:flex lg:flex-col lg:overflow-y-auto' : 'lg:hidden')}
+        >
           <div className="flex">
             <SearchBox value={query} onChange={setQuery} />
           </div>
@@ -91,7 +101,15 @@ export default function App() {
               On sale only
             </label>
           </div>
-          {data && <TagFilter tags={shownTags} groupTotals={groupTotals} selected={activeTags} onToggle={toggleTag} onClear={() => setChosenTags([])} />}
+          {data && (
+            <TagFilter
+              tags={shownTags}
+              groupTotals={groupTotals}
+              selected={activeTags}
+              onToggle={toggleTag}
+              onClear={() => setChosenTags([])}
+            />
+          )}
         </aside>
 
         {/* With the filters hidden, their tab is on the window's edge, and the results stand clear of it. */}
@@ -114,7 +132,13 @@ export default function App() {
             </Notice>
           )}
           {data && (
-            <ProductList data={data} products={shown} filtered={query.trim() !== '' || activeType !== '' || activeTags.length > 0 || inStockOnly || onSaleOnly} historyDays={historyDays} sort={sort} />
+            <ProductList
+              data={data}
+              products={shown}
+              filtered={query.trim() !== '' || activeType !== '' || activeTags.length > 0 || inStockOnly || onSaleOnly}
+              historyDays={historyDays}
+              sort={sort}
+            />
           )}
         </div>
       </div>

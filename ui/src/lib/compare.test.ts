@@ -13,12 +13,25 @@ const rows = () =>
       product({ slug: 'b', title: 'B', variants: [variant({ price_cents: 50000, status: 'SoldOut' })] }),
     ],
     [
-      derived({ slug: 'a', known, ports: [port({ count: 24 }), port({ label: '10 GbE SFP+', media: 'sfp', count: 2, max_speed_mbps: 10000 })], metrics: [metric('poe_budget_w', 200), metric('power_draw_max_w', 40)] }),
-      derived({ slug: 'b', known, ports: [port({ count: 24 })], metrics: [metric('poe_budget_w', 400), metric('power_draw_max_w', 40)] }),
+      derived({
+        slug: 'a',
+        known,
+        ports: [port({ count: 24 }), port({ label: '10 GbE SFP+', media: 'sfp', count: 2, max_speed_mbps: 10000 })],
+        metrics: [metric('poe_budget_w', 200), metric('power_draw_max_w', 40)],
+      }),
+      derived({
+        slug: 'b',
+        known,
+        ports: [port({ count: 24 })],
+        metrics: [metric('poe_budget_w', 400), metric('power_draw_max_w', 40)],
+      }),
     ],
   )
 
-const line = (id: string) => buildComparison(rows()).flatMap((s) => s.lines).find((l) => l.id === id)
+const line = (id: string) =>
+  buildComparison(rows())
+    .flatMap((s) => s.lines)
+    .find((l) => l.id === id)
 
 describe('buildComparison', () => {
   it('marks the best number only where the products differ, lower or higher as suits the measure', () => {
@@ -50,8 +63,13 @@ describe('buildComparison', () => {
   })
 
   it('treats an unknown as different from a known value, shown as null, and gives it no ranking', () => {
-    const r = buildCatalog([product({ slug: 'a' }), product({ slug: 'b' })], [derived({ slug: 'a', known, ports: [port()], metrics: [metric('poe_budget_w', 100)] }), derived({ slug: 'b' })])
-    const l = buildComparison(r).flatMap((s) => s.lines).find((x) => x.id === 'poe_budget_w')!
+    const r = buildCatalog(
+      [product({ slug: 'a' }), product({ slug: 'b' })],
+      [derived({ slug: 'a', known, ports: [port()], metrics: [metric('poe_budget_w', 100)] }), derived({ slug: 'b' })],
+    )
+    const l = buildComparison(r)
+      .flatMap((s) => s.lines)
+      .find((x) => x.id === 'poe_budget_w')!
     expect(l.cells).toEqual([['100 W'], null])
     expect(l.differs).toBe(true)
     expect(l.best).toEqual([false, false]) // one number is nothing to beat
@@ -61,25 +79,54 @@ describe('buildComparison', () => {
 describe('power in a comparison', () => {
   it('shows how each is powered, flags a difference, and leaves the line out when nobody says', () => {
     const power = (kind: 'ac' | 'poe', c = '') => [{ kind, poe_class: c, detail: '' }]
-    const r = buildCatalog([product({ slug: 'a' }), product({ slug: 'b' })], [derived({ slug: 'a', known, power: power('ac') }), derived({ slug: 'b', known, power: power('poe', 'PoE+') })])
-    const l = buildComparison(r).flatMap((s) => s.lines).find((x) => x.id === 'power')!
+    const r = buildCatalog(
+      [product({ slug: 'a' }), product({ slug: 'b' })],
+      [derived({ slug: 'a', known, power: power('ac') }), derived({ slug: 'b', known, power: power('poe', 'PoE+') })],
+    )
+    const l = buildComparison(r)
+      .flatMap((s) => s.lines)
+      .find((x) => x.id === 'power')!
     expect(l.cells).toEqual([['AC'], ['PoE+']])
     expect(l.differs).toBe(true)
     expect(l.best).toEqual([false, false]) // text has no better or worse
-    expect(buildComparison(rows()).flatMap((s) => s.lines).find((x) => x.id === 'power')).toBeUndefined()
+    expect(
+      buildComparison(rows())
+        .flatMap((s) => s.lines)
+        .find((x) => x.id === 'power'),
+    ).toBeUndefined()
   })
 })
 
-const radio = (band: string, o: Partial<Radio> = {}): Radio => ({ band, tech: 'wifi', antenna_gain_dbi: null, tx_power_dbm: null, streams: null, max_rate_mbps: null, ...o })
-const lineOf = (r: ReturnType<typeof rows>, id: string) => buildComparison(r).flatMap((s) => s.lines).find((l) => l.id === id)
+const radio = (band: string, o: Partial<Radio> = {}): Radio => ({
+  band,
+  tech: 'wifi',
+  antenna_gain_dbi: null,
+  tx_power_dbm: null,
+  streams: null,
+  max_rate_mbps: null,
+  ...o,
+})
+const lineOf = (r: ReturnType<typeof rows>, id: string) =>
+  buildComparison(r)
+    .flatMap((s) => s.lines)
+    .find((l) => l.id === id)
 
 describe('wireless in a comparison', () => {
   const ap = (slug: string, radios: Radio[]) => derived({ slug, known, radios })
   const r = buildCatalog(
     [product({ slug: 'a' }), product({ slug: 'b' }), product({ slug: 'c' })],
     [
-      ap('a', [radio('2.4 GHz', { tx_power_dbm: 22, antenna_gain_dbi: 3, max_rate_mbps: 574, streams: 2 }), radio('5 GHz', { tx_power_dbm: 26, max_rate_mbps: 4800 }), radio('6 GHz', { tx_power_dbm: 23, antenna_gain_dbi: 5, max_rate_mbps: 5700 })]),
-      ap('b', [radio('2.4 GHz', { tx_power_dbm: 20, antenna_gain_dbi: 4, max_rate_mbps: 286 }), radio('5 GHz', { tx_power_dbm: 24, max_rate_mbps: 1200 }), radio('5 GHz', { tx_power_dbm: 27 }), radio('Bluetooth', { tech: 'bluetooth' })]),
+      ap('a', [
+        radio('2.4 GHz', { tx_power_dbm: 22, antenna_gain_dbi: 3, max_rate_mbps: 574, streams: 2 }),
+        radio('5 GHz', { tx_power_dbm: 26, max_rate_mbps: 4800 }),
+        radio('6 GHz', { tx_power_dbm: 23, antenna_gain_dbi: 5, max_rate_mbps: 5700 }),
+      ]),
+      ap('b', [
+        radio('2.4 GHz', { tx_power_dbm: 20, antenna_gain_dbi: 4, max_rate_mbps: 286 }),
+        radio('5 GHz', { tx_power_dbm: 24, max_rate_mbps: 1200 }),
+        radio('5 GHz', { tx_power_dbm: 27 }),
+        radio('Bluetooth', { tech: 'bluetooth' }),
+      ]),
       derived({ slug: 'c' }),
     ],
   )
@@ -95,7 +142,10 @@ describe('wireless in a comparison', () => {
 
   it('takes the larger value when a band is listed twice, and says "none" for a band a known product lacks', () => {
     expect(lineOf(r, '5 GHz_tx')!.cells[1]).toEqual(['27 dBm'])
-    const noSix = buildCatalog([product({ slug: 'a' }), product({ slug: 'b' })], [ap('a', [radio('6 GHz', { tx_power_dbm: 23 })]), ap('b', [radio('5 GHz')])])
+    const noSix = buildCatalog(
+      [product({ slug: 'a' }), product({ slug: 'b' })],
+      [ap('a', [radio('6 GHz', { tx_power_dbm: 23 })]), ap('b', [radio('5 GHz')])],
+    )
     expect(lineOf(noSix, '6 GHz_tx')!.cells).toEqual([['23 dBm'], ['none']])
   })
 
@@ -106,7 +156,11 @@ describe('wireless in a comparison', () => {
   })
 
   it('has no band rows for a switch', () => {
-    expect(buildComparison(rows()).flatMap((s) => s.lines).some((l) => l.id.includes('GHz'))).toBe(false)
+    expect(
+      buildComparison(rows())
+        .flatMap((s) => s.lines)
+        .some((l) => l.id.includes('GHz')),
+    ).toBe(false)
   })
 })
 
@@ -114,7 +168,17 @@ describe('sales and price changes in a comparison', () => {
   const day = 86_400_000
   const r = buildCatalog(
     [
-      product({ slug: 'a', variants: [variant({ price_cents: 27900, regular_price_cents: 34900, last_change: 'Price decreased', last_changed: new Date(Date.now() - 3 * day).toISOString() })] }),
+      product({
+        slug: 'a',
+        variants: [
+          variant({
+            price_cents: 27900,
+            regular_price_cents: 34900,
+            last_change: 'Price decreased',
+            last_changed: new Date(Date.now() - 3 * day).toISOString(),
+          }),
+        ],
+      }),
       product({ slug: 'b', variants: [variant({ price_cents: 20000, last_change: 'Back in stock' })] }),
       product({ slug: 'c', variants: [variant({ price_cents: 10000, status: 'SoldOut' })] }),
     ],
@@ -123,7 +187,11 @@ describe('sales and price changes in a comparison', () => {
 
   it('shows the discount and what the price last did, only when it was a price change', () => {
     expect(lineOf(r, 'sale')!.cells).toEqual([['20% off, was $349'], ['none'], ['none']])
-    expect(lineOf(r, 'price_change')!.cells).toEqual([['Price decreased 3 days ago'], ['no recent change'], ['no recent change']])
+    expect(lineOf(r, 'price_change')!.cells).toEqual([
+      ['Price decreased 3 days ago'],
+      ['no recent change'],
+      ['no recent change'],
+    ])
   })
 
   it('leaves those lines out when no product has a sale or a price change', () => {

@@ -7,7 +7,9 @@ import { Button } from './ui/Button'
  */
 export function NewBuildNotice() {
   const { newer, dismiss } = useNewerBuild()
-  if (!newer) return null
+  if (!newer) {
+    return null
+  }
   return (
     <div
       role="status"

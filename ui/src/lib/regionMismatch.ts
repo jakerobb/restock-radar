@@ -6,7 +6,9 @@ export function regionCounts(refs: string[]): { region: string; count: number }[
   const counts = new Map<string, number>()
   for (const ref of refs) {
     const region = refRegion(ref)
-    if (region !== '') counts.set(region, (counts.get(region) ?? 0) + 1)
+    if (region !== '') {
+      counts.set(region, (counts.get(region) ?? 0) + 1)
+    }
   }
   return [...counts].map(([region, count]) => ({ region, count })).sort((a, b) => b.count - a.count)
 }
@@ -34,7 +36,11 @@ export type PlanRegionState =
 export function planRegionState(refs: string[], picked: string): PlanRegionState {
   const counts = regionCounts(refs)
   const region = dominantRegion(refs, picked)
-  if (!region) return { kind: 'none' }
-  if (counts.length > 1) return { kind: 'mixed', region, counts }
+  if (!region) {
+    return { kind: 'none' }
+  }
+  if (counts.length > 1) {
+    return { kind: 'mixed', region, counts }
+  }
   return region === picked ? { kind: 'match', region } : { kind: 'elsewhere', region }
 }

@@ -45,7 +45,16 @@ function snapshotFiles(): Record<string, unknown> {
     'v1/products.json': productsResponse({ products: [widget] }),
     'v1/derived.json': [],
     'v1/specs/gaps.json': { products: [], not_expected: [] },
-    'v1/products/us/widget/specs.json': { region: 'us', id: 'p1', slug: 'widget', title: 'Widget', category: '', specs: [], overrides: [], derived: derived() },
+    'v1/products/us/widget/specs.json': {
+      region: 'us',
+      id: 'p1',
+      slug: 'widget',
+      title: 'Widget',
+      category: '',
+      specs: [],
+      overrides: [],
+      derived: derived(),
+    },
     ...Object.fromEntries([7, 30, 90, 365].map((d) => [`v1/history-${d}.json`, historyResponse()])),
   }
   return {
@@ -68,14 +77,28 @@ function api(key: string, auth: string | undefined, body: unknown): { status: nu
   const id = auth?.replace('Bearer ', '') ?? ''
   const held = service.get(id)
   if (key === 'POST /api/v1/subscriber') {
-    if (held) return { status: 200, body: { created: false } }
-    if ((body as { turnstile?: string }).turnstile !== 'token-1') return { status: 403, body: { error: 'turnstile_failed', message: 'no' } }
+    if (held) {
+      return { status: 200, body: { created: false } }
+    }
+    if ((body as { turnstile?: string }).turnstile !== 'token-1') {
+      return { status: 403, body: { error: 'turnstile_failed', message: 'no' } }
+    }
     service.set(id, { targets: [], subscriptions: [] })
     return { status: 201, body: { created: true } }
   }
-  if (!held) return { status: 401, body: { error: 'unknown_id', message: 'unknown' } }
+  if (!held) {
+    return { status: 401, body: { error: 'unknown_id', message: 'unknown' } }
+  }
   if (key === 'GET /api/v1/subscriber') {
-    return { status: 200, body: { created_at: '2026-12-16T00:00:00Z', limits: { targets: 10, subscriptions: 100, plans: 20 }, ...held, plans: held.plans ?? [] } }
+    return {
+      status: 200,
+      body: {
+        created_at: '2026-12-16T00:00:00Z',
+        limits: { targets: 10, subscriptions: 100, plans: 20 },
+        ...held,
+        plans: held.plans ?? [],
+      },
+    }
   }
   if (key === 'POST /api/v1/plans') {
     const b = body as PlanWatch
@@ -98,7 +121,12 @@ function api(key: string, auth: string | undefined, body: unknown): { status: nu
     return { status: 204 }
   }
   if (key === 'POST /api/v1/targets') {
-    const t = { id: `t${held.targets.length + 1}`, kind: 'webpush', endpoint: (body as { endpoint: string }).endpoint, created_at: '2026-12-16T00:00:00Z' }
+    const t = {
+      id: `t${held.targets.length + 1}`,
+      kind: 'webpush',
+      endpoint: (body as { endpoint: string }).endpoint,
+      created_at: '2026-12-16T00:00:00Z',
+    }
     held.targets = [...held.targets.filter((x) => x.endpoint !== t.endpoint), t]
     return { status: 201, body: t }
   }
@@ -109,7 +137,10 @@ function api(key: string, auth: string | undefined, body: unknown): { status: nu
   if (key === 'POST /api/v1/subscriptions') {
     const b = body as AlertSubscription
     const s = { ...b, id: `s${held.subscriptions.length + 1}`, created_at: 'x', updated_at: 'x' }
-    held.subscriptions = [...held.subscriptions.filter((x) => !(x.product === b.product && x.sku === b.sku && x.region === b.region)), s]
+    held.subscriptions = [
+      ...held.subscriptions.filter((x) => !(x.product === b.product && x.sku === b.sku && x.region === b.region)),
+      s,
+    ]
     return { status: 201, body: s }
   }
   if (key.startsWith('PATCH /api/v1/subscriptions/')) {
@@ -238,7 +269,9 @@ describe('alerts on the public site', () => {
     })
     // The first time, it offers the link that keeps the alerts.
     await user.click(within(dialog).getByRole('button', { name: 'Show my recovery link' }))
-    expect(within(dialog).getByRole('textbox', { name: 'Recovery link' })).toHaveValue(`${window.location.origin}/alerts#id=${id}`)
+    expect(within(dialog).getByRole('textbox', { name: 'Recovery link' })).toHaveValue(
+      `${window.location.origin}/alerts#id=${id}`,
+    )
     expect(within(dialog).getByRole('img', { name: 'Recovery link as a QR code' })).toBeInTheDocument()
   })
 
@@ -261,7 +294,12 @@ describe('alerts on the public site', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Turn on alerts' }))
     expect(await within(dialog).findByText('Saved.')).toBeInTheDocument()
     expect(apiCalls()).toEqual(['POST /api/v1/targets', 'POST /api/v1/subscriptions'])
-    expect(changes().at(-1)!.body).toMatchObject({ sku: 'W-WHT', region: null, events: { sold_out: true }, price_drop_min: { percent: 15 } })
+    expect(changes().at(-1)!.body).toMatchObject({
+      sku: 'W-WHT',
+      region: null,
+      events: { sold_out: true },
+      price_drop_min: { percent: 15 },
+    })
     expect(screen.queryByRole('button', { name: 'Show my recovery link' })).not.toBeInTheDocument()
   })
 
@@ -278,7 +316,9 @@ describe('alerts on the public site', () => {
   })
 
   it('tells iPhone visitors in Safari to add the site to the home screen first', async () => {
-    const ua = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari')
+    const ua = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari')
     const user = userEvent.setup()
     renderRoute('/p/us/widget')
     await user.click(await screen.findByRole('button', { name: /Get alerts/ }))
@@ -291,7 +331,17 @@ describe('alerts on the public site', () => {
     service.set(ID, {
       targets: [{ id: 't1', kind: 'webpush', endpoint: ENDPOINT, created_at: '2026-12-16T00:00:00Z' }],
       subscriptions: [
-        { id: 's1', product: 'p1', sku: 'W-BLK', region: 'us', events: { restock: true, price_drop: true, sold_out: false, other_status: false, price_increase: false }, price_drop_min: { percent: 10 }, paused: false, created_at: 'x', updated_at: 'x' },
+        {
+          id: 's1',
+          product: 'p1',
+          sku: 'W-BLK',
+          region: 'us',
+          events: { restock: true, price_drop: true, sold_out: false, other_status: false, price_increase: false },
+          price_drop_min: { percent: 10 },
+          paused: false,
+          created_at: 'x',
+          updated_at: 'x',
+        },
       ],
     })
     subscriber.storeSubscriberId(ID)
@@ -302,7 +352,9 @@ describe('alerts on the public site', () => {
     const list = await screen.findByRole('region', { name: 'Your alerts' })
     expect(await within(list).findByRole('link', { name: 'Widget' })).toHaveAttribute('href', '/p/us/widget')
     expect(within(list).getByText(/Black · United States store/)).toBeInTheDocument()
-    expect(within(list).getByText('Back in stock or open for pre-order · Price drops of at least 10%')).toBeInTheDocument()
+    expect(
+      within(list).getByText('Back in stock or open for pre-order · Price drops of at least 10%'),
+    ).toBeInTheDocument()
     expect(await screen.findByText('Your alerts come to this device.')).toBeInTheDocument()
 
     await user.click(within(list).getByRole('button', { name: 'Pause' }))
@@ -314,7 +366,10 @@ describe('alerts on the public site', () => {
   })
 
   it('stops alerts on this device, taking it off the ID and out of the browser', async () => {
-    service.set(ID, { targets: [{ id: 't1', kind: 'webpush', endpoint: ENDPOINT, created_at: '2026-12-16T00:00:00Z' }], subscriptions: [] })
+    service.set(ID, {
+      targets: [{ id: 't1', kind: 'webpush', endpoint: ENDPOINT, created_at: '2026-12-16T00:00:00Z' }],
+      subscriptions: [],
+    })
     subscriber.storeSubscriberId(ID)
     permission = 'granted'
     pushSub = fakeSubscription()
@@ -376,7 +431,13 @@ describe('alerts on the public site', () => {
   describe('plan watches', () => {
     /** One plan on this device: three of the black widget, one of them owned already. */
     function storePlan(qty = 3) {
-      localStorage.setItem('restock-radar.plans', JSON.stringify({ active: 'plan1', plans: [{ id: 'plan1', name: 'Office', lines: [`us/widget:W-BLK:${qty}:10900:1`] }] }))
+      localStorage.setItem(
+        'restock-radar.plans',
+        JSON.stringify({
+          active: 'plan1',
+          plans: [{ id: 'plan1', name: 'Office', lines: [`us/widget:W-BLK:${qty}:10900:1`] }],
+        }),
+      )
     }
     const watch = (over: Partial<PlanWatch> = {}): PlanWatch => ({
       id: 'w1',
@@ -416,19 +477,36 @@ describe('alerts on the public site', () => {
     it('follows the plan as it changes, and goes when the plan is deleted here', async () => {
       storePlan(5)
       localStorage.setItem('restock-radar.watched-plans', JSON.stringify(['plan1', 'gone']))
-      service.set(ID, { targets: [], subscriptions: [], plans: [watch(), watch({ id: 'w2', key: 'gone', name: 'Old' }), watch({ id: 'w3', key: 'elsewhere', name: 'Theirs' })] })
+      service.set(ID, {
+        targets: [],
+        subscriptions: [],
+        plans: [
+          watch(),
+          watch({ id: 'w2', key: 'gone', name: 'Old' }),
+          watch({ id: 'w3', key: 'elsewhere', name: 'Theirs' }),
+        ],
+      })
       subscriber.storeSubscriberId(ID)
       permission = 'granted'
       renderRoute('/plan')
-      await waitFor(() => expect(apiCalls()).toEqual(['POST /api/v1/plans', 'DELETE /api/v1/plans/w2']), { timeout: 4000 })
-      expect(changes()[0]!.body).toMatchObject({ key: 'plan1', lines: [{ product: 'p1', sku: 'W-BLK', region: 'us', qty: 4 }] })
+      await waitFor(() => expect(apiCalls()).toEqual(['POST /api/v1/plans', 'DELETE /api/v1/plans/w2']), {
+        timeout: 4000,
+      })
+      expect(changes()[0]!.body).toMatchObject({
+        key: 'plan1',
+        lines: [{ product: 'p1', sku: 'W-BLK', region: 'us', qty: 4 }],
+      })
       // A watch of a plan another device keeps is left alone.
       expect(service.get(ID)!.plans!.map((p) => p.key)).toEqual(['elsewhere', 'plan1'])
     })
 
     it('lists, pauses and removes plan watches on the Alerts page', async () => {
       storePlan()
-      service.set(ID, { targets: [], subscriptions: [], plans: [watch(), watch({ id: 'w2', key: 'elsewhere', name: 'Theirs' })] })
+      service.set(ID, {
+        targets: [],
+        subscriptions: [],
+        plans: [watch(), watch({ id: 'w2', key: 'elsewhere', name: 'Theirs' })],
+      })
       subscriber.storeSubscriberId(ID)
       permission = 'granted'
       const user = userEvent.setup()

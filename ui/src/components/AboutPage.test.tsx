@@ -22,13 +22,17 @@ describe('AboutPage', () => {
     expect(within(tabs).getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/about/privacy')
     expect(within(tabs).getByRole('link', { name: 'Contact' })).toHaveAttribute('href', '/about/contact')
     // The nav bar's About stays current under every tab.
-    expect(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('link', { name: 'About' })).toHaveAttribute('aria-current')
+    expect(
+      within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('link', { name: 'About' }),
+    ).toHaveAttribute('aria-current')
 
     // The FAQ links to the other tabs.
     await user.click(screen.getByRole('link', { name: 'reach out' }))
     expect(await screen.findByRole('link', { name: 'u/itsjakerobb on Reddit' })).toBeInTheDocument()
     expect(within(tabs).getByRole('link', { name: 'Contact' })).toHaveAttribute('aria-current', 'page')
-    expect(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('link', { name: 'About' })).toHaveAttribute('aria-current')
+    expect(
+      within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('link', { name: 'About' }),
+    ).toHaveAttribute('aria-current')
   })
 
   it('shows the privacy policy, pointing to the public site for alerts', async () => {
@@ -40,7 +44,10 @@ describe('AboutPage', () => {
     for (const a of screen.getAllByRole('link', { name: 'Alerts page' })) {
       expect(a).toHaveAttribute('href', 'https://restock-radar.dev/alerts')
     }
-    expect(screen.getAllByRole('link', { name: /reach me|Get in touch/ }).map((a) => a.getAttribute('href'))).toEqual(['/about/contact', '/about/contact'])
+    expect(screen.getAllByRole('link', { name: /reach me|Get in touch/ }).map((a) => a.getAttribute('href'))).toEqual([
+      '/about/contact',
+      '/about/contact',
+    ])
   })
 
   it('sends /privacy to the Privacy Policy tab', async () => {

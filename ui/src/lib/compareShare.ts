@@ -13,19 +13,28 @@ export function encodeComparison(refs: string[], products: Iterable<Product>): s
   const byRef = new Map<string, number>()
   for (const p of products) {
     const v = p.variants[0] ?? p.retired?.[0]
-    if (v) byRef.set(productRef(p), v.num)
+    if (v) {
+      byRef.set(productRef(p), v.num)
+    }
   }
   const bytes: number[] = []
   for (const ref of refs) {
     const num = byRef.get(ref)
-    if (num !== undefined) writeVarint(bytes, num)
+    if (num !== undefined) {
+      writeVarint(bytes, num)
+    }
   }
   return toBase64Url(bytes)
 }
 
 /** The inverse, with how many of its numbers the catalog doesn't have. Null when the slug isn't one we made. */
-export function decodeComparison(slug: string, products: Iterable<Product>): { refs: string[]; unknown: number } | null {
-  if (slug === '' || slug.length > MAX_SLUG || !/^[A-Za-z0-9_-]+$/.test(slug)) return null
+export function decodeComparison(
+  slug: string,
+  products: Iterable<Product>,
+): { refs: string[]; unknown: number } | null {
+  if (slug === '' || slug.length > MAX_SLUG || !/^[A-Za-z0-9_-]+$/.test(slug)) {
+    return null
+  }
   let bytes: number[]
   try {
     bytes = fromBase64Url(slug)
@@ -35,13 +44,18 @@ export function decodeComparison(slug: string, products: Iterable<Product>): { r
   const byNum = variantsByNum(products)
   const refs = new Set<string>()
   let unknown = 0
-  for (let at = 0; at < bytes.length && refs.size + unknown < MAX_COMPARE; ) {
+  for (let at = 0; at < bytes.length && refs.size + unknown < MAX_COMPARE;) {
     const num = readVarint(bytes, at)
-    if (!num || num.value < 1) return null
+    if (!num || num.value < 1) {
+      return null
+    }
     at = num.next
     const target = byNum.get(num.value)
-    if (target) refs.add(target.ref)
-    else unknown++
+    if (target) {
+      refs.add(target.ref)
+    } else {
+      unknown++
+    }
   }
   return { refs: [...refs], unknown }
 }

@@ -13,7 +13,9 @@ const router = createAppRouter()
 
 // The public site is installable and shows push alerts: its service worker, and this device's place among its
 // subscriber ID's devices, checked once a load.
-if (PUBLIC) void registerServiceWorker().then(() => syncThisDevice().catch(() => {}))
+if (PUBLIC) {
+  void registerServiceWorker().then(() => syncThisDevice().catch(() => {}))
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

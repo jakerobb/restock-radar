@@ -26,16 +26,27 @@ const QUICK_SELLOUT = 30 * MINUTE
  * saying. `restocks` are the variant's, oldest first and none beginning after now; `region` are those of every
  * variant in its region (at least those of the last 30 days); `firstSeen` is when the variant was first tracked.
  */
-export function stockSummary(now: number, firstSeen: number, restocks: readonly Restock[], region: readonly Restock[]): string {
+export function stockSummary(
+  now: number,
+  firstSeen: number,
+  restocks: readonly Restock[],
+  region: readonly Restock[],
+): string {
   const last = restocks.at(-1)
-  if (!last) return ''
+  if (!last) {
+    return ''
+  }
   const lastAt = Date.parse(last.at)
   const parts: string[] = []
   if (last.ended_at) {
     const lasted = about(Date.parse(last.ended_at) - lastAt)
-    if (last.inferred) parts.push('Back in stock and sold out again between checks.')
-    else if (last.ended_status === 'SoldOut') parts.push(`Sold out after ${lasted}.`)
-    else parts.push(`In stock for ${lasted}.`)
+    if (last.inferred) {
+      parts.push('Back in stock and sold out again between checks.')
+    } else if (last.ended_status === 'SoldOut') {
+      parts.push(`Sold out after ${lasted}.`)
+    } else {
+      parts.push(`In stock for ${lasted}.`)
+    }
   }
   let day = 0
   let month = 0
@@ -43,22 +54,35 @@ export function stockSummary(now: number, firstSeen: number, restocks: readonly 
     const at = Date.parse(r.at)
     if (at > now - RESTOCK_LOOKBACK) {
       month++
-      if (at > now - DAY) day++
+      if (at > now - DAY) {
+        day++
+      }
     }
   }
-  if (day > 1) parts.push(`Back in stock ${day} times in the last 24 hours.`)
-  else if (month > 1) parts.push(`Back in stock ${month} times in the last 30 days.`)
+  if (day > 1) {
+    parts.push(`Back in stock ${day} times in the last 24 hours.`)
+  } else if (month > 1) {
+    parts.push(`Back in stock ${month} times in the last 30 days.`)
+  }
   // Said only of a restock as it happens: later, it is no longer news.
-  else if (!last.ended_at && lastAt === now && now - firstSeen >= RESTOCK_LOOKBACK) parts.push('First restock in 30 days.')
-  if (last.ended_at) return parts.join(' ')
+  else if (!last.ended_at && lastAt === now && now - firstSeen >= RESTOCK_LOOKBACK) {
+    parts.push('First restock in 30 days.')
+  }
+  if (last.ended_at) {
+    return parts.join(' ')
+  }
 
   let d = restockDurations(restocks, now - VARIANT_RESTOCK_LOOKBACK)
   if (d.length >= MIN_RESTOCKS) {
     d = d.slice(Math.max(0, d.length - RECENT_RESTOCKS))
     const quick = quickSellouts(d)
-    if (quick === d.length) parts.push(`Its last ${d.length} restocks all sold out within ${WITHIN}.`)
-    else if (oftenQuick(quick, d.length)) parts.push(`${quick} of its last ${d.length} restocks sold out within ${WITHIN}.`)
-    else parts.push(`It usually stays in stock for ${about(median(d))}.`)
+    if (quick === d.length) {
+      parts.push(`Its last ${d.length} restocks all sold out within ${WITHIN}.`)
+    } else if (oftenQuick(quick, d.length)) {
+      parts.push(`${quick} of its last ${d.length} restocks sold out within ${WITHIN}.`)
+    } else {
+      parts.push(`It usually stays in stock for ${about(median(d))}.`)
+    }
   } else {
     const r = restockDurations(region, now - REGION_RESTOCK_LOOKBACK)
     if (r.length >= MIN_RESTOCKS) {
@@ -79,7 +103,9 @@ function restockDurations(restocks: readonly Restock[], since: number): number[]
   const out: number[] = []
   for (const r of restocks) {
     const at = Date.parse(r.at)
-    if (r.ended_at && !r.inferred && at >= since) out.push(Date.parse(r.ended_at) - at)
+    if (r.ended_at && !r.inferred && at >= since) {
+      out.push(Date.parse(r.ended_at) - at)
+    }
   }
   return out
 }
@@ -97,13 +123,19 @@ function median(d: number[]): number {
 
 /** Roughly how long `ms` is: "a few minutes", "about 25 minutes", "about 3 hours", "about 4 days". */
 export function about(ms: number): string {
-  if (ms < 5 * MINUTE) return 'a few minutes'
+  if (ms < 5 * MINUTE) {
+    return 'a few minutes'
+  }
   if (ms < 90 * MINUTE) {
     let m = Math.round(ms / MINUTE)
-    if (m >= 10) m = Math.round(m / 5) * 5
+    if (m >= 10) {
+      m = Math.round(m / 5) * 5
+    }
     return `about ${plural(m, 'minute')}`
   }
-  if (ms < 48 * HOUR) return `about ${plural(Math.round(ms / HOUR), 'hour')}`
+  if (ms < 48 * HOUR) {
+    return `about ${plural(Math.round(ms / HOUR), 'hour')}`
+  }
   return `about ${plural(Math.round(ms / DAY), 'day')}`
 }
 

@@ -40,7 +40,13 @@ describe('formatRelative', () => {
 })
 
 describe('surcharges', () => {
-  const base = { price_cents: 129900, regular_price_cents: null, price_with_surcharges_cents: 143100, surcharge_types: ['Memory'], currency: 'USD' }
+  const base = {
+    price_cents: 129900,
+    regular_price_cents: null,
+    price_with_surcharges_cents: 143100,
+    surcharge_types: ['Memory'],
+    currency: 'USD',
+  }
 
   it('uses the price with surcharges as the total', () => {
     expect(totalCents(base)).toBe(143100)
@@ -53,12 +59,18 @@ describe('surcharges', () => {
   })
 
   it('names every type when only the combined amount is known', () => {
-    expect(priceLines({ ...base, surcharge_types: ['Memory', 'Tariff'] }).at(-1)).toEqual({ text: '+ $132 surcharges (memory, tariff)' })
+    expect(priceLines({ ...base, surcharge_types: ['Memory', 'Tariff'] }).at(-1)).toEqual({
+      text: '+ $132 surcharges (memory, tariff)',
+    })
   })
 
   it('shows the regular price struck through, then the sale price, for a sale', () => {
     const sale = { ...base, price_cents: 15900, regular_price_cents: 19900, price_with_surcharges_cents: 17500 }
-    expect(priceLines(sale)).toEqual([{ text: '$199 base price', struck: true }, { text: '$159 sale price' }, { text: '+ $16 memory surcharge' }])
+    expect(priceLines(sale)).toEqual([
+      { text: '$199 base price', struck: true },
+      { text: '$159 sale price' },
+      { text: '+ $16 memory surcharge' },
+    ])
     expect(priceTitle(sale)).toBe('$199 base price\n$159 sale price (−$40)\n+ $16 memory surcharge')
   })
 

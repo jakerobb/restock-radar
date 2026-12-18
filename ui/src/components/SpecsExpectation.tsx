@@ -13,7 +13,9 @@ export function SpecsExpectation({ region, slug }: { region: string; slug: strin
   const { data } = useSpecsGaps()
   const canEdit = useCan('overrides:write')
   const { mark, unmark } = useSetSpecsNotExpected()
-  if (!data) return null
+  if (!data) {
+    return null
+  }
 
   const marked = notExpectedSlugs(data).has(baseSlug(slug))
   const gap = data.products.find((g) => g.region === region && g.slug === slug)
@@ -24,18 +26,31 @@ export function SpecsExpectation({ region, slug }: { region: string; slug: strin
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
         <span>
-          No tech specs are expected for this product (in any region){entry?.reason ? `: ${entry.reason}` : ''}. Plans holding it aren't called unsure for lack of them.
+          No tech specs are expected for this product (in any region){entry?.reason ? `: ${entry.reason}` : ''}. Plans
+          holding it aren't called unsure for lack of them.
         </span>
         {canEdit && (
-          <Button type="button" variant="secondary" className="px-3 text-sm" disabled={unmark.isPending} onClick={() => unmark.mutate(slug)}>
+          <Button
+            type="button"
+            variant="secondary"
+            className="px-3 text-sm"
+            disabled={unmark.isPending}
+            onClick={() => unmark.mutate(slug)}
+          >
             {unmark.isPending ? 'Removing…' : 'Expect specs again'}
           </Button>
         )}
-        {error && <span role="alert" className="text-bad">{error.message}</span>}
+        {error && (
+          <span role="alert" className="text-bad">
+            {error.message}
+          </span>
+        )}
       </div>
     )
   }
-  if (!gap || gap.fetched_at === null) return null
+  if (!gap || gap.fetched_at === null) {
+    return null
+  }
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
       <span>
@@ -45,11 +60,21 @@ export function SpecsExpectation({ region, slug }: { region: string; slug: strin
         A plan holding it is called unsure.
       </span>
       {canEdit && (
-        <Button type="button" variant="secondary" className="px-3 text-sm" disabled={mark.isPending} onClick={() => mark.mutate({ slug })}>
+        <Button
+          type="button"
+          variant="secondary"
+          className="px-3 text-sm"
+          disabled={mark.isPending}
+          onClick={() => mark.mutate({ slug })}
+        >
           {mark.isPending ? 'Saving…' : 'No specs expected for this'}
         </Button>
       )}
-      {error && <span role="alert" className="text-bad">{error.message}</span>}
+      {error && (
+        <span role="alert" className="text-bad">
+          {error.message}
+        </span>
+      )}
     </div>
   )
 }

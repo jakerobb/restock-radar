@@ -13,7 +13,9 @@ describe('SwitchFinder', () => {
     expect(screen.getByRole('checkbox', { name: 'AC' })).toBeChecked() // AC and PoE are the defaults
     expect(crps()).toBeInTheDocument()
     // It follows the power methods in the page, not the mounting row above them.
-    expect(crps()!.compareDocumentPosition(screen.getByRole('checkbox', { name: 'PoE' })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+    expect(
+      crps()!.compareDocumentPosition(screen.getByRole('checkbox', { name: 'PoE' })) & Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy()
     await user.click(screen.getByRole('checkbox', { name: 'AC' }))
     expect(crps()).not.toBeInTheDocument()
   })
@@ -28,7 +30,9 @@ describe('SwitchFinder', () => {
     await user.selectOptions(screen.getByLabelText('PoE at least'), 'PoE++')
     await user.type(screen.getByLabelText('How many'), '24')
     await user.click(screen.getByRole('button', { name: 'Add' }))
-    expect(screen.getByRole('list', { name: 'Current requirements' })).toHaveTextContent('24+ 2.5 GbE+ ports with PoE++ out')
+    expect(screen.getByRole('list', { name: 'Current requirements' })).toHaveTextContent(
+      '24+ 2.5 GbE+ ports with PoE++ out',
+    )
     await user.click(screen.getByRole('button', { name: 'Remove: 24+ 2.5 GbE+ ports with PoE++ out' }))
     expect(screen.queryByRole('list', { name: 'Current requirements' })).not.toBeInTheDocument()
   })

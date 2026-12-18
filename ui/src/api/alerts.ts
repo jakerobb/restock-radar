@@ -84,12 +84,21 @@ export type PlanWatchChange = Partial<Pick<PlanWatch, 'events' | 'paused'>>
 export const DEFAULT_PLAN_EVENTS: PlanEvents = { buyable: true, line_back: false, line_price_drop: false }
 
 /** Subscribing to what is subscribed already replaces its settings, paused included. */
-export type NewSubscription = Pick<AlertSubscription, 'product' | 'sku' | 'region' | 'events' | 'price_drop_min' | 'paused'>
+export type NewSubscription = Pick<
+  AlertSubscription,
+  'product' | 'sku' | 'region' | 'events' | 'price_drop_min' | 'paused'
+>
 
 export type SubscriptionChange = Partial<Pick<AlertSubscription, 'events' | 'price_drop_min' | 'paused'>>
 
 /** What a new subscription is set to unless the visitor changes it, as the service has it. */
-export const DEFAULT_EVENTS: AlertEvents = { restock: true, price_drop: true, sold_out: false, other_status: false, price_increase: false }
+export const DEFAULT_EVENTS: AlertEvents = {
+  restock: true,
+  price_drop: true,
+  sold_out: false,
+  other_status: false,
+  price_increase: false,
+}
 
 /** A refusal from the subscriber service, with its code (unknown_id, subscription_limit, turnstile_failed, ...). */
 export class AlertsError extends Error {
@@ -113,7 +122,9 @@ async function call<T>(id: string, path: string, init: RequestInit = {}): Promis
   } catch {
     throw new AlertsError("Couldn't reach the alerts service. Check your connection and try again.", 0, 'network')
   }
-  if (res.status === 204) return null as T
+  if (res.status === 204) {
+    return null as T
+  }
   const body: unknown = await res.json().catch(() => null)
   if (!res.ok) {
     const b = (typeof body === 'object' && body !== null ? body : {}) as { error?: unknown; message?: unknown }
@@ -127,7 +138,8 @@ async function call<T>(id: string, path: string, init: RequestInit = {}): Promis
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
 
 /** Registers a new ID, with a Turnstile token. Registering one that exists already needs none and changes nothing. */
-export const register = (id: string, turnstile?: string) => call<{ created: boolean }>(id, '/subscriber', json('POST', turnstile ? { turnstile } : {}))
+export const register = (id: string, turnstile?: string) =>
+  call<{ created: boolean }>(id, '/subscriber', json('POST', turnstile ? { turnstile } : {}))
 
 export const getSubscriber = (id: string) => call<Subscriber>(id, '/subscriber')
 
@@ -139,21 +151,25 @@ export const rotate = (id: string) => call<{ id: string }>(id, '/subscriber/rota
 /** Adds this device's push subscription, as PushSubscription.toJSON() gives it. */
 export const addTarget = (id: string, sub: PushSubscriptionJSON) => call<AlertTarget>(id, '/targets', json('POST', sub))
 
-export const deleteTarget = (id: string, target: string) => call<null>(id, `/targets/${encodeURIComponent(target)}`, { method: 'DELETE' })
+export const deleteTarget = (id: string, target: string) =>
+  call<null>(id, `/targets/${encodeURIComponent(target)}`, { method: 'DELETE' })
 
-export const addSubscription = (id: string, s: NewSubscription) => call<AlertSubscription>(id, '/subscriptions', json('POST', s))
+export const addSubscription = (id: string, s: NewSubscription) =>
+  call<AlertSubscription>(id, '/subscriptions', json('POST', s))
 
 export const changeSubscription = (id: string, sub: string, change: SubscriptionChange) =>
   call<AlertSubscription>(id, `/subscriptions/${encodeURIComponent(sub)}`, json('PATCH', change))
 
-export const deleteSubscription = (id: string, sub: string) => call<null>(id, `/subscriptions/${encodeURIComponent(sub)}`, { method: 'DELETE' })
+export const deleteSubscription = (id: string, sub: string) =>
+  call<null>(id, `/subscriptions/${encodeURIComponent(sub)}`, { method: 'DELETE' })
 
 export const watchPlan = (id: string, p: NewPlanWatch) => call<PlanWatch>(id, '/plans', json('POST', p))
 
 export const changePlanWatch = (id: string, watch: string, change: PlanWatchChange) =>
   call<PlanWatch>(id, `/plans/${encodeURIComponent(watch)}`, json('PATCH', change))
 
-export const deletePlanWatch = (id: string, watch: string) => call<null>(id, `/plans/${encodeURIComponent(watch)}`, { method: 'DELETE' })
+export const deletePlanWatch = (id: string, watch: string) =>
+  call<null>(id, `/plans/${encodeURIComponent(watch)}`, { method: 'DELETE' })
 
 /** Removes every alert, plan watches included, keeping the ID and its devices. */
 export const deleteAllSubscriptions = (id: string) => call<null>(id, '/subscriptions', { method: 'DELETE' })

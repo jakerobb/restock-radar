@@ -21,7 +21,9 @@ export function useSubscriber() {
   })
   const unknown = query.error instanceof AlertsError && query.error.code === 'unknown_id'
   useEffect(() => {
-    if (unknown) void forgetThisDevice()
+    if (unknown) {
+      void forgetThisDevice()
+    }
   }, [unknown])
   return { id, ...query }
 }
@@ -40,6 +42,9 @@ export function useThisDeviceEndpoint() {
 export function useRefreshAlerts(): () => Promise<void> {
   const client = useQueryClient()
   return useCallback(async () => {
-    await Promise.all([client.invalidateQueries({ queryKey: ['subscriber'] }), client.invalidateQueries({ queryKey: ['push-endpoint'] })])
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['subscriber'] }),
+      client.invalidateQueries({ queryKey: ['push-endpoint'] }),
+    ])
   }, [client])
 }

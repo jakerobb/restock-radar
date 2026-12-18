@@ -38,7 +38,9 @@ let cached: string | null | undefined
 
 /** The ID kept on this device, or null when it has none. */
 export function readSubscriberId(): string | null {
-  if (cached !== undefined) return cached
+  if (cached !== undefined) {
+    return cached
+  }
   try {
     const v = localStorage.getItem(KEY)
     cached = v && isSubscriberId(v) ? v : null
@@ -52,8 +54,11 @@ export function readSubscriberId(): string | null {
 export function storeSubscriberId(id: string | null): void {
   cached = id
   try {
-    if (id) localStorage.setItem(KEY, id)
-    else localStorage.removeItem(KEY)
+    if (id) {
+      localStorage.setItem(KEY, id)
+    } else {
+      localStorage.removeItem(KEY)
+    }
   } catch {
     // Storage is off (a private window, say): the ID lasts as long as the page.
   }

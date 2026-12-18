@@ -6,8 +6,17 @@ import { REGIONS, regionName } from '../lib/region'
 
 export function Flag({ region }: { region: string }) {
   const src = FLAG_URLS[REGIONS[region]?.flag ?? '']
-  if (!src) return <span aria-hidden className="inline-block h-3.5 w-[1.1667rem] rounded-[2px] bg-line" />
-  return <img src={src} alt="" aria-hidden className="h-3.5 w-[1.1667rem] shrink-0 rounded-[2px] border border-line object-cover" />
+  if (!src) {
+    return <span aria-hidden className="inline-block h-3.5 w-[1.1667rem] rounded-[2px] bg-line" />
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      aria-hidden
+      className="h-3.5 w-[1.1667rem] shrink-0 rounded-[2px] border border-line object-cover"
+    />
+  )
 }
 
 /** A dropdown choosing which store's products the site shows; nothing when there is only one to choose. */
@@ -19,15 +28,21 @@ export function RegionPicker() {
   const listId = useId()
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      return
+    }
     const away = (e: MouseEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false)
+      if (root.current && !root.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
     }
     document.addEventListener('mousedown', away)
     return () => document.removeEventListener('mousedown', away)
   }, [open])
 
-  if (regions.length < 2) return null
+  if (regions.length < 2) {
+    return null
+  }
 
   const choose = (id: string) => {
     setRegion(id)
@@ -42,10 +57,14 @@ export function RegionPicker() {
       setOpen(false)
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
-      if (!open) return show()
+      if (!open) {
+        return show()
+      }
       setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : regions.length - 1)) % regions.length)
     } else if (e.key === 'Home' || e.key === 'End') {
-      if (!open) return
+      if (!open) {
+        return
+      }
       e.preventDefault()
       setActive(e.key === 'Home' ? 0 : regions.length - 1)
     } else if ((e.key === 'Enter' || e.key === ' ') && open) {
@@ -74,7 +93,12 @@ export function RegionPicker() {
         </span>
       </button>
       {open && (
-        <ul id={listId} role="listbox" aria-label="Store region" className="absolute right-0 z-20 mt-1 min-w-48 overflow-hidden rounded-lg border border-line bg-surface py-1 shadow-lg">
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label="Store region"
+          className="absolute right-0 z-20 mt-1 min-w-48 overflow-hidden rounded-lg border border-line bg-surface py-1 shadow-lg"
+        >
           {regions.map((id, i) => (
             <li
               key={id}
@@ -83,7 +107,11 @@ export function RegionPicker() {
               aria-selected={id === region}
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(id)}
-              className={cn('flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm', i === active && 'bg-line/40', id === region && 'font-semibold')}
+              className={cn(
+                'flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm',
+                i === active && 'bg-line/40',
+                id === region && 'font-semibold',
+              )}
             >
               <Flag region={id} />
               <span>{regionName(id)}</span>

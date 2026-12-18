@@ -7,17 +7,26 @@ const known = { ports: true, poe: true, radios: true, rack: true, dims: true }
 type P = Parameters<typeof port>[0]
 const item = (slug: string, qty: number, type: string, d: Parameters<typeof derived>[0]): DerivedLine => {
   const l: PlanLine = { ref: `us/${slug}`, sku: 'SKU-1', qty, addedCents: null }
-  return { view: viewLine(l, new Map([[l.ref, product({ slug, title: slug.toUpperCase(), type })]])), derived: derived({ slug, known, ...d }) }
+  return {
+    view: viewLine(l, new Map([[l.ref, product({ slug, title: slug.toUpperCase(), type })]])),
+    derived: derived({ slug, known, ...d }),
+  }
 }
 const metric = (name: string, value: number) => ({ name, value, unit: 'W', at_least: false, raw: '' })
 const gw = (n = 4) => item('gw', 1, 'Gateways', { ports: [port({ count: n, max_speed_mbps: 1000 })] })
-const sw = (slug: string, ports: P[] = [{ count: 8, max_speed_mbps: 1000 }], qty = 1) => item(slug, qty, 'Switches', { ports: ports.map((p) => port(p)), metrics: [metric('poe_budget_w', 200)] })
+const sw = (slug: string, ports: P[] = [{ count: 8, max_speed_mbps: 1000 }], qty = 1) =>
+  item(slug, qty, 'Switches', { ports: ports.map((p) => port(p)), metrics: [metric('poe_budget_w', 200)] })
 const poeOut = (count: number): P => ({ count, poe_class: 'PoE', poe_direction: 'out', max_speed_mbps: 1000 })
-const cam = (qty: number) => item('cam', qty, 'Cameras', { ports: [port({ poe_class: 'PoE', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 5)] })
+const cam = (qty: number) =>
+  item('cam', qty, 'Cameras', {
+    ports: [port({ poe_class: 'PoE', poe_direction: 'in' })],
+    metrics: [metric('power_draw_max_w', 5)],
+  })
 const nvr = () => item('nvr', 1, 'Storage', { ports: [port({ max_speed_mbps: 1000 })] })
 
 /** A node as text: "GW[SW[CAM × 4]]". */
-const show = (n: TopoNode): string => `${n.title}${n.qty > 1 ? ` × ${n.qty}` : ''}${n.children.length > 0 ? `[${n.children.map(show).join(', ')}]` : ''}`
+const show = (n: TopoNode): string =>
+  `${n.title}${n.qty > 1 ? ` × ${n.qty}` : ''}${n.children.length > 0 ? `[${n.children.map(show).join(', ')}]` : ''}`
 
 describe('buildTopology', () => {
   it('hangs the switch from the gateway and the devices from the switch, identical ones in one box', () => {
@@ -32,7 +41,15 @@ describe('buildTopology', () => {
   })
 
   it('puts a switch that uplinks to another under it, switches before devices', () => {
-    const t = buildTopology([gw(1), sw('a', [{ count: 1, max_speed_mbps: 10000, media: 'sfp+' }, { count: 4, max_speed_mbps: 1000 }]), sw('b', [{ count: 8, max_speed_mbps: 1000 }]), nvr()])!
+    const t = buildTopology([
+      gw(1),
+      sw('a', [
+        { count: 1, max_speed_mbps: 10000, media: 'sfp+' },
+        { count: 4, max_speed_mbps: 1000 },
+      ]),
+      sw('b', [{ count: 8, max_speed_mbps: 1000 }]),
+      nvr(),
+    ])!
     expect(t.roots).toHaveLength(1)
     expect(t.roots[0]!.title).toBe('GW')
     expect(t.roots[0]!.children.length).toBeGreaterThan(0)
@@ -50,14 +67,19 @@ describe('buildTopology', () => {
   })
 
   it('hangs devices with no port from the first root, as problems', () => {
-    const t = buildTopology([gw(1), nvr(), nvr()].slice(0, 2).concat(item('nvr2', 1, 'Storage', { ports: [port({ max_speed_mbps: 1000 })] })))!
+    const t = buildTopology(
+      [gw(1), nvr(), nvr()].slice(0, 2).concat(item('nvr2', 1, 'Storage', { ports: [port({ max_speed_mbps: 1000 })] })),
+    )!
     const lost = t.roots[0]!.children.filter((n) => n.problem)
     expect(lost.map((n) => [n.title, n.problem])).toEqual([['NVR2', 'No port left']])
     expect(lost[0]!.checks).toContain('net-ports')
   })
 
   it('still draws the devices when no PoE port is of a high enough class for one of them', () => {
-    const ap = item('ap', 1, 'Access Points', { ports: [port({ poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] })
+    const ap = item('ap', 1, 'Access Points', {
+      ports: [port({ poe_class: 'PoE+', poe_direction: 'in' })],
+      metrics: [metric('power_draw_max_w', 20)],
+    })
     const t = buildTopology([gw(), sw('sw', [{ count: 8, max_speed_mbps: 1000 }, poeOut(2)]), cam(2), ap])!
     expect(t.roots.map(show)).toEqual(['GW[SW[CAM × 2], AP]'])
     const lost = t.roots[0]!.children.filter((n) => n.problem)
@@ -82,7 +104,7 @@ describe('buildTopology', () => {
     expect(swNode.uplink).toEqual({ label: '1GbE RJ45', speed: '1GbE', slow: true })
   })
 
-  it('says how much of a switch\'s PoE budget is drawn, and how many PoE ports are left', () => {
+  it("says how much of a switch's PoE budget is drawn, and how many PoE ports are left", () => {
     const t = buildTopology([gw(), sw('sw', [{ count: 8, max_speed_mbps: 1000 }, poeOut(8)]), cam(4)])!
     const swNode = t.roots[0]!.children[0]!
     expect(swNode.poe).toEqual({ usedW: 20, budgetW: 200, sparePorts: 4 })
@@ -105,29 +127,52 @@ describe('buildTopology', () => {
 
 describe('buildTopology with a PoE injector', () => {
   it('hangs the device an injector powers from the injector, which is plugged into the switch', () => {
-    const injector = item('inj', 1, 'Accessories', { ports: [port({ count: 1, max_speed_mbps: 1000, source: 'injector' }), port({ count: 1, max_speed_mbps: 1000, poe_class: 'PoE', poe_direction: 'out', source: 'injector' })], metrics: [metric('poe_budget_w', 15.4)] })
+    const injector = item('inj', 1, 'Accessories', {
+      ports: [
+        port({ count: 1, max_speed_mbps: 1000, source: 'injector' }),
+        port({ count: 1, max_speed_mbps: 1000, poe_class: 'PoE', poe_direction: 'out', source: 'injector' }),
+      ],
+      metrics: [metric('poe_budget_w', 15.4)],
+    })
     // The switch has no PoE of its own, so the camera is on the injector.
     const t = buildTopology([gw(), sw('sw', [{ count: 8, max_speed_mbps: 1000 }]), injector, cam(1)])!
     expect(t.roots.map(show)).toEqual(['GW[SW[INJ[CAM]]]'])
   })
 })
 
-
 describe('buildTopology placing PoE devices', () => {
-  const out = (count: number, poe_class: string, max_speed_mbps: number): P => ({ count, poe_class, poe_direction: 'out', max_speed_mbps })
+  const out = (count: number, poe_class: string, max_speed_mbps: number): P => ({
+    count,
+    poe_class,
+    poe_direction: 'out',
+    max_speed_mbps,
+  })
   const sfp = (count: number): P => ({ count, max_speed_mbps: 10000, media: 'sfp+' })
   const powered = (slug: string, qty: number, poe_class: string, max_speed_mbps: number) =>
-    item(slug, qty, 'Access Points', { ports: [port({ poe_class, poe_direction: 'in', max_speed_mbps })], metrics: [metric('power_draw_max_w', 20)] })
-  const switchWith = (slug: string, ports: P[], budget: number) => item(slug, 1, 'Switches', { ports: ports.map((p) => port(p)), metrics: [metric('poe_budget_w', budget)] })
-  const gateway = (ports: P[]) => item('gw', 1, 'Gateways', { ports: ports.map((p) => port(p)), metrics: [metric('poe_budget_w', 30)] })
+    item(slug, qty, 'Access Points', {
+      ports: [port({ poe_class, poe_direction: 'in', max_speed_mbps })],
+      metrics: [metric('power_draw_max_w', 20)],
+    })
+  const switchWith = (slug: string, ports: P[], budget: number) =>
+    item(slug, 1, 'Switches', { ports: ports.map((p) => port(p)), metrics: [metric('poe_budget_w', budget)] })
+  const gateway = (ports: P[]) =>
+    item('gw', 1, 'Gateways', { ports: ports.map((p) => port(p)), metrics: [metric('poe_budget_w', 30)] })
 
   it("puts a device on a switch's port before the gateway's, when the gateway's is just as good a fit", () => {
-    const t = buildTopology([gateway([sfp(1), out(1, 'PoE+', 2500)]), switchWith('sw', [sfp(1), out(4, 'PoE+', 2500)], 200), powered('modem', 1, 'PoE+', 2500)])!
+    const t = buildTopology([
+      gateway([sfp(1), out(1, 'PoE+', 2500)]),
+      switchWith('sw', [sfp(1), out(4, 'PoE+', 2500)], 200),
+      powered('modem', 1, 'PoE+', 2500),
+    ])!
     expect(t.roots.map(show)).toEqual(['GW[SW[MODEM]]'])
   })
 
   it("still uses the gateway's PoE port when no switch has one left", () => {
-    const t = buildTopology([gateway([sfp(1), out(1, 'PoE+', 2500)]), switchWith('sw', [sfp(1), out(1, 'PoE+', 2500)], 200), powered('modem', 2, 'PoE+', 2500)])!
+    const t = buildTopology([
+      gateway([sfp(1), out(1, 'PoE+', 2500)]),
+      switchWith('sw', [sfp(1), out(1, 'PoE+', 2500)], 200),
+      powered('modem', 2, 'PoE+', 2500),
+    ])!
     expect(t.roots.map(show)).toEqual(['GW[SW[MODEM], MODEM]'])
   })
 
@@ -148,7 +193,13 @@ describe('buildTopology placing PoE devices', () => {
     // The 2.5GbE PoE+ camera takes the PoE+ port on the deeper switch rather than a PoE++ 10GbE one on the root, which an XGS will need.
     const hd = switchWith('hd', [sfp(2), out(1, 'PoE++', 10000)], 600)
     const xg = switchWith('xg', [sfp(1), out(2, 'PoE+', 2500)], 155)
-    const t = buildTopology([gateway([sfp(1)]), xg, hd, powered('cam2', 1, 'PoE+', 2500), powered('xgs', 1, 'PoE++', 10000)])!
+    const t = buildTopology([
+      gateway([sfp(1)]),
+      xg,
+      hd,
+      powered('cam2', 1, 'PoE+', 2500),
+      powered('xgs', 1, 'PoE++', 10000),
+    ])!
     expect(t.roots.map(show)).toEqual(['GW[HD[XG[CAM2], XGS]]'])
   })
 })

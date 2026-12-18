@@ -9,14 +9,18 @@ import { newSubscriberId, readSubscriberId, storeSubscriberId } from './subscrib
 export async function readyThisDevice(turnstile: string | null): Promise<string> {
   let id = readSubscriberId()
   if (!id) {
-    if (!turnstile) throw new Error("Cloudflare's check hasn't finished yet.")
+    if (!turnstile) {
+      throw new Error("Cloudflare's check hasn't finished yet.")
+    }
     const fresh = newSubscriberId()
     await register(fresh, turnstile)
     storeSubscriberId(fresh)
     id = fresh
   }
   const sub = await devicePushSubscription(true)
-  if (!sub) throw new Error("This browser can't receive push alerts.")
+  if (!sub) {
+    throw new Error("This browser can't receive push alerts.")
+  }
   await addTarget(id, sub.toJSON())
   return id
 }
@@ -28,9 +32,13 @@ export async function readyThisDevice(turnstile: string | null): Promise<string>
  */
 export async function syncThisDevice(): Promise<void> {
   const id = readSubscriberId()
-  if (!id || pushSupport() !== 'ok' || Notification.permission !== 'granted') return
+  if (!id || pushSupport() !== 'ok' || Notification.permission !== 'granted') {
+    return
+  }
   const sub = await devicePushSubscription(false)
-  if (!sub) return
+  if (!sub) {
+    return
+  }
   try {
     await addTarget(id, sub.toJSON())
   } catch (err) {
@@ -43,7 +51,9 @@ export async function syncThisDevice(): Promise<void> {
 
 /** Stops sending to this device: removes its target from the ID and its push subscription from the browser. */
 export async function stopThisDevice(id: string, targetId: string | undefined): Promise<void> {
-  if (targetId) await deleteTarget(id, targetId)
+  if (targetId) {
+    await deleteTarget(id, targetId)
+  }
   const sub = await devicePushSubscription(false)
   await sub?.unsubscribe()
 }

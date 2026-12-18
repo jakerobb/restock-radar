@@ -6,7 +6,17 @@ import { derived, historyResponse, port, product, productsResponse } from '../te
 import { renderRoute, stubFetch } from '../test/render'
 import { getCompared, setCompared } from '../lib/compareStore'
 
-const entry = (o: Partial<SpecEntry>): SpecEntry => ({ section_id: 'hw', section: 'Hardware', section_type: 'Standard', feature_id: 'f', label: 'Thing', kind: 'text', value: 'x', origin: 'published', ...o })
+const entry = (o: Partial<SpecEntry>): SpecEntry => ({
+  section_id: 'hw',
+  section: 'Hardware',
+  section_type: 'Standard',
+  feature_id: 'f',
+  label: 'Thing',
+  kind: 'text',
+  value: 'x',
+  origin: 'published',
+  ...o,
+})
 
 const specsResponse = (o: Partial<ProductSpecsResponse> = {}): ProductSpecsResponse => ({
   region: 'us',
@@ -16,19 +26,55 @@ const specsResponse = (o: Partial<ProductSpecsResponse> = {}): ProductSpecsRespo
   category: 'switching-professional',
   specs: [
     entry({ label: 'Form Factor', value: 'Rack mount (1U)' }),
-    entry({ label: 'IDS/IPS Throughput', value: '8+ Gbps', origin: 'override', published_value: '5 Gbps', stale: true, feature_id: 'g' }),
+    entry({
+      label: 'IDS/IPS Throughput',
+      value: '8+ Gbps',
+      origin: 'override',
+      published_value: '5 Gbps',
+      stale: true,
+      feature_id: 'g',
+    }),
     entry({ label: 'Teardown finding', value: 'Has a spare header', origin: 'added', feature_id: 'h' }),
-    entry({ section_id: 'ov', section: 'Grid overview', section_type: 'Overview', label: 'Repeated', value: 'should not show' }),
+    entry({
+      section_id: 'ov',
+      section: 'Grid overview',
+      section_type: 'Overview',
+      label: 'Repeated',
+      value: 'should not show',
+    }),
   ],
   overrides: [
     {
-      id: 7, region: 'us', slug: 'widget', action: 'set', section: 'Hardware', group: '', label: 'IDS/IPS Throughput', kind: 'text', value: '8+ Gbps', note: '',
-      source_url: 'https://example.com/teardown', reason: 'Measured in a teardown', status: 'overrides', stale: true, published_now: '6 Gbps',
+      id: 7,
+      region: 'us',
+      slug: 'widget',
+      action: 'set',
+      section: 'Hardware',
+      group: '',
+      label: 'IDS/IPS Throughput',
+      kind: 'text',
+      value: '8+ Gbps',
+      note: '',
+      source_url: 'https://example.com/teardown',
+      reason: 'Measured in a teardown',
+      status: 'overrides',
+      stale: true,
+      published_now: '6 Gbps',
     },
   ],
   derived: derived({
     known: { ports: true, poe: true, radios: true, rack: true, dims: true },
-    ports: [port({ label: '10 GbE RJ45', count: 2, max_speed_mbps: 10000, speeds_mbps: [10000, 1000], poe_class: 'PoE++', poe_direction: 'out', poe_watts: 60 })],
+    ports: [
+      port({
+        label: '10 GbE RJ45',
+        count: 2,
+        max_speed_mbps: 10000,
+        speeds_mbps: [10000, 1000],
+        poe_class: 'PoE++',
+        poe_direction: 'out',
+        poe_watts: 60,
+      }),
+    ],
     rack: { mountable: true, units: 1, full_depth: false },
     power: [
       { kind: 'ac', poe_class: '', detail: 'Universal input, 100–240V AC' },
@@ -36,7 +82,19 @@ const specsResponse = (o: Partial<ProductSpecsResponse> = {}): ProductSpecsRespo
     ],
     dims: { min_mm: 44, mid_mm: 300, max_mm: 442, round: false },
     metrics: [{ name: 'ids_ips_throughput_mbps', value: 8000, unit: 'Mbps', at_least: true, raw: '8+ Gbps' }],
-    overridden: { ports: false, poe_budget: false, radios: false, rack: false, dims: false, metrics: [{ name: 'ids_ips_throughput_mbps', published: { name: 'ids_ips_throughput_mbps', value: 5000, unit: 'Mbps', at_least: false, raw: '5 Gbps' } }] },
+    overridden: {
+      ports: false,
+      poe_budget: false,
+      radios: false,
+      rack: false,
+      dims: false,
+      metrics: [
+        {
+          name: 'ids_ips_throughput_mbps',
+          published: { name: 'ids_ips_throughput_mbps', value: 5000, unit: 'Mbps', at_least: false, raw: '5 Gbps' },
+        },
+      ],
+    },
   }),
   ...o,
 })
@@ -44,7 +102,14 @@ const specsResponse = (o: Partial<ProductSpecsResponse> = {}): ProductSpecsRespo
 describe('ProductPage', () => {
   it('adds the product to the comparison already being put together', async () => {
     stubFetch({
-      'GET /v1/products': { body: productsResponse({ products: [product({ slug: 'widget', title: 'Widget' }), product({ id: 'p2', slug: 'other', title: 'Other' })] }) },
+      'GET /v1/products': {
+        body: productsResponse({
+          products: [
+            product({ slug: 'widget', title: 'Widget' }),
+            product({ id: 'p2', slug: 'other', title: 'Other' }),
+          ],
+        }),
+      },
       'GET /v1/products/us/widget/specs': { body: specsResponse() },
       'GET /v1/history?days=90': { body: historyResponse() },
       'GET /v1/derived': { body: [] },
@@ -85,20 +150,29 @@ describe('ProductPage', () => {
 
     const overrides = screen.getByRole('region', { name: 'Corrections to the published specification' })
     expect(overrides).toHaveTextContent('Measured in a teardown')
-    expect(within(overrides).getByRole('link', { name: 'source' })).toHaveAttribute('href', 'https://example.com/teardown')
+    expect(within(overrides).getByRole('link', { name: 'source' })).toHaveAttribute(
+      'href',
+      'https://example.com/teardown',
+    )
   })
 
   it('leaves out of At a glance what the specs do not state', async () => {
     stubFetch({
       'GET /v1/products': { body: productsResponse({ products: [product({ slug: 'widget', title: 'Widget' })] }) },
-      'GET /v1/products/us/widget/specs': { body: specsResponse({ derived: derived({ power: [{ kind: 'ac', poe_class: '', detail: 'Universal input' }] }) }) },
+      'GET /v1/products/us/widget/specs': {
+        body: specsResponse({
+          derived: derived({ power: [{ kind: 'ac', poe_class: '', detail: 'Universal input' }] }),
+        }),
+      },
       'GET /v1/history?days=90': { body: historyResponse() },
     })
     renderRoute('/p/us/widget')
 
     const glance = await screen.findByRole('region', { name: 'At a glance' })
     expect(glance).toHaveTextContent('Powered by')
-    for (const label of ['Ports', 'Rack', 'Dimensions', 'not stated']) expect(glance).not.toHaveTextContent(label)
+    for (const label of ['Ports', 'Rack', 'Dimensions', 'not stated']) {
+      expect(glance).not.toHaveTextContent(label)
+    }
   })
 
   it('says so for a product that is not tracked', async () => {
@@ -108,7 +182,7 @@ describe('ProductPage', () => {
       'GET /v1/history?days=90': { body: historyResponse() },
     })
     renderRoute('/p/us/nope')
-    expect(await screen.findByRole('alert')).toHaveTextContent('We aren\'t tracking a product called us/nope')
+    expect(await screen.findByRole('alert')).toHaveTextContent("We aren't tracking a product called us/nope")
   })
 
   it('shows what is known for a product with no specification yet', async () => {
@@ -123,10 +197,20 @@ describe('ProductPage', () => {
   })
 })
 
-
 describe('a product with no tech specs', () => {
   const gaps = (o: object = {}) => ({
-    products: [{ region: 'us', id: 'p1', slug: 'widget', title: 'Widget', category: 'accessories', fetched_at: '2026-11-15T10:00:00Z', published: false, not_expected: false }],
+    products: [
+      {
+        region: 'us',
+        id: 'p1',
+        slug: 'widget',
+        title: 'Widget',
+        category: 'accessories',
+        fetched_at: '2026-11-15T10:00:00Z',
+        published: false,
+        not_expected: false,
+      },
+    ],
     not_expected: [],
     ...o,
   })
@@ -138,22 +222,63 @@ describe('a product with no tech specs', () => {
   })
 
   it('says the store publishes none, and lets an editor mark it as having none to expect', async () => {
-    const calls = stubFetch({ ...routes(gaps()), 'PUT /v1/specs/not-expected': { body: { slug: 'widget', reason: '', created_at: '2026-11-15T10:00:00Z' } } })
+    const calls = stubFetch({
+      ...routes(gaps()),
+      'PUT /v1/specs/not-expected': { body: { slug: 'widget', reason: '', created_at: '2026-11-15T10:00:00Z' } },
+    })
     renderRoute('/p/us/widget')
     expect(await screen.findByText(/The store publishes no tech specs for this product/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'No specs expected for this' }))
-    expect(calls.some((c) => c.key === 'PUT /v1/specs/not-expected' && c.body === JSON.stringify({ slug: 'widget', reason: '' }))).toBe(true)
+    expect(
+      calls.some(
+        (c) => c.key === 'PUT /v1/specs/not-expected' && c.body === JSON.stringify({ slug: 'widget', reason: '' }),
+      ),
+    ).toBe(true)
   })
 
   it('says so when the store publishes specs but nothing usable came of them (the OCD panels)', async () => {
-    stubFetch(routes(gaps({ products: [{ region: 'us', id: 'p1', slug: 'widget', title: 'Widget', category: '', fetched_at: '2026-11-15T10:00:00Z', published: true, not_expected: false }] })))
+    stubFetch(
+      routes(
+        gaps({
+          products: [
+            {
+              region: 'us',
+              id: 'p1',
+              slug: 'widget',
+              title: 'Widget',
+              category: '',
+              fetched_at: '2026-11-15T10:00:00Z',
+              published: true,
+              not_expected: false,
+            },
+          ],
+        }),
+      ),
+    )
     renderRoute('/p/us/widget')
     expect(await screen.findByText(/gives the plan checks nothing to use/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'No specs expected for this' })).toBeInTheDocument()
   })
 
   it('says nothing for a product that has yet to be read from the store', async () => {
-    stubFetch(routes(gaps({ products: [{ region: 'us', id: 'p1', slug: 'widget', title: 'Widget', category: '', fetched_at: null, published: false, not_expected: false }] })))
+    stubFetch(
+      routes(
+        gaps({
+          products: [
+            {
+              region: 'us',
+              id: 'p1',
+              slug: 'widget',
+              title: 'Widget',
+              category: '',
+              fetched_at: null,
+              published: false,
+              not_expected: false,
+            },
+          ],
+        }),
+      ),
+    )
     renderRoute('/p/us/widget')
     await screen.findByRole('heading', { level: 1, name: 'Widget' })
     expect(screen.queryByText(/publishes no tech specs/)).not.toBeInTheDocument()
@@ -161,11 +286,15 @@ describe('a product with no tech specs', () => {
 
   it('says none are expected once marked, and lets an editor take the mark off', async () => {
     const calls = stubFetch({
-      ...routes(gaps({ not_expected: [{ slug: 'widget', reason: 'just a cover', created_at: '2026-11-15T10:00:00Z' }] })),
+      ...routes(
+        gaps({ not_expected: [{ slug: 'widget', reason: 'just a cover', created_at: '2026-11-15T10:00:00Z' }] }),
+      ),
       'DELETE /v1/specs/not-expected/widget': { status: 200, body: null },
     })
     renderRoute('/p/us/widget')
-    expect(await screen.findByText(/No tech specs are expected for this product \(in any region\): just a cover/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/No tech specs are expected for this product \(in any region\): just a cover/),
+    ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Expect specs again' }))
     expect(calls.some((c) => c.key === 'DELETE /v1/specs/not-expected/widget')).toBe(true)
   })
@@ -198,7 +327,9 @@ describe('changing the region on a product page', () => {
       },
       'GET /v1/products/us/widget/specs': { body: specsResponse() },
       'GET /v1/products/eu/widget/specs': { body: specsResponse({ region: 'eu' }) },
-      'GET /v1/products/eu/exclusive/specs': { body: specsResponse({ region: 'eu', slug: 'exclusive', title: 'Exclusive' }) },
+      'GET /v1/products/eu/exclusive/specs': {
+        body: specsResponse({ region: 'eu', slug: 'exclusive', title: 'Exclusive' }),
+      },
       'GET /v1/products/us/only-us/specs': { body: specsResponse({ slug: 'only-us', title: 'Only Us' }) },
       'GET /v1/history?days=90': { body: historyResponse() },
     })
@@ -228,16 +359,19 @@ describe('changing the region on a product page', () => {
     expect(router.state.location.pathname).toBe('/p/us/only-us')
   })
 
-  it.each(['/p/us/widget', '/p/eu/widget'])('shows the same store for a region without the product, starting from %s', async (path) => {
-    serve()
-    window.localStorage.setItem('restock-radar.region', 'jp')
-    const { router } = renderRoute(path)
-    const banner = await screen.findByRole('status')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/p/us/widget'))
-    const items = within(banner).getAllByRole('listitem')
-    await waitFor(() => expect(items[0]).toHaveTextContent('United States(shown below)'))
-    expect(items[1]).not.toHaveTextContent('(shown below)')
-  })
+  it.each(['/p/us/widget', '/p/eu/widget'])(
+    'shows the same store for a region without the product, starting from %s',
+    async (path) => {
+      serve()
+      window.localStorage.setItem('restock-radar.region', 'jp')
+      const { router } = renderRoute(path)
+      const banner = await screen.findByRole('status')
+      await waitFor(() => expect(router.state.location.pathname).toBe('/p/us/widget'))
+      const items = within(banner).getAllByRole('listitem')
+      await waitFor(() => expect(items[0]).toHaveTextContent('United States(shown below)'))
+      expect(items[1]).not.toHaveTextContent('(shown below)')
+    },
+  )
 
   it('does not jump just because the page was opened in a region other than the chosen one', async () => {
     serve()
@@ -246,7 +380,7 @@ describe('changing the region on a product page', () => {
     expect(router.state.location.pathname).toBe('/p/eu/widget')
   })
 
-  it('says when the page is another store\'s listing than the picked one, and links to the picked store\'s when there is one', async () => {
+  it("says when the page is another store's listing than the picked one, and links to the picked store's when there is one", async () => {
     serve()
     renderRoute('/p/eu/widget')
     const banner = await screen.findByRole('status')
@@ -259,6 +393,10 @@ describe('changing the region on a product page', () => {
     renderRoute('/p/eu/exclusive')
     const banner = await screen.findByRole('status')
     expect(banner).toHaveTextContent('It is not available in United States. It is available in the following regions:')
-    expect(within(banner).getAllByRole('link').map((l) => l.textContent)).toEqual(['Europe'])
+    expect(
+      within(banner)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Europe'])
   })
 })

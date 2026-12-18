@@ -1,12 +1,28 @@
 import type { Requirement } from './requirements'
-import { describeRequirement, evaluate, judge, parseRequirement, parseRequirements, serializeRequirement } from './requirements'
+import {
+  describeRequirement,
+  evaluate,
+  judge,
+  parseRequirement,
+  parseRequirements,
+  serializeRequirement,
+} from './requirements'
 import { derived, port } from '../test/fixtures'
 
 const known = { ports: true, poe: true, radios: true, rack: true, dims: true }
 
 describe('port requirements', () => {
-  const tenGigPoE = port({ label: '10 GbE RJ45', count: 2, max_speed_mbps: 10000, poe_class: 'PoE+++', poe_direction: 'out' })
-  const d = derived({ known, ports: [port({ count: 24 }), tenGigPoE, port({ label: 'SFP+', media: 'sfp+', count: 2, max_speed_mbps: 10000 })] })
+  const tenGigPoE = port({
+    label: '10 GbE RJ45',
+    count: 2,
+    max_speed_mbps: 10000,
+    poe_class: 'PoE+++',
+    poe_direction: 'out',
+  })
+  const d = derived({
+    known,
+    ports: [port({ count: 24 }), tenGigPoE, port({ label: 'SFP+', media: 'sfp+', count: 2, max_speed_mbps: 10000 })],
+  })
 
   it('matches a port of at least the speed and PoE class, and says which', () => {
     const o = evaluate({ kind: 'port', minSpeedMbps: 10000, poeClass: 'PoE+++' }, d)
@@ -16,7 +32,12 @@ describe('port requirements', () => {
 
   it('takes a higher PoE class as satisfying a lower one', () => {
     expect(evaluate({ kind: 'port', poeClass: 'PoE+' }, d).verdict).toBe('match')
-    expect(evaluate({ kind: 'port', poeClass: 'PoE++' }, derived({ known, ports: [port({ poe_class: 'PoE+', poe_direction: 'out' })] })).verdict).toBe('no')
+    expect(
+      evaluate(
+        { kind: 'port', poeClass: 'PoE++' },
+        derived({ known, ports: [port({ poe_class: 'PoE+', poe_direction: 'out' })] }),
+      ).verdict,
+    ).toBe('no')
   })
 
   it('counts ports across entries and compares with the count asked for', () => {
@@ -63,11 +84,22 @@ describe('port requirements', () => {
 })
 
 describe('radio requirements', () => {
-  const radio = (o = {}) => ({ band: '6 GHz', tech: 'wifi', antenna_gain_dbi: 5, tx_power_dbm: 23, streams: 2, max_rate_mbps: 4800, ...o })
+  const radio = (o = {}) => ({
+    band: '6 GHz',
+    tech: 'wifi',
+    antenna_gain_dbi: 5,
+    tx_power_dbm: 23,
+    streams: 2,
+    max_rate_mbps: 4800,
+    ...o,
+  })
 
   it('matches a radio in the band and reports its figures', () => {
     const d = derived({ known, radios: [radio()] })
-    expect(evaluate({ kind: 'radio', band: '6 GHz' }, d)).toEqual({ verdict: 'match', detail: '6 GHz radio (23 dBm, 5 dBi)' })
+    expect(evaluate({ kind: 'radio', band: '6 GHz' }, d)).toEqual({
+      verdict: 'match',
+      detail: '6 GHz radio (23 dBm, 5 dBi)',
+    })
   })
 
   it('applies TX power and gain floors', () => {
@@ -83,13 +115,22 @@ describe('radio requirements', () => {
   })
 
   it('is no when there is no radio in that band, and unknown when radios are not known', () => {
-    expect(evaluate({ kind: 'radio', band: '6 GHz' }, derived({ known, radios: [radio({ band: '5 GHz' })] })).verdict).toBe('no')
+    expect(
+      evaluate({ kind: 'radio', band: '6 GHz' }, derived({ known, radios: [radio({ band: '5 GHz' })] })).verdict,
+    ).toBe('no')
     expect(evaluate({ kind: 'radio', band: '6 GHz' }, derived()).verdict).toBe('unknown')
   })
 })
 
 describe('metric requirements', () => {
-  const m = (name: string, value: number, extra = {}) => ({ name, value, unit: 'W', at_least: false, raw: '', ...extra })
+  const m = (name: string, value: number, extra = {}) => ({
+    name,
+    value,
+    unit: 'W',
+    at_least: false,
+    raw: '',
+    ...extra,
+  })
 
   it('compares against a minimum and a maximum', () => {
     const d = derived({ known, metrics: [m('poe_budget_w', 200)] })
@@ -107,7 +148,9 @@ describe('metric requirements', () => {
   })
 
   it('is unknown when the figure is absent, except a product with known PoE facts and no budget', () => {
-    expect(evaluate({ kind: 'metric', name: 'switching_capacity_gbps', min: 1 }, derived({ known })).verdict).toBe('unknown')
+    expect(evaluate({ kind: 'metric', name: 'switching_capacity_gbps', min: 1 }, derived({ known })).verdict).toBe(
+      'unknown',
+    )
     expect(evaluate({ kind: 'metric', name: 'poe_budget_w', min: 1 }, derived({ known })).verdict).toBe('no')
     expect(evaluate({ kind: 'metric', name: 'poe_budget_w', min: 1 }, derived()).verdict).toBe('unknown')
   })
@@ -117,13 +160,23 @@ describe('rack requirements', () => {
   it('matches a rack-mount device within the height', () => {
     const d = derived({ known, rack: { mountable: true, units: 1, full_depth: false } })
     expect(evaluate({ kind: 'rack', maxUnits: 1 }, d)).toEqual({ verdict: 'match', detail: '1U' })
-    expect(evaluate({ kind: 'rack', maxUnits: 1 }, derived({ known, rack: { mountable: true, units: 2, full_depth: false } })).verdict).toBe('no')
+    expect(
+      evaluate(
+        { kind: 'rack', maxUnits: 1 },
+        derived({ known, rack: { mountable: true, units: 2, full_depth: false } }),
+      ).verdict,
+    ).toBe('no')
   })
 
   it('is no for a device that is not rack-mountable, and unknown when the form factor is not known', () => {
     expect(evaluate({ kind: 'rack' }, derived({ known })).verdict).toBe('no')
     expect(evaluate({ kind: 'rack' }, derived()).verdict).toBe('unknown')
-    expect(evaluate({ kind: 'rack', maxUnits: 1 }, derived({ known, rack: { mountable: true, units: 0, full_depth: false } })).verdict).toBe('unknown')
+    expect(
+      evaluate(
+        { kind: 'rack', maxUnits: 1 },
+        derived({ known, rack: { mountable: true, units: 0, full_depth: false } }),
+      ).verdict,
+    ).toBe('unknown')
   })
 })
 
@@ -131,7 +184,11 @@ describe('judge', () => {
   const reqs: Requirement[] = [{ kind: 'port', minSpeedMbps: 10000 }, { kind: 'rack' }]
 
   it('is a match only when every requirement matches', () => {
-    const d = derived({ known, ports: [port({ max_speed_mbps: 10000 })], rack: { mountable: true, units: 1, full_depth: false } })
+    const d = derived({
+      known,
+      ports: [port({ max_speed_mbps: 10000 })],
+      rack: { mountable: true, units: 1, full_depth: false },
+    })
     expect(judge(reqs, d).verdict).toBe('match')
   })
 
@@ -140,7 +197,9 @@ describe('judge', () => {
   })
 
   it("is unknown when nothing is a no but something can't be judged", () => {
-    expect(judge(reqs, derived({ known: { ...known, rack: false }, ports: [port({ max_speed_mbps: 10000 })] })).verdict).toBe('unknown')
+    expect(
+      judge(reqs, derived({ known: { ...known, rack: false }, ports: [port({ max_speed_mbps: 10000 })] })).verdict,
+    ).toBe('unknown')
   })
 
   it('treats no requirements as a match, and a product without specs as unknown', () => {
@@ -162,19 +221,45 @@ describe('the URL form', () => {
     { kind: 'rack' },
     { kind: 'metric', name: 'coverage_m2', min: 140 },
     { kind: 'metric', name: 'range_m', min: 500 },
-    { kind: 'holds', items: [{ slug: 'udm-pro-max', qty: 1 }, { slug: 'usw-pro-max-24-poe', qty: 2 }], units: 2, depthMm: 600, needs4: true, free: 2 },
+    {
+      kind: 'holds',
+      items: [
+        { slug: 'udm-pro-max', qty: 1 },
+        { slug: 'usw-pro-max-24-poe', qty: 2 },
+      ],
+      units: 2,
+      depthMm: 600,
+      needs4: true,
+      free: 2,
+    },
     { kind: 'holds', free: 4 },
   ]
 
   it.each(samples)('round-trips %j', (r) => {
     const text = serializeRequirement(r)
-    expect(parseRequirement(text)).toEqual(expect.objectContaining(Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined))))
+    expect(parseRequirement(text)).toEqual(
+      expect.objectContaining(Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined))),
+    )
     expect(serializeRequirement(parseRequirement(text)!)).toBe(text)
   })
 
   it('reads the compact form', () => {
-    expect(serializeRequirement({ kind: 'port', minSpeedMbps: 10000, poeClass: 'PoE+++' })).toBe('port;speed=10000;poe=PoE+++')
-    expect(serializeRequirement({ kind: 'holds', items: [{ slug: 'gw', qty: 1 }, { slug: 'sw', qty: 2 }], units: 2, depthMm: 600, needs4: true, free: 2 })).toBe('holds;items=gw,sw*2;units=2;depth=600;posts=4;free=2')
+    expect(serializeRequirement({ kind: 'port', minSpeedMbps: 10000, poeClass: 'PoE+++' })).toBe(
+      'port;speed=10000;poe=PoE+++',
+    )
+    expect(
+      serializeRequirement({
+        kind: 'holds',
+        items: [
+          { slug: 'gw', qty: 1 },
+          { slug: 'sw', qty: 2 },
+        ],
+        units: 2,
+        depthMm: 600,
+        needs4: true,
+        free: 2,
+      }),
+    ).toBe('holds;items=gw,sw*2;units=2;depth=600;posts=4;free=2')
   })
 
   it.each([
@@ -220,13 +305,29 @@ describe('the URL form', () => {
 describe('describeRequirement', () => {
   it.each<[Requirement, string]>([
     [{ kind: 'port', minSpeedMbps: 10000, poeClass: 'PoE+++' }, 'a 10 GbE+ port with PoE+++'],
-    [{ kind: 'port', minSpeedMbps: 2500, minCount: 4, media: 'rj45', poeClass: 'PoE+', poeDirection: 'out' }, '4+ 2.5 GbE+ RJ45 ports with PoE+ out'],
+    [
+      { kind: 'port', minSpeedMbps: 2500, minCount: 4, media: 'rj45', poeClass: 'PoE+', poeDirection: 'out' },
+      '4+ 2.5 GbE+ RJ45 ports with PoE+ out',
+    ],
     [{ kind: 'radio', band: '6 GHz', minTxDbm: 20 }, '6 GHz radio (TX ≥ 20 dBm)'],
     [{ kind: 'metric', name: 'poe_budget_w', min: 200 }, 'PoE budget ≥ 200 W'],
     [{ kind: 'metric', name: 'power_draw_max_w', max: 30 }, 'Max power draw ≤ 30 W'],
     [{ kind: 'metric', name: 'coverage_sqft', min: 1500 }, 'Coverage area ≥ 1500 ft²'],
     [{ kind: 'rack', maxUnits: 1 }, 'Rack-mount, ≤ 1U'],
-    [{ kind: 'holds', items: [{ slug: 'gw', qty: 1 }, { slug: 'sw', qty: 2 }], units: 2, depthMm: 600, needs4: true, free: 2 }, 'A rack for Gateway, 2 × Switch, 2U of other equipment 600 mm deep, on 4 posts, with 2U free'],
+    [
+      {
+        kind: 'holds',
+        items: [
+          { slug: 'gw', qty: 1 },
+          { slug: 'sw', qty: 2 },
+        ],
+        units: 2,
+        depthMm: 600,
+        needs4: true,
+        free: 2,
+      },
+      'A rack for Gateway, 2 × Switch, 2U of other equipment 600 mm deep, on 4 posts, with 2U free',
+    ],
     [{ kind: 'holds', free: 4 }, 'A rack with 4U free'],
   ])('%j -> %s', (r, text) => {
     const titles: Record<string, string> = { gw: 'Gateway', sw: 'Switch' }

@@ -7,7 +7,11 @@ import { HOME, PRODUCT, call, feed, head, pushTarget, registered } from './helpe
 afterEach(() => vi.restoreAllMocks())
 
 async function subscribe(id: string, body: Record<string, unknown> = {}) {
-  const res = await call('/api/v1/subscriptions', { method: 'POST', id, body: { product: PRODUCT, region: 'us', ...body } })
+  const res = await call('/api/v1/subscriptions', {
+    method: 'POST',
+    id,
+    body: { product: PRODUCT, region: 'us', ...body },
+  })
   return res.json<{ id: string }>()
 }
 
@@ -65,14 +69,18 @@ describe('the change feed', () => {
     const start = await head()
     const id = await registered()
     const made: string[] = []
-    for (let i = 0; i < 7; i++) made.push((await subscribe(id, { sku: `PAGE-${i}` })).id)
+    for (let i = 0; i < 7; i++) {
+      made.push((await subscribe(id, { sku: `PAGE-${i}` })).id)
+    }
     const seen: string[] = []
     let since = start
     for (;;) {
       const page = await feed(since, 3)
       seen.push(...page.changes.map((c) => c.id))
       since = page.next
-      if (!page.more) break
+      if (!page.more) {
+        break
+      }
     }
     expect(seen).toEqual(made)
   })
@@ -109,8 +117,9 @@ describe('reports', () => {
     const id = await registered()
     const t = await addTarget(id, 303)
     const start = await head()
-    const subscriber = ((await feed(0, 1000)).changes.find((c) => c.id === t.id)?.target as { subscriber: string } | undefined)
-      ?.subscriber
+    const subscriber = (
+      (await feed(0, 1000)).changes.find((c) => c.id === t.id)?.target as { subscriber: string } | undefined
+    )?.subscriber
     expect(subscriber).toBeDefined()
     const at = new Date((now() + 60) * 1000).toISOString()
     const res = await call('/api/v1/sync/reports', {
@@ -121,7 +130,9 @@ describe('reports', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ deleted_targets: 1, deleted_subscriptions: 0, used: 1 })
     expect((await feed(start)).changes).toMatchObject([{ id: t.id, target: null }])
-    const used = await env.DB.prepare('SELECT last_used_at FROM subscribers WHERE sid = ?').bind(subscriber).first<number>('last_used_at')
+    const used = await env.DB.prepare('SELECT last_used_at FROM subscribers WHERE sid = ?')
+      .bind(subscriber)
+      .first<number>('last_used_at')
     // A time in the future is taken as now.
     expect(used).toBeLessThanOrEqual(now())
   })
@@ -183,7 +194,11 @@ describe('maintenance', () => {
 
     const r = await maintain(env)
     expect(r.compacted).toBeGreaterThanOrEqual(2)
-    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM changes WHERE kind = 'subscription' AND key = ?").bind(s.id).first<number>('n')).toBe(1)
+    expect(
+      await env.DB.prepare("SELECT COUNT(*) AS n FROM changes WHERE kind = 'subscription' AND key = ?")
+        .bind(s.id)
+        .first<number>('n'),
+    ).toBe(1)
     // A reader that hasn't seen the deletion still gets it.
     expect((await feed(before)).changes).toMatchObject([{ id: s.id, subscription: null }])
 

@@ -28,7 +28,9 @@ export function shareDrives(plan: PlanLine[], needs: DriveNeed[]): Map<string, D
   const ownerOf = new Map(
     drives.map((l) => {
       const pos = at.get(lineKey(l))!
-      const above = needs.filter((n) => usable(n, l) && (at.get(n.key) ?? Infinity) < pos).sort((a, b) => at.get(b.key)! - at.get(a.key)!)[0]
+      const above = needs
+        .filter((n) => usable(n, l) && (at.get(n.key) ?? Infinity) < pos)
+        .sort((a, b) => at.get(b.key)! - at.get(a.key)!)[0]
       return [lineKey(l), (above ?? needs.find((n) => usable(n, l))!).key]
     }),
   )
@@ -37,17 +39,44 @@ export function shareDrives(plan: PlanLine[], needs: DriveNeed[]): Map<string, D
   const give = (need: DriveNeed, l: PlanLine, most: number) => {
     const key = lineKey(l)
     const n = Math.min(most, left.get(key)!)
-    if (n <= 0) return 0
+    if (n <= 0) {
+      return 0
+    }
     const mine = got.get(need.key)!
     mine.set(key, (mine.get(key) ?? 0) + n)
     left.set(key, left.get(key)! - n)
     return n
   }
   const room = (need: DriveNeed) => need.bays * need.qty - [...got.get(need.key)!.values()].reduce((a, b) => a + b, 0)
-  for (const need of needs) for (const l of drives) if (ownerOf.get(lineKey(l)) === need.key) give(need, l, room(need))
-  for (const need of needs) for (const l of drives) if (usable(need, l)) give(need, l, room(need))
-  for (const l of drives) give(needs.find((n) => n.key === ownerOf.get(lineKey(l)))!, l, Infinity)
-  return new Map(needs.map((n) => [n.key, drives.flatMap((l) => (got.get(n.key)!.has(lineKey(l)) ? [{ key: lineKey(l), qty: got.get(n.key)!.get(lineKey(l))! }] : []))]))
+  for (const need of needs) {
+    for (const l of drives) {
+      if (ownerOf.get(lineKey(l)) === need.key) {
+        give(need, l, room(need))
+      }
+    }
+  }
+  for (const need of needs) {
+    for (const l of drives) {
+      if (usable(need, l)) {
+        give(need, l, room(need))
+      }
+    }
+  }
+  for (const l of drives) {
+    give(
+      needs.find((n) => n.key === ownerOf.get(lineKey(l)))!,
+      l,
+      Infinity,
+    )
+  }
+  return new Map(
+    needs.map((n) => [
+      n.key,
+      drives.flatMap((l) =>
+        got.get(n.key)!.has(lineKey(l)) ? [{ key: lineKey(l), qty: got.get(n.key)!.get(lineKey(l))! }] : [],
+      ),
+    ]),
+  )
 }
 
 /**
@@ -59,11 +88,17 @@ export function setDrives(plan: PlanLine[], needs: DriveNeed[], key: string, lin
   const taken = new Map((shareDrives(plan, needs).get(key) ?? []).map((s) => [s.key, s.qty]))
   const next = plan.flatMap((l) => {
     const qty = l.qty - (taken.get(lineKey(l)) ?? 0)
-    if (qty === l.qty) return [l]
+    if (qty === l.qty) {
+      return [l]
+    }
     return qty > 0 ? [{ ...l, qty, ...(l.owned ? { owned: Math.min(l.owned, qty) } : {}) }] : []
   })
-  if (!line) return next
+  if (!line) {
+    return next
+  }
   const at = next.findIndex((l) => lineKey(l) === key)
-  if (at < 0 || next.some((l) => lineKey(l) === lineKey(line))) return addLine(next, line)
+  if (at < 0 || next.some((l) => lineKey(l) === lineKey(line))) {
+    return addLine(next, line)
+  }
   return next.length >= MAX_LINES ? next : [...next.slice(0, at + 1), line, ...next.slice(at + 1)]
 }

@@ -1,6 +1,14 @@
 import { Link } from '@tanstack/react-router'
 import { useId, useState } from 'react'
-import { addSubscription, AlertsError, DEFAULT_EVENTS, deleteSubscription, type AlertEvents, type AlertSubscription, type PriceDropMin } from '../../api/alerts'
+import {
+  addSubscription,
+  AlertsError,
+  DEFAULT_EVENTS,
+  deleteSubscription,
+  type AlertEvents,
+  type AlertSubscription,
+  type PriceDropMin,
+} from '../../api/alerts'
 import type { Product } from '../../api/types'
 import { useRefreshAlerts, useSubscriber, useSubscriberId } from '../../hooks/useAlerts'
 import { readyThisDevice } from '../../lib/alertsDevice'
@@ -29,13 +37,15 @@ export const BLOCKED = `Notifications are blocked for this site. Allow them in y
 /** What a refusal means for somebody subscribing, in words they can act on. */
 export function alertsErrorMessage(err: unknown): string {
   if (err instanceof PushDenied) {
-    return err.permission === 'denied'
-      ? BLOCKED
-      : "Notifications weren't allowed, so alerts can't be sent here."
+    return err.permission === 'denied' ? BLOCKED : "Notifications weren't allowed, so alerts can't be sent here."
   }
   // What pushManager.subscribe throws: the browser or its push service said no.
-  if (err instanceof DOMException && err.name === 'NotAllowedError') return "This browser wouldn't let the site send it push alerts. Check its notification settings for this site."
-  if (err instanceof DOMException && err.name === 'AbortError') return "This browser's push service isn't available, so it can't receive alerts."
+  if (err instanceof DOMException && err.name === 'NotAllowedError') {
+    return "This browser wouldn't let the site send it push alerts. Check its notification settings for this site."
+  }
+  if (err instanceof DOMException && err.name === 'AbortError') {
+    return "This browser's push service isn't available, so it can't receive alerts."
+  }
   if (err instanceof AlertsError) {
     switch (err.code) {
       case 'subscription_limit':
@@ -96,11 +106,15 @@ function Settings({
   let invalid: string | undefined
   if (events.price_drop && kind === 'percent') {
     const n = Number(percent)
-    if (!(n > 0 && n <= 100)) invalid = 'The percentage must be over 0 and at most 100.'
+    if (!(n > 0 && n <= 100)) {
+      invalid = 'The percentage must be over 0 and at most 100.'
+    }
     priceDropMin = { percent: n }
   } else if (events.price_drop && kind === 'below') {
     const n = Math.round(Number(below) * per)
-    if (!(n > 0) || !Number.isSafeInteger(n)) invalid = 'Enter the price to alert at.'
+    if (!(n > 0) || !Number.isSafeInteger(n)) {
+      invalid = 'Enter the price to alert at.'
+    }
     priceDropMin = { below: n }
   }
   const nothing = !Object.values(events).some(Boolean)
@@ -113,7 +127,14 @@ function Settings({
       await askPermission()
       const first = needsCheck
       const ready = await readyThisDevice(token)
-      await addSubscription(ready, { product: product.id, sku, region, events, price_drop_min: priceDropMin, paused: existing?.paused ?? false })
+      await addSubscription(ready, {
+        product: product.id,
+        sku,
+        region,
+        events,
+        price_drop_min: priceDropMin,
+        paused: existing?.paused ?? false,
+      })
       await refresh()
       onSaved(first)
     } catch (err) {
@@ -128,11 +149,15 @@ function Settings({
   }
 
   async function remove() {
-    if (!existing) return
+    if (!existing) {
+      return
+    }
     setBusy(true)
     setError(undefined)
     try {
-      if (id) await deleteSubscription(id, existing.id)
+      if (id) {
+        await deleteSubscription(id, existing.id)
+      }
       await refresh()
     } catch (err) {
       setError(alertsErrorMessage(err))
@@ -153,7 +178,11 @@ function Settings({
         <legend className="mb-1 font-medium">Alert me when</legend>
         {EVENT_LABELS.map(([key, label]) => (
           <label key={key} className="flex items-center gap-2 py-0.5">
-            <input type="checkbox" checked={events[key]} onChange={(e) => setEvents({ ...events, [key]: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={events[key]}
+              onChange={(e) => setEvents({ ...events, [key]: e.target.checked })}
+            />
             {label}
           </label>
         ))}
@@ -166,7 +195,12 @@ function Settings({
             Any drop
           </label>
           <label className="flex flex-wrap items-center gap-2 py-0.5">
-            <input type="radio" name={`${ids}-min`} checked={kind === 'percent'} onChange={() => setMinKind('percent')} />
+            <input
+              type="radio"
+              name={`${ids}-min`}
+              checked={kind === 'percent'}
+              onChange={() => setMinKind('percent')}
+            />
             At least
             <input
               type="number"
@@ -251,7 +285,9 @@ export function SubscribeDialog({ product, onClose, ...start }: SubscribeDialogP
   if (saved) {
     body = (
       <div className="space-y-4">
-        <Notice tone="ok">{saved === 'first' ? "Alerts are on. You'll get a notification here when it happens." : 'Saved.'}</Notice>
+        <Notice tone="ok">
+          {saved === 'first' ? "Alerts are on. You'll get a notification here when it happens." : 'Saved.'}
+        </Notice>
         {saved === 'first' && id && (
           <div className="space-y-2">
             <p>Keep this link to restore your alerts on another device, or if this browser's data is cleared.</p>
@@ -289,7 +325,8 @@ export function SubscribeDialog({ product, onClose, ...start }: SubscribeDialogP
                 return (
                   <option key={v.sku} value={v.sku}>
                     {n.title}
-                    {n.sku ? ` (${n.sku})` : ''} · {formatPrice(v.price_with_surcharges_cents ?? v.price_cents, v.currency)}
+                    {n.sku ? ` (${n.sku})` : ''} ·{' '}
+                    {formatPrice(v.price_with_surcharges_cents ?? v.price_cents, v.currency)}
                   </option>
                 )
               })}
@@ -307,7 +344,11 @@ export function SubscribeDialog({ product, onClose, ...start }: SubscribeDialogP
             Any store
           </label>
         </fieldset>
-        {existing && <p className="text-sm text-muted">You have this alert already{existing.paused ? ', paused' : ''}. Change it here, or remove it.</p>}
+        {existing && (
+          <p className="text-sm text-muted">
+            You have this alert already{existing.paused ? ', paused' : ''}. Change it here, or remove it.
+          </p>
+        )}
         <Settings
           key={`${sku}|${region}|${existing?.id ?? ''}`}
           product={product}

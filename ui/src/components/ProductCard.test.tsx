@@ -7,7 +7,14 @@ describe('ProductCard', () => {
     title: 'Camera G6',
     variants: [
       variant({ id: 'b', sku: 'G6-B', title: 'Black' }),
-      variant({ id: 'w', sku: 'G6-W', title: 'White', status: 'SoldOut', price_cents: 24900, regular_price_cents: 29900 }),
+      variant({
+        id: 'w',
+        sku: 'G6-W',
+        title: 'White',
+        status: 'SoldOut',
+        price_cents: 24900,
+        regular_price_cents: 29900,
+      }),
     ],
   })
 
@@ -29,7 +36,10 @@ describe('ProductCard', () => {
   })
 
   it('leaves out the heading badge for a single variant, whose row says the same, and the title link on its own page', () => {
-    const one = product({ title: 'UPS 2U', variants: [variant({ id: 'u', sku: 'UPS-2U-US', title: 'UPS-2U-US', status: 'SoldOut' })] })
+    const one = product({
+      title: 'UPS 2U',
+      variants: [variant({ id: 'u', sku: 'UPS-2U-US', title: 'UPS-2U-US', status: 'SoldOut' })],
+    })
     const { rerender } = render(<ProductCard product={one} showRegion={false} />)
     expect(within(screen.getByRole('heading')).queryByText(/stock|Sold out/i)).not.toBeInTheDocument()
     expect(screen.getAllByText('Sold out')).toHaveLength(1) // the row's
@@ -43,11 +53,17 @@ describe('ProductCard', () => {
     const group = product({
       id: 'collection:gw:Gateways',
       title: 'SuperLink Gateway',
-      variants: [variant({ id: 'a', title: 'Standard', slug: 'superlink-gateway' }), variant({ id: 'b', title: 'HA', slug: 'superlink-gateway-ha' })],
+      variants: [
+        variant({ id: 'a', title: 'Standard', slug: 'superlink-gateway' }),
+        variant({ id: 'b', title: 'HA', slug: 'superlink-gateway-ha' }),
+      ],
     })
     const { rerender } = render(<ProductCard product={group} showRegion={false} />)
     expect(screen.queryByRole('link', { name: 'SuperLink Gateway' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Standard' })).toHaveAttribute('href', `/p/${group.region}/superlink-gateway`)
+    expect(screen.getByRole('link', { name: 'Standard' })).toHaveAttribute(
+      'href',
+      `/p/${group.region}/superlink-gateway`,
+    )
     expect(screen.getByRole('link', { name: 'HA' })).toHaveAttribute('href', `/p/${group.region}/superlink-gateway-ha`)
     rerender(<ProductCard product={group} showRegion={false} onPage />)
     expect(screen.queryByRole('link', { name: 'HA' })).not.toBeInTheDocument()
@@ -79,7 +95,14 @@ describe('ProductCard', () => {
 
   it('breaks a sale price with surcharges into struck base price, sale price and surcharge', () => {
     const p = product({
-      variants: [variant({ price_cents: 15900, regular_price_cents: 19900, price_with_surcharges_cents: 17500, surcharge_types: ['Memory'] })],
+      variants: [
+        variant({
+          price_cents: 15900,
+          regular_price_cents: 19900,
+          price_with_surcharges_cents: 17500,
+          surcharge_types: ['Memory'],
+        }),
+      ],
     })
     render(<ProductCard product={p} showRegion={false} />)
     const row = screen.getByRole('row', { name: /Black/ })

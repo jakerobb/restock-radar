@@ -15,11 +15,15 @@ export async function verifyTurnstile(secret: string, token: unknown, ip: string
   const form = new FormData()
   form.append('secret', secret)
   form.append('response', token)
-  if (ip) form.append('remoteip', ip)
+  if (ip) {
+    form.append('remoteip', ip)
+  }
   let result: { success?: boolean; action?: string; metadata?: { result_with_testing_key?: boolean } }
   try {
     const res = await fetch(SITEVERIFY, { method: 'POST', body: form })
-    if (!res.ok) throw new Error(`siteverify answered ${res.status}`)
+    if (!res.ok) {
+      throw new Error(`siteverify answered ${res.status}`)
+    }
     result = await res.json()
   } catch (err) {
     console.error('turnstile siteverify failed', err)

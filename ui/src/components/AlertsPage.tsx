@@ -66,8 +66,12 @@ function productFor(s: AlertSubscription, products: Product[], chosen: string): 
 /** What a subscription alerts on, in a few words. */
 function describe(s: AlertSubscription, product: Product | undefined): string {
   const parts = EVENT_LABELS.filter(([k]) => s.events[k]).map(([k, label]) => {
-    if (k !== 'price_drop' || !s.price_drop_min) return label
-    if ('percent' in s.price_drop_min) return `${label} of at least ${s.price_drop_min.percent}%`
+    if (k !== 'price_drop' || !s.price_drop_min) {
+      return label
+    }
+    if ('percent' in s.price_drop_min) {
+      return `${label} of at least ${s.price_drop_min.percent}%`
+    }
     const currency = product?.variants[0]?.currency ?? ''
     return `${label} to ${formatPrice(s.price_drop_min.below, currency)} or less`
   })
@@ -84,7 +88,11 @@ function SubscriptionRow({ id, s, product }: { id: string; s: AlertSubscription;
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0">
           {product ? (
-            <Link to="/p/$region/$slug" params={{ region: product.region, slug: product.slug }} className="font-medium text-accent underline-offset-2 hover:underline">
+            <Link
+              to="/p/$region/$slug"
+              params={{ region: product.region, slug: product.slug }}
+              className="font-medium text-accent underline-offset-2 hover:underline"
+            >
               {product.title}
             </Link>
           ) : (
@@ -103,21 +111,50 @@ function SubscriptionRow({ id, s, product }: { id: string; s: AlertSubscription;
               Change
             </Button>
           )}
-          <Button variant="secondary" className="px-3 py-1 text-sm" disabled={busy} onClick={() => void run(() => changeSubscription(id, s.id, { paused: !s.paused }))}>
+          <Button
+            variant="secondary"
+            className="px-3 py-1 text-sm"
+            disabled={busy}
+            onClick={() => void run(() => changeSubscription(id, s.id, { paused: !s.paused }))}
+          >
             {s.paused ? 'Resume' : 'Pause'}
           </Button>
-          <Button variant="secondary" className="px-3 py-1 text-sm" disabled={busy} onClick={() => void run(() => deleteSubscription(id, s.id))}>
+          <Button
+            variant="secondary"
+            className="px-3 py-1 text-sm"
+            disabled={busy}
+            onClick={() => void run(() => deleteSubscription(id, s.id))}
+          >
             Remove
           </Button>
         </div>
       </div>
-      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
-      {changing && product && <SubscribeDialog product={product} sku={s.sku} anyRegion={s.region === null} onClose={() => setChanging(false)} />}
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
+      )}
+      {changing && product && (
+        <SubscribeDialog
+          product={product}
+          sku={s.sku}
+          anyRegion={s.region === null}
+          onClose={() => setChanging(false)}
+        />
+      )}
     </li>
   )
 }
 
-function Subscriptions({ id, subscriptions, limit }: { id: string; subscriptions: AlertSubscription[]; limit: number }) {
+function Subscriptions({
+  id,
+  subscriptions,
+  limit,
+}: {
+  id: string
+  subscriptions: AlertSubscription[]
+  limit: number
+}) {
   const products = useProducts().data?.products ?? []
   const { region } = useRegion()
   const { busy, error, run } = useAction()
@@ -134,7 +171,10 @@ function Subscriptions({ id, subscriptions, limit }: { id: string; subscriptions
     >
       {subscriptions.length === 0 ? (
         <p className="mt-2 text-muted">
-          None. Open a product and choose Get alerts. <Link to="/" className="text-accent underline-offset-2 hover:underline">Products</Link>
+          None. Open a product and choose Get alerts.{' '}
+          <Link to="/" className="text-accent underline-offset-2 hover:underline">
+            Products
+          </Link>
         </p>
       ) : (
         <>
@@ -143,12 +183,21 @@ function Subscriptions({ id, subscriptions, limit }: { id: string; subscriptions
               <SubscriptionRow key={s.id} id={id} s={s} product={productFor(s, products, region)} />
             ))}
           </ul>
-          <Button variant="secondary" className="mt-2 px-3 py-1 text-sm" disabled={busy} onClick={() => setConfirm(true)}>
+          <Button
+            variant="secondary"
+            className="mt-2 px-3 py-1 text-sm"
+            disabled={busy}
+            onClick={() => setConfirm(true)}
+          >
             Remove all
           </Button>
         </>
       )}
-      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
+      )}
       {confirm && (
         <Dialog title="Remove all your alerts?" onClose={() => setConfirm(false)}>
           <p>Your plan watches go too. Your devices and recovery link stay, so you can add alerts again.</p>
@@ -182,7 +231,11 @@ function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0">
           {here ? (
-            <Link to="/plan" search={{ open: w.key }} className="font-medium text-accent underline-offset-2 hover:underline">
+            <Link
+              to="/plan"
+              search={{ open: w.key }}
+              className="font-medium text-accent underline-offset-2 hover:underline"
+            >
               {w.name}
             </Link>
           ) : (
@@ -196,7 +249,12 @@ function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
           <p className="mt-1 text-sm text-muted">{events.length ? events.join(' · ') : 'Nothing'}</p>
         </div>
         <div className="flex shrink-0 gap-2">
-          <Button variant="secondary" className="px-3 py-1 text-sm" disabled={busy} onClick={() => void run(() => changePlanWatch(id, w.id, { paused: !w.paused }))}>
+          <Button
+            variant="secondary"
+            className="px-3 py-1 text-sm"
+            disabled={busy}
+            onClick={() => void run(() => changePlanWatch(id, w.id, { paused: !w.paused }))}
+          >
             {w.paused ? 'Resume' : 'Pause'}
           </Button>
           <Button
@@ -214,7 +272,11 @@ function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
           </Button>
         </div>
       </div>
-      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
+      )}
     </li>
   )
 }
@@ -257,13 +319,25 @@ function ThisDevice({ id, targets }: { id: string; targets: AlertTarget[] }) {
   const support = pushSupport()
   const mine = targets.find((t) => t.endpoint === endpoint)
   let body: React.ReactNode
-  if (support === 'ios-install') body = <AddToHomeScreen />
-  else if (support === 'unsupported') body = <p>This browser can't receive push alerts. Open your recovery link in Chrome, Edge, Firefox or Safari to get them there.</p>
-  else if (mine) {
+  if (support === 'ios-install') {
+    body = <AddToHomeScreen />
+  } else if (support === 'unsupported') {
+    body = (
+      <p>
+        This browser can't receive push alerts. Open your recovery link in Chrome, Edge, Firefox or Safari to get them
+        there.
+      </p>
+    )
+  } else if (mine) {
     body = (
       <div className="flex flex-wrap items-center gap-3">
         <p>Your alerts come to this device.</p>
-        <Button variant="secondary" className="px-3 py-1 text-sm" disabled={busy} onClick={() => void run(() => stopThisDevice(id, mine.id))}>
+        <Button
+          variant="secondary"
+          className="px-3 py-1 text-sm"
+          disabled={busy}
+          onClick={() => void run(() => stopThisDevice(id, mine.id))}
+        >
           Stop alerts here
         </Button>
       </div>
@@ -290,7 +364,11 @@ function ThisDevice({ id, targets }: { id: string; targets: AlertTarget[] }) {
   return (
     <Card title="This device" titleClassName="mb-2 text-lg">
       {body}
-      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
+      )}
     </Card>
   )
 }
@@ -323,7 +401,9 @@ function Devices({ id, targets, limit }: { id: string; targets: AlertTarget[]; l
                 variant="secondary"
                 className="px-3 py-1 text-sm"
                 disabled={busy}
-                onClick={() => void run(() => (t.endpoint === endpoint ? stopThisDevice(id, t.id) : deleteTarget(id, t.id)))}
+                onClick={() =>
+                  void run(() => (t.endpoint === endpoint ? stopThisDevice(id, t.id) : deleteTarget(id, t.id)))
+                }
               >
                 Remove
               </Button>
@@ -331,7 +411,11 @@ function Devices({ id, targets, limit }: { id: string; targets: AlertTarget[]; l
           ))}
         </ul>
       )}
-      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
+      )}
     </Card>
   )
 }
@@ -343,8 +427,14 @@ function Keeping({ id }: { id: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   return (
     <Card title="Your recovery link" titleClassName="mb-2 text-lg">
-      <p className="mb-3">Open it on another device to get your alerts there too, or here again if this browser's data is cleared.</p>
-      {rotated && <Notice tone="ok" className="mb-3">This is your new link. The old one no longer works.</Notice>}
+      <p className="mb-3">
+        Open it on another device to get your alerts there too, or here again if this browser's data is cleared.
+      </p>
+      {rotated && (
+        <Notice tone="ok" className="mb-3">
+          This is your new link. The old one no longer works.
+        </Notice>
+      )}
       <RecoveryLink key={id} id={id} />
       <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
         <Button
@@ -364,11 +454,20 @@ function Keeping({ id }: { id: string }) {
           Delete everything
         </Button>
       </div>
-      <p className="mt-2 text-sm text-muted">A new link replaces this one everywhere: the old one stops working, and your other devices need the new one.</p>
-      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
+      <p className="mt-2 text-sm text-muted">
+        A new link replaces this one everywhere: the old one stops working, and your other devices need the new one.
+      </p>
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
+      )}
       {confirmDelete && (
         <Dialog title="Delete all your alerts?" onClose={() => setConfirmDelete(false)}>
-          <p>This deletes your alerts, your devices and your recovery link from the alerts service, everywhere, at once. It can't be undone.</p>
+          <p>
+            This deletes your alerts, your devices and your recovery link from the alerts service, everywhere, at once.
+            It can't be undone.
+          </p>
           <div className="mt-4 flex gap-2">
             <Button
               onClick={() => {
@@ -396,14 +495,20 @@ function Adopt({ linked, current, onDone }: { linked: string; current: string | 
   const { busy, error, run } = useAction()
   return (
     <Card title="Use the alerts from this link?" titleClassName="mb-2 text-lg">
-      {current && <p className="mb-2">This device follows other alerts now. Keep their recovery link first if you want them back.</p>}
+      {current && (
+        <p className="mb-2">
+          This device follows other alerts now. Keep their recovery link first if you want them back.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           disabled={busy}
           onClick={() =>
             void run(async () => {
               await getSubscriber(linked).catch((err: unknown) => {
-                throw err instanceof AlertsError && err.code === 'unknown_id' ? new Error("The alerts in this link don't exist any more.") : err
+                throw err instanceof AlertsError && err.code === 'unknown_id'
+                  ? new Error("The alerts in this link don't exist any more.")
+                  : err
               })
               storeSubscriberId(linked)
               onDone()
@@ -416,7 +521,11 @@ function Adopt({ linked, current, onDone }: { linked: string; current: string | 
           Not now
         </Button>
       </div>
-      {error && <Notice tone="bad" className="mt-2">{error}</Notice>}
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
+      )}
     </Card>
   )
 }
@@ -428,7 +537,9 @@ export default function AlertsPage() {
   const navigate = useNavigate()
   const [linked, setLinked] = useState(() => idFromHash(hash))
   useEffect(() => {
-    if (hash) void navigate({ to: '/alerts', hash: '', replace: true })
+    if (hash) {
+      void navigate({ to: '/alerts', hash: '', replace: true })
+    }
   }, [hash, navigate])
   const offer = linked !== null && linked !== id
 

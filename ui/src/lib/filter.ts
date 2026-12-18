@@ -21,7 +21,9 @@ const ALIASES: Record<string, string[]> = {
 
 /** The text a search runs over: names, SKUs, and the words of the store category (physical-security-nvr). */
 function searchText(p: Product): string {
-  return [p.title, p.category.replaceAll('-', ' '), ...p.variants.flatMap((v) => [v.title, v.sku])].join('\n').toLowerCase()
+  return [p.title, p.category.replaceAll('-', ' '), ...p.variants.flatMap((v) => [v.title, v.sku])]
+    .join('\n')
+    .toLowerCase()
 }
 
 /**
@@ -38,7 +40,9 @@ export function nameHasPhrase(p: Product, query: string): boolean {
  */
 export function matchesQuery(p: Product, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return true
+  if (words.length === 0) {
+    return true
+  }
   const haystack = searchText(p)
   return words.every((w) => haystack.includes(w) || (ALIASES[w] ?? []).some((a) => haystack.includes(a)))
 }
@@ -54,7 +58,9 @@ function queryWords(query: string): string[] {
  */
 export function matchesVariantQuery(p: Product, v: Product['variants'][number], query: string): boolean {
   const words = queryWords(query)
-  if (words.length === 0) return true
+  if (words.length === 0) {
+    return true
+  }
   const haystack = [p.title, p.category.replaceAll('-', ' '), v.title, v.sku].join('\n').toLowerCase()
   return words.every((w) => haystack.includes(w) || (ALIASES[w] ?? []).some((a) => haystack.includes(a)))
 }
@@ -79,7 +85,9 @@ export function filterProducts(
 ): Product[] {
   const out: Product[] = []
   for (const p of products) {
-    if (type && typeOf(p) !== type) continue
+    if (type && typeOf(p) !== type) {
+      continue
+    }
     const variants = p.variants.filter(
       (v) =>
         matchesVariantQuery(p, v, query) &&
@@ -87,10 +95,20 @@ export function filterProducts(
         (!onSaleOnly || onSale(v)) &&
         tags.every((t) => (v.tags ?? p.tags).includes(t)),
     )
-    if (variants.length === 0) continue
-    if (variants.length === p.variants.length) out.push(p)
+    if (variants.length === 0) {
+      continue
+    }
+    if (variants.length === p.variants.length) {
+      out.push(p)
+    }
     // A grouped product's tags are the union over its members; keep only those of the members still shown.
-    else out.push({ ...p, variants, tags: variants.some((v) => v.tags) ? [...new Set(variants.flatMap((v) => v.tags ?? p.tags))].sort() : p.tags })
+    else {
+      out.push({
+        ...p,
+        variants,
+        tags: variants.some((v) => v.tags) ? [...new Set(variants.flatMap((v) => v.tags ?? p.tags))].sort() : p.tags,
+      })
+    }
   }
   return out
 }
@@ -106,9 +124,19 @@ export interface TagCount {
  */
 export function tagCounts(products: Product[], counted: Product[] = products): TagCount[] {
   const counts = new Map<string, number>()
-  for (const p of products) for (const tag of p.tags) counts.set(tag, 0)
-  for (const p of counted) for (const tag of p.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1)
-  return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+  for (const p of products) {
+    for (const tag of p.tags) {
+      counts.set(tag, 0)
+    }
+  }
+  for (const p of counted) {
+    for (const tag of p.tags) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1)
+    }
+  }
+  return [...counts]
+    .map(([tag, count]) => ({ tag, count }))
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
 }
 
 export interface TagGroupCounts {
@@ -131,14 +159,19 @@ export function groupTags(tags: TagCount[], all: TagCount[] = tags): { plain: Ta
   const valuesPerPrefix = new Map<string, number>()
   for (const t of all) {
     const prefix = tagPrefix(t.tag)
-    if (prefix !== null) valuesPerPrefix.set(prefix, (valuesPerPrefix.get(prefix) ?? 0) + 1)
+    if (prefix !== null) {
+      valuesPerPrefix.set(prefix, (valuesPerPrefix.get(prefix) ?? 0) + 1)
+    }
   }
   const plain: TagCount[] = []
   const byPrefix = new Map<string, TagCount[]>()
   for (const t of tags) {
     const prefix = tagPrefix(t.tag)
-    if (prefix === null || valuesPerPrefix.get(prefix) === 1) plain.push(t)
-    else byPrefix.set(prefix, [...(byPrefix.get(prefix) ?? []), t])
+    if (prefix === null || valuesPerPrefix.get(prefix) === 1) {
+      plain.push(t)
+    } else {
+      byPrefix.set(prefix, [...(byPrefix.get(prefix) ?? []), t])
+    }
   }
   const groups = [...byPrefix]
     .map(([prefix, options]) => ({ prefix, options }))
@@ -151,7 +184,9 @@ export function prefixCounts(products: Product[]): Map<string, number> {
   const counts = new Map<string, number>()
   for (const p of products) {
     for (const prefix of new Set(p.tags.map(tagPrefix))) {
-      if (prefix !== null) counts.set(prefix, (counts.get(prefix) ?? 0) + 1)
+      if (prefix !== null) {
+        counts.set(prefix, (counts.get(prefix) ?? 0) + 1)
+      }
     }
   }
   return counts
@@ -168,8 +203,12 @@ export interface TypeCount {
  */
 export function typeCounts(products: Product[], counted: Product[] = products): TypeCount[] {
   const counts = new Map<string, number>()
-  for (const p of products) counts.set(typeOf(p), 0)
-  for (const p of counted) counts.set(typeOf(p), (counts.get(typeOf(p)) ?? 0) + 1)
+  for (const p of products) {
+    counts.set(typeOf(p), 0)
+  }
+  for (const p of counted) {
+    counts.set(typeOf(p), (counts.get(typeOf(p)) ?? 0) + 1)
+  }
   return [...counts]
     .map(([type, count]) => ({ type, count }))
     .sort((a, b) => (a.type === OTHER_TYPE ? 1 : b.type === OTHER_TYPE ? -1 : a.type.localeCompare(b.type)))

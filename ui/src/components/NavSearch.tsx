@@ -15,7 +15,9 @@ const MAX_RESULTS = 8
 /** Products matching the words typed, those whose name has the whole phrase first, then by name. */
 function suggest(products: Product[], query: string): Product[] {
   const q = query.trim().toLowerCase()
-  if (!q) return []
+  if (!q) {
+    return []
+  }
   const named = (p: Product) => Number(nameHasPhrase(p, q))
   return products
     .filter((p) => matchesQuery(p, q))
@@ -27,7 +29,17 @@ function suggest(products: Product[], query: string): Product[] {
  * A search box over the picked region's products, with the matches listed under it. Choosing one (click, or arrows and
  * Enter) goes to its page. `className` places the list.
  */
-function ProductSearch({ className, listClassName, autoFocus, onChosen }: { className?: string; listClassName: string; autoFocus?: boolean; onChosen?: () => void }) {
+function ProductSearch({
+  className,
+  listClassName,
+  autoFocus,
+  onChosen,
+}: {
+  className?: string
+  listClassName: string
+  autoFocus?: boolean
+  onChosen?: () => void
+}) {
   const { data } = useProducts()
   const { region } = useRegion()
   const navigate = useNavigate()
@@ -53,17 +65,23 @@ function ProductSearch({ className, listClassName, autoFocus, onChosen }: { clas
   }
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
-      if (!expanded) return
+      if (!expanded) {
+        return
+      }
       // The first Esc closes the list only.
       e.preventDefault()
       e.stopPropagation()
       setOpen(false)
       return
     }
-    if (shown.length === 0) return
+    if (shown.length === 0) {
+      return
+    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
-      if (!expanded) return setOpen(true)
+      if (!expanded) {
+        return setOpen(true)
+      }
       setActive((current + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length)
     } else if (e.key === 'Enter' && expanded) {
       e.preventDefault()
@@ -111,7 +129,10 @@ function ProductSearch({ className, listClassName, autoFocus, onChosen }: { clas
                     role="option"
                     aria-selected={i === current}
                     tabIndex={-1}
-                    className={cn('flex items-baseline justify-between gap-3 px-3 py-2 text-sm', i === current && 'bg-accent/10')}
+                    className={cn(
+                      'flex items-baseline justify-between gap-3 px-3 py-2 text-sm',
+                      i === current && 'bg-accent/10',
+                    )}
                     // The box keeps the focus, so leaving it doesn't take the list away before the click lands.
                     onMouseDown={(e) => e.preventDefault()}
                     onMouseMove={() => i !== current && setActive(i)}
@@ -162,12 +183,18 @@ export function NavSearchButton() {
   }
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      return
+    }
     const away = (e: MouseEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false)
+      if (root.current && !root.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
     }
     const escape = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape') {
+        return
+      }
       setOpen(false)
       button.current?.focus()
     }
@@ -190,7 +217,15 @@ export function NavSearchButton() {
         onClick={() => setOpen(!open)}
         className="flex h-7.5 cursor-pointer items-center rounded-lg border border-line bg-surface px-2.5 text-ink focus-visible:outline-2 focus-visible:outline-accent"
       >
-        <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-4">
+        <svg
+          aria-hidden
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          className="size-4"
+        >
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-4-4" />
         </svg>

@@ -39,20 +39,32 @@ const skuRegion = (sku: string): string => (REGION_SUFFIX.exec(sku)?.[1] ?? '').
  */
 export function matchVariant(from: Variant, source: Product, to: Product, region = to.region): Variant | undefined {
   const exact = to.variants.find((v) => v.sku === from.sku)
-  if (exact) return exact
+  if (exact) {
+    return exact
+  }
   const base = baseSku(from.sku).toLowerCase()
   const bySku = to.variants.filter((v) => baseSku(v.sku).toLowerCase() === base)
-  if (bySku.length === 1) return bySku[0]
+  if (bySku.length === 1) {
+    return bySku[0]
+  }
   if (bySku.length > 1) {
     const made = bySku.filter((v) => skuRegion(v.sku) === region)
-    if (made.length === 1) return made[0]
+    if (made.length === 1) {
+      return made[0]
+    }
     const plain = bySku.filter((v) => skuRegion(v.sku) === '')
-    if (made.length === 0 && plain.length === 1) return plain[0]
+    if (made.length === 0 && plain.length === 1) {
+      return plain[0]
+    }
   }
   const title = from.title.trim().toLowerCase()
   const byTitle = title === '' ? [] : to.variants.filter((v) => v.title.trim().toLowerCase() === title)
-  if (byTitle.length === 1) return byTitle[0]
-  if (source.variants.length === 1 && to.variants.length === 1) return to.variants[0]
+  if (byTitle.length === 1) {
+    return byTitle[0]
+  }
+  if (source.variants.length === 1 && to.variants.length === 1) {
+    return to.variants[0]
+  }
   return undefined
 }
 
@@ -70,13 +82,21 @@ export const baseSlug = (slug: string): string => slug.replace(SLUG_REGION, '')
 export function counterpart(p: Product, region: string, products: Product[]): Product | undefined {
   const there = products.filter((x) => x.region === region)
   const exact = there.find((x) => x.id === p.id) ?? there.find((x) => x.slug === p.slug)
-  if (exact) return exact
+  if (exact) {
+    return exact
+  }
   const only = (list: Product[]): Product | undefined => {
-    if (list.length <= 1) return list[0]
-    return list.filter((x) => SLUG_REGION.exec(x.slug)?.[1] === region).length === 1 ? list.find((x) => SLUG_REGION.exec(x.slug)?.[1] === region) : undefined
+    if (list.length <= 1) {
+      return list[0]
+    }
+    return list.filter((x) => SLUG_REGION.exec(x.slug)?.[1] === region).length === 1
+      ? list.find((x) => SLUG_REGION.exec(x.slug)?.[1] === region)
+      : undefined
   }
   const bySlug = only(there.filter((x) => baseSlug(x.slug) === baseSlug(p.slug)))
-  if (bySlug) return bySlug
+  if (bySlug) {
+    return bySlug
+  }
   const title = p.title.trim().toLowerCase()
   return title === '' ? undefined : only(there.filter((x) => x.title.trim().toLowerCase() === title))
 }
@@ -109,7 +129,13 @@ export function convertPlan(lines: PlanLine[], powering: Powering, products: Pro
       outcomes.push({ line, title, result: 'left', why: 'no-variant' })
       continue
     }
-    const to: PlanLine = { ref: productRef(target), sku: variant.sku, qty: line.qty, addedCents: null, ...(line.owned ? { owned: line.owned } : {}) }
+    const to: PlanLine = {
+      ref: productRef(target),
+      sku: variant.sku,
+      qty: line.qty,
+      addedCents: null,
+      ...(line.owned ? { owned: line.owned } : {}),
+    }
     out = addLine(out, to)
     rekey.set(lineKey(line), lineKey(to))
     outcomes.push({ line, title, to, result: variant.sku === line.sku ? 'same' : 'counterpart' })
@@ -117,7 +143,9 @@ export function convertPlan(lines: PlanLine[], powering: Powering, products: Pro
   const converted: Powering = {}
   for (const [from, code] of Object.entries(powering)) {
     const to = rekey.get(from)
-    if (to) converted[to] = code
+    if (to) {
+      converted[to] = code
+    }
   }
   return { lines: out, powering: converted, outcomes, left: outcomes.filter((o) => o.result === 'left').length }
 }

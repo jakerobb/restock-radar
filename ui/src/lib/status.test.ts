@@ -46,7 +46,11 @@ describe('expectedLabel', () => {
     expect(expectedLabel(at('2026-12-16', 'date'), now)).toBe('Dec 16')
   })
   it("gives a pre-order's launch date to the month, ahead of the tags", () => {
-    const pre = variant({ status: 'PreOrderRegister', preorder: { launch_date: '2027-01-31', queue_full: false }, available_from: { date: '2027-01-31', precision: 'date' } })
+    const pre = variant({
+      status: 'PreOrderRegister',
+      preorder: { launch_date: '2027-01-31', queue_full: false },
+      available_from: { date: '2027-01-31', precision: 'date' },
+    })
     expect(expectedLabel(pre, now)).toBe('Jan 2027')
   })
   it("says nothing of what it doesn't understand", () => {
@@ -60,14 +64,30 @@ describe('availabilityNotes', () => {
   const now = new Date(2026, 11, 16, 12).getTime()
   const pre = { launch_date: '2027-01-31', customer_cap: 2, window_hours: 36, queue_full: false }
   it('says when a pre-order is expected and how it works', () => {
-    expect(availabilityNotes(variant({ status: 'PreOrderRegister', preorder: pre }), now)).toEqual(['expected Jan 2027', 'limit 2', '36 h to buy when ready'])
-    expect(availabilityNotes(variant({ status: 'PreOrderRegister', preorder: { ...pre, queue_full: true } }), now)[0]).toBe('pre-orders full')
+    expect(availabilityNotes(variant({ status: 'PreOrderRegister', preorder: pre }), now)).toEqual([
+      'expected Jan 2027',
+      'limit 2',
+      '36 h to buy when ready',
+    ])
+    expect(
+      availabilityNotes(variant({ status: 'PreOrderRegister', preorder: { ...pre, queue_full: true } }), now)[0],
+    ).toBe('pre-orders full')
   })
   it('says when something coming soon is expected', () => {
-    expect(availabilityNotes(variant({ status: 'ComingSoon', available_from: { date: '2026-12-31', precision: 'quarter' } }), now)).toEqual(['expected Q4 2026'])
+    expect(
+      availabilityNotes(
+        variant({ status: 'ComingSoon', available_from: { date: '2026-12-31', precision: 'quarter' } }),
+        now,
+      ),
+    ).toEqual(['expected Q4 2026'])
   })
   it('says nothing once it is in stock', () => {
-    expect(availabilityNotes(variant({ status: 'Available', available_from: { date: '2027-01-31', precision: 'month' } }), now)).toEqual([])
+    expect(
+      availabilityNotes(
+        variant({ status: 'Available', available_from: { date: '2027-01-31', precision: 'month' } }),
+        now,
+      ),
+    ).toEqual([])
   })
 })
 

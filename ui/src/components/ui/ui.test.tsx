@@ -9,7 +9,9 @@ import { toneClasses } from './tone'
 describe('Badge', () => {
   it('takes its colours from the tone map', () => {
     render(<Badge tone="ok">In stock</Badge>)
-    for (const cls of toneClasses.ok.split(' ')) expect(screen.getByText('In stock')).toHaveClass(cls)
+    for (const cls of toneClasses.ok.split(' ')) {
+      expect(screen.getByText('In stock')).toHaveClass(cls)
+    }
   })
 })
 

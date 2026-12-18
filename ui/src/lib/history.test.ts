@@ -12,7 +12,9 @@ function history(overrides: Partial<VariantHistory>): VariantHistory {
 describe('buildHistoryModel', () => {
   it('draws the price including surcharges', () => {
     const model = buildHistoryModel(
-      history({ points: [{ time: t(1), status: 'Available', price_cents: 10000, price_with_surcharges_cents: 11500 }] }),
+      history({
+        points: [{ time: t(1), status: 'Available', price_cents: 10000, price_with_surcharges_cents: 11500 }],
+      }),
       ms(1),
       ms(20),
     )
@@ -83,7 +85,11 @@ describe('buildHistoryModel', () => {
 
   it('leaves the time before the first sighting and after the last check empty', () => {
     const m = buildHistoryModel(
-      history({ from: t(5), until: t(12), points: [{ time: t(5), status: 'Available', price_cents: 500, price_with_surcharges_cents: 500 }] }),
+      history({
+        from: t(5),
+        until: t(12),
+        points: [{ time: t(5), status: 'Available', price_cents: 500, price_with_surcharges_cents: 500 }],
+      }),
       ms(1),
       ms(20),
     )
@@ -93,7 +99,10 @@ describe('buildHistoryModel', () => {
 
   it('clips a state that began before the window', () => {
     const m = buildHistoryModel(
-      history({ from: t(1), points: [{ time: t(1), status: 'Available', price_cents: 500, price_with_surcharges_cents: 500 }] }),
+      history({
+        from: t(1),
+        points: [{ time: t(1), status: 'Available', price_cents: 500, price_with_surcharges_cents: 500 }],
+      }),
       ms(10),
       ms(20),
     )
@@ -117,14 +126,22 @@ describe('buildHistoryModel', () => {
   })
 
   it('has no price range when no price is known', () => {
-    const m = buildHistoryModel(history({ points: [{ time: t(1), status: 'SoldOut', price_cents: null, price_with_surcharges_cents: null }] }), ms(1), ms(20))
+    const m = buildHistoryModel(
+      history({ points: [{ time: t(1), status: 'SoldOut', price_cents: null, price_with_surcharges_cents: null }] }),
+      ms(1),
+      ms(20),
+    )
     expect(m.runs).toEqual([])
     expect(m.priceRange).toBeNull()
   })
 
   it('is empty for a variant first seen after the window', () => {
     const m = buildHistoryModel(
-      history({ from: t(25), until: t(26), points: [{ time: t(25), status: 'Available', price_cents: 1, price_with_surcharges_cents: 1 }] }),
+      history({
+        from: t(25),
+        until: t(26),
+        points: [{ time: t(25), status: 'Available', price_cents: 1, price_with_surcharges_cents: 1 }],
+      }),
       ms(1),
       ms(20),
     )
@@ -183,7 +200,15 @@ describe('indexHistory', () => {
 
   it('draws a variant the response leaves out in its current state throughout', () => {
     const index = indexHistory({ since: t(1), until: t(31), variants: [] }, ms(31))
-    const v = variant({ id: 'v1', status: 'SoldOut', price_cents: 9900, price_with_surcharges_cents: 10900, first_seen: t(2), last_changed: t(3), last_checked: t(31) })
+    const v = variant({
+      id: 'v1',
+      status: 'SoldOut',
+      price_cents: 9900,
+      price_with_surcharges_cents: 10900,
+      first_seen: t(2),
+      last_changed: t(3),
+      last_checked: t(31),
+    })
     expect(index.variant('eu', v)).toEqual({
       region: 'eu',
       variant_id: 'v1',
@@ -196,7 +221,12 @@ describe('indexHistory', () => {
   it('draws one that changed after the history was read only from that change', () => {
     // Products and history are read separately; what it was before isn't in this history.
     const index = indexHistory({ since: t(1), until: t(31), variants: [] }, ms(31))
-    const v = variant({ id: 'v1', first_seen: t(2), last_changed: new Date(ms(31) + 60_000).toISOString(), last_checked: t(32) })
+    const v = variant({
+      id: 'v1',
+      first_seen: t(2),
+      last_changed: new Date(ms(31) + 60_000).toISOString(),
+      last_checked: t(32),
+    })
     const model = buildHistoryModel(index.variant('us', v), index.start, index.end + 2 * 86_400_000)
     expect(model.bands).toEqual([{ start: ms(31) + 60_000, end: ms(32), status: 'Available' }])
   })

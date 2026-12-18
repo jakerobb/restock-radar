@@ -9,15 +9,42 @@ import { derived, port, product, variant } from '../test/fixtures'
 const known = { ports: true, poe: true, radios: true, rack: true, dims: true }
 const metric = (name: string, value: number) => ({ name, value, unit: 'W', at_least: false, raw: '' })
 
-function catalog(specs: { slug: string; type: string; cents: number; status?: 'Available' | 'SoldOut'; d: Partial<Derived> }[]) {
-  const products: Product[] = specs.map((s, i) => product({ id: s.slug, slug: s.slug, title: s.slug, type: s.type, variants: [variant({ id: s.slug, num: i + 1, sku: s.slug.toUpperCase(), price_cents: s.cents, status: s.status ?? 'Available' })] }))
+function catalog(
+  specs: { slug: string; type: string; cents: number; status?: 'Available' | 'SoldOut'; d: Partial<Derived> }[],
+) {
+  const products: Product[] = specs.map((s, i) =>
+    product({
+      id: s.slug,
+      slug: s.slug,
+      title: s.slug,
+      type: s.type,
+      variants: [
+        variant({
+          id: s.slug,
+          num: i + 1,
+          sku: s.slug.toUpperCase(),
+          price_cents: s.cents,
+          status: s.status ?? 'Available',
+        }),
+      ],
+    }),
+  )
   const ds = specs.map((s) => derived({ slug: s.slug, known, ...s.d }))
   const map = new Map(products.map((p) => [`${p.region}/${p.slug}`, p]))
   return { rows: buildCatalog(products, ds), map, ds }
 }
 
-const e7 = (): Partial<Derived> => ({ ports: [port({ count: 1, max_speed_mbps: 10000 })], metrics: [metric('power_draw_max_w', 43)], power: [{ kind: 'poe', poe_class: 'PoE++', detail: 'PoE++' }], known: { ...known, poe: false } })
-const sw = (ports: number, cls: string, budget: number, speed = 1000): Partial<Derived> => ({ ports: [port({ count: ports, max_speed_mbps: speed, poe_class: cls, poe_direction: 'out' })], metrics: [metric('poe_budget_w', budget)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] })
+const e7 = (): Partial<Derived> => ({
+  ports: [port({ count: 1, max_speed_mbps: 10000 })],
+  metrics: [metric('power_draw_max_w', 43)],
+  power: [{ kind: 'poe', poe_class: 'PoE++', detail: 'PoE++' }],
+  known: { ...known, poe: false },
+})
+const sw = (ports: number, cls: string, budget: number, speed = 1000): Partial<Derived> => ({
+  ports: [port({ count: ports, max_speed_mbps: speed, poe_class: cls, poe_direction: 'out' })],
+  metrics: [metric('poe_budget_w', budget)],
+  power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+})
 
 function plan(c: ReturnType<typeof catalog>, ...items: [string, number][]): DerivedLine[] {
   return items.map(([slug, qty]) => {
@@ -33,10 +60,16 @@ describe('findSwitches', () => {
     { slug: 'mid', type: 'Switches', cents: 55000, d: sw(24, 'PoE++', 400) },
     { slug: 'fast', type: 'Switches', cents: 110000, d: sw(24, 'PoE++', 600, 10000) },
     { slug: 'weak', type: 'Switches', cents: 10000, d: sw(8, 'PoE', 120) },
-    { slug: 'nobudget', type: 'Switches', cents: 5000, d: { ports: [port({ count: 8, poe_class: 'PoE++', poe_direction: 'out' })] } },
+    {
+      slug: 'nobudget',
+      type: 'Switches',
+      cents: 5000,
+      d: { ports: [port({ count: 8, poe_class: 'PoE++', poe_direction: 'out' })] },
+    },
     { slug: 'dumb', type: 'Switches', cents: 5000, d: { ports: [port({ count: 8 })] } },
   ]
-  const slugs = (c: ReturnType<typeof catalog>, ...items: [string, number][]) => findSwitches(plan(c, ...items), c.rows, c.map).options.map((o) => `${o.label}: ${o.qty} × ${o.row.product.slug}`)
+  const slugs = (c: ReturnType<typeof catalog>, ...items: [string, number][]) =>
+    findSwitches(plan(c, ...items), c.rows, c.map).options.map((o) => `${o.label}: ${o.qty} × ${o.row.product.slug}`)
 
   it('suggests the cheapest that works and the cheapest that keeps every device at full speed', () => {
     // 6 E7 draw 258 W. One small (150 W) is not enough and the weak one has too low a class; two small cost more than one mid.
@@ -46,7 +79,9 @@ describe('findSwitches', () => {
   it('never suggests a switch with no PoE, no known budget, or ports of too low a class', () => {
     const c = catalog(base)
     const all = findSwitches(plan(c, ['e7', 2]), c.rows, c.map).options.map((o) => o.row.product.slug)
-    for (const bad of ['weak', 'nobudget', 'dumb']) expect(all).not.toContain(bad)
+    for (const bad of ['weak', 'nobudget', 'dumb']) {
+      expect(all).not.toContain(bad)
+    }
   })
 
   it('suggests several of one switch when that is the cheapest way', () => {
@@ -64,7 +99,10 @@ describe('findSwitches', () => {
   })
 
   it('offers a cheaper switch that is out of stock as such', () => {
-    const c = catalog([...base, { slug: 'gone', type: 'Switches', cents: 20000, status: 'SoldOut' as const, d: sw(24, 'PoE++', 400) }])
+    const c = catalog([
+      ...base,
+      { slug: 'gone', type: 'Switches', cents: 20000, status: 'SoldOut' as const, d: sw(24, 'PoE++', 400) },
+    ])
     const { options } = findSwitches(plan(c, ['e7', 6]), c.rows, c.map)
     expect(options.map((o) => o.label)).toContain('Cheaper, but not in stock')
     expect(options.find((o) => o.label === 'Cheaper, but not in stock')).toMatchObject({ inStock: false, cents: 20000 })
@@ -72,7 +110,11 @@ describe('findSwitches', () => {
   })
 
   it('offers the cheapest that is out of stock when none in stock fits', () => {
-    const c = catalog([base[0]!, base[4]!, { slug: 'gone', type: 'Switches', cents: 20000, status: 'SoldOut' as const, d: sw(24, 'PoE++', 400) }])
+    const c = catalog([
+      base[0]!,
+      base[4]!,
+      { slug: 'gone', type: 'Switches', cents: 20000, status: 'SoldOut' as const, d: sw(24, 'PoE++', 400) },
+    ])
     // The weak switch's ports are PoE, too low a class for an E7; the sold-out one fits.
     expect(slugs(c, ['e7', 6])).toEqual(['Cheapest, but not in stock: 1 × gone'])
   })
@@ -84,9 +126,19 @@ describe('findSwitches', () => {
 
   it('suggests a switch for a device that needs only a port, such as an NVR, counting SFP ports and its own uplink', () => {
     const ac = [{ kind: 'ac' as const, poe_class: '', detail: 'AC' }]
-    const nvr = { slug: 'nvr', type: 'Storage', cents: 40000, d: { ports: [port({ media: 'sfp+', max_speed_mbps: 10000 }), port({ max_speed_mbps: 1000 })] } }
+    const nvr = {
+      slug: 'nvr',
+      type: 'Storage',
+      cents: 40000,
+      d: { ports: [port({ media: 'sfp+', max_speed_mbps: 10000 }), port({ max_speed_mbps: 1000 })] },
+    }
     const plain = { slug: 'plain', type: 'Switches', cents: 5000, d: { ports: [port({ count: 8 })], power: ac } }
-    const sfp = { slug: 'agg', type: 'Switches', cents: 30000, d: { ports: [port({ count: 8, media: 'sfp+', max_speed_mbps: 10000 })], power: ac } }
+    const sfp = {
+      slug: 'agg',
+      type: 'Switches',
+      cents: 30000,
+      d: { ports: [port({ count: 8, media: 'sfp+', max_speed_mbps: 10000 })], power: ac },
+    }
     const c = catalog([nvr, plain, sfp])
     const { options } = findSwitches(plan(c, ['nvr', 1]), c.rows, c.map)
     expect(options.map((o) => o.row.product.slug)).toEqual(['plain'])
@@ -118,7 +170,15 @@ describe('findSwitches', () => {
   })
 
   it('says when a device’s draw is unknown, so the fit counts only the rest', () => {
-    const c = catalog([...base, { slug: 'cam', type: 'Cameras', cents: 10000, d: { ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })] } }])
+    const c = catalog([
+      ...base,
+      {
+        slug: 'cam',
+        type: 'Cameras',
+        cents: 10000,
+        d: { ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })] },
+      },
+    ])
     const { options } = findSwitches(plan(c, ['e7', 2], ['cam', 1]), c.rows, c.map)
     expect(options[0]!.partial).toBe(true)
   })
@@ -147,7 +207,12 @@ describe('findSwitches', () => {
   })
 
   describe('two different switches', () => {
-    const cam = (): Partial<Derived> => ({ ports: [port({ count: 1, max_speed_mbps: 1000 })], metrics: [metric('power_draw_max_w', 15)], power: [{ kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }], known: { ...known, poe: false } })
+    const cam = (): Partial<Derived> => ({
+      ports: [port({ count: 1, max_speed_mbps: 1000 })],
+      metrics: [metric('power_draw_max_w', 15)],
+      power: [{ kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }],
+      known: { ...known, poe: false },
+    })
     const mixed = [
       { slug: 'e7', type: 'WiFi', cents: 54900, d: e7() },
       { slug: 'cam', type: 'Cameras', cents: 10000, d: cam() },
@@ -159,10 +224,12 @@ describe('findSwitches', () => {
       const c = catalog(mixed)
       // 2 E7 and 8 cameras: 10 ports and 206 W, and each switch needs an uplink. Two gig switches have the ports but slow the E7s; the pair is cheaper and full speed.
       const { options } = findSwitches(plan(c, ['e7', 2], ['cam', 8]), c.rows, c.map)
-      expect(options.map((o) => `${o.label}: ${o.qty} × ${o.row.product.slug}${o.also ? ` + ${o.also.qty} × ${o.also.row.product.slug}` : ''}`)).toEqual([
-        'Cheapest that fits: 2 × gig',
-        'Two switches, cheapest: 1 × tenG + 1 × gig',
-      ])
+      expect(
+        options.map(
+          (o) =>
+            `${o.label}: ${o.qty} × ${o.row.product.slug}${o.also ? ` + ${o.also.qty} × ${o.also.row.product.slug}` : ''}`,
+        ),
+      ).toEqual(['Cheapest that fits: 2 × gig', 'Two switches, cheapest: 1 × tenG + 1 × gig'])
       const pair = options[1]!
       expect(pair.cents).toBe(70000)
       expect(pair.stats.slowed).toBe(0)
@@ -171,13 +238,22 @@ describe('findSwitches', () => {
     it('lists pairs in the full list too, in price order, when they undercut any one model', () => {
       const c = catalog(mixed)
       const { all } = findSwitches(plan(c, ['e7', 2], ['cam', 8]), c.rows, c.map)
-      expect(all.map((o) => `${o.qty} × ${o.row.product.slug}${o.also ? ` + ${o.also.qty} × ${o.also.row.product.slug}` : ''}`)).toEqual(['1 × tenG + 1 × gig', '2 × gig'])
+      expect(
+        all.map(
+          (o) => `${o.qty} × ${o.row.product.slug}${o.also ? ` + ${o.also.qty} × ${o.also.row.product.slug}` : ''}`,
+        ),
+      ).toEqual(['1 × tenG + 1 × gig', '2 × gig'])
     })
 
     it('only pairs switches that both run on an accepted power method, and counts the pairs left out', () => {
-      const dcTen = mixed.map((m) => (m.slug === 'tenG' ? { ...m, d: { ...m.d, power: [{ kind: 'dc' as const, poe_class: '', detail: 'DC' }] } } : m))
+      const dcTen = mixed.map((m) =>
+        m.slug === 'tenG' ? { ...m, d: { ...m.d, power: [{ kind: 'dc' as const, poe_class: '', detail: 'DC' }] } } : m,
+      )
       const c = catalog(dcTen)
-      const items: [string, number][] = [['e7', 2], ['cam', 8]]
+      const items: [string, number][] = [
+        ['e7', 2],
+        ['cam', 8],
+      ]
       const ac = findSwitches(plan(c, ...items), c.rows, c.map, new Set(['ac', 'poe']))
       expect(ac.options.every((o) => !o.also)).toBe(true)
       expect(ac.all.every((o) => !o.also)).toBe(true)
@@ -195,8 +271,24 @@ describe('findSwitches', () => {
   })
 
   describe('power methods', () => {
-    const dc = { slug: 'dc', type: 'Switches', cents: 10000, d: { ...sw(24, 'PoE++', 600, 10000), power: [{ kind: 'dc' as const, poe_class: '', detail: 'DC' }] } }
-    const poeFed = { slug: 'poefed', type: 'Switches', cents: 12000, d: { ...sw(24, 'PoE++', 600, 10000), power: [{ kind: 'ac' as const, poe_class: '', detail: 'AC' }, { kind: 'poe' as const, poe_class: 'PoE++', detail: 'PoE++' }] } }
+    const dc = {
+      slug: 'dc',
+      type: 'Switches',
+      cents: 10000,
+      d: { ...sw(24, 'PoE++', 600, 10000), power: [{ kind: 'dc' as const, poe_class: '', detail: 'DC' }] },
+    }
+    const poeFed = {
+      slug: 'poefed',
+      type: 'Switches',
+      cents: 12000,
+      d: {
+        ...sw(24, 'PoE++', 600, 10000),
+        power: [
+          { kind: 'ac' as const, poe_class: '', detail: 'AC' },
+          { kind: 'poe' as const, poe_class: 'PoE++', detail: 'PoE++' },
+        ],
+      },
+    }
     const unsaid = { slug: 'unsaid', type: 'Switches', cents: 9000, d: { ...sw(24, 'PoE++', 600, 10000), power: [] } }
 
     it('leaves out switches that can only run on a method that is not accepted, and says how many', () => {
@@ -230,9 +322,21 @@ describe('findSwitches with the finder filters', () => {
     { slug: 'desk', type: 'Switches', cents: 30000, d: { ...sw(8, 'PoE++', 150), ...rack(false) } },
     { slug: 'usw-pro-max-16', type: 'Switches', cents: 40000, d: { ...sw(16, 'PoE++', 180), ...rack(true) } },
     { slug: 'uacc-pro-max-16-rm', type: 'Accessories', cents: 4900, d: {} },
-    { slug: 'ecs', type: 'Switches', cents: 90000, d: { ...sw(24, 'PoE++', 500), ...rack(true), metrics: [metric('poe_budget_w', 500), { name: 'hot_swap_psu', value: 1, unit: '', at_least: false, raw: '' }] } },
+    {
+      slug: 'ecs',
+      type: 'Switches',
+      cents: 90000,
+      d: {
+        ...sw(24, 'PoE++', 500),
+        ...rack(true),
+        metrics: [metric('poe_budget_w', 500), { name: 'hot_swap_psu', value: 1, unit: '', at_least: false, raw: '' }],
+      },
+    },
   ])
-  const all = (f: Parameters<typeof findSwitches>[4]) => findSwitches(plan(c, ['e7', 2]), c.rows, c.map, undefined, f).all.map((o) => `${o.row.product.slug}${o.mounts.map((m) => ` + ${m.product.slug}`).join('')}: ${o.cents}`)
+  const all = (f: Parameters<typeof findSwitches>[4]) =>
+    findSwitches(plan(c, ['e7', 2]), c.rows, c.map, undefined, f).all.map(
+      (o) => `${o.row.product.slug}${o.mounts.map((m) => ` + ${m.product.slug}`).join('')}: ${o.cents}`,
+    )
 
   it('lists the switches that need a rack-mount accessory with it, at the price of both, when rackmount is asked for', () => {
     expect(all({ ...NO_FILTERS, rack: 'rack' })).toEqual(['usw-pro-max-16 + uacc-pro-max-16-rm: 44900', 'ecs: 90000'])
@@ -251,10 +355,28 @@ describe('findSwitches with ports to leave free', () => {
     { slug: 'small', type: 'Switches', cents: 30000, d: sw(8, 'PoE++', 150) },
     { slug: 'mid', type: 'Switches', cents: 55000, d: sw(24, 'PoE++', 400) },
     // 8 PoE+ and 8 PoE++ ports, and SFP+ cages to uplink by.
-    { slug: 'mixed', type: 'Switches', cents: 40000, d: { ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' }), port({ count: 8, poe_class: 'PoE++', poe_direction: 'out' }), port({ count: 2, media: 'sfp+', max_speed_mbps: 10000 })], metrics: [metric('poe_budget_w', 400)], power: ac } },
+    {
+      slug: 'mixed',
+      type: 'Switches',
+      cents: 40000,
+      d: {
+        ports: [
+          port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' }),
+          port({ count: 8, poe_class: 'PoE++', poe_direction: 'out' }),
+          port({ count: 2, media: 'sfp+', max_speed_mbps: 10000 }),
+        ],
+        metrics: [metric('poe_budget_w', 400)],
+        power: ac,
+      },
+    },
   ])
-  const poePlusPlus = (n: number) => [{ kind: 'port' as const, poeClass: 'PoE++', poeDirection: 'out' as const, minCount: n }]
-  const all = (items: [string, number][], free: ReturnType<typeof poePlusPlus>) => findSwitches(plan(c, ...items), c.rows, c.map, undefined, undefined, free).all.map((o) => `${o.qty} × ${o.row.product.slug}${o.also ? ` + ${o.also.qty} × ${o.also.row.product.slug}` : ''}`)
+  const poePlusPlus = (n: number) => [
+    { kind: 'port' as const, poeClass: 'PoE++', poeDirection: 'out' as const, minCount: n },
+  ]
+  const all = (items: [string, number][], free: ReturnType<typeof poePlusPlus>) =>
+    findSwitches(plan(c, ...items), c.rows, c.map, undefined, undefined, free).all.map(
+      (o) => `${o.qty} × ${o.row.product.slug}${o.also ? ` + ${o.also.qty} × ${o.also.row.product.slug}` : ''}`,
+    )
 
   it("counts only the ports left once the plan's devices and the uplink have theirs", () => {
     // 24 ports, less 6 for the access points and 1 for the uplink, leaves 17.

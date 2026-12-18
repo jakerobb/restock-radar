@@ -5,9 +5,27 @@ import { describeRefresh } from './RefreshButton'
 import { derived, historyResponse, product, productsResponse } from '../test/fixtures'
 import { renderRoute, stubFetch } from '../test/render'
 
-const result = (o: Partial<RefreshResult> = {}): RefreshResult => ({ region: 'us', slug: 'widget', title: 'Widget', variants: 1, spec_entries: 12, specs_changed: false, events: 0, ...o })
+const result = (o: Partial<RefreshResult> = {}): RefreshResult => ({
+  region: 'us',
+  slug: 'widget',
+  title: 'Widget',
+  variants: 1,
+  spec_entries: 12,
+  specs_changed: false,
+  events: 0,
+  ...o,
+})
 
-const specs = () => ({ region: 'us', id: 'p1', slug: 'widget', title: 'Widget', category: '', specs: [], overrides: [], derived: derived() })
+const specs = () => ({
+  region: 'us',
+  id: 'p1',
+  slug: 'widget',
+  title: 'Widget',
+  category: '',
+  specs: [],
+  overrides: [],
+  derived: derived(),
+})
 
 const routes = (refresh: { status?: number; body: unknown }) => ({
   'GET /v1/products': { body: productsResponse({ products: [product({ slug: 'widget', title: 'Widget' })] }) },
@@ -21,8 +39,14 @@ describe('describeRefresh', () => {
     [{}, 'Refreshed. The specification is unchanged.'],
     [{ specs_changed: true }, 'Refreshed. The specification changed.'],
     [{ spec_entries: 0 }, "Refreshed. The store doesn't publish a specification for it yet."],
-    [{ events: 1 }, 'Refreshed. The specification is unchanged. 1 price or stock change recorded; notifications go out with the next poll.'],
-    [{ events: 3, specs_changed: true }, 'Refreshed. The specification changed. 3 price or stock changes recorded; notifications go out with the next poll.'],
+    [
+      { events: 1 },
+      'Refreshed. The specification is unchanged. 1 price or stock change recorded; notifications go out with the next poll.',
+    ],
+    [
+      { events: 3, specs_changed: true },
+      'Refreshed. The specification changed. 3 price or stock changes recorded; notifications go out with the next poll.',
+    ],
   ])('%j', (o, text) => {
     expect(describeRefresh(result(o))).toBe(text)
   })
@@ -47,7 +71,9 @@ describe('the Refresh button on the product page', () => {
   })
 
   it('shows the server’s message when the refresh fails, and can be tried again', async () => {
-    stubFetch(routes({ status: 429, body: { error: 'too many refreshes in the last minute; wait a moment and try again' } }))
+    stubFetch(
+      routes({ status: 429, body: { error: 'too many refreshes in the last minute; wait a moment and try again' } }),
+    )
     const user = userEvent.setup()
     renderRoute('/p/us/widget')
 
@@ -63,7 +89,9 @@ describe('the Refresh button on the product page', () => {
     stubFetch(routes({ body: result() }))
     const real = globalThis.fetch
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (init?.method === 'POST') await gate
+      if (init?.method === 'POST') {
+        await gate
+      }
       return real(input, init)
     })
     const user = userEvent.setup()

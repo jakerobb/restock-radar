@@ -5,7 +5,9 @@ export function minorPerUnit(currency: string): number {
 
 /** Formats minor units (cents) as currency, e.g. 10900 USD -> "$109.00". */
 export function formatMoney(cents: number | null, currency: string): string {
-  if (cents === null) return 'n/a'
+  if (cents === null) {
+    return 'n/a'
+  }
   const amount = cents / minorPerUnit(currency)
   try {
     return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount)
@@ -16,17 +18,26 @@ export function formatMoney(cents: number | null, currency: string): string {
 }
 
 /** What a variant costs once the store's surcharges are added; the base price when it has none. */
-export function totalCents(v: { price_cents: number | null; price_with_surcharges_cents: number | null }): number | null {
+export function totalCents(v: {
+  price_cents: number | null
+  price_with_surcharges_cents: number | null
+}): number | null {
   return v.price_cents === null ? null : (v.price_with_surcharges_cents ?? v.price_cents)
 }
 
 /** Like formatMoney, but whole-dollar amounts drop the ".00": "$175", while "$2.49" keeps its cents. */
 export function formatPrice(cents: number | null, currency: string): string {
-  if (cents === null) return 'n/a'
+  if (cents === null) {
+    return 'n/a'
+  }
   const per = minorPerUnit(currency)
   const whole = cents % per === 0
   try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits: whole ? 0 : 2 }).format(cents / per)
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: whole ? 0 : 2,
+    }).format(cents / per)
   } catch {
     return (cents / per).toFixed(whole ? 0 : 2)
   }
@@ -58,14 +69,24 @@ export function onSale(v: Pick<Priced, 'price_cents' | 'regular_price_cents'>): 
  */
 export function priceLines(v: Priced): PriceLine[] {
   const total = totalCents(v)
-  if (v.price_cents === null || total === null || total <= v.price_cents) return []
+  if (v.price_cents === null || total === null || total <= v.price_cents) {
+    return []
+  }
   const money = (c: number) => formatPrice(c, v.currency)
   const amount = money(total - v.price_cents)
   const types = v.surcharge_types.map((t) => t.toLowerCase())
   const surcharge =
-    types.length === 1 ? `+ ${amount} ${types[0]} surcharge` : types.length > 1 ? `+ ${amount} surcharges (${types.join(', ')})` : `+ ${amount} surcharges`
+    types.length === 1
+      ? `+ ${amount} ${types[0]} surcharge`
+      : types.length > 1
+        ? `+ ${amount} surcharges (${types.join(', ')})`
+        : `+ ${amount} surcharges`
   if (onSale(v)) {
-    return [{ text: `${money(v.regular_price_cents!)} base price`, struck: true }, { text: `${money(v.price_cents)} sale price` }, { text: surcharge }]
+    return [
+      { text: `${money(v.regular_price_cents!)} base price`, struck: true },
+      { text: `${money(v.price_cents)} sale price` },
+      { text: surcharge },
+    ]
   }
   return [{ text: `${money(v.price_cents)} base price` }, { text: surcharge }]
 }
@@ -88,9 +109,13 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 /** Formats a timestamp relative to now: "just now", "5 minutes ago", "yesterday". */
 export function formatRelative(iso: string, now: number = Date.now()): string {
   const then = new Date(iso).getTime()
-  if (Number.isNaN(then)) return ''
+  if (Number.isNaN(then)) {
+    return ''
+  }
   const seconds = Math.round((then - now) / 1000)
-  if (Math.abs(seconds) < 45) return 'just now'
+  if (Math.abs(seconds) < 45) {
+    return 'just now'
+  }
   const [unit, size] = UNITS.find(([, size]) => Math.abs(seconds) >= size) ?? UNITS[UNITS.length - 1]!
   return new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(Math.round(seconds / size), unit)
 }

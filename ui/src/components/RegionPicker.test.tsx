@@ -17,8 +17,20 @@ function serve(languages: string[] = ['en-US']) {
         regions: ['us', 'eu', 'jp'],
         products: [
           product({ id: 'u1', region: 'us', slug: 'camera', title: 'Camera US', variants: [variant({ id: 'a' })] }),
-          product({ id: 'e1', region: 'eu', slug: 'camera', title: 'Camera EU', variants: [variant({ id: 'b', currency: 'EUR' })] }),
-          product({ id: 'j1', region: 'jp', slug: 'camera', title: 'Camera JP', variants: [variant({ id: 'c', currency: 'JPY', price_cents: 33727 })] }),
+          product({
+            id: 'e1',
+            region: 'eu',
+            slug: 'camera',
+            title: 'Camera EU',
+            variants: [variant({ id: 'b', currency: 'EUR' })],
+          }),
+          product({
+            id: 'j1',
+            region: 'jp',
+            slug: 'camera',
+            title: 'Camera JP',
+            variants: [variant({ id: 'c', currency: 'JPY', price_cents: 33727 })],
+          }),
         ],
         pending: [{ region: 'eu', slug: 'waiting-eu' }],
       }),
@@ -70,7 +82,10 @@ describe('RegionPicker', () => {
 
   it('is not there when there is only one store', async () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US'])
-    stubFetch({ 'GET /v1/history?days=90': { body: historyResponse() }, 'GET /v1/products': { body: productsResponse() } })
+    stubFetch({
+      'GET /v1/history?days=90': { body: historyResponse() },
+      'GET /v1/products': { body: productsResponse() },
+    })
     renderRoute('/')
     await screen.findByRole('heading', { name: /Widget/ })
     expect(screen.queryByRole('combobox', { name: 'Store region' })).not.toBeInTheDocument()

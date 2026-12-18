@@ -38,7 +38,10 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
   const [left, setLeft] = useState<Set<string>>(new Set())
   const { plans, create } = usePlan()
   const infos = useUnifiDevices(open && found !== null)
-  const rows = useMemo(() => (found && infos.data ? matchDevices(found, infos.data.devices, products) : null), [found, infos.data, products])
+  const rows = useMemo(
+    () => (found && infos.data ? matchDevices(found, infos.data.devices, products) : null),
+    [found, infos.data, products],
+  )
 
   const close = () => {
     setOpen(false)
@@ -48,7 +51,9 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
   }
 
   const read = async (file: File | undefined) => {
-    if (!file) return
+    if (!file) {
+      return
+    }
     setReading(true)
     setError('')
     setFound(null)
@@ -71,7 +76,9 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
   const make = () => {
     // What a console has adopted is owned already, so none of it is to be bought.
     const lines = chosen.flatMap((r) => (r.line ? [{ ...r.line, owned: r.line.qty }] : []))
-    if (lines.length === 0) return
+    if (lines.length === 0) {
+      return
+    }
     if (create(uniqueName(plans, 'UniFi import'), lines) === null) {
       setError(`You already have ${MAX_PLANS} plans; delete one first.`)
       return
@@ -87,8 +94,11 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
       {open && (
         <Dialog title="Import from UniFi" size="wide" onClose={close}>
           <p className="text-sm text-muted">
-            Make a plan from the equipment a UniFi console already has. Choose a <strong className="text-ink">support file</strong> (the one with UniFi Network in it is the quickest) or a <strong className="text-ink">UniFi Network backup</strong> (.unf).
-            The file is read in your browser and isn’t sent anywhere; only the model of each device is kept, and the rest of it (passwords, keys, addresses) is never looked at.
+            Make a plan from the equipment a UniFi console already has. Choose a{' '}
+            <strong className="text-ink">support file</strong> (the one with UniFi Network in it is the quickest) or a{' '}
+            <strong className="text-ink">UniFi Network backup</strong> (.unf). The file is read in your browser and
+            isn’t sent anywhere; only the model of each device is kept, and the rest of it (passwords, keys, addresses)
+            is never looked at.
           </p>
           <label className="mt-3 flex flex-col gap-1 text-sm">
             <span className="text-muted">File</span>
@@ -108,19 +118,27 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
           )}
           {found && infos.isError && (
             <Notice tone="bad" className="mt-3 text-sm">
-              Couldn’t load Ubiquiti’s list of devices, which is needed to tell what they are. Try again in a little while.
+              Couldn’t load Ubiquiti’s list of devices, which is needed to tell what they are. Try again in a little
+              while.
             </Notice>
           )}
           {found && !rows && !infos.isError && <p className="mt-3 text-sm text-muted">Matching…</p>}
           {rows && (
             <>
               <p className="mt-3 text-sm">
-                {found?.length} {found?.length === 1 ? 'device' : 'devices'} found, {matched.reduce((n, r) => n + r.count, 0)} of them sold in the {regionName(region)} store, at its prices.
+                {found?.length} {found?.length === 1 ? 'device' : 'devices'} found,{' '}
+                {matched.reduce((n, r) => n + r.count, 0)} of them sold in the {regionName(region)} store, at its
+                prices.
               </p>
               {matched.length > 0 && (
                 <ul className="mt-2 max-h-[18rem] divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm">
                   {matched.map((r) => (
-                    <MatchedRow key={r.id} row={r} on={!left.has(r.id)} onToggle={() => setLeft((s) => toggle(s, r.id))} />
+                    <MatchedRow
+                      key={r.id}
+                      row={r}
+                      on={!left.has(r.id)}
+                      onToggle={() => setLeft((s) => toggle(s, r.id))}
+                    />
                   ))}
                 </ul>
               )}
@@ -135,7 +153,9 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
                           {r.title}
                         </span>{' '}
                         {WHY[r.state as keyof typeof WHY]}
-                        {r.title !== r.models[0] && <span className="ml-1.5 text-[0.9em]">({r.models.join(', ')})</span>}
+                        {r.title !== r.models[0] && (
+                          <span className="ml-1.5 text-[0.9em]">({r.models.join(', ')})</span>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -146,7 +166,9 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
                 <Button onClick={make} disabled={chosen.length === 0 || full}>
                   Create a plan of {devices} {devices === 1 ? 'device' : 'devices'}
                 </Button>
-                <span className="text-sm text-muted">{full ? `You already have ${MAX_PLANS} plans.` : 'It’s a new plan; the ones you have aren’t changed.'}</span>
+                <span className="text-sm text-muted">
+                  {full ? `You already have ${MAX_PLANS} plans.` : 'It’s a new plan; the ones you have aren’t changed.'}
+                </span>
               </div>
             </>
           )}
@@ -158,7 +180,9 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
 
 function toggle(s: Set<string>, id: string): Set<string> {
   const next = new Set(s)
-  if (!next.delete(id)) next.add(id)
+  if (!next.delete(id)) {
+    next.add(id)
+  }
   return next
 }
 
@@ -170,7 +194,12 @@ function MatchedRow({ row, on, onToggle }: { row: ImportRow; on: boolean; onTogg
         <input type="checkbox" checked={on} onChange={onToggle} aria-label={`Include ${row.title}`} />
         <span className="min-w-0 flex-1">
           <span className="font-semibold">{row.title}</span>
-          {v && <span className="ml-1.5 text-[0.9em] text-muted">{v.title !== '' ? `${v.title} · ` : ''}{v.sku}</span>}
+          {v && (
+            <span className="ml-1.5 text-[0.9em] text-muted">
+              {v.title !== '' ? `${v.title} · ` : ''}
+              {v.sku}
+            </span>
+          )}
         </span>
         <span className="tabular-nums text-muted">
           {row.line && row.line.addedCents !== null && v ? `${formatPrice(row.line.addedCents, v.currency)} × ` : '× '}

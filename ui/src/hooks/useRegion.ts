@@ -6,7 +6,9 @@ const listeners = new Set<() => void>()
 let chosen: string | null | undefined
 
 function getChosen(): string | null {
-  if (chosen === undefined) chosen = readStoredRegion()
+  if (chosen === undefined) {
+    chosen = readStoredRegion()
+  }
   return chosen
 }
 

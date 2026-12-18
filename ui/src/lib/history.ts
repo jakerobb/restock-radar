@@ -58,7 +58,10 @@ export interface HistoryModel {
  * point's state holds until the next point.
  */
 export function buildHistoryModel(history: VariantHistory, windowStart: number, windowEnd: number): HistoryModel {
-  const known = { start: Math.max(Date.parse(history.from), windowStart), end: Math.min(Date.parse(history.until), windowEnd) }
+  const known = {
+    start: Math.max(Date.parse(history.from), windowStart),
+    end: Math.min(Date.parse(history.until), windowEnd),
+  }
   const bands: StockBand[] = []
   const runs: PriceStep[][] = []
   let min = Infinity
@@ -68,28 +71,45 @@ export function buildHistoryModel(history: VariantHistory, windowStart: number, 
     const start = Math.max(Date.parse(point.time), known.start)
     const next = history.points[i + 1]
     const end = Math.min(next ? Date.parse(next.time) : known.end, known.end)
-    if (!(end > start)) return
+    if (!(end > start)) {
+      return
+    }
 
     // An empty status means the stock was never observed (imported price history), so the
     // background is left blank like any other gap.
     if (point.status !== '') {
       const last = bands[bands.length - 1]
-      if (last && last.status === point.status && last.end === start) last.end = end
-      else bands.push({ start, end, status: point.status })
+      if (last && last.status === point.status && last.end === start) {
+        last.end = end
+      } else {
+        bands.push({ start, end, status: point.status })
+      }
     }
 
     // The line shows what the store charges: the price with surcharges.
     const cents = totalCents(point)
-    if (cents === null) return
+    if (cents === null) {
+      return
+    }
     min = Math.min(min, cents)
     max = Math.max(max, cents)
     const run = runs[runs.length - 1]
     const prev = run?.[run.length - 1]
-    if (run && prev && prev.end === start) run.push({ start, end, cents })
-    else runs.push([{ start, end, cents }])
+    if (run && prev && prev.end === start) {
+      run.push({ start, end, cents })
+    } else {
+      runs.push([{ start, end, cents }])
+    }
   })
 
-  return { start: windowStart, end: windowEnd, bands, runs, events: changeEvents(history, known), priceRange: runs.length > 0 ? { min, max } : null }
+  return {
+    start: windowStart,
+    end: windowEnd,
+    bands,
+    runs,
+    events: changeEvents(history, known),
+    priceRange: runs.length > 0 ? { min, max } : null,
+  }
 }
 
 /**
@@ -104,8 +124,11 @@ function changeEvents(history: VariantHistory, known: { start: number; end: numb
     const state = { status: point.status, base: point.price_cents, cents: totalCents(point) }
     const last = states[states.length - 1]
     const reason = point.price_reason
-    if (last && last.time === time) Object.assign(last, { state, reason: reason ?? last.reason })
-    else states.push({ time, state, reason })
+    if (last && last.time === time) {
+      Object.assign(last, { state, reason: reason ?? last.reason })
+    } else {
+      states.push({ time, state, reason })
+    }
   }
   return states.slice(1).flatMap(({ time, state: after, reason }, i) => {
     const before = states[i]!.state
@@ -116,16 +139,24 @@ function changeEvents(history: VariantHistory, known: { start: number; end: numb
 
 /** Days between axis labels, chosen so a window of any length gets about six. */
 export function tickEveryDays(days: number): number {
-  if (days <= 7) return 1
-  if (days <= 30) return 5
-  if (days <= 90) return 15
+  if (days <= 7) {
+    return 1
+  }
+  if (days <= 30) {
+    return 5
+  }
+  if (days <= 90) {
+    return 15
+  }
   return 60
 }
 
 /** Epoch ms of the day boundaries `daysAgo` before windowEnd, for axis ticks. */
 export function dayTicks(windowEnd: number, days: number, every: number): number[] {
   const ticks: number[] = []
-  for (let d = days; d >= 0; d -= every) ticks.push(windowEnd - d * DAY_MS)
+  for (let d = days; d >= 0; d -= every) {
+    ticks.push(windowEnd - d * DAY_MS)
+  }
   return ticks
 }
 
@@ -170,6 +201,13 @@ function unchanged(region: string, variant: Variant, until: number): VariantHist
     variant_id: variant.id,
     from: variant.first_seen,
     until: variant.last_checked,
-    points: [{ time, status: variant.status, price_cents: variant.price_cents, price_with_surcharges_cents: variant.price_with_surcharges_cents }],
+    points: [
+      {
+        time,
+        status: variant.status,
+        price_cents: variant.price_cents,
+        price_with_surcharges_cents: variant.price_with_surcharges_cents,
+      },
+    ],
   }
 }

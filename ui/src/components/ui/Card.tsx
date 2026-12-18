@@ -21,7 +21,9 @@ type CardProps = Omit<ComponentProps<'section'>, 'title'> & {
  */
 export function Card({ title, titleLevel = 2, titleClassName, aside, className, children, ...props }: CardProps) {
   const Heading = `h${titleLevel}` as const
-  const heading = title != null && title !== '' && <Heading className={cn('font-semibold', aside && 'min-w-0', titleClassName)}>{title}</Heading>
+  const heading = title != null && title !== '' && (
+    <Heading className={cn('font-semibold', aside && 'min-w-0', titleClassName)}>{title}</Heading>
+  )
   return (
     <section
       aria-label={typeof title === 'string' ? title : undefined}

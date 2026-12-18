@@ -11,7 +11,13 @@ export function HistoryLegend({ days }: { days: number }) {
       {STATUSES.map((status) => (
         <li key={status} className="flex items-center gap-1">
           <svg width="10" height="10" aria-hidden="true">
-            <rect x="0.5" y="0.5" width="9" height="9" className={`${stockFill[statusInfo(status).tone]} stroke-muted`} />
+            <rect
+              x="0.5"
+              y="0.5"
+              width="9"
+              height="9"
+              className={`${stockFill[statusInfo(status).tone]} stroke-muted`}
+            />
           </svg>
           {statusInfo(status).label}
         </li>

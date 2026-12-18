@@ -23,7 +23,9 @@ const PAGES = ALL_PAGES.filter((p) => PUBLIC || p.to !== '/alerts')
 
 /** Whether a menu item is the page being shown ('page'), has it under it (true), or neither. */
 function current(pathname: string, page: (typeof PAGES)[number]): 'page' | true | undefined {
-  if (pathname === page.to) return 'page'
+  if (pathname === page.to) {
+    return 'page'
+  }
   const under = 'under' in page ? page.under : page.to
   return pathname.startsWith(`${under}/`) ? true : undefined
 }
@@ -37,7 +39,10 @@ export function NavBar() {
   const pr = previewPR()
   const me = useMe().data
   const planned = usePlan().lines.reduce((n, l) => n + l.qty, 0)
-  const counts: Partial<Record<(typeof PAGES)[number]['to'], number>> = { '/compare': useComparison().refs.length, '/plan': planned }
+  const counts: Partial<Record<(typeof PAGES)[number]['to'], number>> = {
+    '/compare': useComparison().refs.length,
+    '/plan': planned,
+  }
   const signedIn = me?.authenticated && (
     <>
       Signed in as <strong className="font-medium text-ink">{me.name || me.user}</strong>
@@ -51,12 +56,18 @@ export function NavBar() {
   const menuId = useId()
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      return
+    }
     const away = (e: MouseEvent) => {
-      if (menu.current && !menu.current.contains(e.target as Node)) setOpen(false)
+      if (menu.current && !menu.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
     }
     const escape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape') {
+        return
+      }
       setOpen(false)
       button.current?.focus()
     }
@@ -70,7 +81,11 @@ export function NavBar() {
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface px-4 lg:gap-6">
-      <Link to="/" activeProps={{ 'aria-current': undefined }} className="flex shrink-0 items-center gap-1.5 text-base font-bold whitespace-nowrap sm:gap-2 sm:text-lg">
+      <Link
+        to="/"
+        activeProps={{ 'aria-current': undefined }}
+        className="flex shrink-0 items-center gap-1.5 text-base font-bold whitespace-nowrap sm:gap-2 sm:text-lg"
+      >
         {pr ? (
           // A PR preview says so in place of the logo and name, so it can't be mistaken for the real site.
           <span className="rounded-md bg-warn-soft px-2 py-0.5 text-warn ring-1 ring-warn">PR #{pr}</span>
@@ -135,7 +150,10 @@ export function NavBar() {
                     to={page.to}
                     activeProps={{ 'aria-current': here }}
                     aria-current={here}
-                    className={cn('border-l-3 px-3 py-2', here ? 'border-accent bg-accent/10 font-semibold text-accent' : 'border-transparent')}
+                    className={cn(
+                      'border-l-3 px-3 py-2',
+                      here ? 'border-accent bg-accent/10 font-semibold text-accent' : 'border-transparent',
+                    )}
                   >
                     {label(page)}
                   </Link>

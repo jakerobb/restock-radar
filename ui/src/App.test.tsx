@@ -28,8 +28,16 @@ describe('App', () => {
       'GET /v1/products': {
         body: productsResponse({
           products: [
-            product({ id: 'p1', title: 'Camera G6', variants: [variant({ id: 'a', title: 'Black' }), variant({ id: 'b', title: 'White' })] }),
-            product({ id: 'p2', title: 'Gateway', variants: [variant({ id: 'c', title: 'Default', sku: 'UCG-Fiber', status: 'SoldOut' })] }),
+            product({
+              id: 'p1',
+              title: 'Camera G6',
+              variants: [variant({ id: 'a', title: 'Black' }), variant({ id: 'b', title: 'White' })],
+            }),
+            product({
+              id: 'p2',
+              title: 'Gateway',
+              variants: [variant({ id: 'c', title: 'Default', sku: 'UCG-Fiber', status: 'SoldOut' })],
+            }),
           ],
           pending: [{ region: 'us', slug: 'waiting-slug' }],
         }),
@@ -46,7 +54,10 @@ describe('App', () => {
   })
 
   it('says so before the first sync', async () => {
-    stubFetch({ 'GET /v1/history?days=90': { body: historyResponse() }, 'GET /v1/products': { body: productsResponse({ last_sync: null, products: [] }) } })
+    stubFetch({
+      'GET /v1/history?days=90': { body: historyResponse() },
+      'GET /v1/products': { body: productsResponse({ last_sync: null, products: [] }) },
+    })
     renderWithClient(<App />)
     expect(await screen.findByText(/Not synced yet/)).toBeInTheDocument()
     expect(screen.getByText(/No products tracked yet/)).toBeInTheDocument()
@@ -145,7 +156,14 @@ describe('App', () => {
     const many = Array.from({ length: 30 }, (_, i) => `tag-${String(i).padStart(2, '0')}`)
     stubFetch({
       'GET /v1/history?days=90': { body: historyResponse() },
-      'GET /v1/products': { body: productsResponse({ products: [product({ id: 'p1', title: 'Gadget', tags: [...many, 'black-friday'] }), product({ id: 'p2', title: 'Gizmo', tags: [...many, 'black-friday'] })] }) },
+      'GET /v1/products': {
+        body: productsResponse({
+          products: [
+            product({ id: 'p1', title: 'Gadget', tags: [...many, 'black-friday'] }),
+            product({ id: 'p2', title: 'Gizmo', tags: [...many, 'black-friday'] }),
+          ],
+        }),
+      },
     })
     const user = userEvent.setup()
     renderWithClient(<App />)
@@ -172,7 +190,14 @@ describe('tag filter on a phone', () => {
     stubViewport(false)
     stubFetch({
       'GET /v1/history?days=90': { body: historyResponse() },
-      'GET /v1/products': { body: productsResponse({ products: [product({ id: 'p1', title: 'AI Port', tags: ['shared'] }), product({ id: 'p2', title: 'Dome Camera', tags: ['shared'] })] }) },
+      'GET /v1/products': {
+        body: productsResponse({
+          products: [
+            product({ id: 'p1', title: 'AI Port', tags: ['shared'] }),
+            product({ id: 'p2', title: 'Dome Camera', tags: ['shared'] }),
+          ],
+        }),
+      },
     })
     const user = userEvent.setup()
     renderWithClient(<App />)

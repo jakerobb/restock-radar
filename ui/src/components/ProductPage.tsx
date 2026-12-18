@@ -31,7 +31,9 @@ import { Notice } from './ui/Notice'
 const ORIGIN_LABEL: Record<string, string> = { override: 'Overridden', added: 'Added' }
 
 function portText(p: Port): string {
-  const poe = p.poe_class ? ` · ${p.poe_class}${p.poe_direction ? ` ${p.poe_direction}` : ''}${p.poe_inferred ? ' (inferred)' : ''}${p.poe_watts ? `, ${p.poe_watts} W` : ''}` : ''
+  const poe = p.poe_class
+    ? ` · ${p.poe_class}${p.poe_direction ? ` ${p.poe_direction}` : ''}${p.poe_inferred ? ' (inferred)' : ''}${p.poe_watts ? `, ${p.poe_watts} W` : ''}`
+    : ''
   const speeds = p.speeds_mbps.length > 1 ? ` (${p.speeds_mbps.map(formatSpeed).join(' / ')})` : ''
   return `${p.count} × ${p.label}${speeds}${poe}`
 }
@@ -46,10 +48,22 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 function DerivedSummary({ d }: { d: Derived }) {
-  const flagged = (changed: boolean) => (changed ? <Badge tone="warn" className="ml-2">overridden</Badge> : null)
+  const flagged = (changed: boolean) =>
+    changed ? (
+      <Badge tone="warn" className="ml-2">
+        overridden
+      </Badge>
+    ) : null
   const hasDims = d.known.dims && d.dims.max_mm > 0
   // A fact the specs don't state gets no row, and with no rows there is no card.
-  if (!d.known.ports && !d.known.rack && !hasDims && [d.poe_budget, d.radios, d.power, d.metrics].every((l) => l.length === 0)) return null
+  if (
+    !d.known.ports &&
+    !d.known.rack &&
+    !hasDims &&
+    [d.poe_budget, d.radios, d.power, d.metrics].every((l) => l.length === 0)
+  ) {
+    return null
+  }
   return (
     <Card title="At a glance" titleClassName="mb-1 text-lg">
       <dl className="divide-y divide-line">
@@ -86,7 +100,13 @@ function DerivedSummary({ d }: { d: Derived }) {
               {d.radios.map((r, i) => (
                 <li key={i}>
                   {r.band}
-                  {[r.streams !== null && `${r.streams} streams`, r.tx_power_dbm !== null && `${r.tx_power_dbm} dBm TX`, r.antenna_gain_dbi !== null && `${r.antenna_gain_dbi} dBi`].filter(Boolean).map((t) => ` · ${t}`)}
+                  {[
+                    r.streams !== null && `${r.streams} streams`,
+                    r.tx_power_dbm !== null && `${r.tx_power_dbm} dBm TX`,
+                    r.antenna_gain_dbi !== null && `${r.antenna_gain_dbi} dBi`,
+                  ]
+                    .filter(Boolean)
+                    .map((t) => ` · ${t}`)}
                 </li>
               ))}
             </ul>
@@ -124,10 +144,14 @@ function DerivedSummary({ d }: { d: Derived }) {
                 const over = d.overridden.metrics.find((o) => o.name === m.name)
                 return (
                   <li key={m.name}>
-                    {FLAG_METRICS[m.name] ?? metricInfo(m.name)?.label ?? m.name}: {FLAG_METRICS[m.name] ? 'yes' : `${m.at_least ? '≥ ' : ''}${m.value}${m.unit ? ` ${m.unit}` : ''}`}
+                    {FLAG_METRICS[m.name] ?? metricInfo(m.name)?.label ?? m.name}:{' '}
+                    {FLAG_METRICS[m.name] ? 'yes' : `${m.at_least ? '≥ ' : ''}${m.value}${m.unit ? ` ${m.unit}` : ''}`}
                     {over && (
                       <Badge tone="warn" className="ml-2">
-                        overridden{over.published ? `, published ${over.published.value}${over.published.unit ? ` ${over.published.unit}` : ''}` : ', not published'}
+                        overridden
+                        {over.published
+                          ? `, published ${over.published.value}${over.published.unit ? ` ${over.published.unit}` : ''}`
+                          : ', not published'}
                       </Badge>
                     )}
                   </li>
@@ -142,14 +166,30 @@ function DerivedSummary({ d }: { d: Derived }) {
 }
 
 /** The effective specification, grouped by section, with overrides shown beside what the store published. */
-function SpecTable({ specs, region, slug, overrides, canEdit }: { specs: SpecEntry[]; region: string; slug: string; overrides: SpecOverride[]; canEdit: boolean }) {
+function SpecTable({
+  specs,
+  region,
+  slug,
+  overrides,
+  canEdit,
+}: {
+  specs: SpecEntry[]
+  region: string
+  slug: string
+  overrides: SpecOverride[]
+  canEdit: boolean
+}) {
   const sections = useMemo(() => {
     const out = new Map<string, SpecEntry[]>()
     // The grid overview repeats entries of the other sections.
-    for (const s of specs.filter((e) => e.section_type !== 'Overview')) out.set(s.section, [...(out.get(s.section) ?? []), s])
+    for (const s of specs.filter((e) => e.section_type !== 'Overview')) {
+      out.set(s.section, [...(out.get(s.section) ?? []), s])
+    }
     return [...out]
   }, [specs])
-  if (sections.length === 0) return <p className="text-muted">No specification has been collected for this product yet.</p>
+  if (sections.length === 0) {
+    return <p className="text-muted">No specification has been collected for this product yet.</p>
+  }
   return (
     <div className="space-y-4">
       {sections.map(([section, entries]) => (
@@ -161,7 +201,10 @@ function SpecTable({ specs, region, slug, overrides, canEdit }: { specs: SpecEnt
                   {e.label}
                 </dt>
               ) : (
-                <div key={i} className={`grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 py-1.5 ${e.parent_id ? 'pl-4' : ''}`}>
+                <div
+                  key={i}
+                  className={`grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 py-1.5 ${e.parent_id ? 'pl-4' : ''}`}
+                >
                   <dt className="text-muted">{e.label}</dt>
                   <dd className="whitespace-pre-line">
                     {e.kind === 'flag' ? (e.value === 'true' ? 'Yes' : 'No') : e.value}
@@ -171,7 +214,9 @@ function SpecTable({ specs, region, slug, overrides, canEdit }: { specs: SpecEnt
                         {e.stale ? ', published value changed' : ''}
                       </Badge>
                     )}
-                    {e.published_value !== undefined && <span className="mt-0.5 block text-xs text-muted">Published: {e.published_value}</span>}
+                    {e.published_value !== undefined && (
+                      <span className="mt-0.5 block text-xs text-muted">Published: {e.published_value}</span>
+                    )}
                     {e.note && <span className="mt-0.5 block text-xs text-muted">{e.note}</span>}
                     {canEdit && (
                       <EntryEditor
@@ -209,7 +254,17 @@ function standIn(product: Product, products: Product[], regions: string[]): Prod
 }
 
 /** Links to the stores that do sell a product the picked one doesn't, each as good as picking it from the dropdown. */
-function AvailableRegions({ product, products, regions, onChoose }: { product: Product; products: Product[]; regions: string[]; onChoose: (region: string) => void }) {
+function AvailableRegions({
+  product,
+  products,
+  regions,
+  onChoose,
+}: {
+  product: Product
+  products: Product[]
+  regions: string[]
+  onChoose: (region: string) => void
+}) {
   return (
     <>
       {' '}
@@ -223,7 +278,9 @@ function AvailableRegions({ product, products, regions, onChoose }: { product: P
                 to="/p/$region/$slug"
                 params={{ region: p.region, slug: p.slug }}
                 onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                    return
+                  }
                   e.preventDefault()
                   onChoose(p.region)
                 }}
@@ -246,13 +303,29 @@ function AvailableRegions({ product, products, regions, onChoose }: { product: P
 }
 
 /** Says the product shown is from another store than the one picked, and links to the picked store's version when there is one. */
-function ProductRegionBanner({ product, chosen, products, regions, onChoose }: { product: Product; chosen: string; products: Product[]; regions: string[]; onChoose: (region: string) => void }) {
+function ProductRegionBanner({
+  product,
+  chosen,
+  products,
+  regions,
+  onChoose,
+}: {
+  product: Product
+  chosen: string
+  products: Product[]
+  regions: string[]
+  onChoose: (region: string) => void
+}) {
   const there = counterpart(product, chosen, products)
   return (
     <RegionBanner
       actions={
         there && (
-          <Link to="/p/$region/$slug" params={{ region: there.region, slug: there.slug }} className="inline-flex items-center rounded-lg bg-accent px-3 py-1 text-sm font-medium text-on-accent hover:opacity-90">
+          <Link
+            to="/p/$region/$slug"
+            params={{ region: there.region, slug: there.slug }}
+            className="inline-flex items-center rounded-lg bg-accent px-3 py-1 text-sm font-medium text-on-accent hover:opacity-90"
+          >
             View in {regionName(chosen)}
           </Link>
         )
@@ -280,7 +353,11 @@ function CompareWith({ product, products }: { product: Product; products: Produc
   })
   const full = !there && refs.length >= MAX_COMPARE
   return (
-    <Link to="/compare" onClick={() => !there && !full && setRefs([...refs, ref])} className="text-sm text-muted underline underline-offset-2 hover:text-ink">
+    <Link
+      to="/compare"
+      onClick={() => !there && !full && setRefs([...refs, ref])}
+      className="text-sm text-muted underline underline-offset-2 hover:text-ink"
+    >
       {full ? `Comparison is full (${MAX_COMPARE})` : 'Compare with…'}
     </Link>
   )
@@ -307,20 +384,32 @@ export default function ProductPage() {
 
   // Changing the store region jumps to the same product there, if it's sold there.
   useEffect(() => {
-    if (!productData) return
+    if (!productData) {
+      return
+    }
     const before = lastChosen.current
     lastChosen.current = chosen
-    if (before === undefined || before === chosen || chosen === region) return
+    if (before === undefined || before === chosen || chosen === region) {
+      return
+    }
     const here = productData.products.find((p) => p.region === region && p.slug === slug)
-    const there = here ? counterpart(here, chosen, productData.products) : productData.products.find((p) => p.region === chosen && p.slug === slug)
-    if (there) void navigate({ to: '/p/$region/$slug', params: { region: chosen, slug: there.slug } })
+    const there = here
+      ? counterpart(here, chosen, productData.products)
+      : productData.products.find((p) => p.region === chosen && p.slug === slug)
+    if (there) {
+      void navigate({ to: '/p/$region/$slug', params: { region: chosen, slug: there.slug } })
+    }
   }, [chosen, productData, region, slug, navigate])
 
   // When the picked store doesn't sell it, moves to the one listing that stands in for it.
   useEffect(() => {
-    if (!productData || !product || chosen === product.region || counterpart(product, chosen, productData.products)) return
+    if (!productData || !product || chosen === product.region || counterpart(product, chosen, productData.products)) {
+      return
+    }
     const shown = standIn(product, productData.products, productData.regions)
-    if (shown.region !== product.region) void navigate({ to: '/p/$region/$slug', params: { region: shown.region, slug: shown.slug }, replace: true })
+    if (shown.region !== product.region) {
+      void navigate({ to: '/p/$region/$slug', params: { region: shown.region, slug: shown.slug }, replace: true })
+    }
   }, [chosen, product, productData, navigate])
 
   if (isPending || (specs.isPending && !product)) {
@@ -336,7 +425,14 @@ export default function ProductPage() {
       <main className="max-w-4xl px-4 pt-6 pb-12">
         <PageTitle>Product</PageTitle>
         <Notice tone="bad" className="mt-4">
-          We aren't tracking a product called <code>{region}/{slug}</code>. <Link to="/find" className="underline">Find one</Link>
+          We aren't tracking a product called{' '}
+          <code>
+            {region}/{slug}
+          </code>
+          .{' '}
+          <Link to="/find" className="underline">
+            Find one
+          </Link>
         </Notice>
       </main>
     )
@@ -346,7 +442,15 @@ export default function ProductPage() {
   return (
     <main className="px-4 pt-6 pb-12">
       <h1 className="text-2xl font-bold">{title}</h1>
-      {product && productData && chosen !== region && <ProductRegionBanner product={product} chosen={chosen} products={productData.products} regions={productData.regions} onChoose={setRegion} />}
+      {product && productData && chosen !== region && (
+        <ProductRegionBanner
+          product={product}
+          chosen={chosen}
+          products={productData.products}
+          regions={productData.regions}
+          onChoose={setRegion}
+        />
+      )}
       <div className="mt-4 space-y-5">
         {product && (
           <div>
@@ -358,7 +462,13 @@ export default function ProductPage() {
               </div>
               <HistoryRangePicker days={days} onChange={setDays} />
             </div>
-            <ProductCard product={product} showRegion={(productData?.regions.length ?? 0) > 1} history={index} regionRestocks={productData?.region_restocks?.[region]} onPage />
+            <ProductCard
+              product={product}
+              showRegion={(productData?.regions.length ?? 0) > 1}
+              history={index}
+              regionRestocks={productData?.region_restocks?.[region]}
+              onPage
+            />
             <div className="mt-2">
               <SpecsExpectation region={region} slug={slug} />
             </div>
@@ -385,7 +495,12 @@ export default function ProductPage() {
                         {o.source_url && (
                           <>
                             {' '}
-                            <a href={o.source_url} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+                            <a
+                              href={o.source_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-accent underline"
+                            >
                               source
                             </a>
                           </>
@@ -394,7 +509,10 @@ export default function ProductPage() {
                     )}
                     {canEdit && o.updated_by && o.updated_at && (
                       <span className="block text-xs text-muted">
-                        {o.created_by && o.created_by !== o.updated_by ? `Made by ${o.created_by}, last changed by ${o.updated_by}` : `By ${o.updated_by}`}, {formatRelative(o.updated_at)}
+                        {o.created_by && o.created_by !== o.updated_by
+                          ? `Made by ${o.created_by}, last changed by ${o.updated_by}`
+                          : `By ${o.updated_by}`}
+                        , {formatRelative(o.updated_at)}
                       </span>
                     )}
                   </li>
@@ -406,7 +524,11 @@ export default function ProductPage() {
             <div className="mb-2 flex items-baseline justify-between gap-3">
               <h2 className="text-lg font-semibold">Specification</h2>
               {canEdit && specs.data && (
-                <button type="button" onClick={() => setCorrectingProduct(correcting ? undefined : `${region}/${slug}`)} className="cursor-pointer text-sm text-accent underline-offset-2 hover:underline">
+                <button
+                  type="button"
+                  onClick={() => setCorrectingProduct(correcting ? undefined : `${region}/${slug}`)}
+                  className="cursor-pointer text-sm text-accent underline-offset-2 hover:underline"
+                >
                   {correcting ? 'Done making corrections' : 'Make corrections'}
                 </button>
               )}
@@ -414,10 +536,24 @@ export default function ProductPage() {
             {specs.isError ? (
               <Notice tone="bad">Couldn't load the specification.</Notice>
             ) : (
-              <SpecTable specs={specs.data?.specs ?? []} region={region} slug={slug} overrides={specs.data?.overrides ?? []} canEdit={correcting} />
+              <SpecTable
+                specs={specs.data?.specs ?? []}
+                region={region}
+                slug={slug}
+                overrides={specs.data?.overrides ?? []}
+                canEdit={correcting}
+              />
             )}
           </section>
-          {correcting && specs.data && <AddFact region={region} slug={slug} sections={[...new Set(specs.data.specs.filter((e) => e.section_type !== 'Overview').map((e) => e.section))]} />}
+          {correcting && specs.data && (
+            <AddFact
+              region={region}
+              slug={slug}
+              sections={[
+                ...new Set(specs.data.specs.filter((e) => e.section_type !== 'Overview').map((e) => e.section)),
+              ]}
+            />
+          )}
           {canEdit && <OverrideHistory region={region} slug={slug} />}
         </div>
       </div>

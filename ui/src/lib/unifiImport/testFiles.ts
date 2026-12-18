@@ -7,7 +7,8 @@ const enc = new TextEncoder()
 const bytes = (d: string | Uint8Array): Uint8Array => (typeof d === 'string' ? enc.encode(d) : d)
 
 /** A Blob that has .stream(), which the one the test environment provides doesn't. */
-export const blobOf = (data: Uint8Array, name = ''): Blob & { name: string } => Object.assign(new NodeBlob([data as unknown as Uint8Array<ArrayBuffer>]) as unknown as Blob, { name })
+export const blobOf = (data: Uint8Array, name = ''): Blob & { name: string } =>
+  Object.assign(new NodeBlob([data as unknown as Uint8Array<ArrayBuffer>]) as unknown as Blob, { name })
 
 export interface Entry {
   name: string
@@ -119,7 +120,12 @@ export function configDump(devices: { model: string; type: string; adopted: bool
     JSON.stringify({ _t: 'table', schema: 'config', table: 'admin', columns: ['id', 'email', 'shadow'] }),
     JSON.stringify({ _t: 'row', v: ['1', 'me@example.com', '$6$hash'] }),
     JSON.stringify({ _t: 'table', schema: 'config', table: 'device', columns: cols }),
-    ...devices.map((d, i) => JSON.stringify({ _t: 'row', v: [`id${i}`, `02:00:00:00:00:0${i}`, d.model, d.type, 'a name', d.adopted, 'SECRET-SERIAL'] })),
+    ...devices.map((d, i) =>
+      JSON.stringify({
+        _t: 'row',
+        v: [`id${i}`, `02:00:00:00:00:0${i}`, d.model, d.type, 'a name', d.adopted, 'SECRET-SERIAL'],
+      }),
+    ),
     JSON.stringify({ _t: 'table', schema: 'config', table: 'device_supervisor_link', columns: ['model'] }),
     JSON.stringify({ _t: 'row', v: ['NOT-A-DEVICE'] }),
   ]

@@ -4,7 +4,16 @@ import { Button } from './ui/Button'
 import { TextInput } from './ui/TextInput'
 
 const icon = (children: ReactNode) => (
-  <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg
+    aria-hidden
+    viewBox="0 0 24 24"
+    className="size-5"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
     {children}
   </svg>
 )
@@ -42,8 +51,20 @@ export function ShareLink({ what, url }: { what: 'plan' | 'comparison'; url: str
           }}
         >
           <div className="flex items-center gap-2">
-            <TextInput readOnly className="min-w-0 flex-1 py-1 text-sm" value={url} aria-label={`Link to this ${what}`} onFocus={(e) => e.currentTarget.select()} />
-            <Button variant="secondary" className="px-2 py-1" onClick={() => void copy()} aria-label={copied ? 'Copied' : 'Copy link'} title={copied ? 'Copied' : 'Copy link'}>
+            <TextInput
+              readOnly
+              className="min-w-0 flex-1 py-1 text-sm"
+              value={url}
+              aria-label={`Link to this ${what}`}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <Button
+              variant="secondary"
+              className="px-2 py-1"
+              onClick={() => void copy()}
+              aria-label={copied ? 'Copied' : 'Copy link'}
+              title={copied ? 'Copied' : 'Copy link'}
+            >
               {icon(
                 copied ? (
                   <path d="M5 13l4 4L19 7" />

@@ -5,19 +5,54 @@ import { derived, product, variant } from '../test/fixtures'
 
 const known = { ports: true, poe: true, radios: true, rack: true, dims: true }
 const flag = (name: string, value = 1) => ({ name, value, unit: '', at_least: false, raw: '' })
-const rate = (mbps: number) => ({ name: 'ids_ips_throughput_mbps', value: mbps, unit: 'Mbps', at_least: false, raw: '' })
+const rate = (mbps: number) => ({
+  name: 'ids_ips_throughput_mbps',
+  value: mbps,
+  unit: 'Mbps',
+  at_least: false,
+  raw: '',
+})
 const rackOf = (mountable: boolean, units = 1) => ({ mountable, units, full_depth: false })
 
-function setup(specs: { slug: string; type: string; cents?: number; status?: 'Available' | 'SoldOut'; d: Partial<Derived> }[]) {
-  const products: Product[] = specs.map((s, i) => product({ id: s.slug, slug: s.slug, title: s.slug, type: s.type, variants: [variant({ id: s.slug, num: i + 1, sku: s.slug.toUpperCase(), price_cents: s.cents ?? 10000, status: s.status ?? 'Available' })] }))
-  const rows = buildCatalog(products, specs.map((s) => derived({ slug: s.slug, known, ...s.d })))
-  return { rows, map: new Map(products.map((p) => [`${p.region}/${p.slug}`, p])), row: (slug: string) => rows.find((r) => r.product.slug === slug)! }
+function setup(
+  specs: { slug: string; type: string; cents?: number; status?: 'Available' | 'SoldOut'; d: Partial<Derived> }[],
+) {
+  const products: Product[] = specs.map((s, i) =>
+    product({
+      id: s.slug,
+      slug: s.slug,
+      title: s.slug,
+      type: s.type,
+      variants: [
+        variant({
+          id: s.slug,
+          num: i + 1,
+          sku: s.slug.toUpperCase(),
+          price_cents: s.cents ?? 10000,
+          status: s.status ?? 'Available',
+        }),
+      ],
+    }),
+  )
+  const rows = buildCatalog(
+    products,
+    specs.map((s) => derived({ slug: s.slug, known, ...s.d })),
+  )
+  return {
+    rows,
+    map: new Map(products.map((p) => [`${p.region}/${p.slug}`, p])),
+    row: (slug: string) => rows.find((r) => r.product.slug === slug)!,
+  }
 }
 const on = (over: Partial<FinderFilters>): FinderFilters => ({ ...NO_FILTERS, ...over })
 
 describe('finder filters', () => {
   const s = setup([
-    { slug: 'beast', type: 'Gateways', d: { rack: rackOf(true, 2), metrics: [rate(25000), flag('shadow_mode'), flag('hot_swap_psu')] } },
+    {
+      slug: 'beast',
+      type: 'Gateways',
+      d: { rack: rackOf(true, 2), metrics: [rate(25000), flag('shadow_mode'), flag('hot_swap_psu')] },
+    },
     { slug: 'fiber', type: 'Gateways', d: { rack: rackOf(false), metrics: [rate(5000), flag('pppoe_acceleration')] } },
     { slug: 'ultra', type: 'Gateways', d: { rack: rackOf(false), metrics: [rate(1000)] } },
     { slug: 'ucg-industrial', type: 'Gateways', d: { rack: rackOf(true, 0), metrics: [rate(5000)] } },
@@ -31,8 +66,14 @@ describe('finder filters', () => {
   })
 
   it('narrows gateways by IDS/IPS throughput, shadow mode and PPPoE acceleration, which only a published or overridden fact shows', () => {
-    expect(pass(on({ minIdsMbps: 5000 })).filter((x) => x !== 'uacc-ucg-industrial-rm' && x !== 'cloudkey')).toEqual(['beast', 'fiber', 'ucg-industrial'])
-    expect(pass(on({ shadow: true })).filter((x) => x !== 'uacc-ucg-industrial-rm' && x !== 'cloudkey')).toEqual(['beast'])
+    expect(pass(on({ minIdsMbps: 5000 })).filter((x) => x !== 'uacc-ucg-industrial-rm' && x !== 'cloudkey')).toEqual([
+      'beast',
+      'fiber',
+      'ucg-industrial',
+    ])
+    expect(pass(on({ shadow: true })).filter((x) => x !== 'uacc-ucg-industrial-rm' && x !== 'cloudkey')).toEqual([
+      'beast',
+    ])
     expect(pass(on({ pppoe: true })).includes('ultra')).toBe(false) // nothing says it has it, so it isn't taken to
     expect(pass(on({ pppoe: true })).includes('fiber')).toBe(true)
   })
@@ -52,7 +93,9 @@ describe('finder filters', () => {
   })
 
   it('has no accessory for a device that needs one when the store has none on sale', () => {
-    const lone = setup([{ slug: 'ucg-industrial', type: 'Gateways', d: { rack: rackOf(true, 0), metrics: [rate(5000)] } }])
+    const lone = setup([
+      { slug: 'ucg-industrial', type: 'Gateways', d: { rack: rackOf(true, 0), metrics: [rate(5000)] } },
+    ])
     expect(acceptsRow(lone.row('ucg-industrial'), on({ rack: 'rack' }), lone.map)).toBe(false)
     expect(acceptsRow(lone.row('ucg-industrial'), on({ rack: 'desk' }), lone.map)).toBe(true)
   })

@@ -12,7 +12,12 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('the subscriber service client', () => {
   it('sends the ID as a bearer token, never in the URL', async () => {
-    const fn = stub(200, { created_at: 'x', limits: { targets: 10, subscriptions: 100 }, targets: [], subscriptions: [] })
+    const fn = stub(200, {
+      created_at: 'x',
+      limits: { targets: 10, subscriptions: 100 },
+      targets: [],
+      subscriptions: [],
+    })
     await getSubscriber(ID)
     const [url, init] = fn.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('/api/v1/subscriber')
@@ -35,13 +40,23 @@ describe('the subscriber service client', () => {
 
   it("turns a refusal into an AlertsError with the service's code", async () => {
     stub(409, { error: 'subscription_limit', message: 'At most 100.' })
-    const err = await addSubscription(ID, { product: 'p', sku: null, region: null, events: { restock: true, price_drop: false, sold_out: false, other_status: false, price_increase: false }, price_drop_min: null, paused: false }).catch((e: unknown) => e)
+    const err = await addSubscription(ID, {
+      product: 'p',
+      sku: null,
+      region: null,
+      events: { restock: true, price_drop: false, sold_out: false, other_status: false, price_increase: false },
+      price_drop_min: null,
+      paused: false,
+    }).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(AlertsError)
     expect(err).toMatchObject({ status: 409, code: 'subscription_limit', message: 'At most 100.' })
   })
 
   it('says so when the service is out of reach', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('offline'))),
+    )
     await expect(getSubscriber(ID)).rejects.toMatchObject({ code: 'network' })
   })
 })

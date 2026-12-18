@@ -16,7 +16,19 @@ export interface Held {
  * What a rack must hold, for the product finder: products picked from those that go in a rack, equipment not sold here
  * by its size, and rack units to leave free. Says what that adds up to as it is filled in.
  */
-export function HoldsFields({ gear, items, onItems, fields, onFields }: { gear: CatalogRow[]; items: Held[]; onItems: (next: Held[]) => void; fields: RackFieldValues; onFields: (next: RackFieldValues) => void }) {
+export function HoldsFields({
+  gear,
+  items,
+  onItems,
+  fields,
+  onFields,
+}: {
+  gear: CatalogRow[]
+  items: Held[]
+  onItems: (next: Held[]) => void
+  fields: RackFieldValues
+  onFields: (next: RackFieldValues) => void
+}) {
   const listId = useId()
   const [query, setQuery] = useState('')
   const [miss, setMiss] = useState<false | 'many' | 'none'>(false)
@@ -28,27 +40,42 @@ export function HoldsFields({ gear, items, onItems, fields, onFields }: { gear: 
     const out = new Map<string, number>()
     for (const l of planLines) {
       const slug = l.ref.slice(l.ref.indexOf('/') + 1)
-      if (bySlug.has(slug)) out.set(slug, (out.get(slug) ?? 0) + l.qty)
+      if (bySlug.has(slug)) {
+        out.set(slug, (out.get(slug) ?? 0) + l.qty)
+      }
     }
     return [...out].map(([slug, qty]) => ({ slug, qty }))
   }, [planLines, bySlug])
   const read = readRackFields(fields)
-  const needs = useMemo(() => rackNeeds(linesFor(items, gear), typeof read === 'string' ? undefined : read.other), [items, gear, read])
+  const needs = useMemo(
+    () => rackNeeds(linesFor(items, gear), typeof read === 'string' ? undefined : read.other),
+    [items, gear, read],
+  )
 
   const pick = () => {
     // The exact name, or the one product the words match (or, of those, the one whose name has them as typed).
     const matches = query.trim() === '' ? [] : gear.filter((r) => matchesQuery(r.product, query))
     const named = matches.filter((r) => nameHasPhrase(r.product, query))
-    const row = byTitle.get(query.trim().toLowerCase()) ?? (matches.length === 1 ? matches[0] : named.length === 1 ? named[0] : undefined)
-    if (!row) return setMiss(query.trim() !== '' ? (matches.length > 1 ? 'many' : 'none') : false)
+    const row =
+      byTitle.get(query.trim().toLowerCase()) ??
+      (matches.length === 1 ? matches[0] : named.length === 1 ? named[0] : undefined)
+    if (!row) {
+      return setMiss(query.trim() !== '' ? (matches.length > 1 ? 'many' : 'none') : false)
+    }
     setMiss(false)
     setQuery('')
     const have = items.find((i) => i.slug === row.product.slug)
-    onItems(have ? items.map((i) => (i === have ? { ...i, qty: i.qty + 1 } : i)) : [...items, { slug: row.product.slug, qty: 1 }])
+    onItems(
+      have
+        ? items.map((i) => (i === have ? { ...i, qty: i.qty + 1 } : i))
+        : [...items, { slug: row.product.slug, qty: 1 }],
+    )
   }
   const setQty = (slug: string, text: string) => {
     const n = Number(text)
-    if (Number.isInteger(n) && n >= 1) onItems(items.map((i) => (i.slug === slug ? { ...i, qty: n } : i)))
+    if (Number.isInteger(n) && n >= 1) {
+      onItems(items.map((i) => (i.slug === slug ? { ...i, qty: n } : i)))
+    }
   }
 
   return (
@@ -82,20 +109,41 @@ export function HoldsFields({ gear, items, onItems, fields, onFields }: { gear: 
           Pick
         </Button>
         {fromPlan.length > 0 && (
-          <button type="button" className="cursor-pointer pb-2 text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={() => onItems(fromPlan)}>
+          <button
+            type="button"
+            className="cursor-pointer pb-2 text-sm text-muted underline underline-offset-2 hover:text-ink"
+            onClick={() => onItems(fromPlan)}
+          >
             Use what's in my plan
           </button>
         )}
       </div>
-      {miss && <p className="text-sm text-bad">{miss === 'many' ? 'More than one product matches: pick one from the list.' : 'No product that goes in a rack matches. Pick one from the list.'}</p>}
+      {miss && (
+        <p className="text-sm text-bad">
+          {miss === 'many'
+            ? 'More than one product matches: pick one from the list.'
+            : 'No product that goes in a rack matches. Pick one from the list.'}
+        </p>
+      )}
       {items.length > 0 && (
         <ul className="space-y-1 text-sm" aria-label="Equipment to go in the rack">
           {items.map((i) => (
             <li key={i.slug} className="flex items-center gap-2">
-              <TextInput inputMode="numeric" className="w-16 py-1" aria-label={`How many ${bySlug.get(i.slug)?.product.title ?? i.slug}`} value={String(i.qty)} onChange={(e) => setQty(i.slug, e.target.value)} />
+              <TextInput
+                inputMode="numeric"
+                className="w-16 py-1"
+                aria-label={`How many ${bySlug.get(i.slug)?.product.title ?? i.slug}`}
+                value={String(i.qty)}
+                onChange={(e) => setQty(i.slug, e.target.value)}
+              />
               <span className="text-muted">×</span>
               <span>{bySlug.get(i.slug)?.product.title ?? i.slug}</span>
-              <button type="button" aria-label={`Remove ${bySlug.get(i.slug)?.product.title ?? i.slug}`} onClick={() => onItems(items.filter((x) => x !== i))} className="cursor-pointer rounded-full px-2 text-muted hover:bg-line hover:text-ink">
+              <button
+                type="button"
+                aria-label={`Remove ${bySlug.get(i.slug)?.product.title ?? i.slug}`}
+                onClick={() => onItems(items.filter((x) => x !== i))}
+                className="cursor-pointer rounded-full px-2 text-muted hover:bg-line hover:text-ink"
+              >
                 ✕
               </button>
             </li>
@@ -105,7 +153,9 @@ export function HoldsFields({ gear, items, onItems, fields, onFields }: { gear: 
       <div className="flex flex-wrap items-end gap-3">
         <RackFields values={fields} onChange={onFields} />
       </div>
-      {(needs.units > 0 || needs.unsized.length > 0) && <p className="text-sm">{describeNeeds(needs, typeof read === 'string' ? 0 : read.free)}</p>}
+      {(needs.units > 0 || needs.unsized.length > 0) && (
+        <p className="text-sm">{describeNeeds(needs, typeof read === 'string' ? 0 : read.free)}</p>
+      )}
     </div>
   )
 }

@@ -14,11 +14,22 @@ const api = process.env.API_URL ?? 'http://localhost:8080'
  * what the browser knows it by), and `npm run dev:public` serves them the same way. The LAN build has none: it
  * neither subscribes nor installs. The icons are drawn from pwa/icon-full.svg and public/favicon.svg.
  */
-const PWA_FILES = ['sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']
+const PWA_FILES = [
+  'sw.js',
+  'manifest.webmanifest',
+  'icon-192.png',
+  'icon-512.png',
+  'icon-maskable-512.png',
+  'apple-touch-icon.png',
+]
 
 function installableApp(): Plugin {
   const dir = join(import.meta.dirname, 'pwa')
-  const types: Record<string, string> = { '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png' }
+  const types: Record<string, string> = {
+    '.js': 'text/javascript',
+    '.webmanifest': 'application/manifest+json',
+    '.png': 'image/png',
+  }
   return {
     name: 'restock-radar-installable-app',
     transformIndexHtml: () => [
@@ -27,12 +38,16 @@ function installableApp(): Plugin {
       { tag: 'meta', attrs: { name: 'theme-color', content: '#1b5fd6' }, injectTo: 'head' },
     ],
     generateBundle() {
-      for (const name of PWA_FILES) this.emitFile({ type: 'asset', fileName: name, source: readFileSync(join(dir, name)) })
+      for (const name of PWA_FILES) {
+        this.emitFile({ type: 'asset', fileName: name, source: readFileSync(join(dir, name)) })
+      }
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const name = req.url?.split('?')[0]?.slice(1) ?? ''
-        if (!PWA_FILES.includes(name)) return next()
+        if (!PWA_FILES.includes(name)) {
+          return next()
+        }
         res.setHeader('Content-Type', types[name.slice(name.lastIndexOf('.'))] ?? 'application/octet-stream')
         res.end(readFileSync(join(dir, name)))
       })
@@ -44,7 +59,10 @@ function installableApp(): Plugin {
 function previewTitle(pr: string | undefined): Plugin {
   return {
     name: 'restock-radar-preview-title',
-    transformIndexHtml: (html) => (pr && /^\d+$/.test(pr) ? html.replace('<title>Restock Radar</title>', `<title>PR #${pr} · Restock Radar</title>`) : html),
+    transformIndexHtml: (html) =>
+      pr && /^\d+$/.test(pr)
+        ? html.replace('<title>Restock Radar</title>', `<title>PR #${pr} · Restock Radar</title>`)
+        : html,
   }
 }
 
@@ -62,7 +80,12 @@ export default defineConfig(({ mode }) => {
       }
     : { '/v1': api, '/health': api }
   return {
-    plugins: [react(), tailwindcss(), previewTitle(process.env.VITE_PREVIEW_PR), ...(isPublic ? [installableApp()] : [])],
+    plugins: [
+      react(),
+      tailwindcss(),
+      previewTitle(process.env.VITE_PREVIEW_PR),
+      ...(isPublic ? [installableApp()] : []),
+    ],
     server: { proxy },
     build: { outDir: 'dist', emptyOutDir: true },
     test: {

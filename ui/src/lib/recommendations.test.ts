@@ -22,7 +22,9 @@ describe('data/recommendations.json', () => {
     const slugs = set.items.map((i) => i.slug)
     for (const item of set.items) {
       expect(Number.isInteger(item.qty) && item.qty >= 1 && item.qty <= MAX_QTY, `${item.slug} quantity`).toBe(true)
-      if (item.powers) expect(slugs, `${item.slug} powers a product in the set`).toContain(item.powers.slug)
+      if (item.powers) {
+        expect(slugs, `${item.slug} powers a product in the set`).toContain(item.powers.slug)
+      }
     }
   })
 })

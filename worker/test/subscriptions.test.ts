@@ -100,8 +100,12 @@ describe('subscriptions', () => {
   it("can't be read, changed or removed by another ID", async () => {
     const a = await registered()
     const b = await registered()
-    const s = await (await call('/api/v1/subscriptions', { method: 'POST', id: a, body: { product: PRODUCT } })).json<Sub>()
-    expect((await call(`/api/v1/subscriptions/${s.id}`, { method: 'PATCH', id: b, body: { paused: true } })).status).toBe(404)
+    const s = await (
+      await call('/api/v1/subscriptions', { method: 'POST', id: a, body: { product: PRODUCT } })
+    ).json<Sub>()
+    expect(
+      (await call(`/api/v1/subscriptions/${s.id}`, { method: 'PATCH', id: b, body: { paused: true } })).status,
+    ).toBe(404)
     expect((await call(`/api/v1/subscriptions/${s.id}`, { method: 'DELETE', id: b })).status).toBe(404)
     expect((await call(`/api/v1/subscriptions/${s.id}`, { method: 'DELETE', id: a })).status).toBe(204)
   })
@@ -122,7 +126,11 @@ describe('subscriptions', () => {
     expect(over.status).toBe(409)
     expect((await over.json<{ error: string }>()).error).toBe('subscription_limit')
     // Changing one it has is fine at the cap.
-    const again = await call('/api/v1/subscriptions', { method: 'POST', id, body: { product: PRODUCT, sku: 'SKU-0', region: 'us' } })
+    const again = await call('/api/v1/subscriptions', {
+      method: 'POST',
+      id,
+      body: { product: PRODUCT, sku: 'SKU-0', region: 'us' },
+    })
     expect(again.status).toBe(200)
 
     expect((await call('/api/v1/subscriptions', { method: 'DELETE', id })).status).toBe(204)

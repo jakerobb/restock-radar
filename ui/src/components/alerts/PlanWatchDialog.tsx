@@ -53,8 +53,11 @@ export function PlanWatchDialog({ plan, products, onClose }: PlanWatchDialogProp
       // First, before anything else is awaited: Safari asks for permission only in answer to the click.
       await askPermission()
       const ready = await readyThisDevice(token)
-      if (existing) await changePlanWatch(ready, existing.id, { events })
-      else await watchPlan(ready, { key: plan.id, name: plan.name, lines, events, paused: false })
+      if (existing) {
+        await changePlanWatch(ready, existing.id, { events })
+      } else {
+        await watchPlan(ready, { key: plan.id, name: plan.name, lines, events, paused: false })
+      }
       markWatchedHere(plan.id)
       await refresh()
       setSaved(needsCheck ? 'first' : 'again')
@@ -70,7 +73,9 @@ export function PlanWatchDialog({ plan, products, onClose }: PlanWatchDialogProp
   }
 
   async function remove() {
-    if (!existing || !id) return
+    if (!existing || !id) {
+      return
+    }
     setBusy(true)
     setError(undefined)
     try {
@@ -90,8 +95,8 @@ export function PlanWatchDialog({ plan, products, onClose }: PlanWatchDialogProp
     body = (
       <div className="space-y-4">
         <Notice tone="ok">
-          {saved === 'first' ? "This plan is watched. You'll get a notification here when it happens." : 'Saved.'} The watch follows the plan
-          as you change it on this device.
+          {saved === 'first' ? "This plan is watched. You'll get a notification here when it happens." : 'Saved.'} The
+          watch follows the plan as you change it on this device.
         </Notice>
         {saved === 'first' && id && (
           <div className="space-y-2">
@@ -125,12 +130,13 @@ export function PlanWatchDialog({ plan, products, onClose }: PlanWatchDialogProp
         className="space-y-4"
       >
         <p className="text-sm text-muted">
-          Watches the {lines.length === 1 ? 'item' : `${lines.length} items`} still to buy, exactly as they are in the plan. What you own already
-          is left out.
+          Watches the {lines.length === 1 ? 'item' : `${lines.length} items`} still to buy, exactly as they are in the
+          plan. What you own already is left out.
         </p>
         {skipped > 0 && (
           <Notice tone="warn">
-            {skipped === 1 ? "1 line isn't" : `${skipped} lines aren't`} tracked by Restock Radar, so the watch leaves {skipped === 1 ? 'it' : 'them'} out.
+            {skipped === 1 ? "1 line isn't" : `${skipped} lines aren't`} tracked by Restock Radar, so the watch leaves{' '}
+            {skipped === 1 ? 'it' : 'them'} out.
           </Notice>
         )}
         {existing?.paused && <p className="text-sm text-muted">This watch is paused. Resume it on the Alerts page.</p>}
@@ -138,7 +144,11 @@ export function PlanWatchDialog({ plan, products, onClose }: PlanWatchDialogProp
           <legend className="mb-1 font-medium">Alert me when</legend>
           {PLAN_EVENT_LABELS.map(([key, label]) => (
             <label key={key} className="flex items-center gap-2 py-0.5">
-              <input type="checkbox" checked={events[key]} onChange={(e) => setEvents({ ...events, [key]: e.target.checked })} />
+              <input
+                type="checkbox"
+                checked={events[key]}
+                onChange={(e) => setEvents({ ...events, [key]: e.target.checked })}
+              />
               {label}
             </label>
           ))}
@@ -155,7 +165,9 @@ export function PlanWatchDialog({ plan, products, onClose }: PlanWatchDialogProp
               Stop watching
             </Button>
           )}
-          {needsCheck && !token && !checkError && <span className="text-sm text-muted">Checking you're not a bot…</span>}
+          {needsCheck && !token && !checkError && (
+            <span className="text-sm text-muted">Checking you're not a bot…</span>
+          )}
         </div>
       </form>
     )
@@ -173,7 +185,11 @@ export function PlanWatchButton(props: Omit<PlanWatchDialogProps, 'onClose'>) {
   const watch = useSubscriber().data?.plans?.find((w) => w.key === props.plan.id)
   return (
     <>
-      <Button variant="secondary" className="inline-flex items-center gap-1.5 py-1 text-sm" onClick={() => setOpen(true)}>
+      <Button
+        variant="secondary"
+        className="inline-flex items-center gap-1.5 py-1 text-sm"
+        onClick={() => setOpen(true)}
+      >
         <span aria-hidden>🔔</span>
         {watch ? (watch.paused ? 'Watching (paused)' : 'Watching') : 'Watch this plan'}
       </Button>

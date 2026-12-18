@@ -26,7 +26,12 @@ export function FinderFilterBar({ filters, onChange, gatewayRows, hideHotSwap = 
       </label>
       <label className="inline-flex items-center gap-1.5">
         <span className="text-muted">Mounting:</span>
-        <Select className="py-1 text-sm" aria-label="Mounting" value={filters.rack} onChange={(e) => set({ rack: e.target.value as FinderFilters['rack'] })}>
+        <Select
+          className="py-1 text-sm"
+          aria-label="Mounting"
+          value={filters.rack}
+          onChange={(e) => set({ rack: e.target.value as FinderFilters['rack'] })}
+        >
           <option value="any">Any</option>
           <option value="rack">Rackmount</option>
           <option value="desk">Not rackmount</option>
@@ -45,7 +50,12 @@ export function FinderFilterBar({ filters, onChange, gatewayRows, hideHotSwap = 
           </label>
           <label className="inline-flex items-center gap-1.5">
             <span className="text-muted">IDS/IPS:</span>
-            <Select className="py-1 text-sm" aria-label="Minimum IDS/IPS throughput" value={filters.minIdsMbps} onChange={(e) => set({ minIdsMbps: Number(e.target.value) })}>
+            <Select
+              className="py-1 text-sm"
+              aria-label="Minimum IDS/IPS throughput"
+              value={filters.minIdsMbps}
+              onChange={(e) => set({ minIdsMbps: Number(e.target.value) })}
+            >
               <option value={0}>Any throughput</option>
               {idsSteps(gatewayRows).map((v) => (
                 <option key={v} value={v}>
@@ -57,7 +67,11 @@ export function FinderFilterBar({ filters, onChange, gatewayRows, hideHotSwap = 
         </>
       )}
       {isFiltering(filters) && (
-        <button type="button" className="cursor-pointer text-muted underline underline-offset-2 hover:text-ink" onClick={() => onChange(NO_FILTERS)}>
+        <button
+          type="button"
+          className="cursor-pointer text-muted underline underline-offset-2 hover:text-ink"
+          onClick={() => onChange(NO_FILTERS)}
+        >
           Clear filters
         </button>
       )}
@@ -69,7 +83,11 @@ export function FinderFilterBar({ filters, onChange, gatewayRows, hideHotSwap = 
 export function HotSwapBox({ filters, onChange }: { filters: FinderFilters; onChange: (next: FinderFilters) => void }) {
   return (
     <label className={check}>
-      <input type="checkbox" checked={filters.hotSwap} onChange={(e) => onChange({ ...filters, hotSwap: e.target.checked })} />
+      <input
+        type="checkbox"
+        checked={filters.hotSwap}
+        onChange={(e) => onChange({ ...filters, hotSwap: e.target.checked })}
+      />
       Hot-swappable power supplies (CRPS)
     </label>
   )

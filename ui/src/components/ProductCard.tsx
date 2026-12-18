@@ -51,12 +51,22 @@ export function ProductCard({ product, showRegion, history, onPage = false, regi
       aside={
         <div className="flex items-baseline gap-3 text-sm">
           <AddToPlan product={product} />
-          <a className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline" href={product.url} target="_blank" rel="noopener noreferrer">
+          <a
+            className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline"
+            href={product.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             Store
             <ExternalLinkIcon />
           </a>
           {product.techspecs_url && (
-            <a className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline" href={product.techspecs_url} target="_blank" rel="noopener noreferrer">
+            <a
+              className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline"
+              href={product.techspecs_url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               Tech specs
               <ExternalLinkIcon />
             </a>
@@ -73,7 +83,9 @@ export function ProductCard({ product, showRegion, history, onPage = false, regi
         variants={product.variants}
         hrefFor={variantHref}
         regionRestocks={regionRestocks}
-        chartFor={history && ((variant) => <VariantHistoryChart product={product} variant={variant} history={history} />)}
+        chartFor={
+          history && ((variant) => <VariantHistoryChart product={product} variant={variant} history={history} />)
+        }
       />
     </Card>
   )
@@ -82,7 +94,16 @@ export function ProductCard({ product, showRegion, history, onPage = false, regi
 /** The square with an arrow leaving its upper-right corner: the link leaves this site. */
 function ExternalLinkIcon() {
   return (
-    <svg aria-hidden viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className="size-3.5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
       <path d="M15 3h6v6" />
       <path d="M10 14 21 3" />

@@ -7,7 +7,8 @@ import type { Powering } from './powering'
 
 /** The states of a line the store has but won't sell now, which the graph marks on its box. */
 const UNBUYABLE = ['out', 'soon', 'preorder', 'distributors'] as const
-const isUnbuyable = (state: LineState): state is (typeof UNBUYABLE)[number] => (UNBUYABLE as readonly string[]).includes(state)
+const isUnbuyable = (state: LineState): state is (typeof UNBUYABLE)[number] =>
+  (UNBUYABLE as readonly string[]).includes(state)
 
 /** A box in the plan drawn as a graph: a gateway, a switch, or devices of one product plugged into the same one. */
 export interface TopoNode {
@@ -20,7 +21,11 @@ export interface TopoNode {
   /** Set for a device or piece of equipment described in the plan rather than a store product: it has no price or stock. */
   described?: true
   /** How it is plugged in, as "10GbE SFP+"; absent for a gateway, and for what has no port to be on. */
-  uplink?: { label: string; /** Just the speed, "10GbE"; empty when unknown. */ speed: string; /** True when the link runs slower than the device could. */ slow: boolean }
+  uplink?: {
+    label: string
+    /** Just the speed, "10GbE"; empty when unknown. */ speed: string
+    /** True when the link runs slower than the device could. */ slow: boolean
+  }
   /** Ports left free on a switch. */
   spare?: number
   /** On a switch that gives PoE: the watts its devices can draw of its budget (null when unknown), and the PoE ports left. */
@@ -48,7 +53,11 @@ const name = (l: DerivedLine) => l.label ?? l.view.product?.title ?? l.view.line
 const unitKey = (u: UnitRef) => `${lineKey(u.line.view.line)}#${u.n}`
 /** A speed as "10GbE", "2.5GbE" or "100Mbps"; empty when the store doesn't say. */
 const speedText = (mbps: number) => (!Number.isFinite(mbps) ? '' : mbps >= 1000 ? `${mbps / 1000}GbE` : `${mbps}Mbps`)
-const uplinkOf = (l: Link): NonNullable<TopoNode['uplink']> => ({ label: [speedText(l.speed), l.media].filter(Boolean).join(' '), speed: speedText(l.speed), slow: Number.isFinite(l.speed) && Number.isFinite(l.capable) && l.speed < l.capable })
+const uplinkOf = (l: Link): NonNullable<TopoNode['uplink']> => ({
+  label: [speedText(l.speed), l.media].filter(Boolean).join(' '),
+  speed: speedText(l.speed),
+  slow: Number.isFinite(l.speed) && Number.isFinite(l.capable) && l.speed < l.capable,
+})
 const isSwitch = isSwitchLine
 
 /**
@@ -64,7 +73,9 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
     const kind = isGatewayLine(l) ? 'gateway' : isSwitch(l) ? 'switch' : null
     return kind ? Array.from({ length: l.view.line.qty }, (_, n) => ({ ref: { line: l, n }, kind })) : []
   })
-  if (units.length === 0) return null
+  if (units.length === 0) {
+    return null
+  }
   const qty = (l: DerivedLine) => l.view.line.qty
   const title = (u: UnitRef) => `${name(u.line)}${qty(u.line) > 1 ? ` #${u.n + 1}` : ''}`
   const gateways = units.filter((u) => u.kind === 'gateway')
@@ -72,16 +83,22 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
   const parentOf = new Map<string, UnitRef | null>(trace.uplinks?.map((l) => [unitKey(l.unit), l.parent]))
   const linkOf = new Map(trace.uplinks?.map((l) => [unitKey(l.unit), uplinkOf(l.link)]))
   const spareOf = new Map(trace.spare?.map((s) => [unitKey(s.unit), s.spare]))
-  const poeOf = new Map(trace.poe?.map((p) => [unitKey(p.unit), { usedW: p.usedW, budgetW: p.budgetW, sparePorts: p.sparePorts }]))
+  const poeOf = new Map(
+    trace.poe?.map((p) => [unitKey(p.unit), { usedW: p.usedW, budgetW: p.budgetW, sparePorts: p.sparePorts }]),
+  )
   const sfpMissed = new Set(trace.sfpMisses?.map(unitKey))
   const rackOf = new Map(trace.rack?.map((r) => [lineKey(r.line.view.line), r.units]))
   const outletsOf = new Map(trace.outlets?.map((o) => [lineKey(o.line.view.line), o.n]))
   const children = new Map<string, TopoNode[]>()
-  const add = (host: UnitRef, node: TopoNode) => children.set(unitKey(host), [...(children.get(unitKey(host)) ?? []), node])
+  const add = (host: UnitRef, node: TopoNode) =>
+    children.set(unitKey(host), [...(children.get(unitKey(host)) ?? []), node])
 
   const POE_CHECKS = ['poe-power', 'poe-ports', 'poe-layout']
   /** What a box of `count` units of a line says about stock, rack space and outlets, and which of those checks it belongs to. */
-  const extras = (line: DerivedLine, count: number): Pick<TopoNode, 'rack' | 'outlets' | 'stock'> & { checks: string[] } => {
+  const extras = (
+    line: DerivedLine,
+    count: number,
+  ): Pick<TopoNode, 'rack' | 'outlets' | 'stock'> & { checks: string[] } => {
     const k = lineKey(line.view.line)
     const state = line.view.state
     const u = rackOf.get(k)
@@ -89,26 +106,50 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
       ...(rackOf.has(k) ? { rack: u === null || u === undefined ? ('desktop' as const) : u * count } : {}),
       ...(outletsOf.has(k) ? { outlets: Math.min(count, outletsOf.get(k)!) } : {}),
       ...(isUnbuyable(state) ? { stock: state } : {}),
-      checks: [...(isUnbuyable(state) ? ['stock'] : []), ...(rackOf.has(k) ? ['rack'] : []), ...(trace.rackFit && typeof u === 'number' ? ['rack-fit'] : []), ...(outletsOf.has(k) ? ['outlets'] : [])],
+      checks: [
+        ...(isUnbuyable(state) ? ['stock'] : []),
+        ...(rackOf.has(k) ? ['rack'] : []),
+        ...(trace.rackFit && typeof u === 'number' ? ['rack-fit'] : []),
+        ...(outletsOf.has(k) ? ['outlets'] : []),
+      ],
     }
   }
 
   // Devices on the same switch that are the same product share a box, unless they are plugged in differently, which would otherwise be hidden.
-  const groups = new Map<string, { host: UnitRef; line: DerivedLine; n: number; uplink: TopoNode['uplink']; poe: boolean }>()
-  const hosted = [...(trace.portHosts ?? []).map((h) => ({ ...h, poe: false })), ...(trace.poeHosts ?? []).map((h) => ({ ...h, poe: true }))]
+  const groups = new Map<
+    string,
+    { host: UnitRef; line: DerivedLine; n: number; uplink: TopoNode['uplink']; poe: boolean }
+  >()
+  const hosted = [
+    ...(trace.portHosts ?? []).map((h) => ({ ...h, poe: false })),
+    ...(trace.poeHosts ?? []).map((h) => ({ ...h, poe: true })),
+  ]
   for (const h of hosted) {
     const uplink = uplinkOf(h.link)
     const key = `${unitKey(h.host)}|${lineKey(h.line.view.line)}|${uplink.label}|${uplink.slow}`
     const g = groups.get(key)
-    if (g) g.n++
-    else groups.set(key, { host: h.host, line: h.line, n: 1, uplink, poe: h.poe })
+    if (g) {
+      g.n++
+    } else {
+      groups.set(key, { host: h.host, line: h.line, n: 1, uplink, poe: h.poe })
+    }
   }
   const devices = [...groups.entries()].sort((a, b) => name(a[1].line).localeCompare(name(b[1].line)))
   /** The boxes of a line's units that other devices can be plugged into (an NVR with PoE ports), in unit order, with how many units each holds. */
   const deviceBoxes = new Map<string, { node: TopoNode; n: number }[]>()
   for (const [key, g] of devices) {
     const { checks, ...rest } = extras(g.line, g.n)
-    const node: TopoNode = { key, title: name(g.line), kind: 'device', qty: g.n, uplink: g.uplink, ...(isDescribed(g.line) ? { described: true as const } : {}), ...rest, checks: [...(g.poe ? POE_CHECKS : ['net-ports']), ...checks], children: [] }
+    const node: TopoNode = {
+      key,
+      title: name(g.line),
+      kind: 'device',
+      qty: g.n,
+      uplink: g.uplink,
+      ...(isDescribed(g.line) ? { described: true as const } : {}),
+      ...rest,
+      checks: [...(g.poe ? POE_CHECKS : ['net-ports']), ...checks],
+      children: [],
+    }
     add(g.host, node)
     const lk = lineKey(g.line.view.line)
     deviceBoxes.set(lk, [...(deviceBoxes.get(lk) ?? []), { node, n: g.n }])
@@ -137,25 +178,39 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
   for (const u of units.filter((u) => u.kind === 'switch')) {
     const n = nodes.get(unitKey(u.ref))!
     const key = unitKey(u.ref)
-    if (!parentOf.has(key)) orphans.push({ ...n, problem: 'No uplink port' }) // no uplink was found for it
-    else if (parentOf.get(key) === null) roots.push(n) // it uplinks outside the plan
-    else add(parentOf.get(key)!, n)
+    if (!parentOf.has(key)) {
+      orphans.push({ ...n, problem: 'No uplink port' })
+    } // no uplink was found for it
+    else if (parentOf.get(key) === null) {
+      roots.push(n)
+    } // it uplinks outside the plan
+    else {
+      add(parentOf.get(key)!, n)
+    }
   }
   // A switch before a device under each unit, as the lists were built devices first.
   for (const [k, kids] of children) {
     const n = nodes.get(k)
-    if (n) n.children = [...kids.filter((c) => c.kind === 'switch'), ...kids.filter((c) => c.kind !== 'switch')]
+    if (n) {
+      n.children = [...kids.filter((c) => c.kind === 'switch'), ...kids.filter((c) => c.kind !== 'switch')]
+    }
   }
   // What is plugged into a device that isn't a switch or gateway (cameras on an NVR's PoE ports) hangs from the box holding that unit.
   for (const [k, kids] of children) {
-    if (nodes.has(k)) continue
+    if (nodes.has(k)) {
+      continue
+    }
     const cut = k.lastIndexOf('#')
     let at = Number(k.slice(cut + 1))
     const box = deviceBoxes.get(k.slice(0, cut))?.find((b) => (at -= b.n) < 0)
-    if (box) box.node.children = [...box.node.children, ...kids]
+    if (box) {
+      box.node.children = [...box.node.children, ...kids]
+    }
   }
   // An orphan is a copy of its node, so it has to be given what was hung from it.
-  for (const o of orphans) o.children = nodes.get(o.key)!.children
+  for (const o of orphans) {
+    o.children = nodes.get(o.key)!.children
+  }
 
   const lost = new Map<string, TopoNode>()
   const lose = (list: DerivedLine[] | undefined, problem: string, checks: string[]) => {
@@ -169,7 +224,17 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
         prev.outlets = e.outlets
       } else {
         const { checks: more, ...rest } = extras(l, 1)
-        lost.set(k, { key: `lost:${k}`, title: name(l), kind: 'device', qty: 1, ...(isDescribed(l) ? { described: true as const } : {}), ...rest, problem, checks: [...checks, ...more], children: [] })
+        lost.set(k, {
+          key: `lost:${k}`,
+          title: name(l),
+          kind: 'device',
+          qty: 1,
+          ...(isDescribed(l) ? { described: true as const } : {}),
+          ...rest,
+          problem,
+          checks: [...checks, ...more],
+          children: [],
+        })
       }
     }
   }
@@ -177,7 +242,9 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
   lose(trace.poeLost, 'No PoE port or power left', POE_CHECKS)
 
   const count = (n: TopoNode): number => 1 + n.children.reduce((a, c) => a + count(c), 0)
-  if (roots.length === 0 || roots.reduce((a, r) => a + count(r), 0) < 2) return null
+  if (roots.length === 0 || roots.reduce((a, r) => a + count(r), 0) < 2) {
+    return null
+  }
   // What has nothing to plug into hangs from the first root, drawn as a problem.
   roots[0]!.children = [...roots[0]!.children, ...orphans, ...lost.values()]
   return { roots }

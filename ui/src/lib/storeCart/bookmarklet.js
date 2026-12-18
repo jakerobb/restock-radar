@@ -20,8 +20,14 @@
   const VERSION = 1;
   const API = 'https://ecomm.svc.ui.com/graphql';
   const ITEM = '{ sku quantity variant { id } }';
-  const READ = 'query RR($input: StorefrontCheckoutInput!) { storefrontCheckout(input: $input) { checkout { ... on StorefrontCheckout { items ' + ITEM + ' } } } }';
-  const WRITE = 'mutation RR($input: StorefrontUpdateCheckoutInput!) { storefrontUpdateCheckout(input: $input) { checkout { ... on StorefrontCheckout { items ' + ITEM + ' } } } }';
+  const READ =
+    'query RR($input: StorefrontCheckoutInput!) { storefrontCheckout(input: $input) { checkout { ... on StorefrontCheckout { items ' +
+    ITEM +
+    ' } } } }';
+  const WRITE =
+    'mutation RR($input: StorefrontUpdateCheckoutInput!) { storefrontUpdateCheckout(input: $input) { checkout { ... on StorefrontCheckout { items ' +
+    ITEM +
+    ' } } } }';
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const say = (text) => alert('Restock Radar\n\n' + text);
   // Where a test can see the page being left (jsdom can't leave one).
@@ -34,7 +40,8 @@
   const progress = (text) => {
     if (!toast) {
       toast = document.createElement('div');
-      toast.style.cssText = 'position:fixed;z-index:2147483647;right:16px;bottom:16px;padding:10px 14px;border-radius:8px;background:#111;color:#fff;font:14px/1.3 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.4)';
+      toast.style.cssText =
+        'position:fixed;z-index:2147483647;right:16px;bottom:16px;padding:10px 14px;border-radius:8px;background:#111;color:#fff;font:14px/1.3 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.4)';
       document.body.appendChild(toast);
     }
     toast.textContent = 'Restock Radar: ' + text;
@@ -61,7 +68,9 @@
         }
         items.push({ id: row[0].toLowerCase(), sku: String(row[1]).slice(0, 80), qty: row[2] });
       }
-      return items.length > 0 ? { name: String(plan.n || '').slice(0, 80), region: typeof plan.r === 'string' ? plan.r : '', items } : null;
+      return items.length > 0
+        ? { name: String(plan.n || '').slice(0, 80), region: typeof plan.r === 'string' ? plan.r : '', items }
+        : null;
     };
     let plan = null;
     const hash = /[#&]rr=([^&]*)/.exec(location.hash);
@@ -83,11 +92,15 @@
       plan = parse(prompt('Paste the plan from Restock Radar ("Add to UniFi cart" on the plan page):') || '');
     }
     if (!plan) {
-      say('There is no plan to add. Open the plan page, choose "Add to UniFi cart", and use its button to open the store.');
+      say(
+        'There is no plan to add. Open the plan page, choose "Add to UniFi cart", and use its button to open the store.',
+      );
       return { status: 'no-plan' };
     }
     if (plan.stale) {
-      say('This bookmark is older than the plan page. Drag a fresh copy of the link from the plan page\'s "Add to UniFi cart" window over it.');
+      say(
+        'This bookmark is older than the plan page. Drag a fresh copy of the link from the plan page\'s "Add to UniFi cart" window over it.',
+      );
       return { status: 'stale' };
     }
 
@@ -95,7 +108,15 @@
     // the path is the region ("us", "eu"), as it is in the plan. A plan that names none (an older page) isn't checked.
     const here = location.pathname.split('/');
     if (plan.region && plan.region !== here[1]) {
-      say('This plan is for the ' + plan.region.toUpperCase() + ' store, but you are on the ' + (here[1] || '?').toUpperCase() + ' store. Open the plan\'s store from the plan page (its "Open the store" button for ' + plan.region.toUpperCase() + '), then run this again. Nothing was added.');
+      say(
+        'This plan is for the ' +
+          plan.region.toUpperCase() +
+          ' store, but you are on the ' +
+          (here[1] || '?').toUpperCase() +
+          ' store. Open the plan\'s store from the plan page (its "Open the store" button for ' +
+          plan.region.toUpperCase() +
+          '), then run this again. Nothing was added.',
+      );
       return { status: 'wrong-store' };
     }
 
@@ -114,7 +135,12 @@
         method: 'POST',
         credentials: 'include',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ query, variables: { input: Object.assign({ id: active.id, secret: active.secret, language, skipTaxCalculation: true }, input) } }),
+        body: JSON.stringify({
+          query,
+          variables: {
+            input: Object.assign({ id: active.id, secret: active.secret, language, skipTaxCalculation: true }, input),
+          },
+        }),
       });
       const body = await res.json();
       if (body.errors && body.errors.length) {
@@ -149,8 +175,27 @@
       go('/' + here[1] + '/' + here[2] + '/cart');
       return { status: 'already' };
     }
-    const lines = todo.map((it) => '  ' + it.need + ' × ' + it.sku + (it.need < it.qty ? ' (' + (it.qty - it.need) + ' already in the cart)' : '')).join('\n');
-    if (!confirm('Add ' + units + (units === 1 ? ' item' : ' items') + (plan.name ? ' from "' + plan.name + '"' : '') + ' to your cart?\n\n' + lines + (already.length ? '\n\n' + already.length + ' more already there.' : ''))) {
+    const lines = todo
+      .map(
+        (it) =>
+          '  ' +
+          it.need +
+          ' × ' +
+          it.sku +
+          (it.need < it.qty ? ' (' + (it.qty - it.need) + ' already in the cart)' : ''),
+      )
+      .join('\n');
+    if (
+      !confirm(
+        'Add ' +
+          units +
+          (units === 1 ? ' item' : ' items') +
+          (plan.name ? ' from "' + plan.name + '"' : '') +
+          ' to your cart?\n\n' +
+          lines +
+          (already.length ? '\n\n' + already.length + ' more already there.' : ''),
+      )
+    ) {
       return { status: 'cancelled' };
     }
     const failed = [];
@@ -165,13 +210,24 @@
       }
     }
     if (failed.length) {
-      say('Added ' + done + ' of ' + todo.length + '. These were refused by the store (sold out, or not sold in this region?):\n\n' + failed.join('\n'));
+      say(
+        'Added ' +
+          done +
+          ' of ' +
+          todo.length +
+          '. These were refused by the store (sold out, or not sold in this region?):\n\n' +
+          failed.join('\n'),
+      );
     }
     progress('done, opening your cart…');
     go('/' + here[1] + '/' + here[2] + '/cart');
     return { status: failed.length ? 'partial' : 'ok', added: done, failed };
   } catch (e) {
-    say('Something went wrong, so nothing more was added:\n\n' + (e && e.message ? e.message : e) + '\n\nThe store may have changed; the plan page has a newer bookmark if this has been fixed.');
+    say(
+      'Something went wrong, so nothing more was added:\n\n' +
+        (e && e.message ? e.message : e) +
+        '\n\nThe store may have changed; the plan page has a newer bookmark if this has been fixed.',
+    );
     return { status: 'error', message: String(e && e.message ? e.message : e) };
   } finally {
     window.__rrCart = false;
@@ -179,4 +235,4 @@
       setTimeout(() => toast.remove(), 4000);
     }
   }
-})()
+})();

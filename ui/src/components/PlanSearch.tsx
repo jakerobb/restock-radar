@@ -16,8 +16,11 @@ const MAX_RESULTS = 30
 /** Products matching the words typed, those whose name has the whole phrase first, then those in stock. */
 export function searchProducts(products: Product[], query: string): Product[] {
   const q = query.trim().toLowerCase()
-  if (!q) return []
-  const rank = (p: Product) => (p.title.toLowerCase().includes(q) ? 0 : 2) + (p.variants.some((v) => v.status === 'Available') ? 0 : 1)
+  if (!q) {
+    return []
+  }
+  const rank = (p: Product) =>
+    (p.title.toLowerCase().includes(q) ? 0 : 2) + (p.variants.some((v) => v.status === 'Available') ? 0 : 1)
   return products
     .filter((p) => matchesQuery(p, q))
     .map((p, i) => ({ p, i }))
@@ -26,7 +29,19 @@ export function searchProducts(products: Product[], query: string): Product[] {
 }
 
 /** A quick search over the catalog; picking a result (click, or arrows and Enter) adds it to the plan. Esc closes it. */
-export function PlanSearch({ products, inPlan, refs, onAdd, onClose }: { products: Product[]; inPlan: (ref: string) => number; /** What the plan holds, "region/slug" each. */ refs: string[]; onAdd: (line: PlanLine) => void; onClose: () => void }) {
+export function PlanSearch({
+  products,
+  inPlan,
+  refs,
+  onAdd,
+  onClose,
+}: {
+  products: Product[]
+  inPlan: (ref: string) => number
+  /** What the plan holds, "region/slug" each. */ refs: string[]
+  onAdd: (line: PlanLine) => void
+  onClose: () => void
+}) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const [added, setAdded] = useState<string | null>(null)
@@ -39,7 +54,9 @@ export function PlanSearch({ products, inPlan, refs, onAdd, onClose }: { product
 
   const pick = (p: Product) => {
     const line = lineFor(p)
-    if (!line) return
+    if (!line) {
+      return
+    }
     onAdd(line)
     setAdded(p.title)
   }
@@ -48,7 +65,9 @@ export function PlanSearch({ products, inPlan, refs, onAdd, onClose }: { product
     listRef.current?.children[to]?.scrollIntoView?.({ block: 'nearest' })
   }
   const onKeyDown = (e: KeyboardEvent) => {
-    if (shown.length === 0) return
+    if (shown.length === 0) {
+      return
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       move((current + 1) % shown.length)
@@ -58,7 +77,9 @@ export function PlanSearch({ products, inPlan, refs, onAdd, onClose }: { product
     } else if (e.key === 'Enter') {
       e.preventDefault()
       const p = shown[current]
-      if (p) pick(p)
+      if (p) {
+        pick(p)
+      }
     }
   }
 
@@ -86,9 +107,19 @@ export function PlanSearch({ products, inPlan, refs, onAdd, onClose }: { product
         onKeyDown={onKeyDown}
       />
       <p className="mt-2 min-h-5 text-sm text-muted" role="status">
-        {added ? `Added ${added}.` : query.trim() && shown.length === 0 ? 'Nothing matches.' : 'Click a result, or use ↑ ↓ and Enter, to add it.'}
+        {added
+          ? `Added ${added}.`
+          : query.trim() && shown.length === 0
+            ? 'Nothing matches.'
+            : 'Click a result, or use ↑ ↓ and Enter, to add it.'}
       </p>
-      <ul ref={listRef} id="plan-search-results" role="listbox" aria-label="Matching products" className="mt-1 max-h-80 divide-y divide-line overflow-y-auto">
+      <ul
+        ref={listRef}
+        id="plan-search-results"
+        role="listbox"
+        aria-label="Matching products"
+        className="mt-1 max-h-80 divide-y divide-line overflow-y-auto"
+      >
         {shown.map((p, i) => {
           const line = lineFor(p)
           const count = inPlan(productRef(p))
@@ -99,7 +130,10 @@ export function PlanSearch({ products, inPlan, refs, onAdd, onClose }: { product
               id={optionId(i)}
               role="option"
               aria-selected={i === current}
-              className={cn('flex cursor-pointer items-baseline justify-between gap-3 px-2 py-2 text-sm', i === current && 'bg-accent/10')}
+              className={cn(
+                'flex cursor-pointer items-baseline justify-between gap-3 px-2 py-2 text-sm',
+                i === current && 'bg-accent/10',
+              )}
               onMouseMove={() => i !== current && setActive(i)}
               onClick={() => pick(p)}
             >
@@ -111,14 +145,20 @@ export function PlanSearch({ products, inPlan, refs, onAdd, onClose }: { product
                 </span>
               </span>
               <span className="flex shrink-0 items-baseline gap-2">
-                {line?.addedCents != null && <span className="tabular-nums">{formatPrice(line.addedCents, defaultVariant(p)?.currency ?? 'USD')}</span>}
+                {line?.addedCents != null && (
+                  <span className="tabular-nums">
+                    {formatPrice(line.addedCents, defaultVariant(p)?.currency ?? 'USD')}
+                  </span>
+                )}
                 <Badge tone={inStock ? 'ok' : 'bad'}>{inStock ? 'In stock' : 'Not in stock'}</Badge>
               </span>
             </li>
           )
         })}
       </ul>
-      {matches.length > shown.length && <p className="mt-2 text-xs text-muted">{matches.length - shown.length} more; type more to narrow it down.</p>}
+      {matches.length > shown.length && (
+        <p className="mt-2 text-xs text-muted">{matches.length - shown.length} more; type more to narrow it down.</p>
+      )}
     </Dialog>
   )
 }

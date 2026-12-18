@@ -8,7 +8,10 @@ export const streamOf = (bytes: Uint8Array): ReadableStream<Uint8Array> =>
   })
 
 /** A stream of bytes through a decompressor. */
-export const decompressed = (data: ReadableStream<Uint8Array>, format: 'gzip' | 'deflate-raw'): ReadableStream<Uint8Array> =>
+export const decompressed = (
+  data: ReadableStream<Uint8Array>,
+  format: 'gzip' | 'deflate-raw',
+): ReadableStream<Uint8Array> =>
   data.pipeThrough(new DecompressionStream(format) as unknown as ReadableWritablePair<Uint8Array, Uint8Array>)
 
 /** Everything a stream holds, up to `limit` bytes; null if it holds more (the stream is cancelled). */
@@ -18,7 +21,9 @@ export async function readAll(stream: ReadableStream<Uint8Array>, limit: number)
   let total = 0
   for (;;) {
     const { done, value } = await reader.read()
-    if (done) break
+    if (done) {
+      break
+    }
     total += value.length
     if (total > limit) {
       await reader.cancel()
@@ -30,7 +35,9 @@ export async function readAll(stream: ReadableStream<Uint8Array>, limit: number)
 }
 
 export function concat(parts: Uint8Array[], total: number): Uint8Array {
-  if (parts.length === 1 && parts[0]!.length === total) return parts[0]!
+  if (parts.length === 1 && parts[0]!.length === total) {
+    return parts[0]!
+  }
   const out = new Uint8Array(total)
   let at = 0
   for (const p of parts) {
@@ -54,7 +61,9 @@ export class ByteReader {
     const parts: Uint8Array[] = []
     let got = 0
     while (got < n) {
-      if (this.buf.length === 0 && !(await this.pull())) break
+      if (this.buf.length === 0 && !(await this.pull())) {
+        break
+      }
       const take = Math.min(n - got, this.buf.length)
       parts.push(this.buf.subarray(0, take))
       this.buf = this.buf.subarray(take)
@@ -66,7 +75,9 @@ export class ByteReader {
   /** Drops n bytes; false if the stream ended first. */
   async skip(n: number): Promise<boolean> {
     while (n > 0) {
-      if (this.buf.length === 0 && !(await this.pull())) return false
+      if (this.buf.length === 0 && !(await this.pull())) {
+        return false
+      }
       const take = Math.min(n, this.buf.length)
       this.buf = this.buf.subarray(take)
       n -= take
@@ -80,7 +91,9 @@ export class ByteReader {
 
   private async pull(): Promise<boolean> {
     const { done, value } = await this.reader.read()
-    if (done) return false
+    if (done) {
+      return false
+    }
     this.buf = value
     return true
   }

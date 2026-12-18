@@ -13,7 +13,9 @@ export function base32(bytes: Uint8Array): string {
       bits -= 5
     }
   }
-  if (bits > 0) out += BASE32[(value << (5 - bits)) & 31]
+  if (bits > 0) {
+    out += BASE32[(value << (5 - bits)) & 31]
+  }
   return out
 }
 
@@ -51,6 +53,8 @@ export async function hmac(key: string, text: string): Promise<string> {
 export function sameSecret(a: string, b: string): boolean {
   const ea = new TextEncoder().encode(a)
   const eb = new TextEncoder().encode(b)
-  if (ea.byteLength !== eb.byteLength) return false
+  if (ea.byteLength !== eb.byteLength) {
+    return false
+  }
   return crypto.subtle.timingSafeEqual(ea, eb)
 }

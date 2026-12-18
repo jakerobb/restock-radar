@@ -5,7 +5,9 @@ import { isSortKey, readStoredSort, storeSort, type SortKey } from '../lib/sort'
 export function useSort(): [SortKey, (key: SortKey) => void] {
   const [sort, setSort] = useState(readStoredSort)
   const choose = useCallback((next: SortKey) => {
-    if (!isSortKey(next)) return
+    if (!isSortKey(next)) {
+      return
+    }
     setSort(next)
     storeSort(next)
   }, [])

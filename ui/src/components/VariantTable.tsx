@@ -30,7 +30,14 @@ export function VariantTable({ variants, chartFor, hrefFor, regionRestocks }: Va
       </thead>
       <tbody>
         {variants.map((variant) => (
-          <VariantRow key={variant.id} variant={variant} named={named} href={hrefFor?.(variant)} chart={chartFor?.(variant)} regionRestocks={regionRestocks} />
+          <VariantRow
+            key={variant.id}
+            variant={variant}
+            named={named}
+            href={hrefFor?.(variant)}
+            chart={chartFor?.(variant)}
+            regionRestocks={regionRestocks}
+          />
         ))}
       </tbody>
     </table>

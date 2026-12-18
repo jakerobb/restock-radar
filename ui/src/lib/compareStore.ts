@@ -51,7 +51,9 @@ export const setDiffOnly = (diff: boolean): void => commit({ ...read(), diff })
 export function subscribeCompare(listener: () => void): () => void {
   listeners.add(listener)
   const onStorage = (e: StorageEvent) => {
-    if (e.key !== KEY && e.key !== null) return
+    if (e.key !== KEY && e.key !== null) {
+      return
+    }
     state = undefined
     listener()
   }

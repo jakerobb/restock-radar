@@ -11,7 +11,12 @@ export { ImportError, type FoundDevice } from './types'
  */
 export async function readUnifiFile(file: Blob & { name?: string }): Promise<FoundDevice[]> {
   const head = new Uint8Array(await file.slice(0, 2).arrayBuffer())
-  const devices = head[0] === 0x1f && head[1] === 0x8b ? await readSupportFile(file) : await readNetworkBackup(file, /\.unifi$/i.test(file.name ?? ''))
-  if (devices.length === 0) throw new ImportError('No devices are adopted in that file.')
+  const devices =
+    head[0] === 0x1f && head[1] === 0x8b
+      ? await readSupportFile(file)
+      : await readNetworkBackup(file, /\.unifi$/i.test(file.name ?? ''))
+  if (devices.length === 0) {
+    throw new ImportError('No devices are adopted in that file.')
+  }
   return devices
 }

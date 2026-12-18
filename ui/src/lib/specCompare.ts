@@ -20,7 +20,9 @@ const normal = (label: string): string => label.trim().toLowerCase()
 /** The item of this name, adding it after the one the same product listed before it, so the store's order is kept. */
 function place(list: Item[], label: string, after: Item | undefined): Item {
   const found = list.find((x) => normal(x.label) === normal(label))
-  if (found) return found
+  if (found) {
+    return found
+  }
   const item: Item = { label: label.trim(), values: [], children: [] }
   list.splice(after ? list.indexOf(after) + 1 : 0, 0, item)
   return item
@@ -33,7 +35,17 @@ function texts(e: SpecEntry): string[] {
 }
 
 /** Two cells read the same however the store spaced, dashed or quoted them ("37-57V DC" and "37—57V DC", 1/1.8" and 1/1.8”). */
-const sameness = (cell: string[] | null): string => (cell === null ? '?' : cell.join('\n').toLowerCase().replace(/[‐-―−]/g, '-').replace(/[“”″]/g, '"').replace(/[‘’′]/g, "'").replace(/[º˚]/g, '°').replace(/\s+/g, ''))
+const sameness = (cell: string[] | null): string =>
+  cell === null
+    ? '?'
+    : cell
+        .join('\n')
+        .toLowerCase()
+        .replace(/[‐-―−]/g, '-')
+        .replace(/[“”″]/g, '"')
+        .replace(/[‘’′]/g, "'")
+        .replace(/[º˚]/g, '°')
+        .replace(/\s+/g, '')
 
 /**
  * Each product's specification entries, as sections of lines. A product with none (not collected, or not read) shows
@@ -58,16 +70,27 @@ export function buildSpecSections(specs: (SpecEntry[] | undefined)[]): CompareSe
         sections.splice(previous + 1, 0, section)
       }
       previous = sections.indexOf(section)
-      const group = e.parent_id ? own.find((g) => g.kind === 'group' && g.section === e.section && g.feature_id === e.parent_id) : undefined
+      const group = e.parent_id
+        ? own.find((g) => g.kind === 'group' && g.section === e.section && g.feature_id === e.parent_id)
+        : undefined
       const list = group ? take(section.items, group.label).children : section.items
       const item = take(list, e.label)
-      if (e.kind !== 'group') item.values[i] = [...(item.values[i] ?? []), ...texts(e)]
+      if (e.kind !== 'group') {
+        item.values[i] = [...(item.values[i] ?? []), ...texts(e)]
+      }
     }
   })
 
   const line = (id: string, item: Item, group?: string): CompareLine => {
     const cells = specs.map((entries, i) => item.values[i] ?? (entries?.length ? [NOT_LISTED] : null))
-    return { id, label: item.label, group, cells, best: cells.map(() => false), differs: new Set(cells.map(sameness)).size > 1 }
+    return {
+      id,
+      label: item.label,
+      group,
+      cells,
+      best: cells.map(() => false),
+      differs: new Set(cells.map(sameness)).size > 1,
+    }
   }
   return sections.flatMap(({ title, items }) => {
     const lines = items.flatMap((item) => [
@@ -95,8 +118,12 @@ export function withSpecs(computed: CompareSection[], published: CompareSection[
   let dims: CompareLine | undefined
   const rest = published.flatMap((s) => {
     const lines = s.lines.filter((l) => {
-      if (l.group) return true
-      if (normal(l.label) === 'dimensions') dims ??= l
+      if (l.group) {
+        return true
+      }
+      if (normal(l.label) === 'dimensions') {
+        dims ??= l
+      }
       const by = shown.get(REPEATS[normal(l.label)] ?? '')
       return !by || !covers(by, l)
     })

@@ -19,7 +19,9 @@ interface Case {
   region?: CaseRestock[]
   want: string
 }
-const shared = JSON.parse(readFileSync(resolve(process.cwd(), '../src/internal/store/testdata/stock_summary.json'), 'utf8')) as {
+const shared = JSON.parse(
+  readFileSync(resolve(process.cwd(), '../src/internal/store/testdata/stock_summary.json'), 'utf8'),
+) as {
   now: string
   cases: Case[]
 }
@@ -27,7 +29,9 @@ const shared = JSON.parse(readFileSync(resolve(process.cwd(), '../src/internal/s
 /** A whole number of minutes, hours or days ("20m", "5h", "3d"), in ms. */
 function span(s: string): number {
   const unit = { m: 60_000, h: 3_600_000, d: 86_400_000 }[s.at(-1)!]
-  if (!unit) throw new Error(`bad duration ${s}`)
+  if (!unit) {
+    throw new Error(`bad duration ${s}`)
+  }
   return Number(s.slice(0, -1)) * unit
 }
 
@@ -41,7 +45,9 @@ function restocks(list: CaseRestock[] = []): Restock[] {
       out.ended_at = new Date(at + span(r.lasted)).toISOString()
       out.ended_status = r.ended ?? 'SoldOut'
     }
-    if (r.inferred) out.inferred = true
+    if (r.inferred) {
+      out.inferred = true
+    }
     return out
   })
 }

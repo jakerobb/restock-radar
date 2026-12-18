@@ -101,9 +101,18 @@ describe('plan watches', () => {
   it('changes events and pausing, and is removed', async () => {
     const id = await registered()
     const p = await (await watch(id)).json<Plan>()
-    const res = await call(`/api/v1/plans/${p.id}`, { method: 'PATCH', id, body: { events: { line_price_drop: true }, paused: true } })
-    expect(await res.json()).toMatchObject({ events: { buyable: true, line_back: false, line_price_drop: true }, paused: true })
-    expect((await call(`/api/v1/plans/${p.id}`, { method: 'PATCH', id, body: { events: { nope: true } } })).status).toBe(400)
+    const res = await call(`/api/v1/plans/${p.id}`, {
+      method: 'PATCH',
+      id,
+      body: { events: { line_price_drop: true }, paused: true },
+    })
+    expect(await res.json()).toMatchObject({
+      events: { buyable: true, line_back: false, line_price_drop: true },
+      paused: true,
+    })
+    expect(
+      (await call(`/api/v1/plans/${p.id}`, { method: 'PATCH', id, body: { events: { nope: true } } })).status,
+    ).toBe(400)
     expect((await call(`/api/v1/plans/${p.id}`, { method: 'DELETE', id })).status).toBe(204)
     expect((await call(`/api/v1/plans/${p.id}`, { method: 'DELETE', id })).status).toBe(404)
     expect(await plansOf(id)).toEqual([])
@@ -113,7 +122,9 @@ describe('plan watches', () => {
     const id = await registered()
     const other = await registered()
     const p = await (await watch(id)).json<Plan>()
-    expect((await call(`/api/v1/plans/${p.id}`, { method: 'PATCH', id: other, body: { paused: true } })).status).toBe(404)
+    expect((await call(`/api/v1/plans/${p.id}`, { method: 'PATCH', id: other, body: { paused: true } })).status).toBe(
+      404,
+    )
     expect((await call(`/api/v1/plans/${p.id}`, { method: 'DELETE', id: other })).status).toBe(404)
     // The same key under another ID is another watch.
     expect((await watch(other)).status).toBe(201)
@@ -121,7 +132,9 @@ describe('plan watches', () => {
 
   it(`allows ${MAX_PLANS} per ID, apart from subscriptions, and removing every alert removes them`, async () => {
     const id = await registered()
-    for (let i = 0; i < MAX_PLANS; i++) expect((await watch(id, { key: `k${i}` })).status).toBe(201)
+    for (let i = 0; i < MAX_PLANS; i++) {
+      expect((await watch(id, { key: `k${i}` })).status).toBe(201)
+    }
     const res = await watch(id, { key: 'onemore' })
     expect(res.status).toBe(409)
     expect(await res.json()).toMatchObject({ error: 'plan_limit' })
@@ -166,4 +179,3 @@ describe('plan watches', () => {
     expect((await call(`/api/v1/sync/changes?since=${start}`, { token: HOME })).status).toBe(410)
   })
 })
-

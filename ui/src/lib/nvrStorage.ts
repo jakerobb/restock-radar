@@ -10,7 +10,9 @@ export const DRIVE_SIZES_TB: readonly number[] = [1, 4, 10, 16, 24]
  */
 export function driveOf(sku: string): { kind: 'bay' | 'm2'; tb: number } | null {
   const m = /^(?:UACC-)?(HDD|SSD)-(?:[A-Z]-|2\.5-)?(\d+)TB$/i.exec(sku)
-  if (!m) return null
+  if (!m) {
+    return null
+  }
   return { kind: m[1]!.toUpperCase() === 'HDD' || /2\.5/.test(sku) ? 'bay' : 'm2', tb: Number(m[2]) }
 }
 
@@ -44,12 +46,22 @@ export interface RaidOption {
  * sizes count at the smallest, so a size is all it takes.
  */
 export function raidOptions(drives: number, bays: number): RaidOption[] {
-  if (drives < 1) return []
-  if (drives === 1) return [{ level: '', usable: 1 }]
-  if (drives === 2) return [{ level: 'RAID 1', usable: 1 }]
+  if (drives < 1) {
+    return []
+  }
+  if (drives === 1) {
+    return [{ level: '', usable: 1 }]
+  }
+  if (drives === 2) {
+    return [{ level: 'RAID 1', usable: 1 }]
+  }
   const out: RaidOption[] = [{ level: 'RAID 5', usable: drives - 1 }]
-  if (drives >= 9 && bays >= 9) out.push({ level: 'RAID 6', usable: drives - 2 })
-  if (drives >= 4 && drives % 2 === 0) out.push({ level: 'RAID 10', usable: drives / 2 })
+  if (drives >= 9 && bays >= 9) {
+    out.push({ level: 'RAID 6', usable: drives - 2 })
+  }
+  if (drives >= 4 && drives % 2 === 0) {
+    out.push({ level: 'RAID 10', usable: drives / 2 })
+  }
   return out
 }
 
@@ -57,4 +69,5 @@ export function raidOptions(drives: number, bays: number): RaidOption[] {
 export const retentionDays = (tb: number, mbps: number): number => (mbps > 0 ? (tb * 8e6) / (mbps * 86400) : Infinity)
 
 /** A storage size as text: "48 TB", "0.5 TB", "128 GB" below a tenth. */
-export const formatTb = (tb: number): string => (tb < 0.1 ? `${Math.round(tb * 1000)} GB` : `${Math.round(tb * 100) / 100} TB`)
+export const formatTb = (tb: number): string =>
+  tb < 0.1 ? `${Math.round(tb * 1000)} GB` : `${Math.round(tb * 100) / 100} TB`

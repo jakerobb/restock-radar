@@ -17,14 +17,21 @@ export function usePlanWatchSync(): void {
   const { data: productData } = useProducts()
   const plans = useSyncExternalStore(subscribePlan, getPlans)
   const refresh = useRefreshAlerts()
-  const products = useMemo(() => new Map((productData?.products ?? []).map((p) => [`${p.region}/${p.slug}`, p])), [productData?.products])
+  const products = useMemo(
+    () => new Map((productData?.products ?? []).map((p) => [`${p.region}/${p.slug}`, p])),
+    [productData?.products],
+  )
   const watches = data?.plans
 
   useEffect(() => {
     // Lines are named by product id, so nothing is judged before the catalog is here.
-    if (!id || !watches || watches.length === 0 || products.size === 0) return
+    if (!id || !watches || watches.length === 0 || products.size === 0) {
+      return
+    }
     const steps = watchSteps(watches, plans, products, watchedHere())
-    if (steps.length === 0) return
+    if (steps.length === 0) {
+      return
+    }
     const timer = setTimeout(() => {
       void (async () => {
         let changed = false
@@ -43,7 +50,9 @@ export function usePlanWatchSync(): void {
             // only after a success keeps a refusal from being retried over and over.
           }
         }
-        if (changed) await refresh()
+        if (changed) {
+          await refresh()
+        }
       })()
     }, WATCH_SYNC_DELAY_MS)
     return () => clearTimeout(timer)

@@ -52,9 +52,13 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   const { pathname } = new URL(request.url)
   for (const r of routes) {
     const m = r.pattern.exec(pathname)
-    if (!m) continue
+    if (!m) {
+      continue
+    }
     const cors = r.cors ? corsHeaders(request) : {}
-    if (request.method === 'OPTIONS' && r.cors) return withHeaders(noContent(), cors)
+    if (request.method === 'OPTIONS' && r.cors) {
+      return withHeaders(noContent(), cors)
+    }
     const handler = r.methods[request.method]
     if (!handler) {
       const res = json({ error: 'method_not_allowed', message: `${request.method} isn't allowed here.` }, 405)
@@ -64,7 +68,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     try {
       return withHeaders(await handler(request, env, ctx, m[1] ?? ''), cors)
     } catch (err) {
-      if (err instanceof HttpError) return withHeaders(errorResponse(err), cors)
+      if (err instanceof HttpError) {
+        return withHeaders(errorResponse(err), cors)
+      }
       throw err
     }
   }

@@ -8,21 +8,53 @@ const known = { ports: true, poe: true, radios: true, rack: true, dims: true }
 
 const catalog = () => {
   const products = [
-    product({ id: '1', slug: 'switch-10g', title: 'Switch 10G PoE', type: 'Switches', variants: [variant({ id: 'v1', price_cents: 29900, status: 'Available' })] }),
-    product({ id: '2', slug: 'switch-1g', title: 'Switch 1G', type: 'Switches', variants: [variant({ id: 'v2', price_cents: 9900, status: 'SoldOut' })] }),
-    product({ id: '3', slug: 'switch-mystery', title: 'Switch Mystery', type: 'Switches', variants: [variant({ id: 'v3', price_cents: 5000, status: 'Available' })] }),
-    product({ id: '4', slug: 'ap-6', title: 'Access Point 6E', type: 'WiFi', variants: [variant({ id: 'v4', price_cents: 18900, status: 'Available' })] }),
+    product({
+      id: '1',
+      slug: 'switch-10g',
+      title: 'Switch 10G PoE',
+      type: 'Switches',
+      variants: [variant({ id: 'v1', price_cents: 29900, status: 'Available' })],
+    }),
+    product({
+      id: '2',
+      slug: 'switch-1g',
+      title: 'Switch 1G',
+      type: 'Switches',
+      variants: [variant({ id: 'v2', price_cents: 9900, status: 'SoldOut' })],
+    }),
+    product({
+      id: '3',
+      slug: 'switch-mystery',
+      title: 'Switch Mystery',
+      type: 'Switches',
+      variants: [variant({ id: 'v3', price_cents: 5000, status: 'Available' })],
+    }),
+    product({
+      id: '4',
+      slug: 'ap-6',
+      title: 'Access Point 6E',
+      type: 'WiFi',
+      variants: [variant({ id: 'v4', price_cents: 18900, status: 'Available' })],
+    }),
   ]
   const ds = [
     derived({
       slug: 'switch-10g',
       known,
-      ports: [port({ label: '10 GbE RJ45', count: 2, max_speed_mbps: 10000, poe_class: 'PoE+++', poe_direction: 'out' }), port({ count: 24 })],
+      ports: [
+        port({ label: '10 GbE RJ45', count: 2, max_speed_mbps: 10000, poe_class: 'PoE+++', poe_direction: 'out' }),
+        port({ count: 24 }),
+      ],
       metrics: [{ name: 'poe_budget_w', value: 400, unit: 'W', at_least: false, raw: '' }],
     }),
     derived({ slug: 'switch-1g', known, ports: [port({ count: 8 })] }),
     derived({ slug: 'switch-mystery' }), // nothing known
-    derived({ slug: 'ap-6', known, ports: [port({ count: 1 })], radios: [{ band: '6 GHz', tech: 'wifi', antenna_gain_dbi: 5, tx_power_dbm: 23, streams: 2, max_rate_mbps: 1 }] }),
+    derived({
+      slug: 'ap-6',
+      known,
+      ports: [port({ count: 1 })],
+      radios: [{ band: '6 GHz', tech: 'wifi', antenna_gain_dbi: 5, tx_power_dbm: 23, streams: 2, max_rate_mbps: 1 }],
+    }),
   ]
   stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
 }
@@ -46,7 +78,9 @@ describe('FindPage', () => {
     catalog()
     renderRoute('/find?type=Switches&r=port;speed=10000;poe=PoE%2B%2B%2B')
     const row = await waitFor(() => rowFor('Switch 10G PoE'))
-    expect(within(row).getByText(/a 10 GbE\+ port with PoE\+\+\+: 2 × 10 GbE RJ45 \(PoE\+\+\+ out\)/)).toBeInTheDocument()
+    expect(
+      within(row).getByText(/a 10 GbE\+ port with PoE\+\+\+: 2 × 10 GbE RJ45 \(PoE\+\+\+ out\)/),
+    ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Matches (1)' })).toBeInTheDocument()
     expect(screen.getByText(/Can't tell \(1\)/)).toBeInTheDocument() // the mystery switch: its ports aren't known
     expect(screen.getByText('1 products ruled out.')).toBeInTheDocument() // the 1G switch
@@ -107,7 +141,11 @@ describe('FindPage', () => {
     const user = userEvent.setup()
     renderRoute('/find?type=Switches')
     await waitFor(() => rowFor('Switch 1G'))
-    const order = () => screen.getAllByRole('link').map((a) => a.textContent).filter((t) => t?.startsWith('Switch'))
+    const order = () =>
+      screen
+        .getAllByRole('link')
+        .map((a) => a.textContent)
+        .filter((t) => t?.startsWith('Switch'))
 
     await user.click(screen.getByRole('button', { name: 'Price' }))
     expect(order()).toEqual(['Switch Mystery', 'Switch 1G', 'Switch 10G PoE'])
@@ -160,12 +198,27 @@ describe('FindPage', () => {
 
   it('lets no more than ten be picked at once', async () => {
     const letters = [...'ABCDEFGHIJK']
-    const products = letters.map((l) => l.toLowerCase()).map((n, i) => product({ id: n, slug: `sw-${n}`, title: `Switch ${n.toUpperCase()}`, type: 'Switches', variants: [variant({ id: `v${i}` })] }))
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: products.map((p) => derived({ slug: p.slug })) } })
+    const products = letters
+      .map((l) => l.toLowerCase())
+      .map((n, i) =>
+        product({
+          id: n,
+          slug: `sw-${n}`,
+          title: `Switch ${n.toUpperCase()}`,
+          type: 'Switches',
+          variants: [variant({ id: `v${i}` })],
+        }),
+      )
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ products }) },
+      'GET /v1/derived': { body: products.map((p) => derived({ slug: p.slug })) },
+    })
     const user = userEvent.setup()
     renderRoute('/find?type=Switches')
     await waitFor(() => rowFor('Switch A'))
-    for (const n of letters.slice(0, 10)) await user.click(screen.getByLabelText(`Compare Switch ${n}`))
+    for (const n of letters.slice(0, 10)) {
+      await user.click(screen.getByLabelText(`Compare Switch ${n}`))
+    }
     expect(screen.getByLabelText('Compare Switch K')).toBeDisabled()
     expect(screen.getByLabelText('Compare Switch A')).toBeEnabled() // the picked ones can still be unpicked
     expect(await screen.findByRole('status')).toHaveTextContent('the most that fit: 10')
@@ -185,8 +238,26 @@ describe('FindPage', () => {
   it('offers a power-method column, unknown where the specification doesn’t say', async () => {
     catalog()
     stubFetch({
-      'GET /v1/products': { body: productsResponse({ products: [product({ id: '1', slug: 'a', title: 'Switch A', type: 'Switches' }), product({ id: '2', slug: 'b', title: 'Switch B', type: 'Switches' })] }) },
-      'GET /v1/derived': { body: [derived({ slug: 'a', power: [{ kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }, { kind: 'usb', poe_class: '', detail: 'USB-C' }] }), derived({ slug: 'b' })] },
+      'GET /v1/products': {
+        body: productsResponse({
+          products: [
+            product({ id: '1', slug: 'a', title: 'Switch A', type: 'Switches' }),
+            product({ id: '2', slug: 'b', title: 'Switch B', type: 'Switches' }),
+          ],
+        }),
+      },
+      'GET /v1/derived': {
+        body: [
+          derived({
+            slug: 'a',
+            power: [
+              { kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' },
+              { kind: 'usb', poe_class: '', detail: 'USB-C' },
+            ],
+          }),
+          derived({ slug: 'b' }),
+        ],
+      },
     })
     const user = userEvent.setup()
     renderRoute('/find?type=Switches&cols=power')
@@ -198,7 +269,10 @@ describe('FindPage', () => {
   })
 
   it('says so when the catalog can’t be loaded', async () => {
-    stubFetch({ 'GET /v1/products': { status: 500, body: { error: 'boom' } }, 'GET /v1/derived': { status: 500, body: { error: 'boom' } } })
+    stubFetch({
+      'GET /v1/products': { status: 500, body: { error: 'boom' } },
+      'GET /v1/derived': { status: 500, body: { error: 'boom' } },
+    })
     renderRoute('/find')
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load the catalog.")
   })

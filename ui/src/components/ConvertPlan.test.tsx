@@ -42,7 +42,17 @@ function setup(n: number, m: number) {
       qty: 1,
       addedCents: null,
     }))
-  render(<ConvertPlan name="Rack" lines={lines} hosting={{}} powering={{}} products={products} regions={['us', 'eu']} suggested="eu" />)
+  render(
+    <ConvertPlan
+      name="Rack"
+      lines={lines}
+      hosting={{}}
+      powering={{}}
+      products={products}
+      regions={['us', 'eu']}
+      suggested="eu"
+    />,
+  )
 }
 
 describe('ConvertPlan', () => {
@@ -65,6 +75,8 @@ describe('ConvertPlan', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Convert to another region' }))
     const lists = within(screen.getByRole('dialog')).getAllByRole('list')
     expect(lists).toHaveLength(2)
-    for (const list of lists) expect(list).toHaveClass('max-h-[12.5rem]', 'overflow-y-auto')
+    for (const list of lists) {
+      expect(list).toHaveClass('max-h-[12.5rem]', 'overflow-y-auto')
+    }
   })
 })

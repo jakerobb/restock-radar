@@ -14,10 +14,33 @@ afterEach(() => {
 })
 
 const sold = (region: string, slug: string, title: string, cents: number, status = 'Available') =>
-  product({ id: slug, region, slug, title, variants: [variant({ id: `${region}-${slug}`, sku: slug.toUpperCase(), title: '', price_cents: cents, status, currency: region === 'us' ? 'USD' : 'EUR' })] })
+  product({
+    id: slug,
+    region,
+    slug,
+    title,
+    variants: [
+      variant({
+        id: `${region}-${slug}`,
+        sku: slug.toUpperCase(),
+        title: '',
+        price_cents: cents,
+        status,
+        currency: region === 'us' ? 'USD' : 'EUR',
+      }),
+    ],
+  })
 
 const mesh = (region: string, variants: [string, string, number, string][]) =>
-  product({ id: 'mesh', region, slug: 'mesh', title: 'Mesh', variants: variants.map(([sku, title, cents, status]) => variant({ id: `${region}-${sku}`, sku, title, price_cents: cents, status })) })
+  product({
+    id: 'mesh',
+    region,
+    slug: 'mesh',
+    title: 'Mesh',
+    variants: variants.map(([sku, title, cents, status]) =>
+      variant({ id: `${region}-${sku}`, sku, title, price_cents: cents, status }),
+    ),
+  })
 
 async function setup(region = 'us') {
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue([region === 'us' ? 'en-US' : 'de-DE'])
@@ -30,7 +53,10 @@ async function setup(region = 'us') {
           sold('us', 'switch', 'Switch', 19900, 'SoldOut'),
           sold('us', 'adapter', 'Adapter', 7900),
           sold('us', 'ap', 'AP', 19900),
-          mesh('us', [['MESH-US', 'Single Unit', 19900, 'Available'], ['MESH-3-US', '3-Pack', 55900, 'SoldOut']]),
+          mesh('us', [
+            ['MESH-US', 'Single Unit', 19900, 'Available'],
+            ['MESH-3-US', '3-Pack', 55900, 'SoldOut'],
+          ]),
           // The European store has no adapter.
           sold('eu', 'gateway', 'Gateway', 25000),
           sold('eu', 'switch', 'Switch', 17900),
@@ -73,15 +99,28 @@ describe('RecommendationsPage', () => {
 
   it("shows each product's quantity, price and stock in the current region, and the total", async () => {
     const card = await setup()
-    const rows = card.getAllByRole('row').slice(1).map((r) => r.textContent)
-    expect(rows).toEqual(['1 ×GatewayIn stock$279', '1 ×SwitchSold out$199', '1 ×AdapterIn stock$79', '3 ×APIn stock$199'])
+    const rows = card
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => r.textContent)
+    expect(rows).toEqual([
+      '1 ×GatewayIn stock$279',
+      '1 ×SwitchSold out$199',
+      '1 ×AdapterIn stock$79',
+      '3 ×APIn stock$199',
+    ])
     expect(card.getByText('$1,154')).toBeInTheDocument()
   })
 
   it('adds the whole set to the plan, with its quantities and the switch on its adapter', async () => {
     const card = await setup()
     await userEvent.click(card.getByRole('button', { name: 'Add to Plan' }))
-    expect(stored('lines')).toEqual(['us/gateway:GATEWAY:1:27900', 'us/switch:SWITCH:1:19900', 'us/adapter:ADAPTER:1:7900', 'us/ap:AP:3:19900'])
+    expect(stored('lines')).toEqual([
+      'us/gateway:GATEWAY:1:27900',
+      'us/switch:SWITCH:1:19900',
+      'us/adapter:ADAPTER:1:7900',
+      'us/ap:AP:3:19900',
+    ])
     expect(stored('powering')).toEqual({ 'us/switch:SWITCH': scenarioCode('210W AC adapter input') })
     expect(card.getByRole('status')).toHaveTextContent('Added to “My Plan”.')
     expect(screen.getByRole('link', { name: 'Plan (6)' })).toBeInTheDocument()

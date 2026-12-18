@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { setDrives, shareDrives, type DriveNeed } from './drives'
 import type { PlanLine } from './plan'
 
-const line = (ref: string, qty: number, owned?: number): PlanLine => ({ ref, sku: ref.split('/')[1]!.toUpperCase(), qty, addedCents: null, ...(owned ? { owned } : {}) })
+const line = (ref: string, qty: number, owned?: number): PlanLine => ({
+  ref,
+  sku: ref.split('/')[1]!.toUpperCase(),
+  qty,
+  addedCents: null,
+  ...(owned ? { owned } : {}),
+})
 const DRIVES = ['us/hdd-4', 'us/hdd-8']
 const nvr = (key: string, qty: number, bays: number): DriveNeed => ({ key, qty, bays, refs: DRIVES })
 const key = (l: PlanLine) => `${l.ref}:${l.sku}`
@@ -73,7 +79,11 @@ describe('setting one NVR’s drives', () => {
 
   it('takes a lone NVR’s line out and puts the new one in its place', () => {
     const plan = [line('us/unvr', 1), line('us/hdd-4', 8), line('us/ap', 1)]
-    expect(setDrives(plan, [nvr(A, 1, 4)], A, line('us/hdd-8', 4)).map(key)).toEqual(['us/unvr:UNVR', 'us/hdd-8:HDD-8', 'us/ap:AP'])
+    expect(setDrives(plan, [nvr(A, 1, 4)], A, line('us/hdd-8', 4)).map(key)).toEqual([
+      'us/unvr:UNVR',
+      'us/hdd-8:HDD-8',
+      'us/ap:AP',
+    ])
   })
 
   it('adds to the line already there for the drives chosen', () => {
@@ -88,6 +98,10 @@ describe('setting one NVR’s drives', () => {
 
   it('adds drives just after an NVR that had none', () => {
     const plan = [line('us/unvr', 1), line('us/ap', 1)]
-    expect(setDrives(plan, [nvr(A, 1, 4)], A, line('us/hdd-8', 2)).map(key)).toEqual(['us/unvr:UNVR', 'us/hdd-8:HDD-8', 'us/ap:AP'])
+    expect(setDrives(plan, [nvr(A, 1, 4)], A, line('us/hdd-8', 2)).map(key)).toEqual([
+      'us/unvr:UNVR',
+      'us/hdd-8:HDD-8',
+      'us/ap:AP',
+    ])
   })
 })

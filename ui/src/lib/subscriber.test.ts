@@ -1,4 +1,12 @@
-import { idFromHash, isSubscriberId, newSubscriberId, readSubscriberId, recoveryLink, resetSubscriberId, storeSubscriberId } from './subscriber'
+import {
+  idFromHash,
+  isSubscriberId,
+  newSubscriberId,
+  readSubscriberId,
+  recoveryLink,
+  resetSubscriberId,
+  storeSubscriberId,
+} from './subscriber'
 
 describe('subscriber IDs', () => {
   it('are 160 random bits as lower-case unpadded base32, as the Worker takes them', () => {

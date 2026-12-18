@@ -152,8 +152,12 @@ const list = (ls: DerivedLine[]) => ls.map(name).join(', ')
  * powered several ways is PoE-powered only when it has been chosen to run on a PoE input, and then needs that class.
  */
 function needOf(l: DerivedLine, powering: Powering): string | null {
-  if (!l.derived) return null
-  if (powerOptions(l.derived)) return budgetOf(l, powering).option?.poeClass ?? null
+  if (!l.derived) {
+    return null
+  }
+  if (powerOptions(l.derived)) {
+    return budgetOf(l, powering).option?.poeClass ?? null
+  }
   return poeNeed(l.derived)
 }
 
@@ -171,7 +175,9 @@ const lowest = (classes: string[]): string => classes.reduce((a, b) => (rank(b) 
  */
 function poeNeed(d: Derived): string | null {
   const inPorts = d.known.ports ? poePortsIn(d) : []
-  if (inPorts.length > 0) return lowest(inPorts.map((p) => p.poe_class))
+  if (inPorts.length > 0) {
+    return lowest(inPorts.map((p) => p.poe_class))
+  }
   const power = d.power ?? []
   const onlyPoE = power.length > 0 && power.every((s) => s.kind === 'poe' || s.kind === 'passive_poe')
   const classes = power.filter((s) => s.kind === 'poe' && s.poe_class !== '').map((s) => s.poe_class)
@@ -184,7 +190,12 @@ function poeNeed(d: Derived): string | null {
  */
 function deviceSpeed(d: Derived): number | null {
   const inPorts = d.known.ports ? poePortsIn(d) : []
-  const candidates = inPorts.length > 0 ? inPorts : d.known.ports ? dataPorts(d).filter((p) => p.media === 'rj45' && p.poe_direction !== 'out') : []
+  const candidates =
+    inPorts.length > 0
+      ? inPorts
+      : d.known.ports
+        ? dataPorts(d).filter((p) => p.media === 'rj45' && p.poe_direction !== 'out')
+        : []
   const best = Math.max(0, ...candidates.map((p) => p.max_speed_mbps))
   return best > 0 ? best : null
 }
@@ -204,7 +215,8 @@ interface Socket {
 }
 
 /** Which of two ports is nearer the top of the network, which is better: a switch's before a gateway's, then the shallower switch. */
-const nearer = (f: Socket, g: Socket): number => Number(f.gateway) - Number(g.gateway) || (f.depth === g.depth ? 0 : f.depth < g.depth ? -1 : 1)
+const nearer = (f: Socket, g: Socket): number =>
+  Number(f.gateway) - Number(g.gateway) || (f.depth === g.depth ? 0 : f.depth < g.depth ? -1 : 1)
 
 interface Device {
   rank: number
@@ -249,8 +261,12 @@ function allocate(devices: Device[], sockets: Socket[], budgets: number[]): (Pla
       const d = devices[i]!
       let best = -1
       free.forEach((f, k) => {
-        if (f.rank < d.rank || left[f.unit]! < d.draw || !ok(f) || d.exclude?.has(f.unit)) return
-        if (best < 0 || better(f, free[best]!) < 0) best = k
+        if (f.rank < d.rank || left[f.unit]! < d.draw || !ok(f) || d.exclude?.has(f.unit)) {
+          return
+        }
+        if (best < 0 || better(f, free[best]!) < 0) {
+          best = k
+        }
       })
       return best
     }
@@ -259,20 +275,44 @@ function allocate(devices: Device[], sockets: Socket[], budgets: number[]): (Pla
     if (speedFirst) {
       rest = []
       for (const i of [...idx].sort((a, b) => devices[b]!.speed - devices[a]!.speed || demand(a, b))) {
-        const k = pick(i, (f) => f.speed >= devices[i]!.speed, devices[i]!.best ? (f, g) => g.rank - f.rank || g.speed - f.speed || nearer(f, g) || left[f.unit]! - left[g.unit]! : (f, g) => Number(f.gateway) - Number(g.gateway) || f.rank - g.rank || f.speed - g.speed || nearer(f, g) || left[f.unit]! - left[g.unit]!)
-        if (k < 0) rest.push(i)
-        else put(i, k)
+        const k = pick(
+          i,
+          (f) => f.speed >= devices[i]!.speed,
+          devices[i]!.best
+            ? (f, g) => g.rank - f.rank || g.speed - f.speed || nearer(f, g) || left[f.unit]! - left[g.unit]!
+            : (f, g) =>
+                Number(f.gateway) - Number(g.gateway) ||
+                f.rank - g.rank ||
+                f.speed - g.speed ||
+                nearer(f, g) ||
+                left[f.unit]! - left[g.unit]!,
+        )
+        if (k < 0) {
+          rest.push(i)
+        } else {
+          put(i, k)
+        }
       }
       rest.sort(demand)
     }
     for (const i of rest) {
-      const k = pick(i, () => true, devices[i]!.best ? (f, g) => g.rank - f.rank || g.speed - f.speed || nearer(f, g) || left[f.unit]! - left[g.unit]! : (f, g) => g.speed - f.speed || f.rank - g.rank || nearer(f, g) || left[f.unit]! - left[g.unit]!)
-      if (k >= 0) put(i, k)
+      const k = pick(
+        i,
+        () => true,
+        devices[i]!.best
+          ? (f, g) => g.rank - f.rank || g.speed - f.speed || nearer(f, g) || left[f.unit]! - left[g.unit]!
+          : (f, g) => g.speed - f.speed || f.rank - g.rank || nearer(f, g) || left[f.unit]! - left[g.unit]!,
+      )
+      if (k >= 0) {
+        put(i, k)
+      }
     }
     return result
   }
   const first = attempt(true)
-  if (!first.includes(null)) return first
+  if (!first.includes(null)) {
+    return first
+  }
   const second = attempt(false)
   return second.filter((x) => x === null).length < first.filter((x) => x === null).length ? second : first
 }
@@ -291,8 +331,11 @@ function unplaced(need: Map<string, number>, have: Map<string, number>): number 
   for (const [cls, n] of [...need].sort((a, b) => rank(b[0]) - rank(a[0]))) {
     for (let i = 0; i < n; i++) {
       const fit = [...left].filter(([c, k]) => rank(c) >= rank(cls) && k > 0).sort((a, b) => rank(a[0]) - rank(b[0]))[0]
-      if (fit) left.set(fit[0], fit[1] - 1)
-      else lost++
+      if (fit) {
+        left.set(fit[0], fit[1] - 1)
+      } else {
+        lost++
+      }
     }
   }
   return lost
@@ -311,9 +354,22 @@ function speedCheck(devices: { line: DerivedLine; speed: number }[], placed: (Pl
     slow.set(d.line, row)
   })
   const limited = [...slow].filter(([, r]) => r.n > 0)
-  if (limited.length === 0) return []
-  const parts = limited.map(([l, r]) => `${r.n === r.of ? (r.of === 1 ? '' : 'all ') : `${r.n} of `}${r.of === 1 ? '' : `${r.of} `}${name(l)} (${formatSpeed(r.speed)} port) would run at ${r.at === Infinity ? 'a lower speed' : `${formatSpeed(r.at)}`}`)
-  return [{ id: 'poe-speed', label: 'Port speed', verdict: 'warn', shortfall: true, text: `The PoE ports on offer aren't fast enough for every device: ${parts.join('; ')}.` }]
+  if (limited.length === 0) {
+    return []
+  }
+  const parts = limited.map(
+    ([l, r]) =>
+      `${r.n === r.of ? (r.of === 1 ? '' : 'all ') : `${r.n} of `}${r.of === 1 ? '' : `${r.of} `}${name(l)} (${formatSpeed(r.speed)} port) would run at ${r.at === Infinity ? 'a lower speed' : `${formatSpeed(r.at)}`}`,
+  )
+  return [
+    {
+      id: 'poe-speed',
+      label: 'Port speed',
+      verdict: 'warn',
+      shortfall: true,
+      text: `The PoE ports on offer aren't fast enough for every device: ${parts.join('; ')}.`,
+    },
+  ]
 }
 
 /** What the PoE check found about where the devices went, for the checks that follow it. */
@@ -338,17 +394,27 @@ type Pins = Map<DerivedLine, number>
 /** The speed of the link each injector's units are plugged in by, from the ports check, by line and then unit: what runs through an injector runs no faster. */
 type InjectorLinks = Map<DerivedLine, number[]>
 
-function poeCheck(lines: DerivedLine[], powering: Powering, trace?: Trace, outcome?: PoeOutcome, pins: Pins = new Map(), links: InjectorLinks = new Map()): PlanCheck[] {
+function poeCheck(
+  lines: DerivedLine[],
+  powering: Powering,
+  trace?: Trace,
+  outcome?: PoeOutcome,
+  pins: Pins = new Map(),
+  links: InjectorLinks = new Map(),
+): PlanCheck[] {
   const budget = (l: DerivedLine) => budgetOf(l, powering)
   const needs = new Map(lines.map((l) => [l, needOf(l, powering)] as const))
   const consumers = lines.filter((l) => needs.get(l) !== null && needs.get(l) !== undefined)
   const suppliers = lines.filter((l) => l.derived?.known.ports && poePortsOut(l.derived!).length > 0)
-  if (consumers.length === 0 && suppliers.length === 0) return []
+  if (consumers.length === 0 && suppliers.length === 0) {
+    return []
+  }
   const qty = (l: DerivedLine) => l.view.line.qty
 
   // A switch on a PoE input draws what it uses itself, and what it passes on, which is the devices on it.
   const poweredSwitches = new Set(consumers.filter((l) => powerOptions(l.derived) !== null))
-  const drawOf = (l: DerivedLine): number | null => (poweredSwitches.has(l) ? (metric(l.derived, 'power_draw_excl_poe_w') ?? 0) : metric(l.derived, 'power_draw_max_w'))
+  const drawOf = (l: DerivedLine): number | null =>
+    poweredSwitches.has(l) ? (metric(l.derived, 'power_draw_excl_poe_w') ?? 0) : metric(l.derived, 'power_draw_max_w')
   const noDraw = consumers.filter((l) => drawOf(l) === null)
   const noBudget = suppliers.filter((l) => budget(l).watts === null)
   const unchosen = noBudget.filter((l) => budget(l).choose)
@@ -356,37 +422,92 @@ function poeCheck(lines: DerivedLine[], powering: Powering, trace?: Trace, outco
   const supply = suppliers.reduce((n, l) => n + qty(l) * (budget(l).watts ?? 0), 0)
   const devices = consumers.reduce((n, l) => n + qty(l), 0)
   const need = new Map<string, number>()
-  for (const l of consumers) need.set(needs.get(l)!, (need.get(needs.get(l)!) ?? 0) + qty(l))
+  for (const l of consumers) {
+    need.set(needs.get(l)!, (need.get(needs.get(l)!) ?? 0) + qty(l))
+  }
   const have = new Map<string, number>()
-  for (const l of suppliers) for (const p of poePortsOut(l.derived!)) have.set(p.poe_class, (have.get(p.poe_class) ?? 0) + qty(l) * p.count)
+  for (const l of suppliers) {
+    for (const p of poePortsOut(l.derived!)) {
+      have.set(p.poe_class, (have.get(p.poe_class) ?? 0) + qty(l) * p.count)
+    }
+  }
   const sockets = [...have.values()].reduce((a, b) => a + b, 0)
   const out: PlanCheck[] = []
 
   if (suppliers.length === 0) {
     // Nothing supplies PoE, so every device is left without; a PoE injector for each would do.
     const bare = consumers.filter((l) => powerOptions(l.derived) === null)
-    if (outcome) outcome.stranded = bare.reduce((n, l) => n + qty(l), 0)
-    if (trace) trace.poeLost = bare.flatMap((l) => Array.from({ length: qty(l) }, () => l))
-    out.push({ id: 'poe-power', label: 'PoE power', verdict: 'bad', shortfall: true, text: `${devices} PoE-powered ${devices === 1 ? 'device needs' : 'devices need'} up to ${demand} W (${byClass(need)}); nothing in the plan supplies PoE.` })
+    if (outcome) {
+      outcome.stranded = bare.reduce((n, l) => n + qty(l), 0)
+    }
+    if (trace) {
+      trace.poeLost = bare.flatMap((l) => Array.from({ length: qty(l) }, () => l))
+    }
+    out.push({
+      id: 'poe-power',
+      label: 'PoE power',
+      verdict: 'bad',
+      shortfall: true,
+      text: `${devices} PoE-powered ${devices === 1 ? 'device needs' : 'devices need'} up to ${demand} W (${byClass(need)}); nothing in the plan supplies PoE.`,
+    })
     return out
   }
   if (consumers.length === 0) {
-    out.push({ id: 'poe-power', label: 'PoE power', verdict: 'info', text: `${supply} W of PoE budget and ${byClass(have)} ${sockets === 1 ? 'port' : 'ports'}, and no PoE-powered device in the plan yet.` })
+    out.push({
+      id: 'poe-power',
+      label: 'PoE power',
+      verdict: 'info',
+      text: `${supply} W of PoE budget and ${byClass(have)} ${sockets === 1 ? 'port' : 'ports'}, and no PoE-powered device in the plan yet.`,
+    })
     return out
   }
 
   // Switches that can't be bought now don't really supply anything.
   const unavailable = suppliers.filter((l) => l.view.state !== 'in')
   if (consumers.length > 0 && unavailable.length > 0) {
-    out.push({ id: 'poe-stock', label: 'PoE switches', verdict: 'warn', shortfall: true, text: `${list(unavailable)} ${unavailable.length === 1 && qty(unavailable[0]!) === 1 ? "isn't" : "aren't"} in stock, so the PoE power and ports it gives can't be had now.` })
+    out.push({
+      id: 'poe-stock',
+      label: 'PoE switches',
+      verdict: 'warn',
+      shortfall: true,
+      text: `${list(unavailable)} ${unavailable.length === 1 && qty(unavailable[0]!) === 1 ? "isn't" : "aren't"} in stock, so the PoE power and ports it gives can't be had now.`,
+    })
   }
 
   // Power. Known demand already over the known supply is bad whatever the unknowns are.
-  if (demand > supply && noBudget.length === 0) out.push({ id: 'poe-power', label: 'PoE power', verdict: 'bad', shortfall: true, text: `Devices can draw up to ${demand} W, over the ${supply} W the plan supplies.` })
-  else if (noDraw.length > 0 || noBudget.length > 0) {
-    const why = [noDraw.length > 0 && `no power draw is known for ${list(noDraw)}`, noBudget.length > unchosen.length && `no PoE budget is known for ${list(noBudget.filter((l) => !unchosen.includes(l)))}`, unchosen.length > 0 && `how ${list(unchosen)} ${unchosen.length === 1 && qty(unchosen[0]!) === 1 ? 'is' : 'are'} powered hasn't been chosen, and the PoE it passes on depends on that`].filter(Boolean).join('; ')
-    out.push({ id: 'poe-power', label: 'PoE power', verdict: 'unknown', text: `Can't tell: ${why}. Known so far: ${demand} W drawn, ${supply} W supplied.` })
-  } else out.push({ id: 'poe-power', label: 'PoE power', verdict: demand <= supply ? 'ok' : 'bad', shortfall: demand > supply, text: `Devices draw up to ${demand} W of the ${supply} W supplied.` })
+  if (demand > supply && noBudget.length === 0) {
+    out.push({
+      id: 'poe-power',
+      label: 'PoE power',
+      verdict: 'bad',
+      shortfall: true,
+      text: `Devices can draw up to ${demand} W, over the ${supply} W the plan supplies.`,
+    })
+  } else if (noDraw.length > 0 || noBudget.length > 0) {
+    const why = [
+      noDraw.length > 0 && `no power draw is known for ${list(noDraw)}`,
+      noBudget.length > unchosen.length &&
+        `no PoE budget is known for ${list(noBudget.filter((l) => !unchosen.includes(l)))}`,
+      unchosen.length > 0 &&
+        `how ${list(unchosen)} ${unchosen.length === 1 && qty(unchosen[0]!) === 1 ? 'is' : 'are'} powered hasn't been chosen, and the PoE it passes on depends on that`,
+    ]
+      .filter(Boolean)
+      .join('; ')
+    out.push({
+      id: 'poe-power',
+      label: 'PoE power',
+      verdict: 'unknown',
+      text: `Can't tell: ${why}. Known so far: ${demand} W drawn, ${supply} W supplied.`,
+    })
+  } else {
+    out.push({
+      id: 'poe-power',
+      label: 'PoE power',
+      verdict: demand <= supply ? 'ok' : 'bad',
+      shortfall: demand > supply,
+      text: `Devices draw up to ${demand} W of the ${supply} W supplied.`,
+    })
+  }
 
   // Ports: a device needs a port of at least its class.
   const lost = unplaced(need, have)
@@ -399,16 +520,49 @@ function poeCheck(lines: DerivedLine[], powering: Powering, trace?: Trace, outco
   })
 
   // Which device goes on which switch: each switch has a budget of its own, so the total isn't enough.
-  const placing: { line: DerivedLine; rank: number; speed: number; draw: number; exclude?: ReadonlySet<number>; best?: boolean }[] = []
-  for (const l of consumers) for (let i = 0; i < qty(l); i++) placing.push({ line: l, rank: rank(needs.get(l)!), speed: (l.derived && deviceSpeed(l.derived)) ?? 0, draw: drawOf(l) ?? 0 })
-  const units: { line: DerivedLine; n: number }[] = suppliers.flatMap((l) => Array.from({ length: qty(l) }, (_, n) => ({ line: l, n })))
+  const placing: {
+    line: DerivedLine
+    rank: number
+    speed: number
+    draw: number
+    exclude?: ReadonlySet<number>
+    best?: boolean
+  }[] = []
+  for (const l of consumers) {
+    for (let i = 0; i < qty(l); i++) {
+      placing.push({
+        line: l,
+        rank: rank(needs.get(l)!),
+        speed: (l.derived && deviceSpeed(l.derived)) ?? 0,
+        draw: drawOf(l) ?? 0,
+      })
+    }
+  }
+  const units: { line: DerivedLine; n: number }[] = suppliers.flatMap((l) =>
+    Array.from({ length: qty(l) }, (_, n) => ({ line: l, n })),
+  )
   const budgets = units.map((u) => budget(u.line).watts ?? Infinity)
   const groups: { unit: number; label: string; count: number; rank: number; speed: number; poeClass: string }[] = []
   const depths = unitDepths(lines)
   const socketList: Socket[] = units.flatMap((u, unit) =>
     poePortsOut(u.line.derived!).flatMap((p) => {
-      const group = groups.push({ unit, label: `${p.max_speed_mbps > 0 ? `${formatSpeed(p.max_speed_mbps)} ` : ''}${p.poe_class}`, count: p.count, rank: rank(p.poe_class), speed: p.max_speed_mbps > 0 ? p.max_speed_mbps : Infinity, poeClass: p.poe_class }) - 1
-      return Array.from({ length: p.count }, () => ({ rank: rank(p.poe_class), speed: p.max_speed_mbps > 0 ? p.max_speed_mbps : Infinity, unit, group, gateway: isGatewayLine(u.line), depth: depths.get(u.line)?.[u.n] ?? Infinity }))
+      const group =
+        groups.push({
+          unit,
+          label: `${p.max_speed_mbps > 0 ? `${formatSpeed(p.max_speed_mbps)} ` : ''}${p.poe_class}`,
+          count: p.count,
+          rank: rank(p.poe_class),
+          speed: p.max_speed_mbps > 0 ? p.max_speed_mbps : Infinity,
+          poeClass: p.poe_class,
+        }) - 1
+      return Array.from({ length: p.count }, () => ({
+        rank: rank(p.poe_class),
+        speed: p.max_speed_mbps > 0 ? p.max_speed_mbps : Infinity,
+        unit,
+        group,
+        gateway: isGatewayLine(u.line),
+        depth: depths.get(u.line)?.[u.n] ?? Infinity,
+      }))
     }),
   )
   placing.forEach((d) => {
@@ -422,26 +576,46 @@ function poeCheck(lines: DerivedLine[], powering: Powering, trace?: Trace, outco
   const capOf = (k: number) => (injectorUnit[k] ? (links.get(units[k]!.line)?.[units[k]!.n] ?? Infinity) : Infinity)
   // Devices the search has chosen to go on an injector whatever the switches could do: this many of each line, the first ones.
   const pinned = new Set<number>()
-  for (const [line, n] of pins) placing.flatMap((d, i) => (d.line === line && !d.exclude ? [i] : [])).slice(0, n).forEach((i) => pinned.add(i))
+  for (const [line, n] of pins) {
+    placing
+      .flatMap((d, i) => (d.line === line && !d.exclude ? [i] : []))
+      .slice(0, n)
+      .forEach((i) => pinned.add(i))
+  }
   const place = (): (Placement | null)[] => {
     const result: (Placement | null)[] = placing.map(() => null)
     let onInjector = socketList.filter((x) => injectorUnit[x.unit])
     const take = (at: Placement) => {
       const k = onInjector.findIndex((x) => x.unit === at.unit && x.group === at.group)
-      if (k >= 0) onInjector = onInjector.filter((_, j) => j !== k)
+      if (k >= 0) {
+        onInjector = onInjector.filter((_, j) => j !== k)
+      }
     }
     const fill = (idx: number[], sockets: Socket[]) => {
-      const got = allocate(idx.map((i) => placing[i]!), sockets, budgets)
+      const got = allocate(
+        idx.map((i) => placing[i]!),
+        sockets,
+        budgets,
+      )
       idx.forEach((i, k) => {
         result[i] = got[k]!
-        if (got[k] && injectorUnit[got[k]!.unit]) take(got[k]!)
+        if (got[k] && injectorUnit[got[k]!.unit]) {
+          take(got[k]!)
+        }
       })
     }
-    if (pinned.size > 0) fill([...pinned], onInjector)
+    if (pinned.size > 0) {
+      fill([...pinned], onInjector)
+    }
     // Everything else goes on the switches, and what they can't power on whatever injectors are left.
     const rest = () => placing.flatMap((_, i) => (result[i] === null ? [i] : []))
-    fill(rest(), socketList.filter((x) => !injectorUnit[x.unit]))
-    if (injectorUnit.includes(true)) fill(rest(), onInjector)
+    fill(
+      rest(),
+      socketList.filter((x) => !injectorUnit[x.unit]),
+    )
+    if (injectorUnit.includes(true)) {
+      fill(rest(), onInjector)
+    }
     // What runs through an injector goes no faster than the link the injector is plugged in by.
     return result.map((at) => {
       return at && injectorUnit[at.unit] ? { ...at, speed: Math.min(at.speed, capOf(at.unit)) } : at
@@ -455,14 +629,20 @@ function poeCheck(lines: DerivedLine[], powering: Powering, trace?: Trace, outco
       const load = new Map<DerivedLine, number>()
       placing.forEach((d, i) => {
         const at = placed[i]
-        if (at) load.set(units[at.unit]!.line, (load.get(units[at.unit]!.line) ?? 0) + d.draw)
+        if (at) {
+          load.set(units[at.unit]!.line, (load.get(units[at.unit]!.line) ?? 0) + d.draw)
+        }
       })
       let changed = false
       const seen = new Map<DerivedLine, number>()
       placing.forEach((d, i) => {
-        if (!poweredSwitches.has(d.line)) return
+        if (!poweredSwitches.has(d.line)) {
+          return
+        }
         const next = own[i]! + (load.get(d.line) ?? 0) / qty(d.line)
-        if (Math.abs(next - d.draw) > 1e-9) changed = true
+        if (Math.abs(next - d.draw) > 1e-9) {
+          changed = true
+        }
         d.draw = next
         // Its own budget downstream is that of the port it is on.
         const n = seen.get(d.line) ?? 0
@@ -472,11 +652,15 @@ function poeCheck(lines: DerivedLine[], powering: Powering, trace?: Trace, outco
         const k = units.findIndex((u) => u.line === d.line && u.n === n)
         if (option?.poeInputs && at && k >= 0) {
           const b = poeBudgetAt(option, groups[at.group]!.rank) ?? 0
-          if (b !== budgets[k]) changed = true
+          if (b !== budgets[k]) {
+            changed = true
+          }
           budgets[k] = b
         }
       })
-      if (!changed) break
+      if (!changed) {
+        break
+      }
       placed = place()
     }
     // Two switches can't power each other: where the chain of who powers whom comes back round, none of them is.
@@ -485,7 +669,9 @@ function poeCheck(lines: DerivedLine[], powering: Powering, trace?: Trace, outco
       return i < 0 ? null : units[placed[i]!.unit]!.line
     }
     placing.forEach((d, i) => {
-      if (!poweredSwitches.has(d.line) || !placed[i]) return
+      if (!poweredSwitches.has(d.line) || !placed[i]) {
+        return
+      }
       let at: DerivedLine | null = hostOf(d.line)
       for (let hops = 0; at && hops < 20; hops++) {
         if (at === d.line) {
@@ -501,19 +687,53 @@ function poeCheck(lines: DerivedLine[], powering: Powering, trace?: Trace, outco
     // Cameras on an NVR's PoE ports take none of a switch's or gateway's, so only a switch or gateway counts as a host.
     const onNetwork = (k: number) => isSwitchLine(units[k]!.line) || isGatewayLine(units[k]!.line)
     outcome.onSwitches = placed.filter((at) => at !== null && !injectorUnit[at.unit] && onNetwork(at.unit)).length
-    outcome.hosted = placed.flatMap((at) => (at !== null && !injectorUnit[at.unit] && onNetwork(at.unit) ? [{ line: units[at.unit]!.line, n: units[at.unit]!.n, speed: groups[at.group]!.speed, poeClass: groups[at.group]!.poeClass }] : []))
+    outcome.hosted = placed.flatMap((at) =>
+      at !== null && !injectorUnit[at.unit] && onNetwork(at.unit)
+        ? [
+            {
+              line: units[at.unit]!.line,
+              n: units[at.unit]!.n,
+              speed: groups[at.group]!.speed,
+              poeClass: groups[at.group]!.poeClass,
+            },
+          ]
+        : [],
+    )
     outcome.stranded = stranded.length
     outcome.carrying = new Map()
     placed.forEach((at) => {
-      if (at && injectorUnit[at.unit]) outcome.carrying.set(units[at.unit]!.line, (outcome.carrying.get(units[at.unit]!.line) ?? 0) + 1)
+      if (at && injectorUnit[at.unit]) {
+        outcome.carrying.set(units[at.unit]!.line, (outcome.carrying.get(units[at.unit]!.line) ?? 0) + 1)
+      }
     })
     const slowedNow = placing.filter((d, i) => placed[i] !== null && placed[i]!.speed < d.speed)
     outcome.slowed = slowedNow.length
     outcome.crawling = placing.filter((d, i) => placed[i] !== null && placed[i]!.speed < Math.min(1000, d.speed)).length
-    outcome.lostMbps = placing.reduce((n, d, i) => n + (placed[i] !== null && placed[i]!.speed < d.speed ? d.speed - placed[i]!.speed : 0), 0)
+    outcome.lostMbps = placing.reduce(
+      (n, d, i) => n + (placed[i] !== null && placed[i]!.speed < d.speed ? d.speed - placed[i]!.speed : 0),
+      0,
+    )
   }
   if (trace) {
-    trace.poeHosts = placing.flatMap((d, i) => (placed[i] && !poweredSwitches.has(d.line) ? [{ line: d.line, host: units[placed[i]!.unit]!, link: { speed: Math.min(groups[placed[i]!.group]!.speed, d.speed > 0 ? d.speed : Infinity, capOf(placed[i]!.unit)), media: 'RJ45', capable: d.speed > 0 ? d.speed : Infinity } }] : []))
+    trace.poeHosts = placing.flatMap((d, i) =>
+      placed[i] && !poweredSwitches.has(d.line)
+        ? [
+            {
+              line: d.line,
+              host: units[placed[i]!.unit]!,
+              link: {
+                speed: Math.min(
+                  groups[placed[i]!.group]!.speed,
+                  d.speed > 0 ? d.speed : Infinity,
+                  capOf(placed[i]!.unit),
+                ),
+                media: 'RJ45',
+                capable: d.speed > 0 ? d.speed : Infinity,
+              },
+            },
+          ]
+        : [],
+    )
     trace.poeLost = stranded.filter((d) => !poweredSwitches.has(d.line)).map((d) => d.line)
     trace.poe = units.map((u, k) => ({
       unit: u,
@@ -523,37 +743,52 @@ function poeCheck(lines: DerivedLine[], powering: Powering, trace?: Trace, outco
     }))
   }
   // With a class shortfall the ports check above says it all. The placement still ran for the trace, so the topology can show what fit and what didn't.
-  if (lost > 0) return out
+  if (lost > 0) {
+    return out
+  }
 
   // Each device on a port group, spelled out: one valid arrangement, not the only one.
   const label = (u: { line: DerivedLine; n: number }) => `${name(u.line)}${qty(u.line) > 1 ? ` #${u.n + 1}` : ''}`
   const detail: NonNullable<PlanCheck['detail']> = units.map((u, k) => {
     const used = placing.reduce((n, d, i) => n + (placed[i]?.unit === k ? d.draw : 0), 0)
     const rows = groups.flatMap((g, gi) => {
-      if (g.unit !== k) return []
+      if (g.unit !== k) {
+        return []
+      }
       const on = new Map<string, number>()
       let taken = 0
       placing.forEach((d, i) => {
         const at = placed[i]
-        if (at?.group !== gi) return
+        if (at?.group !== gi) {
+          return
+        }
         taken++
         const key = `${name(d.line)}${at.speed < d.speed ? ` (runs at ${formatSpeed(at.speed)})` : ''}`
         on.set(key, (on.get(key) ?? 0) + 1)
       })
       const what = [...on].map(([nm, c]) => `${c} × ${nm}`)
-      if (taken < g.count) what.push(`${g.count - taken} spare`)
+      if (taken < g.count) {
+        what.push(`${g.count - taken} spare`)
+      }
       return [{ text: `${g.count} × ${g.label} ports:`, items: what }]
     })
     return { title: `${label(u)}: ${used} of ${budgets[k] === Infinity ? '?' : budgets[k]} W`, rows }
   })
   if (stranded.length > 0) {
     const counts = new Map<string, number>()
-    for (const d of stranded) counts.set(name(d.line), (counts.get(name(d.line)) ?? 0) + 1)
+    for (const d of stranded) {
+      counts.set(name(d.line), (counts.get(name(d.line)) ?? 0) + 1)
+    }
     detail.push({ title: 'No port or power left for', rows: [...counts].map(([nm, c]) => `${c} × ${nm}`) })
   }
   const finite = budgets.every((b) => b !== Infinity)
-  const slowedDevices = placing.map((d, i) => ({ d, i })).filter(({ d, i }) => placed[i] !== null && placed[i]!.speed < d.speed)
-  const slowest = slowedDevices.reduce<(typeof slowedDevices)[number] | undefined>((a, b) => (a === undefined || placed[b.i]!.speed < placed[a.i]!.speed ? b : a), undefined)
+  const slowedDevices = placing
+    .map((d, i) => ({ d, i }))
+    .filter(({ d, i }) => placed[i] !== null && placed[i]!.speed < d.speed)
+  const slowest = slowedDevices.reduce<(typeof slowedDevices)[number] | undefined>(
+    (a, b) => (a === undefined || placed[b.i]!.speed < placed[a.i]!.speed ? b : a),
+    undefined,
+  )
   const stats: PoeStats = {
     stranded: stranded.length,
     slowed: slowedDevices.length,
@@ -561,18 +796,38 @@ function poeCheck(lines: DerivedLine[], powering: Powering, trace?: Trace, outco
     slowestMbps: slowest ? placed[slowest.i]!.speed : null,
     slowedFromMbps: slowest ? slowest.d.speed : null,
     // What is left on the switches: an injector in the plan is a way of powering one device, not room for more.
-    spareWatts: finite ? budgets.reduce((n, b, k) => n + (injectorUnit[k] ? 0 : b), 0) - placing.reduce((n, d, i) => n + (placed[i] && !injectorUnit[placed[i]!.unit] ? d.draw : 0), 0) : null,
-    sparePorts: socketList.filter((x) => !injectorUnit[x.unit]).length - placed.filter((at) => at !== null && !injectorUnit[at.unit]).length,
+    spareWatts: finite
+      ? budgets.reduce((n, b, k) => n + (injectorUnit[k] ? 0 : b), 0) -
+        placing.reduce((n, d, i) => n + (placed[i] && !injectorUnit[placed[i]!.unit] ? d.draw : 0), 0)
+      : null,
+    sparePorts:
+      socketList.filter((x) => !injectorUnit[x.unit]).length -
+      placed.filter((at) => at !== null && !injectorUnit[at.unit]).length,
     devices: placing.length,
     netSpare: null,
   }
-  const layout: PlanCheck = { id: 'poe-layout', label: 'PoE layout', verdict: 'info', text: `One way to put each device on a port${units.length > 1 ? `, across ${units.length} switches` : ''}.`, detail, stats }
+  const layout: PlanCheck = {
+    id: 'poe-layout',
+    label: 'PoE layout',
+    verdict: 'info',
+    text: `One way to put each device on a port${units.length > 1 ? `, across ${units.length} switches` : ''}.`,
+    detail,
+    stats,
+  }
 
   if (stranded.length > 0 && demand <= supply) {
     const names = [...new Set(stranded.map((d) => name(d.line)))].join(', ')
     const at = out.findIndex((c) => c.id === 'poe-power')
-    const bad: PlanCheck = { id: 'poe-power', label: 'PoE power', verdict: 'bad', shortfall: true, text: `The ${supply} W adds up, but each switch has its own budget, and no way of dividing the devices among them powers all: ${stranded.length} of ${names} ${stranded.length === 1 ? 'is' : 'are'} left without.` }
-    if (out[at]?.verdict === 'ok') out[at] = bad
+    const bad: PlanCheck = {
+      id: 'poe-power',
+      label: 'PoE power',
+      verdict: 'bad',
+      shortfall: true,
+      text: `The ${supply} W adds up, but each switch has its own budget, and no way of dividing the devices among them powers all: ${stranded.length} of ${names} ${stranded.length === 1 ? 'is' : 'are'} left without.`,
+    }
+    if (out[at]?.verdict === 'ok') {
+      out[at] = bad
+    }
     out.push(layout)
     return out
   }
@@ -591,7 +846,10 @@ function rackMounting(lines: DerivedLine[]): { mounts: DerivedLine[]; loose: Map
   const slugOf = (l: DerivedLine) => l.view.product?.slug ?? ''
   // Rack-mount accessories take rack space themselves, and hold the devices that fit them: those are no longer loose.
   const mounts = lines.filter((l) => RACK_MOUNTS[slugOf(l)])
-  const room = mounts.map((l) => ({ mount: RACK_MOUNTS[slugOf(l)]!, left: RACK_MOUNTS[slugOf(l)]!.capacity * l.view.line.qty }))
+  const room = mounts.map((l) => ({
+    mount: RACK_MOUNTS[slugOf(l)]!,
+    left: RACK_MOUNTS[slugOf(l)]!.capacity * l.view.line.qty,
+  }))
   const loose = new Map<DerivedLine, number>() // how many of a device that needs a mount have none
   for (const l of lines.filter((x) => NEEDS_RACK_MOUNT.has(slugOf(x)))) {
     let need = l.view.line.qty
@@ -611,10 +869,14 @@ function rackedUnits(lines: DerivedLine[]): Map<DerivedLine, number> {
   const { loose } = rackMounting(lines)
   const out = new Map<DerivedLine, number>()
   for (const l of lines) {
-    const stated = RACK_UNITS[slugOf(l)] !== undefined || (RACK_PANELS.has(slugOf(l)) && panelUnits(l.view.line.sku) !== null)
+    const stated =
+      RACK_UNITS[slugOf(l)] !== undefined || (RACK_PANELS.has(slugOf(l)) && panelUnits(l.view.line.sku) !== null)
     const mounted = !!l.derived?.known.rack && l.derived.rack.mountable && !NEEDS_RACK_MOUNT.has(slugOf(l))
-    if (stated || mounted) out.set(l, l.view.line.qty)
-    else if (NEEDS_RACK_MOUNT.has(slugOf(l))) out.set(l, l.view.line.qty - (loose.get(l) ?? l.view.line.qty))
+    if (stated || mounted) {
+      out.set(l, l.view.line.qty)
+    } else if (NEEDS_RACK_MOUNT.has(slugOf(l))) {
+      out.set(l, l.view.line.qty - (loose.get(l) ?? l.view.line.qty))
+    }
   }
   return out
 }
@@ -623,67 +885,128 @@ function rackedUnits(lines: DerivedLine[]): Map<DerivedLine, number> {
  * The rack checks alone (rack space, and rack fit when the plan has a rack), for the rack finders, which also ask for room
  * for equipment that isn't in the plan and for rack units left free.
  */
-export const rackChecks = (lines: DerivedLine[], opts: RackFitOptions = {}, trace?: Trace): PlanCheck[] => rackCheck(lines, trace, opts)
+export const rackChecks = (lines: DerivedLine[], opts: RackFitOptions = {}, trace?: Trace): PlanCheck[] =>
+  rackCheck(lines, trace, opts)
 
 function rackCheck(lines: DerivedLine[], trace?: Trace, opts: RackFitOptions = {}): PlanCheck[] {
   const slugOf = (l: DerivedLine) => l.view.product?.slug ?? ''
-  const rackable = (l: DerivedLine) => !!l.stands || RACKABLE_TYPES.has(l.view.product?.type ?? '') || RACKABLE_CATEGORIES.has(l.view.product?.category ?? '') || NEEDS_RACK_MOUNT.has(slugOf(l))
+  const rackable = (l: DerivedLine) =>
+    !!l.stands ||
+    RACKABLE_TYPES.has(l.view.product?.type ?? '') ||
+    RACKABLE_CATEGORIES.has(l.view.product?.category ?? '') ||
+    NEEDS_RACK_MOUNT.has(slugOf(l))
 
   const { mounts, loose } = rackMounting(lines)
 
   // Rack equipment the store doesn't describe as such (a PDU, a patch panel), of a height known here.
-  const statedUnits = (l: DerivedLine) => RACK_UNITS[slugOf(l)] ?? (RACK_PANELS.has(slugOf(l)) ? panelUnits(l.view.line.sku) : null) ?? undefined
+  const statedUnits = (l: DerivedLine) =>
+    RACK_UNITS[slugOf(l)] ?? (RACK_PANELS.has(slugOf(l)) ? panelUnits(l.view.line.sku) : null) ?? undefined
   const stated = lines.filter((l) => statedUnits(l) !== undefined)
   // What is stated here isn't counted again when the product's specs (an override, say) say it is rack-mount too.
-  const mounted = lines.filter((l) => statedUnits(l) === undefined && l.derived?.known.rack && l.derived.rack.mountable && !NEEDS_RACK_MOUNT.has(slugOf(l)))
+  const mounted = lines.filter(
+    (l) =>
+      statedUnits(l) === undefined &&
+      l.derived?.known.rack &&
+      l.derived.rack.mountable &&
+      !NEEDS_RACK_MOUNT.has(slugOf(l)),
+  )
   // Equipment that sits on a shelf or desk, and equipment whose mounting isn't known (not the same thing).
-  const desktop = lines.filter((l) => (rackable(l) && l.derived?.known.rack && !l.derived.rack.mountable && !NEEDS_RACK_MOUNT.has(slugOf(l))) || (loose.get(l) ?? 0) > 0)
+  const desktop = lines.filter(
+    (l) =>
+      (rackable(l) && l.derived?.known.rack && !l.derived.rack.mountable && !NEEDS_RACK_MOUNT.has(slugOf(l))) ||
+      (loose.get(l) ?? 0) > 0,
+  )
   const unsureMounting = lines.filter((l) => rackable(l) && !l.derived?.known.rack && !NEEDS_RACK_MOUNT.has(slugOf(l)))
-  if (mounted.length === 0 && stated.length === 0 && mounts.length === 0 && desktop.length === 0 && unsureMounting.length === 0) {
-    if (trace) trace.rackItems = []
+  if (
+    mounted.length === 0 &&
+    stated.length === 0 &&
+    mounts.length === 0 &&
+    desktop.length === 0 &&
+    unsureMounting.length === 0
+  ) {
+    if (trace) {
+      trace.rackItems = []
+    }
     return rackFitCheck(lines, [], opts)
   }
 
-  if (trace) trace.rack = [...mounted.filter((l) => l.derived!.rack.units > 0).map((l) => ({ line: l, units: l.derived!.rack.units })), ...stated.map((l) => ({ line: l, units: statedUnits(l)! })), ...desktop.map((l) => ({ line: l, units: null }))]
+  if (trace) {
+    trace.rack = [
+      ...mounted.filter((l) => l.derived!.rack.units > 0).map((l) => ({ line: l, units: l.derived!.rack.units })),
+      ...stated.map((l) => ({ line: l, units: statedUnits(l)! })),
+      ...desktop.map((l) => ({ line: l, units: null })),
+    ]
+  }
   const unitsOf = (l: DerivedLine) => l.derived!.rack.units
   const unsureHeight = mounted.filter((l) => unitsOf(l) <= 0)
-  const sized = [...mounted.filter((l) => unitsOf(l) > 0).map((l) => ({ l, u: unitsOf(l) })), ...stated.map((l) => ({ l, u: statedUnits(l)! })), ...mounts.map((l) => ({ l, u: RACK_MOUNTS[slugOf(l)]!.units }))]
+  const sized = [
+    ...mounted.filter((l) => unitsOf(l) > 0).map((l) => ({ l, u: unitsOf(l) })),
+    ...stated.map((l) => ({ l, u: statedUnits(l)! })),
+    ...mounts.map((l) => ({ l, u: RACK_MOUNTS[slugOf(l)]!.units })),
+  ]
   const total = sized.reduce((n, x) => n + x.l.view.line.qty * x.u, 0)
   // A panel is named with its variant, since the product alone doesn't say which one ("Brush Panel", the 1U being said after).
   const rackName = (l: DerivedLine) => {
-    if (!RACK_PANELS.has(slugOf(l))) return name(l)
+    if (!RACK_PANELS.has(slugOf(l))) {
+      return name(l)
+    }
     const kind = (l.view.variant?.title || l.view.line.sku).replace(/^\d+U\s+/i, '')
     return `${name(l)} (${kind})`
   }
   // One line for each rack unit, so the numbers run with the rack: a 2U device is listed twice.
   const units = sized.flatMap((x) => Array.from({ length: x.l.view.line.qty * x.u }, () => `${rackName(x.l)} ${x.u}U`))
   const parts = sized.map((x) => `${x.l.view.line.qty > 1 ? `${x.l.view.line.qty} × ` : ''}${rackName(x.l)} ${x.u}U`)
-  const heading = sized.length > 0 || unsureHeight.length > 0 ? `${total}U of rack space` : 'Nothing in the plan goes in a rack'
+  const heading =
+    sized.length > 0 || unsureHeight.length > 0 ? `${total}U of rack space` : 'Nothing in the plan goes in a rack'
   const unsure = unsureHeight.length > 0 || unsureMounting.length > 0
   // A device that needs a mount may be only partly covered by the ones in the plan.
-  const shelf = desktop.map((l) => ((loose.get(l) ?? 0) > 0 && (loose.get(l) ?? 0) < l.view.line.qty ? `${name(l)} (${loose.get(l)} of ${l.view.line.qty})` : name(l)))
+  const shelf = desktop.map((l) =>
+    (loose.get(l) ?? 0) > 0 && (loose.get(l) ?? 0) < l.view.line.qty
+      ? `${name(l)} (${loose.get(l)} of ${l.view.line.qty})`
+      : name(l),
+  )
   const groups: NonNullable<PlanCheck['groups']> = [
-    ...(unsureHeight.length > 0 ? [{ text: `Can't tell: the height of ${list(unsureHeight)} isn't known. ${heading} so far.` }] : []),
+    ...(unsureHeight.length > 0
+      ? [{ text: `Can't tell: the height of ${list(unsureHeight)} isn't known. ${heading} so far.` }]
+      : []),
     { text: unsureHeight.length > 0 ? 'Counted so far' : heading, ordered: true, items: units },
     ...(desktop.length > 0 ? [{ text: 'Not rack-mount, so it needs a shelf or desk space:', items: shelf }] : []),
-    ...(unsureMounting.length > 0 ? [{ text: `Can't tell whether ${list(unsureMounting)} ${unsureMounting.length === 1 ? 'is' : 'are'} rack-mount.` }] : []),
+    ...(unsureMounting.length > 0
+      ? [
+          {
+            text: `Can't tell whether ${list(unsureMounting)} ${unsureMounting.length === 1 ? 'is' : 'are'} rack-mount.`,
+          },
+        ]
+      : []),
   ]
   const flat = [
-    unsureHeight.length > 0 ? `Can't tell: the height of ${list(unsureHeight)} isn't known. ${heading}${parts.length > 0 ? ` (${parts.join(', ')})` : ''} so far.` : `${heading}${parts.length > 0 ? ` (${parts.join(', ')})` : ''}.`,
+    unsureHeight.length > 0
+      ? `Can't tell: the height of ${list(unsureHeight)} isn't known. ${heading}${parts.length > 0 ? ` (${parts.join(', ')})` : ''} so far.`
+      : `${heading}${parts.length > 0 ? ` (${parts.join(', ')})` : ''}.`,
     desktop.length > 0 && `Not rack-mount, so it needs a shelf or desk space: ${shelf.join(', ')}.`,
-    unsureMounting.length > 0 && `Can't tell whether ${list(unsureMounting)} ${unsureMounting.length === 1 ? 'is' : 'are'} rack-mount.`,
+    unsureMounting.length > 0 &&
+      `Can't tell whether ${list(unsureMounting)} ${unsureMounting.length === 1 ? 'is' : 'are'} rack-mount.`,
   ].filter(Boolean)
   // What the racks have to take: everything counted above, what sits in a rack-mount accessory, and what is of unknown height.
-  const held = lines.filter((l) => NEEDS_RACK_MOUNT.has(slugOf(l))).map((l) => ({ line: l, name: name(l), count: l.view.line.qty - (loose.get(l) ?? 0), units: 0 }))
+  const held = lines
+    .filter((l) => NEEDS_RACK_MOUNT.has(slugOf(l)))
+    .map((l) => ({ line: l, name: name(l), count: l.view.line.qty - (loose.get(l) ?? 0), units: 0 }))
   const items: RackItem[] = [
     ...sized.map((x) => ({ line: x.l, name: rackName(x.l), count: x.l.view.line.qty, units: x.u })),
     ...unsureHeight.map((l) => ({ line: l, name: name(l), count: l.view.line.qty, units: null })),
     ...held,
   ]
-  if (trace) trace.rackItems = items
+  if (trace) {
+    trace.rackItems = items
+  }
   const fit = rackFitCheck(lines, items, opts)
-  if (trace && lines.some(isRack)) trace.rackFit = true
-  return [{ id: 'rack', label: 'Rack space', verdict: unsure ? 'unknown' : 'info', text: flat.join(' '), groups }, ...fit]
+  if (trace && lines.some(isRack)) {
+    trace.rackFit = true
+  }
+  return [
+    { id: 'rack', label: 'Rack space', verdict: unsure ? 'unknown' : 'info', text: flat.join(' '), groups },
+    ...fit,
+  ]
 }
 
 /** A point in a nested list: a device, with what is plugged into it under it. */
@@ -703,13 +1026,20 @@ interface SocketHost {
 const hostUsed = (h: SocketHost) => h.pdus.length + [...h.devices.values()].reduce((a, b) => a + b, 0)
 
 /** Where everything in one place (the rack, or outside it) is plugged in: the tree of it, and what is left for the wall. */
-function plugIn(pdus: SocketHost[], upses: SocketHost[], leaf: { l: DerivedLine; n: number }[]): { nodes: TreeNode[]; wall: Map<DerivedLine, number> } {
+function plugIn(
+  pdus: SocketHost[],
+  upses: SocketHost[],
+  leaf: { l: DerivedLine; n: number }[],
+): { nodes: TreeNode[]; wall: Map<DerivedLine, number> } {
   // PDUs first, into the first UPS socket free.
   const wallPdus: SocketHost[] = []
   for (const p of pdus) {
     const ups = upses.find((u) => hostUsed(u) < u.sockets)
-    if (ups) ups.pdus.push(p)
-    else wallPdus.push(p)
+    if (ups) {
+      ups.pdus.push(p)
+    } else {
+      wallPdus.push(p)
+    }
   }
   // Then the devices: PDU sockets, then UPS sockets, then the wall.
   const loose = new Map<DerivedLine, number>()
@@ -717,22 +1047,36 @@ function plugIn(pdus: SocketHost[], upses: SocketHost[], leaf: { l: DerivedLine;
     let left = n
     for (const h of [...pdus, ...upses]) {
       const take = Math.min(left, h.sockets - hostUsed(h))
-      if (take > 0) h.devices.set(l, (h.devices.get(l) ?? 0) + take)
+      if (take > 0) {
+        h.devices.set(l, (h.devices.get(l) ?? 0) + take)
+      }
       left -= Math.max(take, 0)
     }
-    if (left > 0) loose.set(l, left)
+    if (left > 0) {
+      loose.set(l, left)
+    }
   }
   const wall = new Map<DerivedLine, number>()
-  for (const h of [...upses, ...wallPdus]) wall.set(h.line, (wall.get(h.line) ?? 0) + 1)
-  for (const [l, n] of loose) wall.set(l, (wall.get(l) ?? 0) + n)
+  for (const h of [...upses, ...wallPdus]) {
+    wall.set(h.line, (wall.get(h.line) ?? 0) + 1)
+  }
+  for (const [l, n] of loose) {
+    wall.set(l, (wall.get(l) ?? 0) + n)
+  }
 
   const deviceNode = (l: DerivedLine, n: number): TreeNode => ({ text: `${n > 1 ? `${n} × ` : ''}${name(l)}` })
   const hostNode = (h: SocketHost): TreeNode => {
     const u = hostUsed(h)
     const children = [...h.pdus.map(hostNode), ...[...h.devices].map(([l, n]) => deviceNode(l, n))]
-    return { text: `${name(h.line)}${u > 0 ? ` (${u} of ${h.sockets} outlets used)` : ''}`, ...(children.length > 0 ? { children } : {}) }
+    return {
+      text: `${name(h.line)}${u > 0 ? ` (${u} of ${h.sockets} outlets used)` : ''}`,
+      ...(children.length > 0 ? { children } : {}),
+    }
   }
-  return { nodes: [...upses.map(hostNode), ...wallPdus.map(hostNode), ...[...loose].map(([l, n]) => deviceNode(l, n))], wall }
+  return {
+    nodes: [...upses.map(hostNode), ...wallPdus.map(hostNode), ...[...loose].map(([l, n]) => deviceNode(l, n))],
+    wall,
+  }
 }
 
 /**
@@ -751,33 +1095,68 @@ function outletCheck(lines: DerivedLine[], powering: Powering, trace?: Trace): P
   const undecided: DerivedLine[] = []
   for (const l of lines) {
     const d = l.derived
-    if (socketsOf(l) || !d || !d.power.some((p) => p.kind === 'ac') || isPoePowered(l, powering)) continue
+    if (socketsOf(l) || !d || !d.power.some((p) => p.kind === 'ac') || isPoePowered(l, powering)) {
+      continue
+    }
     const b = budgetOf(l, powering)
-    if (b.choose) undecided.push(l)
-    else if (!b.option || b.option.poeClass === null) leaf.push({ l, n: l.view.line.qty })
+    if (b.choose) {
+      undecided.push(l)
+    } else if (!b.option || b.option.poeClass === null) {
+      leaf.push({ l, n: l.view.line.qty })
+    }
   }
   // The units of each PDU and UPS, the first of each line's that are in the rack going there.
   const hosts = (kind: 'pdu' | 'ups'): { inside: SocketHost[]; outside: SocketHost[] } => {
     const out = { inside: [] as SocketHost[], outside: [] as SocketHost[] }
     for (const l of lines.filter((x) => socketsOf(x)?.kind === kind)) {
-      for (let i = 0; i < l.view.line.qty; i++) (i < inRack(l) ? out.inside : out.outside).push({ line: l, sockets: socketsOf(l)!.sockets, pdus: [], devices: new Map() })
+      for (let i = 0; i < l.view.line.qty; i++) {
+        ;(i < inRack(l) ? out.inside : out.outside).push({
+          line: l,
+          sockets: socketsOf(l)!.sockets,
+          pdus: [],
+          devices: new Map(),
+        })
+      }
     }
     return out
   }
   const pdus = hosts('pdu')
   const upses = hosts('ups')
-  if (leaf.length === 0 && undecided.length === 0 && pdus.inside.length + pdus.outside.length + upses.inside.length + upses.outside.length === 0) return []
+  if (
+    leaf.length === 0 &&
+    undecided.length === 0 &&
+    pdus.inside.length + pdus.outside.length + upses.inside.length + upses.outside.length === 0
+  ) {
+    return []
+  }
 
-  const inside = plugIn(pdus.inside, upses.inside, leaf.map(({ l, n }) => ({ l, n: Math.min(n, inRack(l)) })).filter((x) => x.n > 0))
-  const outside = plugIn(pdus.outside, upses.outside, leaf.map(({ l, n }) => ({ l, n: n - Math.min(n, inRack(l)) })).filter((x) => x.n > 0))
+  const inside = plugIn(
+    pdus.inside,
+    upses.inside,
+    leaf.map(({ l, n }) => ({ l, n: Math.min(n, inRack(l)) })).filter((x) => x.n > 0),
+  )
+  const outside = plugIn(
+    pdus.outside,
+    upses.outside,
+    leaf.map(({ l, n }) => ({ l, n: n - Math.min(n, inRack(l)) })).filter((x) => x.n > 0),
+  )
   const count = (m: Map<DerivedLine, number>) => [...m.values()].reduce((a, b) => a + b, 0)
   const outlets = (n: number) => `${n} AC ${n === 1 ? 'outlet' : 'outlets'}`
   const wall = new Map<DerivedLine, number>()
-  for (const m of [inside.wall, outside.wall]) for (const [l, n] of m) wall.set(l, (wall.get(l) ?? 0) + n)
-  if (trace) trace.outlets = [...wall].map(([line, n]) => ({ line, n }))
+  for (const m of [inside.wall, outside.wall]) {
+    for (const [l, n] of m) {
+      wall.set(l, (wall.get(l) ?? 0) + n)
+    }
+  }
+  if (trace) {
+    trace.outlets = [...wall].map(([line, n]) => ({ line, n }))
+  }
 
   const total = count(wall)
-  const unsure = undecided.length > 0 ? `Can't tell how ${list(undecided)} will be powered, so ${undecided.length === 1 ? 'it is' : 'they are'} not counted.` : ''
+  const unsure =
+    undecided.length > 0
+      ? `Can't tell how ${list(undecided)} will be powered, so ${undecided.length === 1 ? 'it is' : 'they are'} not counted.`
+      : ''
   const so = undecided.length > 0 ? ' so far' : ''
   const items = [...wall].map(([l, n]) => `${n > 1 ? `${n} × ` : ''}${name(l)}`)
   const used = (hs: SocketHost[]) => hs.reduce((n, h) => n + hostUsed(h), 0)
@@ -786,7 +1165,8 @@ function outletCheck(lines: DerivedLine[], powering: Powering, trace?: Trace): P
   const allUpses = [...upses.inside, ...upses.outside]
   const sockets = [
     allPdus.length > 0 && `${used(allPdus)} of ${cap(allPdus)} PDU ${cap(allPdus) === 1 ? 'socket' : 'sockets'} used`,
-    allUpses.length > 0 && `${used(allUpses)} of ${cap(allUpses)} UPS ${cap(allUpses) === 1 ? 'socket' : 'sockets'} used`,
+    allUpses.length > 0 &&
+      `${used(allUpses)} of ${cap(allUpses)} UPS ${cap(allUpses) === 1 ? 'socket' : 'sockets'} used`,
   ].filter((x): x is string => !!x)
   const socketText = sockets.length > 0 ? `${sockets.join(', ')}.` : ''
 
@@ -795,41 +1175,65 @@ function outletCheck(lines: DerivedLine[], powering: Powering, trace?: Trace): P
     { who: 'The rack requires', p: inside },
     { who: 'Other items require', p: outside },
   ].filter((x) => x.p.nodes.length > 0)
-  const sections = placed.map(({ who, p }) => ({ heading: placed.length === 1 && inside.nodes.length === 0 ? `Requires ${outlets(count(p.wall))}${so}` : `${who} ${outlets(count(p.wall))}${so}`, nodes: p.nodes }))
+  const sections = placed.map(({ who, p }) => ({
+    heading:
+      placed.length === 1 && inside.nodes.length === 0
+        ? `Requires ${outlets(count(p.wall))}${so}`
+        : `${who} ${outlets(count(p.wall))}${so}`,
+    nodes: p.nodes,
+  }))
   return [
     {
       id: 'outlets',
       label: 'AC outlets',
       verdict: undecided.length > 0 ? 'unknown' : 'info',
-      text: [`${outlets(total)}${so}${items.length > 0 ? ` (${items.join(', ')})` : ''}.`, socketText, unsure].filter(Boolean).join(' '),
-      tree: { ...(unsure ? { note: unsure } : {}), sections: sections.length > 0 ? sections : [{ heading: `Requires ${outlets(total)}${so}`, nodes: [] }] },
+      text: [`${outlets(total)}${so}${items.length > 0 ? ` (${items.join(', ')})` : ''}.`, socketText, unsure]
+        .filter(Boolean)
+        .join(' '),
+      tree: {
+        ...(unsure ? { note: unsure } : {}),
+        sections: sections.length > 0 ? sections : [{ heading: `Requires ${outlets(total)}${so}`, nodes: [] }],
+      },
     },
   ]
 }
 
 /** A switch set to run on an adapter the store sells separately needs one for each, in the plan. */
 function powerInputCheck(lines: DerivedLine[], powering: Powering): PlanCheck[] {
-  const have = (slug: string) => lines.filter((l) => l.view.product?.slug === slug).reduce((n, l) => n + l.view.line.qty, 0)
+  const have = (slug: string) =>
+    lines.filter((l) => l.view.product?.slug === slug).reduce((n, l) => n + l.view.line.qty, 0)
   const short: string[] = []
   const wanted = new Map<string, number>()
   for (const l of lines) {
     const a = budgetOf(l, powering).option?.adapter
-    if (a) wanted.set(a.slug, (wanted.get(a.slug) ?? 0) + l.view.line.qty)
+    if (a) {
+      wanted.set(a.slug, (wanted.get(a.slug) ?? 0) + l.view.line.qty)
+    }
   }
   for (const l of lines) {
     const a = budgetOf(l, powering).option?.adapter
-    if (!a || have(a.slug) >= wanted.get(a.slug)!) continue
-    short.push(`${name(l)} runs on the ${a.watts} W AC adapter, which is sold separately: the plan has ${have(a.slug)} of the ${wanted.get(a.slug)} it needs`)
+    if (!a || have(a.slug) >= wanted.get(a.slug)!) {
+      continue
+    }
+    short.push(
+      `${name(l)} runs on the ${a.watts} W AC adapter, which is sold separately: the plan has ${have(a.slug)} of the ${wanted.get(a.slug)} it needs`,
+    )
   }
-  if (short.length === 0) return []
+  if (short.length === 0) {
+    return []
+  }
   return [{ id: 'power-adapter', label: 'Power adapter', verdict: 'warn', text: `${[...new Set(short)].join('; ')}.` }]
 }
 
 /** True when nothing could be read from a product's specification: it has none yet (newly announced, or not collected yet), or none of it is usable. Not for a product none are expected for. */
 export function lacksSpecs(l: DerivedLine): boolean {
-  if (l.gap === 'not-expected') return false
+  if (l.gap === 'not-expected') {
+    return false
+  }
   const d = l.derived
-  if (!d) return true
+  if (!d) {
+    return true
+  }
   const k = d.known
   return !k.ports && !k.poe && !k.radios && !k.rack && !k.dims && d.metrics.length === 0 && d.power.length === 0
 }
@@ -842,22 +1246,28 @@ export function lacksSpecs(l: DerivedLine): boolean {
  */
 function specsCheck(lines: DerivedLine[]): PlanCheck[] {
   const missing = lines.filter((l) => l.view.product && lacksSpecs(l))
-  if (missing.length === 0) return []
+  if (missing.length === 0) {
+    return []
+  }
   const n = missing.length
   const pending = missing.filter((l) => l.gap === 'pending')
   const none = missing.filter((l) => l.gap === 'none')
   const unusable = missing.filter((l) => l.gap === 'unusable')
   const why = [
-    pending.length > 0 ? `${list(pending)} ${pending.length === 1 ? "hasn't" : "haven't"} been read from the store yet` : '',
+    pending.length > 0
+      ? `${list(pending)} ${pending.length === 1 ? "hasn't" : "haven't"} been read from the store yet`
+      : '',
     none.length > 0 ? `the store publishes none for ${list(none)}` : '',
     unusable.length > 0 ? `what the store publishes for ${list(unusable)} gives nothing to check with` : '',
   ].filter(Boolean)
-  return [{
-    id: 'specs',
-    label: 'Tech specs',
-    verdict: 'unknown',
-    text: `No tech specs are known yet for ${list(missing)}, so ${n === 1 ? 'it is' : 'they are'} left out of the checks: ${n === 1 ? 'its' : 'their'} power, ports, rack space, and whether ${n === 1 ? 'it is' : 'they are'} a controller or recorder, aren't counted. The results may be incomplete.${why.length > 0 ? ` (${why.join('; ')}.)` : ''}`,
-  }]
+  return [
+    {
+      id: 'specs',
+      label: 'Tech specs',
+      verdict: 'unknown',
+      text: `No tech specs are known yet for ${list(missing)}, so ${n === 1 ? 'it is' : 'they are'} left out of the checks: ${n === 1 ? 'its' : 'their'} power, ports, rack space, and whether ${n === 1 ? 'it is' : 'they are'} a controller or recorder, aren't counted. The results may be incomplete.${why.length > 0 ? ` (${why.join('; ')}.)` : ''}`,
+    },
+  ]
 }
 
 /**
@@ -865,7 +1275,12 @@ function specsCheck(lines: DerivedLine[]): PlanCheck[] {
  * power the PoE devices, whether every other device has a switch port, and how much rack they take. A check appears only when the plan has something
  * for it, and says "can't tell" rather than guessing when a number is missing.
  */
-export function planChecks(lines: DerivedLine[], hosting: Hosting = {}, powering: Powering = {}, trace?: Trace): PlanCheck[] {
+export function planChecks(
+  lines: DerivedLine[],
+  hosting: Hosting = {},
+  powering: Powering = {},
+  trace?: Trace,
+): PlanCheck[] {
   const first = layout(lines, powering, new Map())
   let best = first
   // The checks above put each device where its own port and power are best and use an injector only for what is left over. An injector
@@ -873,31 +1288,56 @@ export function planChecks(lines: DerivedLine[], hosting: Hosting = {}, powering
   // slowed, try giving some of them to injectors and keep whichever way of dividing them leaves the plan best off.
   const injectors = lines.reduce((n, l) => n + (isInjector(l.derived) ? l.view.line.qty : 0), 0)
   if (injectors > 0 && first.score.slice(0, 3).some((x) => x > 0)) {
-    const movable = lines.filter((l) => isPoePowered(l, powering) && powerOptions(l.derived) === null && !isInjector(l.derived))
+    const movable = lines.filter(
+      (l) => isPoePowered(l, powering) && powerOptions(l.derived) === null && !isInjector(l.derived),
+    )
     let tried = 0
     const walk = (i: number, left: number, pins: Pins) => {
-      if (tried > MAX_LAYOUTS) return
+      if (tried > MAX_LAYOUTS) {
+        return
+      }
       if (i === movable.length) {
-        if (pins.size === 0) return
+        if (pins.size === 0) {
+          return
+        }
         tried++
         const r = layout(lines, powering, pins)
-        if (lex(r.score, best.score) < 0) best = r
+        if (lex(r.score, best.score) < 0) {
+          best = r
+        }
         return
       }
       const l = movable[i]!
       for (let n = 0; n <= Math.min(left, l.view.line.qty); n++) {
         const next = new Map(pins)
-        if (n > 0) next.set(l, n)
+        if (n > 0) {
+          next.set(l, n)
+        }
         walk(i + 1, left - n, next)
       }
     }
     walk(0, injectors, new Map())
   }
   const run = best === first && !trace ? best : layout(lines, powering, best.pins, trace)
-  const all = [...specsCheck(lines), ...run.poe, ...powerInputCheck(lines, powering), ...run.net, ...nvrCheck(lines), ...roleCheck(lines, hosting), ...rackCheck(lines, trace), ...outletCheck(lines, powering, trace)]
+  const all = [
+    ...specsCheck(lines),
+    ...run.poe,
+    ...powerInputCheck(lines, powering),
+    ...run.net,
+    ...nvrCheck(lines),
+    ...roleCheck(lines, hosting),
+    ...rackCheck(lines, trace),
+    ...outletCheck(lines, powering, trace),
+  ]
   // The PoE and NVR checks each notice a switch or NVR that can't be bought, and say what a replacement could fix. That is reported once, with the rest of the plan's stock.
   const inStock = (c: PlanCheck) => c.id !== 'poe-stock' && c.id !== 'nvr-stock'
-  return [...stockCheck(lines, all.filter((c) => !inStock(c))), ...all.filter(inStock)]
+  return [
+    ...stockCheck(
+      lines,
+      all.filter((c) => !inStock(c)),
+    ),
+    ...all.filter(inStock),
+  ]
 }
 
 /**
@@ -906,23 +1346,35 @@ export function planChecks(lines: DerivedLine[], hosting: Hosting = {}, powering
  * another), and carries the shortfalls of a switch or NVR that can't, so that the finders still offer a replacement.
  */
 function stockCheck(lines: DerivedLine[], unavailable: PlanCheck[]): PlanCheck[] {
-  if (lines.length === 0) return []
+  if (lines.length === 0) {
+    return []
+  }
   // A line that is all owned counts as in stock (see viewLine), so only what is still to be bought is listed.
   const out = lines.map((l) => l.view).filter((v) => v.state !== 'in')
-  if (out.length === 0) return [{ id: 'stock', label: 'Stock', verdict: 'info', text: 'Everything in the plan is in stock.' }]
+  if (out.length === 0) {
+    return [{ id: 'stock', label: 'Stock', verdict: 'info', text: 'Everything in the plan is in stock.' }]
+  }
   const poe = unavailable.some((c) => c.shortfall)
   const nvr = unavailable.some((c) => c.nvrShortfall)
-  const effects = [poe && "The PoE power and ports a switch gives can't be had now.", nvr && "The camera capacity an NVR gives can't be had now."].filter(Boolean)
-  const items = out.map((v, i) => ({ v, i })).sort((a, b) => (b.v.totalCents ?? -1) - (a.v.totalCents ?? -1) || a.i - b.i).map((x) => x.v)
-  return [{
-    id: 'stock',
-    label: 'Stock',
-    verdict: 'warn',
-    ...(poe ? { shortfall: true } : {}),
-    ...(nvr ? { nvrShortfall: true } : {}),
-    text: "The following items aren't in stock:",
-    stock: { items, ...(effects.length > 0 ? { note: effects.join(' ') } : {}) },
-  }]
+  const effects = [
+    poe && "The PoE power and ports a switch gives can't be had now.",
+    nvr && "The camera capacity an NVR gives can't be had now.",
+  ].filter(Boolean)
+  const items = out
+    .map((v, i) => ({ v, i }))
+    .sort((a, b) => (b.v.totalCents ?? -1) - (a.v.totalCents ?? -1) || a.i - b.i)
+    .map((x) => x.v)
+  return [
+    {
+      id: 'stock',
+      label: 'Stock',
+      verdict: 'warn',
+      ...(poe ? { shortfall: true } : {}),
+      ...(nvr ? { nvrShortfall: true } : {}),
+      text: "The following items aren't in stock:",
+      stock: { items, ...(effects.length > 0 ? { note: effects.join(' ') } : {}) },
+    },
+  ]
 }
 
 /** The most ways of dividing devices between switches and injectors that are tried. */
@@ -938,7 +1390,15 @@ const lex = (a: number[], b: number[]): number => a.reduce((d, x, i) => d || x -
  * Mbps lost to slow ports, devices on a gateway's ports, and devices put on injectors.
  */
 function layout(lines: DerivedLine[], powering: Powering, pins: Pins, trace?: Trace) {
-  const outcome: PoeOutcome = { onSwitches: null, hosted: [], stranded: 0, carrying: new Map(), slowed: 0, crawling: 0, lostMbps: 0 }
+  const outcome: PoeOutcome = {
+    onSwitches: null,
+    hosted: [],
+    stranded: 0,
+    carrying: new Map(),
+    slowed: 0,
+    crawling: 0,
+    lostMbps: 0,
+  }
   const hasInjector = lines.some((l) => isInjector(l.derived))
   let poe = poeCheck(lines, powering, hasInjector ? undefined : trace, outcome, pins)
   // Only the devices on a switch's PoE port take one of its ports: those on an injector take its (which is a device with a port of its own), and those with nothing take none.
@@ -949,16 +1409,39 @@ function layout(lines: DerivedLine[], powering: Powering, pins: Pins, trace?: Tr
   if (hasInjector) {
     // What runs through an injector goes no faster than the port the injector is on, so the PoE check is run again knowing those.
     const links: InjectorLinks = new Map()
-    for (const h of scratch.portHosts ?? []) if (isInjector(h.line.derived)) links.set(h.line, [...(links.get(h.line) ?? []), h.link.speed])
+    for (const h of scratch.portHosts ?? []) {
+      if (isInjector(h.line.derived)) {
+        links.set(h.line, [...(links.get(h.line) ?? []), h.link.speed])
+      }
+    }
     poe = poeCheck(lines, powering, trace, outcome, pins, links)
   }
   // An injector for each device left without needs a switch port to plug into: say so when there is one to spare.
   // A gateway with only PoE devices on it has no ports check to show, but still has ports to spare.
-  const spare = (net.find((c) => c.id === 'net-ports') ?? (stranded > 0 ? netPortCheck(lines, hosted, (l) => isPoePowered(l, powering), undefined, true).find((c) => c.id === 'net-ports') : undefined))?.net?.spare ?? 0
-  const short = stranded > 0 && spare > 0 ? poe.find((c) => c.shortfall && (c.id === 'poe-ports' || c.id === 'poe-power')) : undefined
-  if (short) short.injectorShortfall = true
+  const spare =
+    (
+      net.find((c) => c.id === 'net-ports') ??
+      (stranded > 0
+        ? netPortCheck(lines, hosted, (l) => isPoePowered(l, powering), undefined, true).find(
+            (c) => c.id === 'net-ports',
+          )
+        : undefined)
+    )?.net?.spare ?? 0
+  const short =
+    stranded > 0 && spare > 0
+      ? poe.find((c) => c.shortfall && (c.id === 'poe-ports' || c.id === 'poe-power'))
+      : undefined
+  if (short) {
+    short.injectorShortfall = true
+  }
   const stats = net.find((c) => c.id === 'net-ports')?.net
-  const score = [outcome.stranded + (stats?.unplaced ?? 0), outcome.crawling, outcome.lostMbps, stats?.onGateways ?? 0, [...pins.values()].reduce((a, b) => a + b, 0)]
+  const score = [
+    outcome.stranded + (stats?.unplaced ?? 0),
+    outcome.crawling,
+    outcome.lostMbps,
+    stats?.onGateways ?? 0,
+    [...pins.values()].reduce((a, b) => a + b, 0),
+  ]
   return { poe, net, score, pins }
 }
 
@@ -968,18 +1451,39 @@ export type CheckSection = (typeof CHECK_SECTIONS)[number]
 
 /** Which section a check belongs in, or null for one that is about the plan as a whole (the missing tech specs). */
 export function sectionOf(c: PlanCheck): CheckSection | null {
-  if (c.id === 'stock') return 'In Stock'
-  if (c.id === 'role-gateway' || c.id.startsWith('role-gateway-')) return 'Network'
-  if (c.id.startsWith('role-') || c.id.startsWith('nvr')) return 'Controllers'
-  if (c.id === 'rack' || c.id === 'rack-fit') return 'Physical Space'
-  if (c.id === 'poe-power' || c.id === 'poe-ports' || c.id === 'poe-layout' || c.id === 'power-adapter' || c.id === 'outlets') return 'Power'
-  if (c.id.startsWith('poe-') || c.id.startsWith('net-')) return 'Network'
+  if (c.id === 'stock') {
+    return 'In Stock'
+  }
+  if (c.id === 'role-gateway' || c.id.startsWith('role-gateway-')) {
+    return 'Network'
+  }
+  if (c.id.startsWith('role-') || c.id.startsWith('nvr')) {
+    return 'Controllers'
+  }
+  if (c.id === 'rack' || c.id === 'rack-fit') {
+    return 'Physical Space'
+  }
+  if (
+    c.id === 'poe-power' ||
+    c.id === 'poe-ports' ||
+    c.id === 'poe-layout' ||
+    c.id === 'power-adapter' ||
+    c.id === 'outlets'
+  ) {
+    return 'Power'
+  }
+  if (c.id.startsWith('poe-') || c.id.startsWith('net-')) {
+    return 'Network'
+  }
   return null
 }
 
 /** The checks under their section headings, in section order and each section's checks in their own order; checks with no section come first, with no heading. Empty sections are left out. */
 export function groupChecks(checks: PlanCheck[]): { title: CheckSection | null; checks: PlanCheck[] }[] {
-  const groups = [null, ...CHECK_SECTIONS].map((title) => ({ title, checks: checks.filter((c) => sectionOf(c) === title) }))
+  const groups = [null, ...CHECK_SECTIONS].map((title) => ({
+    title,
+    checks: checks.filter((c) => sectionOf(c) === title),
+  }))
   return groups.filter((g) => g.checks.length > 0)
 }
 
@@ -996,9 +1500,17 @@ export interface Answer {
  */
 export function overall(checks: PlanCheck[]): Answer | null {
   const vs = checks.map((c) => c.verdict).filter((v) => v !== 'info')
-  if (vs.length === 0) return null
-  if (vs.includes('bad')) return { word: 'No.', emoji: '❌', tone: 'bad' }
-  if (checks.some((c) => c.id === 'specs')) return { word: 'Unsure', emoji: '🤷🏻‍♂️', tone: 'unsure' }
-  if (vs.some((v) => v !== 'ok')) return { word: 'Mostly', emoji: '👍', tone: 'warn' }
+  if (vs.length === 0) {
+    return null
+  }
+  if (vs.includes('bad')) {
+    return { word: 'No.', emoji: '❌', tone: 'bad' }
+  }
+  if (checks.some((c) => c.id === 'specs')) {
+    return { word: 'Unsure', emoji: '🤷🏻‍♂️', tone: 'unsure' }
+  }
+  if (vs.some((v) => v !== 'ok')) {
+    return { word: 'Mostly', emoji: '👍', tone: 'warn' }
+  }
   return { word: 'Yes!', emoji: '🎉', tone: 'ok' }
 }

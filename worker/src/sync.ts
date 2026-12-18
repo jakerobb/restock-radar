@@ -11,17 +11,27 @@ const MAX_REPORT = 1000
 
 function authorize(request: Request, env: Env): void {
   const expected = env.HOME_TOKEN
-  if (!expected) throw new HttpError(503, 'not_configured', "Sync isn't set up yet.")
+  if (!expected) {
+    throw new HttpError(503, 'not_configured', "Sync isn't set up yet.")
+  }
   const token = bearer(request)
-  if (token === null || !sameSecret(token, expected)) throw new HttpError(401, 'unauthorized', 'Wrong or missing token.')
+  if (token === null || !sameSecret(token, expected)) {
+    throw new HttpError(401, 'unauthorized', 'Wrong or missing token.')
+  }
 }
 
 function intParam(url: URL, name: string, fallback: number, min: number, max: number): number {
   const raw = url.searchParams.get(name)
-  if (raw === null || raw === '') return fallback
-  if (!/^\d+$/.test(raw)) throw new HttpError(400, 'invalid', `${name} must be a whole number.`)
+  if (raw === null || raw === '') {
+    return fallback
+  }
+  if (!/^\d+$/.test(raw)) {
+    throw new HttpError(400, 'invalid', `${name} must be a whole number.`)
+  }
   const n = Number(raw)
-  if (n < min || n > max) throw new HttpError(400, 'invalid', `${name} must be from ${min} to ${max}.`)
+  if (n < min || n > max) {
+    throw new HttpError(400, 'invalid', `${name} must be from ${min} to ${max}.`)
+  }
   return n
 }
 
@@ -88,7 +98,9 @@ function feedEntry(r: FeedRow) {
     }
   }
   if (r.kind === 'plan') {
-    if (r.p_sid === null) return { seq: r.seq, kind: r.kind, id: r.key, plan: null }
+    if (r.p_sid === null) {
+      return { seq: r.seq, kind: r.kind, id: r.key, plan: null }
+    }
     const events = { buyable: r.p_buyable!, line_back: r.p_line_back!, line_price_drop: r.p_line_price_drop! }
     return {
       seq: r.seq,
@@ -104,7 +116,9 @@ function feedEntry(r: FeedRow) {
       },
     }
   }
-  if (r.s_sid === null) return { seq: r.seq, kind: r.kind, id: r.key, subscription: null }
+  if (r.s_sid === null) {
+    return { seq: r.seq, kind: r.kind, id: r.key, subscription: null }
+  }
   const row = r as unknown as SubscriptionRow
   return {
     seq: r.seq,
@@ -179,7 +193,9 @@ export async function reports(request: Request, env: Env): Promise<Response> {
     return { subscriber, at: Math.min(Math.floor(ms / 1000), t) }
   })
   const [deleted, deletedSubs, updated] = await env.DB.batch([
-    env.DB.prepare('DELETE FROM targets WHERE id IN (SELECT value FROM json_each(?)) RETURNING id').bind(JSON.stringify(dead)),
+    env.DB.prepare('DELETE FROM targets WHERE id IN (SELECT value FROM json_each(?)) RETURNING id').bind(
+      JSON.stringify(dead),
+    ),
     env.DB.prepare('DELETE FROM subscriptions WHERE id IN (SELECT value FROM json_each(?)) RETURNING id').bind(
       JSON.stringify(deadSubs),
     ),

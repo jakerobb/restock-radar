@@ -10,7 +10,9 @@ function sharedPrefix(titles: string[]): string {
   const split = titles.map((t) => t.split(/\s+/))
   const out: string[] = []
   for (const [i, word] of (split[0] ?? []).entries()) {
-    if (!split.every((words) => words[i]?.toLowerCase() === word.toLowerCase())) break
+    if (!split.every((words) => words[i]?.toLowerCase() === word.toLowerCase())) {
+      break
+    }
     out.push(word)
   }
   return out.join(' ')
@@ -39,7 +41,9 @@ function merge(first: Product, members: Product[], prefix: string): Product {
   // Otherwise a variant keeps its own name ("White / 1 m"), qualified by the
   // product unless the product is the group's namesake ("Outdoor \u2013 White / 1 m").
   const label = (v: Product['variants'][number], m: Product, name: string) => {
-    if (isDefault(v.title)) return name || nameOf(m)
+    if (isDefault(v.title)) {
+      return name || nameOf(m)
+    }
     return name ? `${name} \u2013 ${v.title}` : v.title
   }
   const rows = members.flatMap((m) => m.variants.map((v) => ({ m, v })))
@@ -53,11 +57,15 @@ function merge(first: Product, members: Product[], prefix: string): Product {
   if (hasDuplicates(labels)) {
     const titlePrefix = sharedPrefix(members.map((m) => m.title))
     const byTitle = named((m) => trimmed(distinguishing(m.title, titlePrefix)))
-    if (new Set(byTitle).size >= new Set(labels).size) labels = byTitle
+    if (new Set(byTitle).size >= new Set(labels).size) {
+      labels = byTitle
+    }
   }
   // Variants that nothing in the store's text sets apart are told apart by SKU.
   const counts = new Map<string, number>()
-  for (const l of labels) counts.set(l, (counts.get(l) ?? 0) + 1)
+  for (const l of labels) {
+    counts.set(l, (counts.get(l) ?? 0) + 1)
+  }
 
   return {
     ...first,
@@ -89,17 +97,23 @@ export function groupProducts(products: Product[]): Product[] {
   const bucketKey = (p: Product) => `${p.region}/${p.collection}/${p.group}`
   const buckets = new Map<string, Product[]>()
   for (const p of products) {
-    if (!p.collection) continue
+    if (!p.collection) {
+      continue
+    }
     buckets.set(bucketKey(p), [...(buckets.get(bucketKey(p)) ?? []), p])
   }
 
   // Decide once per bucket whether it merges, and under what name.
   const merged = new Map<string, { members: Product[]; prefix: string }>()
   for (const [key, members] of buckets) {
-    if (members.length < 2) continue
+    if (members.length < 2) {
+      continue
+    }
     const prefix = sharedPrefix(members.map(nameOf))
     const known = members[0]!.group !== ''
-    if (known || prefix.split(/\s+/).filter(Boolean).length >= 2) merged.set(key, { members, prefix })
+    if (known || prefix.split(/\s+/).filter(Boolean).length >= 2) {
+      merged.set(key, { members, prefix })
+    }
   }
 
   const emitted = new Set<string>()
@@ -107,8 +121,9 @@ export function groupProducts(products: Product[]): Product[] {
   for (const p of products) {
     const key = bucketKey(p)
     const group = p.collection ? merged.get(key) : undefined
-    if (!group) out.push(p)
-    else if (!emitted.has(key)) {
+    if (!group) {
+      out.push(p)
+    } else if (!emitted.has(key)) {
       emitted.add(key)
       out.push(merge(p, group.members, group.prefix))
     }

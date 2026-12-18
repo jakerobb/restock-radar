@@ -17,20 +17,52 @@ const catalog = () => {
       slug: 'switch',
       title: 'PoE Switch',
       type: 'Switches',
-      variants: [variant({ id: 'a', num: 1, sku: 'SW-8', title: '8 port', price_cents: 20000 }), variant({ id: 'b', num: 2, sku: 'SW-16', title: '16 port', price_cents: 35000 })],
+      variants: [
+        variant({ id: 'a', num: 1, sku: 'SW-8', title: '8 port', price_cents: 20000 }),
+        variant({ id: 'b', num: 2, sku: 'SW-16', title: '16 port', price_cents: 35000 }),
+      ],
     }),
-    product({ id: '2', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] }),
-    product({ id: '3', slug: 'gone-stock', title: 'Sold Out Thing', type: 'Switches', variants: [variant({ id: 'd', num: 4, sku: 'SO-1', status: 'SoldOut', price_cents: 5000 })] }),
+    product({
+      id: '2',
+      slug: 'ap',
+      title: 'Access Point',
+      type: 'WiFi',
+      variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })],
+    }),
+    product({
+      id: '3',
+      slug: 'gone-stock',
+      title: 'Sold Out Thing',
+      type: 'Switches',
+      variants: [variant({ id: 'd', num: 4, sku: 'SO-1', status: 'SoldOut', price_cents: 5000 })],
+    }),
   ]
   const ds = [
-    derived({ slug: 'switch', known, ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })], metrics: [metric('poe_budget_w', 100)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] }),
-    derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] }),
+    derived({
+      slug: 'switch',
+      known,
+      ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })],
+      metrics: [metric('poe_budget_w', 100)],
+      power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+    }),
+    derived({
+      slug: 'ap',
+      known,
+      ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+      metrics: [metric('power_draw_max_w', 20)],
+    }),
     derived({ slug: 'gone-stock', known }),
   ]
   stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
 }
 
-const line = (over: Partial<PlanLine>): PlanLine => ({ ref: 'us/switch', sku: 'SW-8', qty: 1, addedCents: 20000, ...over })
+const line = (over: Partial<PlanLine>): PlanLine => ({
+  ref: 'us/switch',
+  sku: 'SW-8',
+  qty: 1,
+  addedCents: 20000,
+  ...over,
+})
 const searchOptions = () => within(screen.getByRole('listbox', { name: 'Matching products' })).getAllByRole('option') // not the plan switcher's
 const rowFor = (name: string) => screen.getByRole('link', { name }).closest('tr')!
 
@@ -61,9 +93,15 @@ describe('adding to the plan', () => {
     catalog()
     const user = userEvent.setup()
     stubFetch({
-      'GET /v1/products': { body: productsResponse({ products: [product({ slug: 'ap', title: 'Access Point', variants: [variant({ sku: 'AP-1' })] })] }) },
+      'GET /v1/products': {
+        body: productsResponse({
+          products: [product({ slug: 'ap', title: 'Access Point', variants: [variant({ sku: 'AP-1' })] })],
+        }),
+      },
       'GET /v1/derived': { body: [derived({ slug: 'ap' })] },
-      'GET /v1/products/us/ap/specs': { body: { region: 'us', slug: 'ap', title: 'Access Point', specs: [], overrides: [], derived: null } },
+      'GET /v1/products/us/ap/specs': {
+        body: { region: 'us', slug: 'ap', title: 'Access Point', specs: [], overrides: [], derived: null },
+      },
       'GET /v1/history?days=30': { body: { since: '', until: '', variants: [] } },
     })
     renderRoute('/p/us/ap')
@@ -75,12 +113,35 @@ describe('adding to the plan', () => {
 describe('Find an NVR', () => {
   const nvrCatalog = () => {
     const prods = [
-      product({ id: 'c', slug: 'cam', title: 'Dome Camera', type: 'Cameras & Security', category: 'physical-security-dome-turret', variants: [variant({ id: 'c', num: 1, sku: 'CAM-1', price_cents: 15000 })] }),
-      product({ id: 'n', slug: 'nvr', title: 'The NVR', type: 'Cameras & Security', category: 'physical-security-nvr', variants: [variant({ id: 'n', num: 2, sku: 'NVR-1', price_cents: 30000 })] }),
+      product({
+        id: 'c',
+        slug: 'cam',
+        title: 'Dome Camera',
+        type: 'Cameras & Security',
+        category: 'physical-security-dome-turret',
+        variants: [variant({ id: 'c', num: 1, sku: 'CAM-1', price_cents: 15000 })],
+      }),
+      product({
+        id: 'n',
+        slug: 'nvr',
+        title: 'The NVR',
+        type: 'Cameras & Security',
+        category: 'physical-security-nvr',
+        variants: [variant({ id: 'n', num: 2, sku: 'NVR-1', price_cents: 30000 })],
+      }),
     ]
     const ds = [
-      derived({ slug: 'cam', known, metrics: [metric('camera_megapixels', 8), metric('power_draw_max_w', 8)], power: [{ kind: 'poe', poe_class: 'PoE', detail: 'PoE' }] }),
-      derived({ slug: 'nvr', known, metrics: [metric('nvr_cameras_hd', 60), metric('nvr_cameras_2k', 30), metric('nvr_cameras_4k', 18)] }),
+      derived({
+        slug: 'cam',
+        known,
+        metrics: [metric('camera_megapixels', 8), metric('power_draw_max_w', 8)],
+        power: [{ kind: 'poe', poe_class: 'PoE', detail: 'PoE' }],
+      }),
+      derived({
+        slug: 'nvr',
+        known,
+        metrics: [metric('nvr_cameras_hd', 60), metric('nvr_cameras_2k', 30), metric('nvr_cameras_4k', 18)],
+      }),
     ]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
   }
@@ -90,26 +151,41 @@ describe('Find an NVR', () => {
     const user = userEvent.setup()
     setPlan([line({ ref: 'us/cam', sku: 'CAM-1', qty: 4, addedCents: 15000 })])
     renderRoute('/plan')
-    expect(await screen.findByLabelText('Does it add up?')).toHaveTextContent('4 cameras in the plan, and no NVR (Protect controller) to record them.')
+    expect(await screen.findByLabelText('Does it add up?')).toHaveTextContent(
+      '4 cameras in the plan, and no NVR (Protect controller) to record them.',
+    )
     await user.click(screen.getByRole('button', { name: 'Find an NVR' }))
     const finder = await screen.findByLabelText('NVRs that would cover it')
     expect(finder).toHaveTextContent('Cheapest that fits')
     await user.click(within(finder).getByRole('button', { name: 'Add The NVR to the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('4 cameras use 22% of the NVR’s capacity.'))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('4 cameras use 22% of the NVR’s capacity.'),
+    )
     expect(screen.queryByRole('button', { name: 'Find an NVR' })).not.toBeInTheDocument()
   })
 
-  it('orders the Find buttons, and shows an open finder\'s button pressed rather than hiding it', async () => {
+  it("orders the Find buttons, and shows an open finder's button pressed rather than hiding it", async () => {
     nvrCatalog()
     const user = userEvent.setup()
     setPlan([line({ ref: 'us/cam', sku: 'CAM-1', qty: 4, addedCents: 15000 })])
     renderRoute('/plan')
     await screen.findByLabelText('Does it add up?')
-    const order = ['Find an access point', 'Find a camera', 'Find a gateway', 'Find a controller', 'Find an NVR', 'Find a switch', 'Find a PoE injector', 'Find a rack']
+    const order = [
+      'Find an access point',
+      'Find a camera',
+      'Find a gateway',
+      'Find a controller',
+      'Find an NVR',
+      'Find a switch',
+      'Find a PoE injector',
+      'Find a rack',
+    ]
     const rank = (name: string) => order.findIndex((o) => name.startsWith(o))
     const names = () => screen.getAllByRole('button', { name: /^Find / }).map((b) => b.textContent ?? '')
     const shown = names()
-    expect(shown).toEqual(expect.arrayContaining(['Find an access point', 'Find a camera', 'Find an NVR', 'Find a switch']))
+    expect(shown).toEqual(
+      expect.arrayContaining(['Find an access point', 'Find a camera', 'Find an NVR', 'Find a switch']),
+    )
     expect(shown.map(rank)).toEqual([...shown.map(rank)].sort((a, b) => a - b))
     expect(shown.map(rank)).not.toContain(-1)
 
@@ -128,17 +204,68 @@ describe('Find an NVR', () => {
 describe('Find an access point or a camera', () => {
   const deviceCatalog = () => {
     const prods = [
-      product({ id: 's', slug: 'switch', title: 'PoE Switch', type: 'Switches', variants: [variant({ id: 's', num: 1, sku: 'SW-8', price_cents: 20000 })] }),
-      product({ id: 'a', slug: 'ap', title: 'Access Point', type: 'WiFi', category: 'wifi-flagship', variants: [variant({ id: 'a', num: 2, sku: 'AP-1', price_cents: 15000 })] }),
-      product({ id: 'b', slug: 'big-ap', title: 'Big Access Point', type: 'WiFi', category: 'wifi-flagship', variants: [variant({ id: 'b', num: 3, sku: 'AP-2', price_cents: 9000 })] }),
-      product({ id: 'c', slug: 'cam', title: 'Dome Camera', type: 'Cameras & Security', category: 'physical-security-dome-turret', variants: [variant({ id: 'c', num: 4, sku: 'CAM-1', price_cents: 12000 })] }),
+      product({
+        id: 's',
+        slug: 'switch',
+        title: 'PoE Switch',
+        type: 'Switches',
+        variants: [variant({ id: 's', num: 1, sku: 'SW-8', price_cents: 20000 })],
+      }),
+      product({
+        id: 'a',
+        slug: 'ap',
+        title: 'Access Point',
+        type: 'WiFi',
+        category: 'wifi-flagship',
+        variants: [variant({ id: 'a', num: 2, sku: 'AP-1', price_cents: 15000 })],
+      }),
+      product({
+        id: 'b',
+        slug: 'big-ap',
+        title: 'Big Access Point',
+        type: 'WiFi',
+        category: 'wifi-flagship',
+        variants: [variant({ id: 'b', num: 3, sku: 'AP-2', price_cents: 9000 })],
+      }),
+      product({
+        id: 'c',
+        slug: 'cam',
+        title: 'Dome Camera',
+        type: 'Cameras & Security',
+        category: 'physical-security-dome-turret',
+        variants: [variant({ id: 'c', num: 4, sku: 'CAM-1', price_cents: 12000 })],
+      }),
     ]
     const ds = [
-      derived({ slug: 'switch', known, ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })], metrics: [metric('poe_budget_w', 100)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] }),
-      derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20), metric('wifi_generation', 7)], power: [{ kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }] }),
+      derived({
+        slug: 'switch',
+        known,
+        ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })],
+        metrics: [metric('poe_budget_w', 100)],
+        power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+      }),
+      derived({
+        slug: 'ap',
+        known,
+        ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+        metrics: [metric('power_draw_max_w', 20), metric('wifi_generation', 7)],
+        power: [{ kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }],
+      }),
       // Cheaper, but draws more than the switch has.
-      derived({ slug: 'big-ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 120), metric('wifi_generation', 6)], power: [{ kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }] }),
-      derived({ slug: 'cam', known, ports: [port({ count: 1, poe_class: 'PoE', poe_direction: 'in' })], metrics: [metric('camera_megapixels', 8), metric('power_draw_max_w', 8)], power: [{ kind: 'poe', poe_class: 'PoE', detail: 'PoE' }] }),
+      derived({
+        slug: 'big-ap',
+        known,
+        ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+        metrics: [metric('power_draw_max_w', 120), metric('wifi_generation', 6)],
+        power: [{ kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }],
+      }),
+      derived({
+        slug: 'cam',
+        known,
+        ports: [port({ count: 1, poe_class: 'PoE', poe_direction: 'in' })],
+        metrics: [metric('camera_megapixels', 8), metric('power_draw_max_w', 8)],
+        power: [{ kind: 'poe', poe_class: 'PoE', detail: 'PoE' }],
+      }),
     ]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
   }
@@ -183,7 +310,9 @@ describe('Find an access point or a camera', () => {
     expect(finder).toHaveTextContent('4K (8 MP) · Dome or turret · PoE')
     expect(finder).toHaveTextContent('The plan takes it as it is.')
     await user.click(within(finder).getByRole('button', { name: 'Add Dome Camera to the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('1 camera in the plan, and no NVR'))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('1 camera in the plan, and no NVR'),
+    )
     expect(screen.getByRole('button', { name: 'Find an NVR' })).toBeInTheDocument()
   })
 })
@@ -191,12 +320,29 @@ describe('Find an access point or a camera', () => {
 describe('Find a gateway or controller', () => {
   it('notes the missing gateway and Network controller, and adds a product that fills both', async () => {
     const prods = [
-      product({ id: 'a', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })] }),
-      product({ id: 'g', slug: 'gw', title: 'The Gateway', type: 'Gateways', variants: [variant({ id: 'g', num: 2, sku: 'GW-1', price_cents: 30000 })] }),
+      product({
+        id: 'a',
+        slug: 'ap',
+        title: 'Access Point',
+        type: 'WiFi',
+        variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })],
+      }),
+      product({
+        id: 'g',
+        slug: 'gw',
+        title: 'The Gateway',
+        type: 'Gateways',
+        variants: [variant({ id: 'g', num: 2, sku: 'GW-1', price_cents: 30000 })],
+      }),
     ]
     const ds = [
       derived({ slug: 'ap', known, ports: [port({ count: 1 })], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] }),
-      derived({ slug: 'gw', known, ports: [port({ count: 4 })], metrics: [{ name: 'app_network', value: 1, unit: '', at_least: false, raw: '' }] }),
+      derived({
+        slug: 'gw',
+        known,
+        ports: [port({ count: 4 })],
+        metrics: [{ name: 'app_network', value: 1, unit: '', at_least: false, raw: '' }],
+      }),
     ]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
     const user = userEvent.setup()
@@ -207,7 +353,9 @@ describe('Find a gateway or controller', () => {
     await user.click(screen.getByRole('button', { name: 'Find a gateway or controller' }))
     const finder = await screen.findByLabelText(/^What would fill /)
     await user.click(within(finder).getByRole('button', { name: 'Add The Gateway to the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('The Gateway is the gateway.'))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('The Gateway is the gateway.'),
+    )
     expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('The Gateway runs UniFi Network.')
     expect(screen.queryByRole('button', { name: /Find a gateway/ })).not.toBeInTheDocument()
   })
@@ -216,12 +364,32 @@ describe('Find a gateway or controller', () => {
 describe('Running a controller elsewhere', () => {
   const setup = () => {
     const prods = [
-      product({ id: 'a', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })] }),
-      product({ id: 'g', slug: 'gw', title: 'The Gateway', type: 'Gateways', variants: [variant({ id: 'g', num: 2, sku: 'GW-1', price_cents: 30000 })] }),
+      product({
+        id: 'a',
+        slug: 'ap',
+        title: 'Access Point',
+        type: 'WiFi',
+        variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })],
+      }),
+      product({
+        id: 'g',
+        slug: 'gw',
+        title: 'The Gateway',
+        type: 'Gateways',
+        variants: [variant({ id: 'g', num: 2, sku: 'GW-1', price_cents: 30000 })],
+      }),
     ]
     const ds = [
       derived({ slug: 'ap', known, ports: [port({ count: 1 })], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] }),
-      derived({ slug: 'gw', known, ports: [port({ count: 4 })], metrics: [{ name: 'ids_ips_throughput_mbps', value: 5000, unit: 'Mbps', at_least: false, raw: '' }, { name: 'app_network', value: 1, unit: '', at_least: false, raw: '' }] }),
+      derived({
+        slug: 'gw',
+        known,
+        ports: [port({ count: 4 })],
+        metrics: [
+          { name: 'ids_ips_throughput_mbps', value: 5000, unit: 'Mbps', at_least: false, raw: '' },
+          { name: 'app_network', value: 1, unit: '', at_least: false, raw: '' },
+        ],
+      }),
     ]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
     setPlan([line({ ref: 'us/ap', sku: 'AP-1', qty: 1, addedCents: 15000 })])
@@ -237,20 +405,32 @@ describe('Running a controller elsewhere', () => {
     expect(within(finder).getAllByText(/The Gateway/)).toHaveLength(1)
     expect(finder).toHaveTextContent('5 Gbps gateway')
     await user.click(within(finder).getByRole('button', { name: 'Self-host UniFi Network' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Self-hosted: you run UniFi Network yourself'))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Self-hosted: you run UniFi Network yourself'),
+    )
     expect(stored('hosting')).toEqual({ network: 'self' })
     // Only the gateway is still missing, and it can't be run elsewhere.
-    expect(within(screen.getByLabelText(/^What would fill /)).queryByRole('button', { name: /Self-host/ })).not.toBeInTheDocument()
+    expect(
+      within(screen.getByLabelText(/^What would fill /)).queryByRole('button', { name: /Self-host/ }),
+    ).not.toBeInTheDocument()
     // It is an entry in the plan, not just a note in the checks.
     expect(screen.getByLabelText('Plan')).toHaveTextContent('Self-hosted UniFi Network')
     await user.click(screen.getByRole('button', { name: 'Remove self-hosted UniFi Network from the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('No Network controller in the plan'))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('No Network controller in the plan'),
+    )
   })
 })
 
 describe('Sharing a plan with a self-hosted controller', () => {
   it('shows the entry, counts it in the checks, and has no way to remove it from someone else’s plan', async () => {
-    const ap = product({ id: 'a', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })] })
+    const ap = product({
+      id: 'a',
+      slug: 'ap',
+      title: 'Access Point',
+      type: 'WiFi',
+      variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })],
+    })
     stubFetch({
       'GET /v1/products': { body: productsResponse({ products: [ap] }) },
       'GET /v1/derived': { body: [derived({ slug: 'ap', known, ports: [port({ count: 1 })] })] },
@@ -295,7 +475,11 @@ describe('Add product on the plan page', () => {
     await user.click(await screen.findByRole('button', { name: 'Add product' }))
     const box = screen.getByRole('combobox', { name: 'Search products to add' })
     await user.type(box, 'o') // PoE Switch, Access Point, Sold Out Thing: in stock first
-    expect(searchOptions().map((o) => o.textContent)).toEqual([expect.stringContaining('PoE Switch'), expect.stringContaining('Access Point'), expect.stringContaining('Sold Out Thing')])
+    expect(searchOptions().map((o) => o.textContent)).toEqual([
+      expect.stringContaining('PoE Switch'),
+      expect.stringContaining('Access Point'),
+      expect.stringContaining('Sold Out Thing'),
+    ])
     expect(searchOptions()[0]).toHaveAttribute('aria-selected', 'true')
     await user.keyboard('{ArrowDown}')
     expect(searchOptions()[1]).toHaveAttribute('aria-selected', 'true')
@@ -319,7 +503,11 @@ describe('Add product on the plan page', () => {
 describe('PlanPage', () => {
   it('lists lines with live prices, adds up the total and flags what is not in stock', async () => {
     catalog()
-    setPlan([line({ qty: 2 }), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }), line({ ref: 'us/gone-stock', sku: 'SO-1', addedCents: 5000 })])
+    setPlan([
+      line({ qty: 2 }),
+      line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }),
+      line({ ref: 'us/gone-stock', sku: 'SO-1', addedCents: 5000 }),
+    ])
     renderRoute('/plan')
     const row = await waitFor(() => rowFor('PoE Switch'))
     expect(within(row).getByText('$200')).toBeInTheDocument()
@@ -334,7 +522,11 @@ describe('PlanPage', () => {
 
   it('lists the lines that are not in stock under the stock check, dearest first, each with its status', async () => {
     catalog()
-    setPlan([line({}), line({ ref: 'us/vanished', sku: 'X' }), line({ ref: 'us/gone-stock', sku: 'SO-1', addedCents: 5000 })])
+    setPlan([
+      line({}),
+      line({ ref: 'us/vanished', sku: 'X' }),
+      line({ ref: 'us/gone-stock', sku: 'SO-1', addedCents: 5000 }),
+    ])
     renderRoute('/plan')
     const intro = await screen.findByText(/The following items aren't in stock:/)
     const items = within(intro.closest('li')!).getAllByRole('listitem')
@@ -398,18 +590,42 @@ describe('PlanPage', () => {
     expect(screen.getByLabelText('Totals')).toHaveTextContent('Total $350')
   })
 
-  it('offers the products sold with another (a gateway\'s SSDs) as a choice that adds them to the plan', async () => {
+  it("offers the products sold with another (a gateway's SSDs) as a choice that adds them to the plan", async () => {
     products = [
-      product({ id: '1', slug: 'gw', title: 'Gateway', variants: [variant({ id: 'a', num: 1, sku: 'GW', price_cents: 27900 })], linked: [{ slug: 'ssd-2', label: '2 TB' }, { slug: 'ssd-1', label: '1 TB' }], linked_none: 'No Storage' }),
-      product({ id: '2', slug: 'ssd-1', title: 'SSD-1TB', variants: [variant({ id: 'b', num: 2, sku: 'SSD-1', price_cents: 39000 })] }),
-      product({ id: '3', slug: 'ssd-2', title: 'SSD-2TB', variants: [variant({ id: 'c', num: 3, sku: 'SSD-2', status: 'SoldOut', price_cents: 73000 })] }),
+      product({
+        id: '1',
+        slug: 'gw',
+        title: 'Gateway',
+        variants: [variant({ id: 'a', num: 1, sku: 'GW', price_cents: 27900 })],
+        linked: [
+          { slug: 'ssd-2', label: '2 TB' },
+          { slug: 'ssd-1', label: '1 TB' },
+        ],
+        linked_none: 'No Storage',
+      }),
+      product({
+        id: '2',
+        slug: 'ssd-1',
+        title: 'SSD-1TB',
+        variants: [variant({ id: 'b', num: 2, sku: 'SSD-1', price_cents: 39000 })],
+      }),
+      product({
+        id: '3',
+        slug: 'ssd-2',
+        title: 'SSD-2TB',
+        variants: [variant({ id: 'c', num: 3, sku: 'SSD-2', status: 'SoldOut', price_cents: 73000 })],
+      }),
     ]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } })
     setPlan([line({ ref: 'us/gw', sku: 'GW', qty: 2, addedCents: 27900 })])
     const user = userEvent.setup()
     renderRoute('/plan')
     const choice = await screen.findByLabelText('Sold with Gateway')
-    expect(within(choice).getAllByRole('option').map((o) => o.textContent)).toEqual(['No Storage', '1 TB (+$390)', '2 TB (+$730) — sold out'])
+    expect(
+      within(choice)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['No Storage', '1 TB (+$390)', '2 TB (+$730) — sold out'])
     await user.selectOptions(choice, 'ssd-1')
     expect(stored('lines')).toEqual(['us/gw:GW:2:27900', 'us/ssd-1:SSD-1:2:39000'])
     await user.selectOptions(choice, 'ssd-2') // replaces the other one
@@ -420,15 +636,37 @@ describe('PlanPage', () => {
 
   it('shows a line sold with another directly under it, without changing the stored order', async () => {
     products = [
-      product({ id: '1', slug: 'gw', title: 'Gateway', variants: [variant({ id: 'a', num: 1, sku: 'GW', price_cents: 27900 })], linked: [{ slug: 'ssd-1', label: '1 TB' }] }),
-      product({ id: '2', slug: 'ssd-1', title: 'SSD-1TB', variants: [variant({ id: 'b', num: 2, sku: 'SSD-1', price_cents: 39000 })] }),
-      product({ id: '3', slug: 'ap', title: 'Access Point', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] }),
+      product({
+        id: '1',
+        slug: 'gw',
+        title: 'Gateway',
+        variants: [variant({ id: 'a', num: 1, sku: 'GW', price_cents: 27900 })],
+        linked: [{ slug: 'ssd-1', label: '1 TB' }],
+      }),
+      product({
+        id: '2',
+        slug: 'ssd-1',
+        title: 'SSD-1TB',
+        variants: [variant({ id: 'b', num: 2, sku: 'SSD-1', price_cents: 39000 })],
+      }),
+      product({
+        id: '3',
+        slug: 'ap',
+        title: 'Access Point',
+        variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })],
+      }),
     ]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } })
-    setPlan([line({ ref: 'us/gw', sku: 'GW', addedCents: 27900 }), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }), line({ ref: 'us/ssd-1', sku: 'SSD-1', addedCents: 39000 })])
+    setPlan([
+      line({ ref: 'us/gw', sku: 'GW', addedCents: 27900 }),
+      line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }),
+      line({ ref: 'us/ssd-1', sku: 'SSD-1', addedCents: 39000 }),
+    ])
     renderRoute('/plan')
     await screen.findByLabelText('Sold with Gateway')
-    const shown = within(screen.getByLabelText('Plan')).getAllByRole('link').map((a) => a.textContent)
+    const shown = within(screen.getByLabelText('Plan'))
+      .getAllByRole('link')
+      .map((a) => a.textContent)
     expect(shown).toEqual(['Gateway', 'SSD-1TB', 'Access Point'])
     expect(rowFor('SSD-1TB')).toHaveTextContent('for Gateway')
     expect(rowFor('Access Point')).not.toHaveTextContent('for ')
@@ -437,10 +675,31 @@ describe('PlanPage', () => {
 
   it('lets the drives of an NVR with bays be chosen by size and number, one drive line for all the NVRs', async () => {
     products = [
-      product({ id: '1', slug: 'unvr', title: 'UNVR', category: 'physical-security-nvr', variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })] }),
-      product({ id: '2', slug: 'uacc-hdd-s-4tb', title: '4 TB drive', variants: [variant({ id: 'b', num: 2, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })] }),
-      product({ id: '3', slug: 'uacc-hdd-e-16tb', title: '16 TB drive', variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-E-16TB', price_cents: 72900 })] }),
-      product({ id: '4', slug: 'uacc-hdd-e-8tb', title: '8 TB drive', variants: [variant({ id: 'd', num: 4, sku: 'UACC-HDD-E-8TB', price_cents: 37900 })] }),
+      product({
+        id: '1',
+        slug: 'unvr',
+        title: 'UNVR',
+        category: 'physical-security-nvr',
+        variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })],
+      }),
+      product({
+        id: '2',
+        slug: 'uacc-hdd-s-4tb',
+        title: '4 TB drive',
+        variants: [variant({ id: 'b', num: 2, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })],
+      }),
+      product({
+        id: '3',
+        slug: 'uacc-hdd-e-16tb',
+        title: '16 TB drive',
+        variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-E-16TB', price_cents: 72900 })],
+      }),
+      product({
+        id: '4',
+        slug: 'uacc-hdd-e-8tb',
+        title: '8 TB drive',
+        variants: [variant({ id: 'd', num: 4, sku: 'UACC-HDD-E-8TB', price_cents: 37900 })],
+      }),
     ]
     const ds = [derived({ slug: 'unvr', known, metrics: [metric('nvr_cameras_4k', 18), metric('nvr_drive_bays', 4)] })]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
@@ -448,7 +707,11 @@ describe('PlanPage', () => {
     const user = userEvent.setup()
     renderRoute('/plan')
     const size = await screen.findByLabelText('Drives for UNVR')
-    expect(within(size).getAllByRole('option').map((o) => o.textContent)).toEqual(['No drives', '4 TB drives (+$165 each)', '16 TB drives (+$729 each)']) // not the 8 TB
+    expect(
+      within(size)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['No drives', '4 TB drives (+$165 each)', '16 TB drives (+$729 each)']) // not the 8 TB
     await user.selectOptions(size, 'uacc-hdd-e-16tb') // a full set in each of the two NVRs
     expect(stored('lines')).toEqual(['us/unvr:UNVR:2:29900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:8:72900'])
     await user.selectOptions(screen.getByLabelText('Number of drives for UNVR'), '3')
@@ -457,53 +720,119 @@ describe('PlanPage', () => {
     expect(stored('lines')).toEqual(['us/unvr:UNVR:2:29900'])
   })
 
-  it('keeps the drives of two NVRs apart, so choosing one\'s leaves the other\'s', async () => {
+  it("keeps the drives of two NVRs apart, so choosing one's leaves the other's", async () => {
     products = [
-      product({ id: '1', slug: 'unvr', title: 'UNVR', category: 'physical-security-nvr', variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })] }),
-      product({ id: '2', slug: 'unvr-pro', title: 'UNVR Pro', category: 'physical-security-nvr', variants: [variant({ id: 'b', num: 2, sku: 'UNVR-PRO', price_cents: 49900 })] }),
-      product({ id: '3', slug: 'uacc-hdd-s-4tb', title: '4 TB drive', variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })] }),
-      product({ id: '4', slug: 'uacc-hdd-e-16tb', title: '16 TB drive', variants: [variant({ id: 'd', num: 4, sku: 'UACC-HDD-E-16TB', price_cents: 72900 })] }),
+      product({
+        id: '1',
+        slug: 'unvr',
+        title: 'UNVR',
+        category: 'physical-security-nvr',
+        variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })],
+      }),
+      product({
+        id: '2',
+        slug: 'unvr-pro',
+        title: 'UNVR Pro',
+        category: 'physical-security-nvr',
+        variants: [variant({ id: 'b', num: 2, sku: 'UNVR-PRO', price_cents: 49900 })],
+      }),
+      product({
+        id: '3',
+        slug: 'uacc-hdd-s-4tb',
+        title: '4 TB drive',
+        variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })],
+      }),
+      product({
+        id: '4',
+        slug: 'uacc-hdd-e-16tb',
+        title: '16 TB drive',
+        variants: [variant({ id: 'd', num: 4, sku: 'UACC-HDD-E-16TB', price_cents: 72900 })],
+      }),
     ]
     const ds = [
       derived({ slug: 'unvr', known, metrics: [metric('nvr_cameras_4k', 18), metric('nvr_drive_bays', 4)] }),
       derived({ slug: 'unvr-pro', known, metrics: [metric('nvr_cameras_4k', 30), metric('nvr_drive_bays', 7)] }),
     ]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
-    setPlan([line({ ref: 'us/unvr', sku: 'UNVR', addedCents: 29900 }), line({ ref: 'us/unvr-pro', sku: 'UNVR-PRO', addedCents: 49900 })])
+    setPlan([
+      line({ ref: 'us/unvr', sku: 'UNVR', addedCents: 29900 }),
+      line({ ref: 'us/unvr-pro', sku: 'UNVR-PRO', addedCents: 49900 }),
+    ])
     const user = userEvent.setup()
     renderRoute('/plan')
     await user.selectOptions(await screen.findByLabelText('Drives for UNVR'), 'uacc-hdd-s-4tb')
     await user.selectOptions(screen.getByLabelText('Drives for UNVR Pro'), 'uacc-hdd-s-4tb') // one line for both
-    expect(stored('lines')).toEqual(['us/unvr:UNVR:1:29900', 'us/uacc-hdd-s-4tb:UACC-HDD-S-4TB:11:16500', 'us/unvr-pro:UNVR-PRO:1:49900']) // stored after the first NVR
+    expect(stored('lines')).toEqual([
+      'us/unvr:UNVR:1:29900',
+      'us/uacc-hdd-s-4tb:UACC-HDD-S-4TB:11:16500',
+      'us/unvr-pro:UNVR-PRO:1:49900',
+    ]) // stored after the first NVR
     expect(screen.getByLabelText('Number of drives for UNVR')).toHaveValue('4')
     expect(screen.getByLabelText('Number of drives for UNVR Pro')).toHaveValue('7')
     expect(rowFor('4 TB drive')).toHaveTextContent('for UNVR and UNVR Pro')
 
     await user.selectOptions(screen.getByLabelText('Drives for UNVR Pro'), 'uacc-hdd-e-16tb') // the UNVR keeps its four
-    expect(stored('lines')).toEqual(['us/unvr:UNVR:1:29900', 'us/uacc-hdd-s-4tb:UACC-HDD-S-4TB:4:16500', 'us/unvr-pro:UNVR-PRO:1:49900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:7:72900'])
+    expect(stored('lines')).toEqual([
+      'us/unvr:UNVR:1:29900',
+      'us/uacc-hdd-s-4tb:UACC-HDD-S-4TB:4:16500',
+      'us/unvr-pro:UNVR-PRO:1:49900',
+      'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:7:72900',
+    ])
     expect(screen.getByLabelText('Drives for UNVR')).toHaveValue('uacc-hdd-s-4tb')
     expect(rowFor('4 TB drive')).toHaveTextContent('for UNVR')
     expect(rowFor('4 TB drive')).not.toHaveTextContent('UNVR Pro')
 
     await user.selectOptions(screen.getByLabelText('Drives for UNVR'), '')
-    expect(stored('lines')).toEqual(['us/unvr:UNVR:1:29900', 'us/unvr-pro:UNVR-PRO:1:49900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:7:72900'])
+    expect(stored('lines')).toEqual([
+      'us/unvr:UNVR:1:29900',
+      'us/unvr-pro:UNVR-PRO:1:49900',
+      'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:7:72900',
+    ])
   })
 
-  it('lets a drive line change size in place, and the NVR\'s drive picker follows', async () => {
+  it("lets a drive line change size in place, and the NVR's drive picker follows", async () => {
     products = [
-      product({ id: '1', slug: 'unvr', title: 'UNVR', category: 'physical-security-nvr', variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })] }),
-      product({ id: '2', slug: 'uacc-hdd-s-4tb', title: '4 TB drive', variants: [variant({ id: 'b', num: 2, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })] }),
-      product({ id: '3', slug: 'uacc-hdd-e-16tb', title: '16 TB drive', variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-E-16TB', price_cents: 72900 })] }),
-      product({ id: '4', slug: 'uacc-hdd-e-8tb', title: '8 TB drive', variants: [variant({ id: 'd', num: 4, sku: 'UACC-HDD-E-8TB', status: 'SoldOut', price_cents: 37900 })] }),
+      product({
+        id: '1',
+        slug: 'unvr',
+        title: 'UNVR',
+        category: 'physical-security-nvr',
+        variants: [variant({ id: 'a', num: 1, sku: 'UNVR', price_cents: 29900 })],
+      }),
+      product({
+        id: '2',
+        slug: 'uacc-hdd-s-4tb',
+        title: '4 TB drive',
+        variants: [variant({ id: 'b', num: 2, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })],
+      }),
+      product({
+        id: '3',
+        slug: 'uacc-hdd-e-16tb',
+        title: '16 TB drive',
+        variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-E-16TB', price_cents: 72900 })],
+      }),
+      product({
+        id: '4',
+        slug: 'uacc-hdd-e-8tb',
+        title: '8 TB drive',
+        variants: [variant({ id: 'd', num: 4, sku: 'UACC-HDD-E-8TB', status: 'SoldOut', price_cents: 37900 })],
+      }),
     ]
     const ds = [derived({ slug: 'unvr', known, metrics: [metric('nvr_cameras_4k', 18), metric('nvr_drive_bays', 4)] })]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
-    setPlan([line({ ref: 'us/unvr', sku: 'UNVR', qty: 1, addedCents: 29900 }), line({ ref: 'us/uacc-hdd-e-8tb', sku: 'UACC-HDD-E-8TB', qty: 2, owned: 1, addedCents: 37900 })])
+    setPlan([
+      line({ ref: 'us/unvr', sku: 'UNVR', qty: 1, addedCents: 29900 }),
+      line({ ref: 'us/uacc-hdd-e-8tb', sku: 'UACC-HDD-E-8TB', qty: 2, owned: 1, addedCents: 37900 }),
+    ])
     const user = userEvent.setup()
     renderRoute('/plan')
     const size = await screen.findByLabelText('Size of 8 TB drive')
     // The 8 TB drive isn't offered to an NVR, but a line that has it keeps it as a choice.
-    expect(within(size).getAllByRole('option').map((o) => o.textContent)).toEqual(['4 TB (+$165 each)', '8 TB (+$379 each) — sold out', '16 TB (+$729 each)'])
+    expect(
+      within(size)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['4 TB (+$165 each)', '8 TB (+$379 each) — sold out', '16 TB (+$729 each)'])
     expect(size).toHaveValue('uacc-hdd-e-8tb')
     await user.selectOptions(size, 'uacc-hdd-e-16tb') // same place and quantity; the owned 8 TB drive isn't a 16 TB one
     expect(stored('lines')).toEqual(['us/unvr:UNVR:1:29900', 'us/uacc-hdd-e-16tb:UACC-HDD-E-16TB:2:72900'])
@@ -518,10 +847,33 @@ describe('PlanPage', () => {
 
   it('lets the way a switch is powered be chosen, and puts the adapter it runs on in the plan', async () => {
     products = [
-      product({ id: '1', slug: 'flex', title: 'Flex PoE', type: 'Switches', variants: [variant({ id: 'a', num: 1, sku: 'FLEX', price_cents: 19900 })] }),
-      product({ id: '2', slug: 'uacc-adapter-ac-210w', title: 'AC Adapter 210W', type: 'Accessories', variants: [variant({ id: 'b', num: 2, sku: 'ADAPTER', price_cents: 7900 })] }),
+      product({
+        id: '1',
+        slug: 'flex',
+        title: 'Flex PoE',
+        type: 'Switches',
+        variants: [variant({ id: 'a', num: 1, sku: 'FLEX', price_cents: 19900 })],
+      }),
+      product({
+        id: '2',
+        slug: 'uacc-adapter-ac-210w',
+        title: 'AC Adapter 210W',
+        type: 'Accessories',
+        variants: [variant({ id: 'b', num: 2, sku: 'ADAPTER', price_cents: 7900 })],
+      }),
     ]
-    const ds = [derived({ slug: 'flex', known, ports: [port({ count: 8, poe_class: 'PoE++', poe_direction: 'out' })], poe_budget: [{ name: 'PoE+ input', watts: 16, selected: false }, { name: '210W AC adapter input', watts: 196, selected: true }], power: [{ kind: 'ac', poe_class: '', detail: '(1) AC/DC adapter (Excluded)' }] })]
+    const ds = [
+      derived({
+        slug: 'flex',
+        known,
+        ports: [port({ count: 8, poe_class: 'PoE++', poe_direction: 'out' })],
+        poe_budget: [
+          { name: 'PoE+ input', watts: 16, selected: false },
+          { name: '210W AC adapter input', watts: 196, selected: true },
+        ],
+        power: [{ kind: 'ac', poe_class: '', detail: '(1) AC/DC adapter (Excluded)' }],
+      }),
+    ]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
     setPlan([line({ ref: 'us/flex', sku: 'FLEX', qty: 2, addedCents: 19900 })])
     const user = userEvent.setup()
@@ -534,44 +886,136 @@ describe('PlanPage', () => {
   })
 
   it('adds an adapter for each switch that runs on one, when two products use the same adapter', async () => {
-    const budget = [{ name: 'PoE+ input', watts: 16, selected: false }, { name: '210W AC adapter input', watts: 196, selected: true }]
+    const budget = [
+      { name: 'PoE+ input', watts: 16, selected: false },
+      { name: '210W AC adapter input', watts: 196, selected: true },
+    ]
     const ports = [port({ count: 8, poe_class: 'PoE++', poe_direction: 'out' })]
     const power = [{ kind: 'ac' as const, poe_class: '', detail: '(1) AC/DC adapter (Excluded)' }]
     products = [
-      product({ id: '1', slug: 'flex', title: 'Flex PoE', type: 'Switches', variants: [variant({ id: 'a', num: 1, sku: 'FLEX', price_cents: 19900 })] }),
-      product({ id: '2', slug: 'flex-xg', title: 'Flex XG', type: 'Switches', variants: [variant({ id: 'b', num: 2, sku: 'FLEX-XG', price_cents: 29900 })] }),
-      product({ id: '3', slug: 'uacc-adapter-ac-210w', title: 'AC Adapter 210W', type: 'Accessories', variants: [variant({ id: 'c', num: 3, sku: 'ADAPTER', price_cents: 7900 })] }),
+      product({
+        id: '1',
+        slug: 'flex',
+        title: 'Flex PoE',
+        type: 'Switches',
+        variants: [variant({ id: 'a', num: 1, sku: 'FLEX', price_cents: 19900 })],
+      }),
+      product({
+        id: '2',
+        slug: 'flex-xg',
+        title: 'Flex XG',
+        type: 'Switches',
+        variants: [variant({ id: 'b', num: 2, sku: 'FLEX-XG', price_cents: 29900 })],
+      }),
+      product({
+        id: '3',
+        slug: 'uacc-adapter-ac-210w',
+        title: 'AC Adapter 210W',
+        type: 'Accessories',
+        variants: [variant({ id: 'c', num: 3, sku: 'ADAPTER', price_cents: 7900 })],
+      }),
     ]
-    const ds = [derived({ slug: 'flex', known, ports, poe_budget: budget, power }), derived({ slug: 'flex-xg', known, ports, poe_budget: budget, power })]
+    const ds = [
+      derived({ slug: 'flex', known, ports, poe_budget: budget, power }),
+      derived({ slug: 'flex-xg', known, ports, poe_budget: budget, power }),
+    ]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
-    setPlan([line({ ref: 'us/flex', sku: 'FLEX', qty: 2, addedCents: 19900 }), line({ ref: 'us/flex-xg', sku: 'FLEX-XG', addedCents: 29900 })])
+    setPlan([
+      line({ ref: 'us/flex', sku: 'FLEX', qty: 2, addedCents: 19900 }),
+      line({ ref: 'us/flex-xg', sku: 'FLEX-XG', addedCents: 29900 }),
+    ])
     const user = userEvent.setup()
     renderRoute('/plan')
-    await user.selectOptions(await screen.findByLabelText('Power for Flex PoE'), screen.getAllByRole('option', { name: /210W AC adapter/ })[0]!)
-    await user.selectOptions(screen.getByLabelText('Power for Flex XG'), within(screen.getByLabelText('Power for Flex XG')).getByRole('option', { name: /210W AC adapter/ }))
-    expect(stored('lines')).toEqual(['us/flex:FLEX:2:19900', 'us/flex-xg:FLEX-XG:1:29900', 'us/uacc-adapter-ac-210w:ADAPTER:3:7900'])
-    await user.selectOptions(screen.getByLabelText('Power for Flex XG'), within(screen.getByLabelText('Power for Flex XG')).getByRole('option', { name: /210W AC adapter/ })) // again: no more
-    expect(stored('lines')).toEqual(['us/flex:FLEX:2:19900', 'us/flex-xg:FLEX-XG:1:29900', 'us/uacc-adapter-ac-210w:ADAPTER:3:7900'])
+    await user.selectOptions(
+      await screen.findByLabelText('Power for Flex PoE'),
+      screen.getAllByRole('option', { name: /210W AC adapter/ })[0]!,
+    )
+    await user.selectOptions(
+      screen.getByLabelText('Power for Flex XG'),
+      within(screen.getByLabelText('Power for Flex XG')).getByRole('option', { name: /210W AC adapter/ }),
+    )
+    expect(stored('lines')).toEqual([
+      'us/flex:FLEX:2:19900',
+      'us/flex-xg:FLEX-XG:1:29900',
+      'us/uacc-adapter-ac-210w:ADAPTER:3:7900',
+    ])
+    await user.selectOptions(
+      screen.getByLabelText('Power for Flex XG'),
+      within(screen.getByLabelText('Power for Flex XG')).getByRole('option', { name: /210W AC adapter/ }),
+    ) // again: no more
+    expect(stored('lines')).toEqual([
+      'us/flex:FLEX:2:19900',
+      'us/flex-xg:FLEX-XG:1:29900',
+      'us/uacc-adapter-ac-210w:ADAPTER:3:7900',
+    ])
   })
 
   it('makes a switch with a 60 W or 210 W adapter in the box a matter of which product it is, in place', async () => {
-    const budget = [{ name: 'PoE+ input', watts: 16, selected: false }, { name: '60W AC adapter input', watts: 52, selected: false }, { name: '210W AC adapter input', watts: 202, selected: true }]
+    const budget = [
+      { name: 'PoE+ input', watts: 16, selected: false },
+      { name: '60W AC adapter input', watts: 52, selected: false },
+      { name: '210W AC adapter input', watts: 202, selected: true },
+    ]
     products = [
-      product({ id: '1', slug: 'usw-ultra', title: 'Switch Ultra', type: 'Switches', collection: 'pro-ultra', variants: [variant({ id: 'a', num: 1, sku: 'U', price_cents: 12900 })] }),
-      product({ id: '2', slug: 'usw-ultra-60w', title: 'Switch Ultra 60W', type: 'Switches', collection: 'pro-ultra', variants: [variant({ id: 'b', num: 2, sku: 'U60', price_cents: 15900 })] }),
-      product({ id: '3', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'c', num: 3, sku: 'AP', price_cents: 15000 })] }),
+      product({
+        id: '1',
+        slug: 'usw-ultra',
+        title: 'Switch Ultra',
+        type: 'Switches',
+        collection: 'pro-ultra',
+        variants: [variant({ id: 'a', num: 1, sku: 'U', price_cents: 12900 })],
+      }),
+      product({
+        id: '2',
+        slug: 'usw-ultra-60w',
+        title: 'Switch Ultra 60W',
+        type: 'Switches',
+        collection: 'pro-ultra',
+        variants: [variant({ id: 'b', num: 2, sku: 'U60', price_cents: 15900 })],
+      }),
+      product({
+        id: '3',
+        slug: 'ap',
+        title: 'Access Point',
+        type: 'WiFi',
+        variants: [variant({ id: 'c', num: 3, sku: 'AP', price_cents: 15000 })],
+      }),
     ]
     const ports = [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })]
     const ds = [
-      derived({ slug: 'usw-ultra', known, ports, poe_budget: budget, power: [{ kind: 'ac', poe_class: '', detail: '(1) AC/DC adapter (Excluded)' }] }),
-      derived({ slug: 'usw-ultra-60w', known, ports, poe_budget: budget.map((s) => ({ ...s, selected: s.name.startsWith('60W') })), power: [{ kind: 'ac', poe_class: '', detail: '(1) AC/DC adapter (Included)' }] }),
+      derived({
+        slug: 'usw-ultra',
+        known,
+        ports,
+        poe_budget: budget,
+        power: [{ kind: 'ac', poe_class: '', detail: '(1) AC/DC adapter (Excluded)' }],
+      }),
+      derived({
+        slug: 'usw-ultra-60w',
+        known,
+        ports,
+        poe_budget: budget.map((s) => ({ ...s, selected: s.name.startsWith('60W') })),
+        power: [{ kind: 'ac', poe_class: '', detail: '(1) AC/DC adapter (Included)' }],
+      }),
     ]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
-    setPlan([line({ ref: 'us/usw-ultra', sku: 'U', qty: 2, addedCents: 12900 }), line({ ref: 'us/ap', sku: 'AP', qty: 1, addedCents: 15000 })])
+    setPlan([
+      line({ ref: 'us/usw-ultra', sku: 'U', qty: 2, addedCents: 12900 }),
+      line({ ref: 'us/ap', sku: 'AP', qty: 1, addedCents: 15000 }),
+    ])
     const user = userEvent.setup()
     renderRoute('/plan')
     const choice = await screen.findByLabelText('Power for Switch Ultra')
-    expect(within(choice).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose how it is powered', 'PoE+: 16 W', '60W AC adapter: 52 W (as Switch Ultra 60W)', '210W AC adapter: 202 W (adapter added)']) // no 210 W product here, so that one is an adapter to buy
+    expect(
+      within(choice)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([
+      'Choose how it is powered',
+      'PoE+: 16 W',
+      '60W AC adapter: 52 W (as Switch Ultra 60W)',
+      '210W AC adapter: 202 W (adapter added)',
+    ]) // no 210 W product here, so that one is an adapter to buy
     await user.selectOptions(choice, screen.getByRole('option', { name: /60W AC adapter/ }))
     // The line becomes the product that comes with it, where it was and as many; no adapter is added.
     expect(stored('lines')).toEqual(['us/usw-ultra-60w:U60:2:15900', 'us/ap:AP:1:15000'])
@@ -591,7 +1035,7 @@ describe('PlanPage', () => {
     await screen.findAllByText('No longer tracked')
     const totals = screen.getByLabelText('Totals')
     expect(totals).toHaveTextContent('Total $200')
-    expect(totals).toHaveTextContent('1 line has no price and isn\'t counted.')
+    expect(totals).toHaveTextContent("1 line has no price and isn't counted.")
     expect(screen.getByLabelText('Does it add up?')).toHaveTextContent("The following items aren't in stock:")
   })
 
@@ -621,17 +1065,52 @@ describe('PlanPage', () => {
   it('offers a PoE injector for the device the switch has no power left for, and adds the one chosen', async () => {
     catalog()
     const user = userEvent.setup()
-    const injector = product({ id: '9', slug: 'injector', title: 'PoE+ Injector', type: 'Accessories', variants: [variant({ id: 'i', num: 9, sku: 'INJ-30', price_cents: 1500 })] })
-    const weak = product({ id: '8', slug: 'weak', title: 'PoE Injector', type: 'Accessories', variants: [variant({ id: 'w', num: 8, sku: 'INJ-15', price_cents: 800 })] })
+    const injector = product({
+      id: '9',
+      slug: 'injector',
+      title: 'PoE+ Injector',
+      type: 'Accessories',
+      variants: [variant({ id: 'i', num: 9, sku: 'INJ-30', price_cents: 1500 })],
+    })
+    const weak = product({
+      id: '8',
+      slug: 'weak',
+      title: 'PoE Injector',
+      type: 'Accessories',
+      variants: [variant({ id: 'w', num: 8, sku: 'INJ-15', price_cents: 800 })],
+    })
     const inj = (slug: string, cls: string, watts: number) =>
-      derived({ slug, known, ports: [port({ count: 1, source: 'injector' }), port({ count: 1, poe_class: cls, poe_direction: 'out', source: 'injector' })], metrics: [metric('poe_budget_w', watts)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] })
+      derived({
+        slug,
+        known,
+        ports: [
+          port({ count: 1, source: 'injector' }),
+          port({ count: 1, poe_class: cls, poe_direction: 'out', source: 'injector' }),
+        ],
+        metrics: [metric('poe_budget_w', watts)],
+        power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+      })
     const ds = [
-      derived({ slug: 'switch', known, ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })], metrics: [metric('poe_budget_w', 100)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] }),
-      derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] }),
+      derived({
+        slug: 'switch',
+        known,
+        ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })],
+        metrics: [metric('poe_budget_w', 100)],
+        power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+      }),
+      derived({
+        slug: 'ap',
+        known,
+        ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+        metrics: [metric('power_draw_max_w', 20)],
+      }),
       inj('injector', 'PoE+', 30),
       inj('weak', 'PoE', 15.4),
     ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: [...products, injector, weak] }) }, 'GET /v1/derived': { body: ds } })
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ products: [...products, injector, weak] }) },
+      'GET /v1/derived': { body: ds },
+    })
     // Six access points draw 120 W of the switch's 100 W, and it has ports to spare.
     setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 6, addedCents: 15000 })])
     renderRoute('/plan')
@@ -641,7 +1120,11 @@ describe('PlanPage', () => {
     expect(finder).toHaveTextContent('PoE+ Injector')
     expect(finder).not.toHaveTextContent('1 × PoE Injector') // too low a class for a PoE+ device
     await user.click(within(finder).getByRole('button', { name: 'Add PoE+ Injector to the plan' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Devices draw up to 120 W of the 130 W supplied.'))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent(
+        'Devices draw up to 120 W of the 130 W supplied.',
+      ),
+    )
     expect(screen.queryByRole('button', { name: 'Find a PoE injector' })).not.toBeInTheDocument()
   })
 
@@ -701,21 +1184,51 @@ describe('PlanPage', () => {
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Share this plan' }))
     const box = await screen.findByLabelText('Link to this plan')
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument()
-    expect(box).toHaveValue(`${window.location.origin}/plan/${encodePlan([line({ qty: 2 })], products, {}, {}, 'My Plan')}`)
+    expect(box).toHaveValue(
+      `${window.location.origin}/plan/${encodePlan([line({ qty: 2 })], products, {}, {}, 'My Plan')}`,
+    )
   })
 })
 
 describe('the topology', () => {
   it('draws the gateway, what hangs from it and the devices on it, below the plan and shut when narrow', async () => {
     products = [
-      product({ id: '1', slug: 'gw', title: 'Gateway', type: 'Gateways', variants: [variant({ id: 'a', num: 1, sku: 'GW', price_cents: 20000 })] }),
-      product({ id: '2', slug: 'switch', title: 'PoE Switch', type: 'Switches', variants: [variant({ id: 'b', num: 2, sku: 'SW-8', price_cents: 20000 })] }),
-      product({ id: '3', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] }),
+      product({
+        id: '1',
+        slug: 'gw',
+        title: 'Gateway',
+        type: 'Gateways',
+        variants: [variant({ id: 'a', num: 1, sku: 'GW', price_cents: 20000 })],
+      }),
+      product({
+        id: '2',
+        slug: 'switch',
+        title: 'PoE Switch',
+        type: 'Switches',
+        variants: [variant({ id: 'b', num: 2, sku: 'SW-8', price_cents: 20000 })],
+      }),
+      product({
+        id: '3',
+        slug: 'ap',
+        title: 'Access Point',
+        type: 'WiFi',
+        variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })],
+      }),
     ]
     const ds = [
       derived({ slug: 'gw', known, ports: [port({ count: 2, max_speed_mbps: 1000 })] }),
-      derived({ slug: 'switch', known, ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })], metrics: [metric('poe_budget_w', 100)] }),
-      derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] }),
+      derived({
+        slug: 'switch',
+        known,
+        ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })],
+        metrics: [metric('poe_budget_w', 100)],
+      }),
+      derived({
+        slug: 'ap',
+        known,
+        ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+        metrics: [metric('power_draw_max_w', 20)],
+      }),
     ]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } })
     setPlan([line({ ref: 'us/gw', sku: 'GW' }), line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 3 })])
@@ -734,7 +1247,9 @@ describe('the topology', () => {
     expect(screen.getByRole('button', { name: 'Reset zoom' })).toHaveTextContent('75%')
     await user.click(screen.getByRole('button', { name: 'Reset zoom' }))
     expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeDisabled()
-    const labels = [...document.querySelectorAll('[aria-label="Plan"],[aria-label="Topology"],[aria-label="Does it add up?"]')].map((e) => e.getAttribute('aria-label'))
+    const labels = [
+      ...document.querySelectorAll('[aria-label="Plan"],[aria-label="Topology"],[aria-label="Does it add up?"]'),
+    ].map((e) => e.getAttribute('aria-label'))
     expect(labels).toEqual(['Plan', 'Topology', 'Does it add up?'])
   })
 })
@@ -762,7 +1277,9 @@ describe('several plans', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Which plan' }), 'My Plan')
     expect(await screen.findByLabelText('Quantity of PoE Switch')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Delete' }))
-    await user.click(within(screen.getByRole('dialog', { name: 'Delete this plan?' })).getByRole('button', { name: 'Delete' }))
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Delete this plan?' })).getByRole('button', { name: 'Delete' }),
+    )
     expect(screen.getByRole('combobox', { name: 'Which plan' })).toHaveDisplayValue('Second')
     expect(screen.getByRole('combobox', { name: 'Which plan' }).querySelectorAll('option')).toHaveLength(1)
   })
@@ -774,7 +1291,10 @@ describe('several plans', () => {
     await user.click(await screen.findByRole('button', { name: 'Save as a new plan' }))
     await user.keyboard('{Enter}')
     await waitFor(() => expect(router.state.location.pathname).toBe('/plan'))
-    await router.navigate({ to: '/plan/$slug', params: { slug: encodePlan([line({})], products, {}, {}, 'Garage rack') } })
+    await router.navigate({
+      to: '/plan/$slug',
+      params: { slug: encodePlan([line({})], products, {}, {}, 'Garage rack') },
+    })
     await user.click(await screen.findByRole('button', { name: 'Save as a new plan' }))
     expect(screen.getByRole('textbox')).toHaveValue('Garage rack (2)')
     await user.clear(screen.getByRole('textbox'))
@@ -793,7 +1313,9 @@ describe('several plans', () => {
       await user.click(await screen.findByRole('button', { name: 'New plan' }))
       await user.keyboard(`${n}{Enter}`)
     }
-    const names = within(screen.getByRole('combobox', { name: 'Which plan' })).getAllByRole('option').map((o) => o.textContent)
+    const names = within(screen.getByRole('combobox', { name: 'Which plan' }))
+      .getAllByRole('option')
+      .map((o) => o.textContent)
     expect(names).toEqual(['apple', 'My Plan', 'Plan 2', 'Plan 10', 'zebra'])
   })
 
@@ -873,7 +1395,10 @@ describe('a shared plan', () => {
 
   it('says how many items it holds that are not tracked here', async () => {
     catalog()
-    const stray = encodePlan([line({}), line({ ref: 'us/x', sku: 'X' })], [product({ id: 'x', slug: 'x', variants: [variant({ num: 99, sku: 'X' })] }), ...products])
+    const stray = encodePlan(
+      [line({}), line({ ref: 'us/x', sku: 'X' })],
+      [product({ id: 'x', slug: 'x', variants: [variant({ num: 99, sku: 'X' })] }), ...products],
+    )
     renderRoute(`/plan/${stray}`)
     expect(await screen.findByText(/1 item in it isn’t tracked here/)).toBeInTheDocument()
     await waitFor(() => expect(rowFor('PoE Switch')).toBeInTheDocument())
@@ -884,11 +1409,29 @@ describe('Converting to another region', () => {
   it('opens the plan as a new plan in the other region, and says what could not come along', async () => {
     const eu = (over: Parameters<typeof product>[0]) => product({ region: 'eu', ...over })
     const all = [
-      product({ id: '1', slug: 'switch', title: 'PoE Switch', variants: [variant({ id: 'a', num: 1, sku: 'SW-8', price_cents: 20000 })] }),
-      product({ id: '2', slug: 'ap', title: 'Access Point', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] }),
-      eu({ id: '1', slug: 'switch', title: 'PoE Switch', variants: [variant({ id: 'e', num: 11, sku: 'SW-8-EU', currency: 'EUR', price_cents: 18000 })] }),
+      product({
+        id: '1',
+        slug: 'switch',
+        title: 'PoE Switch',
+        variants: [variant({ id: 'a', num: 1, sku: 'SW-8', price_cents: 20000 })],
+      }),
+      product({
+        id: '2',
+        slug: 'ap',
+        title: 'Access Point',
+        variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })],
+      }),
+      eu({
+        id: '1',
+        slug: 'switch',
+        title: 'PoE Switch',
+        variants: [variant({ id: 'e', num: 11, sku: 'SW-8-EU', currency: 'EUR', price_cents: 18000 })],
+      }),
     ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: all }) }, 'GET /v1/derived': { body: [] } })
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: all }) },
+      'GET /v1/derived': { body: [] },
+    })
     setPlan([line({ qty: 2 }), line({ ref: 'us/ap', sku: 'AP-1', qty: 1, addedCents: 15000 })])
     const user = userEvent.setup()
     renderRoute('/plan')
@@ -903,7 +1446,9 @@ describe('Converting to another region', () => {
     const link = within(dialog).getByRole('link', { name: /Open the converted plan in a new tab/ })
     expect(link).toHaveAttribute('target', '_blank')
     const slug = link.getAttribute('href')!.replace('/plan/', '')
-    expect(slug).toBe(encodePlan([{ ref: 'eu/switch', sku: 'SW-8-EU', qty: 2, addedCents: null }], all, {}, {}, 'My Plan'))
+    expect(slug).toBe(
+      encodePlan([{ ref: 'eu/switch', sku: 'SW-8-EU', qty: 2, addedCents: null }], all, {}, {}, 'My Plan'),
+    )
     // Hers is untouched.
     expect(stored('lines')).toHaveLength(2)
   })
@@ -912,25 +1457,48 @@ describe('Converting to another region', () => {
 describe('A plan from another region than the picked one', () => {
   const eu = (over: Parameters<typeof product>[0]) => product({ region: 'eu', ...over })
   const all = () => [
-    product({ id: '1', slug: 'switch', title: 'PoE Switch', variants: [variant({ id: 'a', num: 1, sku: 'SW-8', price_cents: 20000 })] }),
-    eu({ id: '1', slug: 'switch', title: 'PoE Switch', variants: [variant({ id: 'e', num: 11, sku: 'SW-8-EU', currency: 'EUR', price_cents: 18000 })] }),
-    eu({ id: '2', slug: 'ap', title: 'Access Point', variants: [variant({ id: 'f', num: 12, sku: 'AP-1-EU', currency: 'EUR', price_cents: 15000 })] }),
+    product({
+      id: '1',
+      slug: 'switch',
+      title: 'PoE Switch',
+      variants: [variant({ id: 'a', num: 1, sku: 'SW-8', price_cents: 20000 })],
+    }),
+    eu({
+      id: '1',
+      slug: 'switch',
+      title: 'PoE Switch',
+      variants: [variant({ id: 'e', num: 11, sku: 'SW-8-EU', currency: 'EUR', price_cents: 18000 })],
+    }),
+    eu({
+      id: '2',
+      slug: 'ap',
+      title: 'Access Point',
+      variants: [variant({ id: 'f', num: 12, sku: 'AP-1-EU', currency: 'EUR', price_cents: 15000 })],
+    }),
   ]
-  const serve = () => stubFetch({ 'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: all() }) }, 'GET /v1/derived': { body: [] } })
+  const serve = () =>
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: all() }) },
+      'GET /v1/derived': { body: [] },
+    })
 
   it('says so, and offers to convert it to the picked region as the call to action', async () => {
     serve()
     setPlan([line({ ref: 'eu/switch', sku: 'SW-8-EU', qty: 1, addedCents: null })])
     renderRoute('/plan')
 
-    expect(await screen.findByText('This plan is made of Europe store products, but your region is set to United States.')).toBeInTheDocument()
-    const buttons = within(screen.getByRole('status')).getAllByRole('button').map((b) => b.textContent)
+    expect(
+      await screen.findByText('This plan is made of Europe store products, but your region is set to United States.'),
+    ).toBeInTheDocument()
+    const buttons = within(screen.getByRole('status'))
+      .getAllByRole('button')
+      .map((b) => b.textContent)
     expect(buttons).toEqual(['Switch region to Europe', 'Convert plan to United States']) // the switch first, and not the call to action
     await userEvent.click(screen.getByRole('button', { name: 'Convert plan to United States' }))
     expect(within(screen.getByRole('dialog', { name: 'Convert this plan' })).getByRole('combobox')).toHaveValue('us')
   })
 
-  it('switches the region to the plan\'s from the banner', async () => {
+  it("switches the region to the plan's from the banner", async () => {
     serve()
     setPlan([line({ ref: 'eu/switch', sku: 'SW-8-EU', qty: 1, addedCents: null })])
     renderRoute('/plan')
@@ -951,30 +1519,64 @@ describe('A plan from another region than the picked one', () => {
     serve()
     setPlan([line({ qty: 1 }), line({ ref: 'eu/ap', sku: 'AP-1-EU', qty: 1, addedCents: null })])
     renderRoute('/plan')
-    expect(await screen.findByText(/This plan mixes stores: 1 line from United States, 1 line from Europe\./)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/This plan mixes stores: 1 line from United States, 1 line from Europe\./),
+    ).toBeInTheDocument()
   })
 })
 
 describe('Adding to a plan from another region than the picked one', () => {
   const eu = (over: Parameters<typeof product>[0]) => product({ region: 'eu', ...over })
   const all = () => [
-    product({ id: '1', slug: 'switch', title: 'PoE Switch', variants: [variant({ id: 'a', num: 1, sku: 'SW-8', price_cents: 20000 })] }),
-    product({ id: '2', slug: 'ap', title: 'Access Point', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] }),
-    eu({ id: '1', slug: 'switch', title: 'PoE Switch', variants: [variant({ id: 'e', num: 11, sku: 'SW-8-EU', currency: 'EUR', price_cents: 18000 })] }),
-    eu({ id: '2', slug: 'ap', title: 'Access Point', variants: [variant({ id: 'f', num: 12, sku: 'AP-1-EU', currency: 'EUR', price_cents: 15000 })] }),
+    product({
+      id: '1',
+      slug: 'switch',
+      title: 'PoE Switch',
+      variants: [variant({ id: 'a', num: 1, sku: 'SW-8', price_cents: 20000 })],
+    }),
+    product({
+      id: '2',
+      slug: 'ap',
+      title: 'Access Point',
+      variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })],
+    }),
+    eu({
+      id: '1',
+      slug: 'switch',
+      title: 'PoE Switch',
+      variants: [variant({ id: 'e', num: 11, sku: 'SW-8-EU', currency: 'EUR', price_cents: 18000 })],
+    }),
+    eu({
+      id: '2',
+      slug: 'ap',
+      title: 'Access Point',
+      variants: [variant({ id: 'f', num: 12, sku: 'AP-1-EU', currency: 'EUR', price_cents: 15000 })],
+    }),
   ]
-  const serve = () => stubFetch({ 'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: all() }) }, 'GET /v1/derived': { body: [] } })
+  const serve = () =>
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: all() }) },
+      'GET /v1/derived': { body: [] },
+    })
 
-  it('warns in the add dialog, and switches to the plan\'s region on request', async () => {
+  it("warns in the add dialog, and switches to the plan's region on request", async () => {
     serve()
     setPlan([line({ ref: 'eu/switch', sku: 'SW-8-EU', addedCents: null })])
     const user = userEvent.setup()
     renderRoute('/plan')
     await user.click(await screen.findByRole('button', { name: 'Add product' }))
     const dialog = screen.getByRole('dialog', { name: 'Add a product' })
-    expect(within(dialog).getByText(/Your region is set to United States, so what you add here comes from its store\. Most of this plan is from Europe\./)).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(
+        /Your region is set to United States, so what you add here comes from its store\. Most of this plan is from Europe\./,
+      ),
+    ).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Switch to Europe' }))
-    await waitFor(() => expect(within(screen.getByRole('dialog', { name: 'Add a product' })).queryByText(/Your region is set to/)).not.toBeInTheDocument())
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('dialog', { name: 'Add a product' })).queryByText(/Your region is set to/),
+      ).not.toBeInTheDocument(),
+    )
     expect(localStorage.getItem('restock-radar.region')).toBe('eu')
     expect(screen.getByRole('combobox', { name: 'Search products to add' })).toHaveFocus()
   })
@@ -988,9 +1590,13 @@ describe('Adding to a plan from another region than the picked one', () => {
     expect(screen.queryByText(/Your region is set to/)).not.toBeInTheDocument()
   })
 
-  it('offers to replace a line from another store with the main store\'s equivalent, in a plan that mixes them', async () => {
+  it("offers to replace a line from another store with the main store's equivalent, in a plan that mixes them", async () => {
     serve()
-    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }), line({ ref: 'eu/ap', sku: 'AP-1-EU', addedCents: null })])
+    setPlan([
+      line({}),
+      line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }),
+      line({ ref: 'eu/ap', sku: 'AP-1-EU', addedCents: null }),
+    ])
     const user = userEvent.setup()
     renderRoute('/plan')
     // Only the line that isn't the plan's main region's has it.
@@ -1004,10 +1610,27 @@ describe('Adding to a plan from another region than the picked one', () => {
 
   it('offers no replacement where the main store has no equivalent', async () => {
     stubFetch({
-      'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products: [...all().slice(0, 3), eu({ id: '9', slug: 'exclusive', title: 'Exclusive', variants: [variant({ id: 'x', num: 20, sku: 'EX-1', currency: 'EUR', price_cents: 1000 })] })] }) },
+      'GET /v1/products': {
+        body: productsResponse({
+          regions: ['us', 'eu'],
+          products: [
+            ...all().slice(0, 3),
+            eu({
+              id: '9',
+              slug: 'exclusive',
+              title: 'Exclusive',
+              variants: [variant({ id: 'x', num: 20, sku: 'EX-1', currency: 'EUR', price_cents: 1000 })],
+            }),
+          ],
+        }),
+      },
       'GET /v1/derived': { body: [] },
     })
-    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }), line({ ref: 'eu/exclusive', sku: 'EX-1', addedCents: null })])
+    setPlan([
+      line({}),
+      line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 }),
+      line({ ref: 'eu/exclusive', sku: 'EX-1', addedCents: null }),
+    ])
     renderRoute('/plan')
     await screen.findByRole('link', { name: 'Exclusive' })
     expect(screen.queryByRole('button', { name: /^Replace with/ })).not.toBeInTheDocument()
@@ -1016,10 +1639,43 @@ describe('Adding to a plan from another region than the picked one', () => {
 
 describe('replacing a switch', () => {
   const switches = () => {
-    const sw = (id: string, num: number, title: string, price_cents: number) => product({ id, slug: id, title, type: 'Switches', variants: [variant({ id, num, sku: id.toUpperCase(), price_cents })] })
-    const prods = [sw('old', 1, 'Old Switch', 30000), sw('new', 2, 'New Switch', 20000), product({ id: 'ap', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })] })]
-    const poeSwitch = (slug: string) => derived({ slug, known, ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })], metrics: [metric('poe_budget_w', 100)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] })
-    const ds = [poeSwitch('old'), poeSwitch('new'), derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] })]
+    const sw = (id: string, num: number, title: string, price_cents: number) =>
+      product({
+        id,
+        slug: id,
+        title,
+        type: 'Switches',
+        variants: [variant({ id, num, sku: id.toUpperCase(), price_cents })],
+      })
+    const prods = [
+      sw('old', 1, 'Old Switch', 30000),
+      sw('new', 2, 'New Switch', 20000),
+      product({
+        id: 'ap',
+        slug: 'ap',
+        title: 'Access Point',
+        type: 'WiFi',
+        variants: [variant({ id: 'c', num: 3, sku: 'AP-1', price_cents: 15000 })],
+      }),
+    ]
+    const poeSwitch = (slug: string) =>
+      derived({
+        slug,
+        known,
+        ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' })],
+        metrics: [metric('poe_budget_w', 100)],
+        power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+      })
+    const ds = [
+      poeSwitch('old'),
+      poeSwitch('new'),
+      derived({
+        slug: 'ap',
+        known,
+        ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+        metrics: [metric('power_draw_max_w', 20)],
+      }),
+    ]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
   }
   const ap = line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })
@@ -1053,10 +1709,20 @@ describe('replacing a switch', () => {
 
 describe('replacing other kinds of product', () => {
   const item = (slug: string, num: number, title: string, type: string, price_cents: number, category = '') =>
-    product({ id: slug, slug, title, type, category, variants: [variant({ id: slug, num, sku: slug.toUpperCase(), price_cents })] })
+    product({
+      id: slug,
+      slug,
+      title,
+      type,
+      category,
+      variants: [variant({ id: slug, num, sku: slug.toUpperCase(), price_cents })],
+    })
   const net = port({ count: 4 })
   const nvr = [metric('nvr_cameras_hd', 60), metric('nvr_cameras_2k', 30), metric('nvr_cameras_4k', 18)]
-  const injectorPorts = [port({ count: 1, source: 'injector' }), port({ count: 1, poe_class: 'PoE+', poe_direction: 'out', source: 'injector' })]
+  const injectorPorts = [
+    port({ count: 1, source: 'injector' }),
+    port({ count: 1, poe_class: 'PoE+', poe_direction: 'out', source: 'injector' }),
+  ]
   const serve = () => {
     const prods = [
       item('sw', 1, 'Plain Switch', 'Switches', 10000),
@@ -1072,21 +1738,39 @@ describe('replacing other kinds of product', () => {
       item('key', 11, 'Controller Key', 'Cloud Keys', 18000),
       item('router', 12, 'Router Only', 'Gateways', 9000),
     ]
-    const gateway = (slug: string, more: ReturnType<typeof metric>[] = []) => derived({ slug, known, ports: [net], metrics: [metric('app_network', 1), ...more] })
-    const injector = (slug: string) => derived({ slug, known, ports: injectorPorts, metrics: [metric('poe_budget_w', 30)], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] })
+    const gateway = (slug: string, more: ReturnType<typeof metric>[] = []) =>
+      derived({ slug, known, ports: [net], metrics: [metric('app_network', 1), ...more] })
+    const injector = (slug: string) =>
+      derived({
+        slug,
+        known,
+        ports: injectorPorts,
+        metrics: [metric('poe_budget_w', 30)],
+        power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+      })
     const ds = [
       derived({ slug: 'sw', known, ports: [net] }),
       gateway('gw-a'),
       gateway('gw-b'),
       derived({ slug: 'nvr-a', known, metrics: nvr }),
       derived({ slug: 'nvr-b', known, metrics: nvr }),
-      derived({ slug: 'cam', known, metrics: [metric('camera_megapixels', 8), metric('power_draw_max_w', 8)], power: [{ kind: 'poe', poe_class: 'PoE', detail: 'PoE' }] }),
+      derived({
+        slug: 'cam',
+        known,
+        metrics: [metric('camera_megapixels', 8), metric('power_draw_max_w', 8)],
+        power: [{ kind: 'poe', poe_class: 'PoE', detail: 'PoE' }],
+      }),
       gateway('console', nvr),
       derived({ slug: 'key', known, ports: [port({ count: 1 })], metrics: [metric('app_network', 1)] }),
       derived({ slug: 'router', known, ports: [net] }),
       injector('inj-a'),
       injector('inj-b'),
-      derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] }),
+      derived({
+        slug: 'ap',
+        known,
+        ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+        metrics: [metric('power_draw_max_w', 20)],
+      }),
     ]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products: prods }) }, 'GET /v1/derived': { body: ds } })
   }
@@ -1151,10 +1835,25 @@ describe('replacing other kinds of product', () => {
 
 describe('Devices and drops', () => {
   const setup = () => {
-    const sw = product({ id: 's', slug: 'sw', title: 'Small Switch', type: 'Switches', variants: [variant({ id: 's', num: 1, sku: 'SW-5', price_cents: 5000 })] })
+    const sw = product({
+      id: 's',
+      slug: 'sw',
+      title: 'Small Switch',
+      type: 'Switches',
+      variants: [variant({ id: 's', num: 1, sku: 'SW-5', price_cents: 5000 })],
+    })
     stubFetch({
       'GET /v1/products': { body: productsResponse({ products: [sw] }) },
-      'GET /v1/derived': { body: [derived({ slug: 'sw', known, ports: [port({ count: 5, max_speed_mbps: 1000 })], power: [{ kind: 'ac', poe_class: '', detail: 'AC' }] })] },
+      'GET /v1/derived': {
+        body: [
+          derived({
+            slug: 'sw',
+            known,
+            ports: [port({ count: 5, max_speed_mbps: 1000 })],
+            power: [{ kind: 'ac', poe_class: '', detail: 'AC' }],
+          }),
+        ],
+      },
     })
     setPlan([line({ ref: 'us/sw', sku: 'SW-5', qty: 1, addedCents: 5000 })])
     return sw
@@ -1176,15 +1875,25 @@ describe('Devices and drops', () => {
     expect(plan).toHaveTextContent('Wall drops')
     expect(plan).toHaveTextContent('RJ45 1 GbE; your own, not a store product')
     // Five ports, one of them the switch's uplink, can't take eight drops.
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent(/4 of 9 ports needed can't be had \(Wall drops\)/))
-    expect(stored('devices')).toEqual([expect.objectContaining({ name: 'Wall drops', media: 'rj45', speedMbps: 1000, count: 8 })])
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent(
+        /4 of 9 ports needed can't be had \(Wall drops\)/,
+      ),
+    )
+    expect(stored('devices')).toEqual([
+      expect.objectContaining({ name: 'Wall drops', media: 'rj45', speedMbps: 1000, count: 8 }),
+    ])
 
     await user.click(screen.getByRole('button', { name: 'Change Wall drops' }))
     const edit = screen.getByRole('dialog', { name: 'Change device' })
     await user.clear(within(edit).getByLabelText('How many'))
     await user.type(within(edit).getByLabelText('How many'), '2')
     await user.click(within(edit).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('2 devices (Wall drops) and 1 switch uplink need a port'))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent(
+        '2 devices (Wall drops) and 1 switch uplink need a port',
+      ),
+    )
 
     await user.click(screen.getByRole('button', { name: 'Remove Wall drops from the plan' }))
     await waitFor(() => expect(screen.getByLabelText('Plan')).not.toHaveTextContent('Wall drops'))
@@ -1210,7 +1919,9 @@ describe('Devices and drops', () => {
 
   it('travels in a share link, shown but not editable there', async () => {
     const sw = setup()
-    const slug = encodePlan([line({ ref: 'us/sw', sku: 'SW-5', qty: 1, addedCents: null })], [sw], {}, {}, '', [{ kind: 'device', id: 'x', name: 'NAS', media: 'rj45', speedMbps: 10000, poe: '', count: 1 }])
+    const slug = encodePlan([line({ ref: 'us/sw', sku: 'SW-5', qty: 1, addedCents: null })], [sw], {}, {}, '', [
+      { kind: 'device', id: 'x', name: 'NAS', media: 'rj45', speedMbps: 10000, poe: '', count: 1 },
+    ])
     renderRoute(`/plan/${slug}`)
     expect(await screen.findByLabelText('Plan')).toHaveTextContent('NAS')
     expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('NAS (runs at 1 GbE)')
@@ -1221,10 +1932,25 @@ describe('Devices and drops', () => {
 
 describe('Third-party gear', () => {
   it('adds a switch with PoE ports, counts it in the checks, and changes it', async () => {
-    const ap = product({ id: 'a', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })] })
+    const ap = product({
+      id: 'a',
+      slug: 'ap',
+      title: 'Access Point',
+      type: 'WiFi',
+      variants: [variant({ id: 'a', num: 1, sku: 'AP-1', price_cents: 15000 })],
+    })
     stubFetch({
       'GET /v1/products': { body: productsResponse({ products: [ap] }) },
-      'GET /v1/derived': { body: [derived({ slug: 'ap', known, ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })], metrics: [metric('power_draw_max_w', 20)] })] },
+      'GET /v1/derived': {
+        body: [
+          derived({
+            slug: 'ap',
+            known,
+            ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
+            metrics: [metric('power_draw_max_w', 20)],
+          }),
+        ],
+      },
     })
     setPlan([line({ ref: 'us/ap', sku: 'AP-1', qty: 3, addedCents: 15000 })])
     const user = userEvent.setup()
@@ -1237,9 +1963,15 @@ describe('Third-party gear', () => {
     await user.type(within(dialog).getByLabelText('PoE budget, watts'), '50')
     await user.click(within(dialog).getByRole('button', { name: 'Add' }))
 
-    expect(screen.getByLabelText('Plan')).toHaveTextContent('Third-party switch: 8 × RJ45 1 GbE PoE+, 2 × SFP+ 10 GbE; 50 W PoE budget; 1U rack-mount')
+    expect(screen.getByLabelText('Plan')).toHaveTextContent(
+      'Third-party switch: 8 × RJ45 1 GbE PoE+, 2 × SFP+ 10 GbE; 50 W PoE budget; 1U rack-mount',
+    )
     // Three 20 W access points on a 50 W budget.
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Devices can draw up to 60 W, over the 50 W the plan supplies.'))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent(
+        'Devices can draw up to 60 W, over the 50 W the plan supplies.',
+      ),
+    )
     expect(stored('devices')).toEqual([expect.objectContaining({ kind: 'switch', name: 'MikroTik', budgetW: 50 })])
 
     await user.click(screen.getByRole('button', { name: 'Change MikroTik' }))
@@ -1248,7 +1980,11 @@ describe('Third-party gear', () => {
     await user.clear(within(edit).getByLabelText('PoE budget, watts'))
     await user.type(within(edit).getByLabelText('PoE budget, watts'), '90')
     await user.click(within(edit).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('Devices draw up to 60 W of the 90 W supplied.'))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Does it add up?')).toHaveTextContent(
+        'Devices draw up to 60 W of the 90 W supplied.',
+      ),
+    )
   })
 
   it('adds a rack, which asks for its height, posts and depth instead of ports', async () => {

@@ -10,25 +10,79 @@ const metric = (name: string, value: number) => ({ name, value, unit: 'W', at_le
 
 const catalog = () => {
   const products = [
-    product({ id: '1', slug: 'sw-a', title: 'Switch A', type: 'Switches', variants: [variant({ id: 'v1', num: 1, price_cents: 30000 })] }),
-    product({ id: '2', slug: 'sw-b', title: 'Switch B', type: 'Switches', variants: [variant({ id: 'v2', num: 2, price_cents: 50000 })] }),
-    product({ id: '3', slug: 'sw-c', title: 'Switch C', type: 'Switches', variants: [variant({ id: 'v3', num: 3, price_cents: 20000 })] }),
-    product({ id: '4', slug: 'ap', title: 'Access Point', type: 'WiFi', variants: [variant({ id: 'v4', num: 4, price_cents: 18000 })] }),
+    product({
+      id: '1',
+      slug: 'sw-a',
+      title: 'Switch A',
+      type: 'Switches',
+      variants: [variant({ id: 'v1', num: 1, price_cents: 30000 })],
+    }),
+    product({
+      id: '2',
+      slug: 'sw-b',
+      title: 'Switch B',
+      type: 'Switches',
+      variants: [variant({ id: 'v2', num: 2, price_cents: 50000 })],
+    }),
+    product({
+      id: '3',
+      slug: 'sw-c',
+      title: 'Switch C',
+      type: 'Switches',
+      variants: [variant({ id: 'v3', num: 3, price_cents: 20000 })],
+    }),
+    product({
+      id: '4',
+      slug: 'ap',
+      title: 'Access Point',
+      type: 'WiFi',
+      variants: [variant({ id: 'v4', num: 4, price_cents: 18000 })],
+    }),
   ]
   const ds = [
-    derived({ slug: 'sw-a', known, ports: [port({ count: 24 })], metrics: [metric('poe_budget_w', 200), metric('power_draw_max_w', 40)] }),
-    derived({ slug: 'sw-b', known, ports: [port({ count: 24 })], metrics: [metric('poe_budget_w', 400), metric('power_draw_max_w', 40)] }),
+    derived({
+      slug: 'sw-a',
+      known,
+      ports: [port({ count: 24 })],
+      metrics: [metric('poe_budget_w', 200), metric('power_draw_max_w', 40)],
+    }),
+    derived({
+      slug: 'sw-b',
+      known,
+      ports: [port({ count: 24 })],
+      metrics: [metric('poe_budget_w', 400), metric('power_draw_max_w', 40)],
+    }),
     derived({ slug: 'sw-c', known, ports: [port({ count: 8 })] }),
     derived({ slug: 'ap', known }),
   ]
   const spec = (slug: string, sensor: string) => [
     `GET /v1/products/us/${slug}/specs`,
-    { body: { specs: [{ section_id: 'p', section: 'Performance', section_type: 'Standard', feature_id: 's', label: 'Sensor', kind: 'text', value: sensor, origin: 'published' }] } },
+    {
+      body: {
+        specs: [
+          {
+            section_id: 'p',
+            section: 'Performance',
+            section_type: 'Standard',
+            feature_id: 's',
+            label: 'Sensor',
+            kind: 'text',
+            value: sensor,
+            origin: 'published',
+          },
+        ],
+      },
+    },
   ]
   stubFetch({
     'GET /v1/products': { body: productsResponse({ products }) },
     'GET /v1/derived': { body: ds },
-    ...Object.fromEntries([spec('sw-a', '1/1.8" 8MP'), spec('sw-b', '1/3" 4MP'), spec('sw-c', '5MP'), spec('ap', '5MP')]),
+    ...Object.fromEntries([
+      spec('sw-a', '1/1.8" 8MP'),
+      spec('sw-b', '1/3" 4MP'),
+      spec('sw-c', '5MP'),
+      spec('ap', '5MP'),
+    ]),
   })
   return products
 }
@@ -81,7 +135,9 @@ describe('ComparePage', () => {
 
     await user.type(screen.getByLabelText('Add a product'), 'a')
     const suggestions = await screen.findByRole('listbox', { name: 'Suggestions' })
-    const names = within(suggestions).getAllByRole('option').map((b) => b.textContent)
+    const names = within(suggestions)
+      .getAllByRole('option')
+      .map((b) => b.textContent)
     expect(names[0]).toMatch(/^Switch/) // Switches before the access point
     expect(names.some((n) => n?.startsWith('Switch A'))).toBe(false) // already chosen
     await user.click(within(suggestions).getByRole('option', { name: /Switch B/ }))
@@ -92,8 +148,12 @@ describe('ComparePage', () => {
   })
 
   it('lists a product named as typed, though more than fit match by store category', async () => {
-    const dome = (n: number) => product({ id: `d${n}`, slug: `dome-${n}`, title: `Camera Dome ${n}`, category: 'dome-turret' })
-    const products = [...Array.from({ length: 9 }, (_, n) => dome(n)), product({ id: 't', slug: 'turret', title: 'Camera Turret', category: 'dome-turret' })]
+    const dome = (n: number) =>
+      product({ id: `d${n}`, slug: `dome-${n}`, title: `Camera Dome ${n}`, category: 'dome-turret' })
+    const products = [
+      ...Array.from({ length: 9 }, (_, n) => dome(n)),
+      product({ id: 't', slug: 'turret', title: 'Camera Turret', category: 'dome-turret' }),
+    ]
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } })
     const user = userEvent.setup()
     renderRoute('/compare')
@@ -122,7 +182,9 @@ describe('ComparePage', () => {
   })
 
   it('stops at ten products', async () => {
-    const products = Array.from({ length: 11 }, (_, i) => product({ id: `p${i}`, slug: `sw-${i}`, title: `Switch ${i}` }))
+    const products = Array.from({ length: 11 }, (_, i) =>
+      product({ id: `p${i}`, slug: `sw-${i}`, title: `Switch ${i}` }),
+    )
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } })
     renderOwn(...products.map((p) => p.slug))
     await screen.findByRole('table')
@@ -213,7 +275,7 @@ describe('ComparePage', () => {
   it('says when a shared link holds nothing it can read', async () => {
     catalog()
     renderRoute('/compare/!!!')
-    expect(await screen.findByRole('alert')).toHaveTextContent('doesn\'t hold a comparison')
+    expect(await screen.findByRole('alert')).toHaveTextContent("doesn't hold a comparison")
   })
 })
 
@@ -223,12 +285,20 @@ describe('ComparePage in another region', () => {
     const products = [
       product({ id: '1', slug: 'sw-a', title: 'Switch A', variants: [variant({ id: 'v1', price_cents: 30000 })] }),
       product({ id: '2', slug: 'sw-b', title: 'Switch B', variants: [variant({ id: 'v2', price_cents: 50000 })] }),
-      eu({ id: '1', slug: 'sw-a', title: 'Switch A', variants: [variant({ id: 'e1', currency: 'EUR', price_cents: 28000 })] }),
+      eu({
+        id: '1',
+        slug: 'sw-a',
+        title: 'Switch A',
+        variants: [variant({ id: 'e1', currency: 'EUR', price_cents: 28000 })],
+      }),
     ]
-    stubFetch({ 'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products }) }, 'GET /v1/derived': { body: [derived({ slug: 'sw-a', known }), derived({ slug: 'sw-b', known })] } })
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ regions: ['us', 'eu'], products }) },
+      'GET /v1/derived': { body: [derived({ slug: 'sw-a', known }), derived({ slug: 'sw-b', known })] },
+    })
   }
 
-  it('shows each product\'s equivalent in the picked region, and a placeholder for one that has none', async () => {
+  it("shows each product's equivalent in the picked region, and a placeholder for one that has none", async () => {
     serve()
     window.localStorage.setItem('restock-radar.region', 'eu')
     renderOwn('sw-a', 'sw-b')

@@ -38,12 +38,24 @@ export function validateCompareSearch(raw: Record<string, unknown>): CompareSear
 }
 
 /** A search box that offers products to add, the first product's type first, then those named as typed. Pick one by click, or arrows and Enter. */
-function AddProduct({ catalog, chosen, count, onAdd }: { catalog: CatalogRow[]; chosen: CatalogRow[]; /** How many slots the comparison has, shown or not. */ count: number; onAdd: (ref: string) => void }) {
+function AddProduct({
+  catalog,
+  chosen,
+  count,
+  onAdd,
+}: {
+  catalog: CatalogRow[]
+  chosen: CatalogRow[]
+  /** How many slots the comparison has, shown or not. */ count: number
+  onAdd: (ref: string) => void
+}) {
   const [text, setText] = useState('')
   const [active, setActive] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const suggestions = useMemo(() => {
-    if (text.trim() === '') return []
+    if (text.trim() === '') {
+      return []
+    }
     const taken = new Set(chosen.map((r) => productRef(r.product)))
     const type = chosen[0] ? typeOf(chosen[0].product) : ''
     return catalog
@@ -68,7 +80,9 @@ function AddProduct({ catalog, chosen, count, onAdd }: { catalog: CatalogRow[]; 
     input.current?.focus()
   }
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!listed) return
+    if (!listed) {
+      return
+    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       setActive((current + (e.key === 'ArrowDown' ? 1 : suggestions.length - 1)) % suggestions.length)
@@ -101,14 +115,22 @@ function AddProduct({ catalog, chosen, count, onAdd }: { catalog: CatalogRow[]; 
         disabled={full}
       />
       {listed && (
-        <ul id="compare-add-results" role="listbox" className="mt-1 max-w-sm divide-y divide-line rounded-lg border border-line bg-surface text-sm" aria-label="Suggestions">
+        <ul
+          id="compare-add-results"
+          role="listbox"
+          className="mt-1 max-w-sm divide-y divide-line rounded-lg border border-line bg-surface text-sm"
+          aria-label="Suggestions"
+        >
           {suggestions.map((r, i) => (
             <li
               key={productRef(r.product)}
               id={optionId(i)}
               role="option"
               aria-selected={i === current}
-              className={cn('flex cursor-pointer items-baseline justify-between gap-3 px-3 py-1.5', i === current && 'bg-accent/10')}
+              className={cn(
+                'flex cursor-pointer items-baseline justify-between gap-3 px-3 py-1.5',
+                i === current && 'bg-accent/10',
+              )}
               // The box keeps the focus, so a phone's keyboard stays up for the next one.
               onMouseDown={(e) => e.preventDefault()}
               onMouseMove={() => i !== current && setActive(i)}
@@ -135,7 +157,19 @@ interface Slot {
 }
 
 /** The header of a slot with no product in the picked region: says so, and where it is sold. */
-function UnavailableHeader({ slot, region, regions, products, onRemove }: { slot: Slot; region: string; regions: string[]; products: Product[]; /** Absent on a shared comparison, which isn't edited. */ onRemove?: () => void }) {
+function UnavailableHeader({
+  slot,
+  region,
+  regions,
+  products,
+  onRemove,
+}: {
+  slot: Slot
+  region: string
+  regions: string[]
+  products: Product[]
+  /** Absent on a shared comparison, which isn't edited. */ onRemove?: () => void
+}) {
   const source = slot.source!.product
   const elsewhere = regions.flatMap((r) => {
     const p = r === source.region ? source : counterpart(source, r, products)
@@ -149,7 +183,11 @@ function UnavailableHeader({ slot, region, regions, products, onRemove }: { slot
         <ul className="mt-1">
           {elsewhere.map((p) => (
             <li key={p.region}>
-              <Link to="/p/$region/$slug" params={{ region: p.region, slug: p.slug }} className="inline-flex items-center gap-1.5 text-accent underline-offset-2 hover:underline">
+              <Link
+                to="/p/$region/$slug"
+                params={{ region: p.region, slug: p.slug }}
+                className="inline-flex items-center gap-1.5 text-accent underline-offset-2 hover:underline"
+              >
                 <Flag region={p.region} />
                 {regionName(p.region)}
               </Link>
@@ -158,7 +196,12 @@ function UnavailableHeader({ slot, region, regions, products, onRemove }: { slot
         </ul>
       )}
       {onRemove && (
-        <button type="button" aria-label={`Remove ${source.title}`} onClick={onRemove} className="mt-1 cursor-pointer text-xs text-muted underline underline-offset-2 hover:text-ink">
+        <button
+          type="button"
+          aria-label={`Remove ${source.title}`}
+          onClick={onRemove}
+          className="mt-1 cursor-pointer text-xs text-muted underline underline-offset-2 hover:text-ink"
+        >
           Remove
         </button>
       )}
@@ -171,7 +214,11 @@ function ClearComparison({ onClear }: { onClear: () => void }) {
   const [confirming, setConfirming] = useState(false)
   if (!confirming) {
     return (
-      <button type="button" className="mt-3 cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={() => setConfirming(true)}>
+      <button
+        type="button"
+        className="mt-3 cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink"
+        onClick={() => setConfirming(true)}
+      >
         Clear the comparison
       </button>
     )
@@ -182,7 +229,11 @@ function ClearComparison({ onClear }: { onClear: () => void }) {
       <Button variant="secondary" className="py-1 text-sm" onClick={onClear}>
         Yes, clear the comparison
       </Button>
-      <button type="button" className="cursor-pointer underline underline-offset-2" onClick={() => setConfirming(false)}>
+      <button
+        type="button"
+        className="cursor-pointer underline underline-offset-2"
+        onClick={() => setConfirming(false)}
+      >
         Keep it
       </button>
     </div>
@@ -200,22 +251,47 @@ export default function ComparePage() {
 
   const shared = slug !== undefined || search.p !== undefined
   // Numbers in a link mean something only next to the catalog, so a shared comparison waits for it.
-  const decoded = useMemo(() => (slug === undefined || !productData ? undefined : decodeComparison(slug, productData.products)), [slug, productData])
-  const refs = useMemo(() => (slug !== undefined ? (decoded?.refs ?? []) : (search.p ?? mine.refs)), [slug, decoded, search.p, mine.refs])
-  const catalog = useMemo(() => buildCatalog(productData?.products ?? [], derived ?? []), [productData?.products, derived])
+  const decoded = useMemo(
+    () => (slug === undefined || !productData ? undefined : decodeComparison(slug, productData.products)),
+    [slug, productData],
+  )
+  const refs = useMemo(
+    () => (slug !== undefined ? (decoded?.refs ?? []) : (search.p ?? mine.refs)),
+    [slug, decoded, search.p, mine.refs],
+  )
+  const catalog = useMemo(
+    () => buildCatalog(productData?.products ?? [], derived ?? []),
+    [productData?.products, derived],
+  )
   const byRef = useMemo(() => new Map(catalog.map((r) => [productRef(r.product), r])), [catalog])
   // Each slot keeps the product it was made with; what it shows is that product's equivalent in the picked region.
-  const slots = useMemo<Slot[]>(() => refs.flatMap((ref) => {
-    const source = byRef.get(ref)
-    if (!source) return []
-    const shown = source.product.region === region ? source : byRef.get(productRef(counterpart(source.product, region, productData?.products ?? []) ?? { region: '', slug: '' }))
-    return [{ ref, source, shown }]
-  }), [refs, byRef, region, productData?.products])
+  const slots = useMemo<Slot[]>(
+    () =>
+      refs.flatMap((ref) => {
+        const source = byRef.get(ref)
+        if (!source) {
+          return []
+        }
+        const shown =
+          source.product.region === region
+            ? source
+            : byRef.get(
+                productRef(
+                  counterpart(source.product, region, productData?.products ?? []) ?? { region: '', slug: '' },
+                ),
+              )
+        return [{ ref, source, shown }]
+      }),
+    [refs, byRef, region, productData?.products],
+  )
   const rows = useMemo(() => slots.flatMap((s) => s.shown ?? []), [slots])
   const missing = productData ? refs.filter((ref) => !byRef.has(ref)) : []
   const specs = useSpecsOf(rows.map((r) => r.product))
   // The specifications go in once they have all been read, so the table doesn't grow column by column.
-  const sections = useMemo(() => withSpecs(buildComparison(rows), specs.isPending ? [] : buildSpecSections(specs.specs)), [rows, specs])
+  const sections = useMemo(
+    () => withSpecs(buildComparison(rows), specs.isPending ? [] : buildSpecSections(specs.specs)),
+    [rows, specs],
+  )
 
   const setRefs = mine.setRefs
   const leaveShared = () => void navigate({ to: '/compare', replace: true })
@@ -225,15 +301,25 @@ export default function ComparePage() {
   return (
     <main className="px-4 pt-6 pb-12 md:pt-3">
       <PageTitle>Compare</PageTitle>
-      <p className="mt-1 text-sm text-muted">Products side by side. Corrections to the published specifications are included.</p>
+      <p className="mt-1 text-sm text-muted">
+        Products side by side. Corrections to the published specifications are included.
+      </p>
 
       {isPending && <p className="py-8 text-center text-muted">Loading…</p>}
-      {(isError || derivedError) && <Notice tone="bad" className="mt-4">Couldn't load the catalog.</Notice>}
+      {(isError || derivedError) && (
+        <Notice tone="bad" className="mt-4">
+          Couldn't load the catalog.
+        </Notice>
+      )}
       {missing.length > 0 && (
         <Notice tone="bad" className="mt-4">
           Not tracking {missing.map((m) => m).join(', ')}.{' '}
           {!shared && (
-            <button type="button" className="cursor-pointer underline" onClick={() => setRefs(refs.filter((r) => !missing.includes(r)))}>
+            <button
+              type="button"
+              className="cursor-pointer underline"
+              onClick={() => setRefs(refs.filter((r) => !missing.includes(r)))}
+            >
               Drop {missing.length === 1 ? 'it' : 'them'}
             </button>
           )}
@@ -246,7 +332,8 @@ export default function ComparePage() {
             <Notice tone="ok" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
               <span>
                 This is a comparison someone shared with you. It isn’t yours.
-                {!!decoded?.unknown && ` ${decoded.unknown === 1 ? '1 product in it isn’t' : `${decoded.unknown} products in it aren’t`} tracked here, so ${decoded.unknown === 1 ? 'it is' : 'they are'} left out.`}
+                {!!decoded?.unknown &&
+                  ` ${decoded.unknown === 1 ? '1 product in it isn’t' : `${decoded.unknown} products in it aren’t`} tracked here, so ${decoded.unknown === 1 ? 'it is' : 'they are'} left out.`}
               </span>
               {slots.length > 0 && (
                 <Button
@@ -260,7 +347,11 @@ export default function ComparePage() {
                   {mine.refs.length > 0 ? 'Replace my comparison with this one' : 'Save as my comparison'}
                 </Button>
               )}
-              <button type="button" className="cursor-pointer text-sm underline underline-offset-2" onClick={leaveShared}>
+              <button
+                type="button"
+                className="cursor-pointer text-sm underline underline-offset-2"
+                onClick={leaveShared}
+              >
                 Back to my comparison
               </button>
             </Notice>
@@ -268,13 +359,24 @@ export default function ComparePage() {
           {slug !== undefined && decoded === null && (
             <Notice tone="bad" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
               <span>That link doesn't hold a comparison; it may have been cut short.</span>
-              <button type="button" className="cursor-pointer text-sm underline underline-offset-2" onClick={leaveShared}>
+              <button
+                type="button"
+                className="cursor-pointer text-sm underline underline-offset-2"
+                onClick={leaveShared}
+              >
                 Back to my comparison
               </button>
             </Notice>
           )}
           <div className="flex flex-wrap items-start gap-x-3">
-            {!shared && <AddProduct catalog={catalog.filter((r) => r.product.region === region)} chosen={rows} count={refs.length} onAdd={(ref) => setRefs([...refs, ref])} />}
+            {!shared && (
+              <AddProduct
+                catalog={catalog.filter((r) => r.product.region === region)}
+                chosen={rows}
+                count={refs.length}
+                onAdd={(ref) => setRefs([...refs, ref])}
+              />
+            )}
             {shareSlug !== '' && (
               <div className="mt-4 flex flex-1">
                 <ShareLink what="comparison" url={`${window.location.origin}/compare/${shareSlug}`} />
@@ -283,7 +385,9 @@ export default function ComparePage() {
           </div>
           {!shared && slots.length < 2 && (
             <p className="py-6 text-muted">
-              {slots.length === 0 ? 'Choose at least two products to compare, here or from the ' : 'Choose one more product, or pick several in the '}
+              {slots.length === 0
+                ? 'Choose at least two products to compare, here or from the '
+                : 'Choose one more product, or pick several in the '}
               <Link to="/find" className="underline">
                 finder
               </Link>
@@ -307,11 +411,30 @@ export default function ComparePage() {
                       <td className="sticky left-0 bg-surface" />
                       {slots.map((slot) => {
                         const r = slot.shown
-                        if (!r) return <UnavailableHeader key={slot.ref} slot={slot} region={region} regions={productData.regions} products={productData.products} onRemove={shared ? undefined : () => setRefs(refs.filter((x) => x !== slot.ref))} />
+                        if (!r) {
+                          return (
+                            <UnavailableHeader
+                              key={slot.ref}
+                              slot={slot}
+                              region={region}
+                              regions={productData.regions}
+                              products={productData.products}
+                              onRemove={shared ? undefined : () => setRefs(refs.filter((x) => x !== slot.ref))}
+                            />
+                          )
+                        }
                         const status = stockInfo(r.price.stock)
                         return (
-                          <th key={productRef(r.product)} scope="col" className="min-w-44 px-3 py-3 text-left font-normal">
-                            <Link to="/p/$region/$slug" params={{ region: r.product.region, slug: r.product.slug }} className="font-semibold text-accent underline-offset-2 hover:underline">
+                          <th
+                            key={productRef(r.product)}
+                            scope="col"
+                            className="min-w-44 px-3 py-3 text-left font-normal"
+                          >
+                            <Link
+                              to="/p/$region/$slug"
+                              params={{ region: r.product.region, slug: r.product.slug }}
+                              className="font-semibold text-accent underline-offset-2 hover:underline"
+                            >
                               {r.product.title}
                             </Link>
                             <div className="mt-1">
@@ -335,11 +458,17 @@ export default function ComparePage() {
                   </thead>
                   {sections.map((s) => {
                     const lines = mine.diff ? s.lines.filter((l) => l.differs) : s.lines
-                    if (lines.length === 0) return null
+                    if (lines.length === 0) {
+                      return null
+                    }
                     return (
                       <tbody key={s.title} aria-label={s.title}>
                         <tr>
-                          <th colSpan={slots.length + 1} scope="colgroup" className="bg-canvas px-3 py-1.5 text-left text-xs font-semibold tracking-wide text-muted uppercase">
+                          <th
+                            colSpan={slots.length + 1}
+                            scope="colgroup"
+                            className="bg-canvas px-3 py-1.5 text-left text-xs font-semibold tracking-wide text-muted uppercase"
+                          >
                             <span className="sticky left-3">{s.title}</span>
                           </th>
                         </tr>
@@ -347,24 +476,47 @@ export default function ComparePage() {
                           <Fragment key={l.id}>
                             {l.group && l.group !== lines[n - 1]?.group && (
                               <tr className="border-b border-line">
-                                <th colSpan={slots.length + 1} scope="colgroup" className="px-3 py-2 text-left font-medium">
+                                <th
+                                  colSpan={slots.length + 1}
+                                  scope="colgroup"
+                                  className="px-3 py-2 text-left font-medium"
+                                >
                                   <span className="sticky left-3">{l.group}</span>
                                 </th>
                               </tr>
                             )}
                             <tr className="border-b border-line align-top last:border-0">
-                              <th scope="row" className={cn('sticky left-0 bg-surface px-3 py-2 text-left font-normal text-muted', l.group && 'pl-6')}>
+                              <th
+                                scope="row"
+                                className={cn(
+                                  'sticky left-0 bg-surface px-3 py-2 text-left font-normal text-muted',
+                                  l.group && 'pl-6',
+                                )}
+                              >
                                 <div className="max-w-24 sm:max-w-56">{l.label}</div>
                               </th>
                               {slots.map((slot) => {
                                 const i = slot.shown ? rows.indexOf(slot.shown) : -1
-                                if (i < 0) return <td key={slot.ref} className="px-3 py-2 text-muted">–</td>
+                                if (i < 0) {
+                                  return (
+                                    <td key={slot.ref} className="px-3 py-2 text-muted">
+                                      –
+                                    </td>
+                                  )
+                                }
                                 const cell = l.cells[i]
                                 return (
-                                  <td key={slot.ref} className={cn('px-3 py-2', l.best[i] && 'font-semibold text-accent')}>
+                                  <td
+                                    key={slot.ref}
+                                    className={cn('px-3 py-2', l.best[i] && 'font-semibold text-accent')}
+                                  >
                                     {/* The table is as wide as its content, so long values need a width to wrap at. */}
                                     <div className="max-w-40 whitespace-pre-line sm:max-w-80">
-                                      {cell === null ? <span className="text-muted">?</span> : cell?.map((t, j) => <div key={j}>{t}</div>)}
+                                      {cell === null ? (
+                                        <span className="text-muted">?</span>
+                                      ) : (
+                                        cell?.map((t, j) => <div key={j}>{t}</div>)
+                                      )}
                                       {l.best[i] && <span className="sr-only"> (best)</span>}
                                     </div>
                                   </td>
@@ -378,8 +530,12 @@ export default function ComparePage() {
                   })}
                 </table>
               </div>
-              {rows.length > 0 && specs.isPending && <p className="border-t border-line px-3 py-2 text-sm text-muted">Loading specifications…</p>}
-              {specs.isError && <p className="border-t border-line px-3 py-2 text-sm text-bad">Couldn't load every specification.</p>}
+              {rows.length > 0 && specs.isPending && (
+                <p className="border-t border-line px-3 py-2 text-sm text-muted">Loading specifications…</p>
+              )}
+              {specs.isError && (
+                <p className="border-t border-line px-3 py-2 text-sm text-bad">Couldn't load every specification.</p>
+              )}
             </Card>
           )}
           {!shared && refs.length > 0 && <ClearComparison onClear={() => setRefs([])} />}

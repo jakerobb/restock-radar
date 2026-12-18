@@ -38,7 +38,9 @@ export function onNewSnapshot(listener: () => void): () => void {
 
 async function getJSON<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init)
-  if (!res.ok) throw new ApiError(`Couldn't read the published data (${res.status})`, res.status)
+  if (!res.ok) {
+    throw new ApiError(`Couldn't read the published data (${res.status})`, res.status)
+  }
   return (await res.json()) as T
 }
 
@@ -51,14 +53,18 @@ function open(ptr: Pointer): Snapshot {
     where: getJSON<Index>(`/${ptr.index}`).then((idx) => {
       const where = new Map<string, string>()
       for (const [holder, paths] of Object.entries(idx.files)) {
-        for (const path of paths) where.set(path, `/snap/${holder}/${path}`)
+        for (const path of paths) {
+          where.set(path, `/snap/${holder}/${path}`)
+        }
       }
       return where
     }),
   }
   // One whose index can't be read is forgotten, so the next read tries again.
   snap.where.catch(() => {
-    if (current === snap) current = undefined
+    if (current === snap) {
+      current = undefined
+    }
   })
   return snap
 }
@@ -67,7 +73,9 @@ function open(ptr: Pointer): Snapshot {
 let opening: Promise<Snapshot> | undefined
 
 async function snapshot(): Promise<Snapshot> {
-  if (current) return current
+  if (current) {
+    return current
+  }
   opening ??= readPointer()
     .then((ptr) => (current ??= open(ptr)))
     .finally(() => {
@@ -87,9 +95,13 @@ export async function checkForNewSnapshot(): Promise<boolean> {
     return false
   }
   const ptr = await readPointer()
-  if (ptr.snapshot <= current.id) return false
+  if (ptr.snapshot <= current.id) {
+    return false
+  }
   current = open(ptr)
-  for (const listener of listeners) listener()
+  for (const listener of listeners) {
+    listener()
+  }
   return true
 }
 
@@ -100,32 +112,42 @@ export async function checkForNewSnapshot(): Promise<boolean> {
 export function snapshotPath(apiPath: string): string | undefined {
   const url = new URL(apiPath, 'https://api.invalid')
   const path = url.pathname.split('/').map(decodeURIComponent).join('/')
-  if (!path.startsWith('/v1/')) return undefined
+  if (!path.startsWith('/v1/')) {
+    return undefined
+  }
   if (path === '/v1/history') {
     const days = url.searchParams.get('days')
     return days && /^\d+$/.test(days) ? `v1/history-${days}.json` : undefined
   }
-  if (url.search) return undefined
+  if (url.search) {
+    return undefined
+  }
   return `${path.slice(1)}.json`
 }
 
 /** What an API request answers, read from the snapshot being read; a 404 for what the public site doesn't have. */
 export async function readSnapshot<T>(apiPath: string): Promise<T> {
   const path = snapshotPath(apiPath)
-  if (path === undefined) throw notHere()
+  if (path === undefined) {
+    throw notHere()
+  }
   try {
     return await readFile<T>(path)
   } catch (e) {
     // The server keeps only the last few snapshots, so one a page has sat open on can be gone. Then the newest is
     // read instead, and the listeners read everything else again from it.
-    if (e instanceof ApiError && e.status === 404 && (await checkForNewSnapshot())) return readFile<T>(path)
+    if (e instanceof ApiError && e.status === 404 && (await checkForNewSnapshot())) {
+      return readFile<T>(path)
+    }
     throw e
   }
 }
 
 async function readFile<T>(path: string): Promise<T> {
   const where = (await (await snapshot()).where).get(path)
-  if (!where) throw notHere()
+  if (!where) {
+    throw notHere()
+  }
   return getJSON<T>(where)
 }
 

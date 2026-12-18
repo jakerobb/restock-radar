@@ -23,9 +23,13 @@ const SENSOR_4K_MP = 8.3
  */
 export function cameraMbps(d: Derived | null): number | null {
   const stated = metric(d, 'camera_bitrate_mbps')
-  if (stated !== null) return stated
+  if (stated !== null) {
+    return stated
+  }
   const mp = metric(d, 'camera_megapixels')
-  if (mp === null) return null
+  if (mp === null) {
+    return null
+  }
   const sensors = metric(d, 'camera_sensors') ?? 1
   return CLASS_MBPS[cameraClass(mp)] * Math.max(1, mp / SENSOR_4K_MP) * sensors
 }

@@ -11,22 +11,30 @@ interface Result {
 }
 
 /** A stand-in for the store's page: the Apollo cache the bookmarklet looks in, and the cart API it calls. */
-function fakeStore(opts: { cart?: Record<string, number>; refuse?: string[]; noCheckout?: boolean; locale?: string } = {}) {
+function fakeStore(
+  opts: { cart?: Record<string, number>; refuse?: string[]; noCheckout?: boolean; locale?: string } = {},
+) {
   const cart: Record<string, number> = { ...opts.cart }
   const calls: { query: string; input: Record<string, unknown> }[] = []
-  const items = () => Object.entries(cart).map(([id, quantity]) => ({ sku: `sku-${id.slice(0, 4)}`, quantity, variant: { id } }))
+  const items = () =>
+    Object.entries(cart).map(([id, quantity]) => ({ sku: `sku-${id.slice(0, 4)}`, quantity, variant: { id } }))
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init: RequestInit) => {
       expect(url).toBe('https://ecomm.svc.ui.com/graphql')
       expect(init.credentials).toBe('include')
-      const { query, variables } = JSON.parse(init.body as string) as { query: string; variables: { input: Record<string, unknown> } }
+      const { query, variables } = JSON.parse(init.body as string) as {
+        query: string
+        variables: { input: Record<string, unknown> }
+      }
       calls.push({ query, input: variables.input })
       expect(variables.input).toMatchObject({ id: 'checkout-1', secret: 'shh', language: opts.locale ?? 'en' })
       const reply = (data: unknown) => new Response(JSON.stringify(data))
       if (query.startsWith('mutation')) {
         for (const u of variables.input.updateItems as { storeProductVariantId: string; quantity: number }[]) {
-          if (opts.refuse?.includes(u.storeProductVariantId)) return reply({ errors: [{ message: 'Checkout upsert variant not found' }], data: null })
+          if (opts.refuse?.includes(u.storeProductVariantId)) {
+            return reply({ errors: [{ message: 'Checkout upsert variant not found' }], data: null })
+          }
           cart[u.storeProductVariantId] = (cart[u.storeProductVariantId] ?? 0) + u.quantity
         }
         return reply({ data: { storefrontUpdateCheckout: { checkout: { items: items() } } } })
@@ -38,7 +46,10 @@ function fakeStore(opts: { cart?: Record<string, number>; refuse?: string[]; noC
     ? {}
     : {
         'ActiveCheckout:checkout-1': { __typename: 'ActiveCheckout', id: 'checkout-1', secret: 'shh', storeId: 'us' },
-        'StorefrontCheckout:checkout-1': { __typename: 'StorefrontCheckout', language: { locale: opts.locale ?? 'en' } },
+        'StorefrontCheckout:checkout-1': {
+          __typename: 'StorefrontCheckout',
+          language: { locale: opts.locale ?? 'en' },
+        },
       }
   vi.stubGlobal('__APOLLO_CLIENT__', { cache: { extract: () => cache } })
   return { cart, calls }
@@ -69,7 +80,17 @@ afterEach(() => {
 })
 
 const planFragment = (items: [string, string, number][], name = 'Rack', region = 'us') => {
-  history.replaceState(null, '', `/us/en#rr=${encodeURIComponent(cartPayload(name, region, items.map(([id, sku, qty]) => ({ id, sku, qty, title: sku }))))}`)
+  history.replaceState(
+    null,
+    '',
+    `/us/en#rr=${encodeURIComponent(
+      cartPayload(
+        name,
+        region,
+        items.map(([id, sku, qty]) => ({ id, sku, qty, title: sku })),
+      ),
+    )}`,
+  )
 }
 
 /** Runs the bookmarklet as the browser would, from the source that goes into the link. */
@@ -92,7 +113,10 @@ describe('the bookmarklet as a link', () => {
 describe('the bookmarklet on a store page', () => {
   it('adds each product to the cart in the plan, opens the cart, and says what it did first', async () => {
     const store = fakeStore({ cart: { [C]: 1 } })
-    planFragment([[A, 'U7-Pro-US', 2], [B, 'USW-Aggregation', 1]])
+    planFragment([
+      [A, 'U7-Pro-US', 2],
+      [B, 'USW-Aggregation', 1],
+    ])
     const result = await run()
     expect(result).toMatchObject({ status: 'ok', added: 2 })
     expect(store.cart).toEqual({ [A]: 2, [B]: 1, [C]: 1 }) // what was there stays
@@ -104,7 +128,10 @@ describe('the bookmarklet on a store page', () => {
 
   it('tops the cart up to the plan, so a second run changes nothing and a partly filled cart gets the difference', async () => {
     const store = fakeStore({ cart: { [A]: 1 } })
-    planFragment([[A, 'U7-Pro-US', 3], [B, 'USW-Aggregation', 1]])
+    planFragment([
+      [A, 'U7-Pro-US', 3],
+      [B, 'USW-Aggregation', 1],
+    ])
     expect(await run()).toMatchObject({ status: 'ok', added: 2 })
     expect(store.cart).toEqual({ [A]: 3, [B]: 1 })
     expect(confirms.mock.calls[0]?.[0]).toContain('2 × U7-Pro-US (1 already in the cart)')
@@ -128,7 +155,10 @@ describe('the bookmarklet on a store page', () => {
 
   it('carries on past a product the store refuses, and names it', async () => {
     const store = fakeStore({ refuse: [B] })
-    planFragment([[B, 'USW-Aggregation', 1], [A, 'U7-Pro-US', 1]])
+    planFragment([
+      [B, 'USW-Aggregation', 1],
+      [A, 'U7-Pro-US', 1],
+    ])
     const result = await run()
     expect(result).toMatchObject({ status: 'partial', added: 1 })
     expect(result.failed?.[0]).toContain('USW-Aggregation: Checkout upsert variant not found')
@@ -171,7 +201,11 @@ describe('the bookmarklet on a store page', () => {
 
   it('does not check the store for a plan that names no region (from an older plan page)', async () => {
     const store = fakeStore()
-    history.replaceState(null, '', `/us/en#rr=${encodeURIComponent(JSON.stringify({ v: 1, n: 'Old', i: [[A, 'U7-Pro-US', 1]] }))}`)
+    history.replaceState(
+      null,
+      '',
+      `/us/en#rr=${encodeURIComponent(JSON.stringify({ v: 1, n: 'Old', i: [[A, 'U7-Pro-US', 1]] }))}`,
+    )
     expect(await run()).toMatchObject({ status: 'ok' })
     expect(store.cart).toEqual({ [A]: 1 })
   })
@@ -198,7 +232,11 @@ describe('the bookmarklet on a store page', () => {
 
   it('tells the owner to replace a bookmark that is older than the plan page', async () => {
     const store = fakeStore()
-    history.replaceState(null, '', `/us/en#rr=${encodeURIComponent(JSON.stringify({ v: 99, n: '', i: [[A, 'X', 1]] }))}`)
+    history.replaceState(
+      null,
+      '',
+      `/us/en#rr=${encodeURIComponent(JSON.stringify({ v: 99, n: '', i: [[A, 'X', 1]] }))}`,
+    )
     expect(await run()).toMatchObject({ status: 'stale' })
     expect(alerts.mock.calls[0]?.[0]).toContain('older')
     expect(store.calls).toEqual([])
@@ -214,7 +252,10 @@ describe('the bookmarklet on a store page', () => {
 
   it('stops and says so when the store answers in a way it does not know, rather than guessing', async () => {
     fakeStore()
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: { somethingElse: 1 } }))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ data: { somethingElse: 1 } }))),
+    )
     planFragment([[A, 'U7-Pro-US', 1]])
     expect(await run()).toMatchObject({ status: 'error' })
     expect(alerts.mock.calls[0]?.[0]).toContain('Something went wrong')

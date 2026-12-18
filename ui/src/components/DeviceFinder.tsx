@@ -45,7 +45,9 @@ const metric = (d: Derived | null, n: string): number | null => {
 function powerOf(d: Derived | null): string | null {
   const sources = d?.power ?? []
   const poe = sources.find((p) => p.kind === 'poe')
-  if (poe) return poe.poe_class || 'PoE'
+  if (poe) {
+    return poe.poe_class || 'PoE'
+  }
   const first = sources.find((p) => p.kind !== 'other')
   return first ? first.kind.toUpperCase().replace('_', ' ') : null
 }
@@ -71,9 +73,12 @@ function cameraFacts(row: CatalogRow): string {
   const d = row.derived
   const mp = metric(d, 'camera_megapixels')
   const sensors = metric(d, 'camera_sensors')
-  const form = (Object.keys(CAMERA_FORM_CATEGORY) as Exclude<CameraForm, 'any'>[]).find((f) => CAMERA_FORM_CATEGORY[f] === row.product.category)
+  const form = (Object.keys(CAMERA_FORM_CATEGORY) as Exclude<CameraForm, 'any'>[]).find(
+    (f) => CAMERA_FORM_CATEGORY[f] === row.product.category,
+  )
   return [
-    mp !== null && `${CLASS_LABEL[cameraClass(mp)]} (${mp} MP${sensors !== null && sensors > 1 ? `, ${sensors} sensors` : ''})`,
+    mp !== null &&
+      `${CLASS_LABEL[cameraClass(mp)]} (${mp} MP${sensors !== null && sensors > 1 ? `, ${sensors} sensors` : ''})`,
     form && CAMERA_FORM_LABEL[form],
     powerOf(d),
   ]
@@ -81,7 +86,17 @@ function cameraFacts(row: CatalogRow): string {
     .join(' · ')
 }
 
-function DeviceRow({ o, kind, label, onAdd }: { o: ListedDevice; kind: DeviceKind; label?: string; onAdd: (lines: PlanLine[]) => void }) {
+function DeviceRow({
+  o,
+  kind,
+  label,
+  onAdd,
+}: {
+  o: ListedDevice
+  kind: DeviceKind
+  label?: string
+  onAdd: (lines: PlanLine[]) => void
+}) {
   const title = o.row.product.title
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
@@ -89,17 +104,25 @@ function DeviceRow({ o, kind, label, onAdd }: { o: ListedDevice; kind: DeviceKin
         {label && <div className="text-xs font-medium tracking-wide text-muted uppercase">{label}</div>}
         <div className="mt-0.5">
           {o.qty > 1 && `${o.qty} × `}
-          <Link to="/p/$region/$slug" params={{ region: o.row.product.region, slug: o.row.product.slug }} className="text-accent underline-offset-2 hover:underline">
+          <Link
+            to="/p/$region/$slug"
+            params={{ region: o.row.product.region, slug: o.row.product.slug }}
+            className="text-accent underline-offset-2 hover:underline"
+          >
             {title}
           </Link>
-          <span className="ml-2 font-medium tabular-nums">{o.cents === null ? 'n/a' : formatPrice(o.cents, o.currency)}</span>
+          <span className="ml-2 font-medium tabular-nums">
+            {o.cents === null ? 'n/a' : formatPrice(o.cents, o.currency)}
+          </span>
           <Badge tone={o.inStock ? 'ok' : 'bad'} className="ml-2">
             {o.inStock ? 'In stock' : 'Not in stock'}
           </Badge>
         </div>
         <div className="mt-0.5 text-muted">{kind === 'ap' ? apFacts(o.row) : cameraFacts(o.row)}</div>
         <div className={`mt-0.5 ${o.problems.length === 0 ? 'text-ok' : 'text-warn'}`}>
-          {o.problems.length === 0 ? 'The plan takes it as it is.' : `The plan would then fall short on: ${o.problems.map((c) => c.label).join(', ')}.`}
+          {o.problems.length === 0
+            ? 'The plan takes it as it is.'
+            : `The plan would then fall short on: ${o.problems.map((c) => c.label).join(', ')}.`}
         </div>
       </div>
       <Button
@@ -108,7 +131,9 @@ function DeviceRow({ o, kind, label, onAdd }: { o: ListedDevice; kind: DeviceKin
         aria-label={`Add ${o.qty > 1 ? `${o.qty} × ` : ''}${title} to the plan`}
         onClick={() => {
           const line = lineFor(o.row.product, o.qty)
-          if (line) onAdd([line])
+          if (line) {
+            onAdd([line])
+          }
         }}
       >
         Add to plan
@@ -131,7 +156,9 @@ function CountInput({ value, label, onChange }: { value: number; label: string; 
       onChange={(e) => {
         setDraft(e.target.value)
         const n = Number(e.target.value)
-        if (e.target.value !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_QTY) onChange(n)
+        if (e.target.value !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_QTY) {
+          onChange(n)
+        }
       }}
       onBlur={() => setDraft(null)}
     />
@@ -144,7 +171,25 @@ const check = 'inline-flex cursor-pointer items-center gap-1.5'
  * Access points or cameras to add to the plan: so many of each that passes the filters is tried in the plan, and each says whether the plan
  * takes it as it is or what it would then fall short on. Offered whatever the plan holds, since wanting one is no shortfall.
  */
-export function DeviceFinder({ kind, plan, products, derived, hosting, powering, onAdd, onClose }: { kind: DeviceKind; plan: DerivedLine[]; products: Product[]; derived: Derived[]; hosting: Hosting; powering: Powering; onAdd: (lines: PlanLine[]) => void; onClose: () => void }) {
+export function DeviceFinder({
+  kind,
+  plan,
+  products,
+  derived,
+  hosting,
+  powering,
+  onAdd,
+  onClose,
+}: {
+  kind: DeviceKind
+  plan: DerivedLine[]
+  products: Product[]
+  derived: Derived[]
+  hosting: Hosting
+  powering: Powering
+  onAdd: (lines: PlanLine[]) => void
+  onClose: () => void
+}) {
   const [qty, setQty] = useState(1)
   const [inStock, setInStock] = useState(false)
   const [ap, setAp] = useState<ApFilters>(NO_AP_FILTERS)
@@ -155,7 +200,9 @@ export function DeviceFinder({ kind, plan, products, derived, hosting, powering,
     return findDevices(plan, buildCatalog(products, derived), byRef, { qty, inStock, accept, hosting, powering })
   }, [kind, plan, products, derived, qty, inStock, ap, cam, hosting, powering])
   const noun = NOUN[kind]
-  const filtering = inStock || (kind === 'ap' ? ap.place !== 'any' || ap.minWifi > 0 || ap.sixGhz : cam.form !== 'any' || cam.minClass !== 'any')
+  const filtering =
+    inStock ||
+    (kind === 'ap' ? ap.place !== 'any' || ap.minWifi > 0 || ap.sixGhz : cam.form !== 'any' || cam.minClass !== 'any')
   const extra = found.all.length - found.options.length
   const heading = `${kind === 'ap' ? 'Access points' : 'Cameras'} to add`
 
@@ -165,15 +212,23 @@ export function DeviceFinder({ kind, plan, products, derived, hosting, powering,
       title={heading}
       titleClassName="text-lg"
       aside={
-        <button type="button" className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={onClose}>
+        <button
+          type="button"
+          className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink"
+          onClick={onClose}
+        >
           Close
         </button>
       }
     >
       <PlanRegionNotice refs={plan.map((l) => l.view.line.ref)} />
       <p className="mt-1 text-sm text-muted">
-        Each is tried in the plan, as many as you ask for, and says whether the plan takes {qty === 1 ? 'it' : 'them'} as it is or what it would then fall short on
-        {kind === 'ap' ? ' (PoE power or ports, a switch port, the Network controller’s capacity)' : ' (PoE power or ports, room on an NVR)'}. Coverage and placement aren’t worked out.
+        Each is tried in the plan, as many as you ask for, and says whether the plan takes {qty === 1 ? 'it' : 'them'}{' '}
+        as it is or what it would then fall short on
+        {kind === 'ap'
+          ? ' (PoE power or ports, a switch port, the Network controller’s capacity)'
+          : ' (PoE power or ports, room on an NVR)'}
+        . Coverage and placement aren’t worked out.
       </p>
       <fieldset className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <legend className="sr-only">Narrow the suggestions</legend>
@@ -189,7 +244,12 @@ export function DeviceFinder({ kind, plan, products, derived, hosting, powering,
           <>
             <label className="inline-flex items-center gap-1.5">
               <span className="text-muted">Where:</span>
-              <Select className="py-1 text-sm" aria-label="Where it goes" value={ap.place} onChange={(e) => setAp({ ...ap, place: e.target.value as ApFilters['place'] })}>
+              <Select
+                className="py-1 text-sm"
+                aria-label="Where it goes"
+                value={ap.place}
+                onChange={(e) => setAp({ ...ap, place: e.target.value as ApFilters['place'] })}
+              >
                 <option value="any">Anywhere</option>
                 <option value="indoor">Indoors</option>
                 <option value="wall">In-wall</option>
@@ -198,7 +258,12 @@ export function DeviceFinder({ kind, plan, products, derived, hosting, powering,
             </label>
             <label className="inline-flex items-center gap-1.5">
               <span className="text-muted">Wi-Fi:</span>
-              <Select className="py-1 text-sm" aria-label="Wi-Fi generation" value={ap.minWifi} onChange={(e) => setAp({ ...ap, minWifi: Number(e.target.value) })}>
+              <Select
+                className="py-1 text-sm"
+                aria-label="Wi-Fi generation"
+                value={ap.minWifi}
+                onChange={(e) => setAp({ ...ap, minWifi: Number(e.target.value) })}
+              >
                 <option value={0}>Any</option>
                 <option value={6}>Wi-Fi 6 or newer</option>
                 <option value={7}>Wi-Fi 7</option>
@@ -213,7 +278,12 @@ export function DeviceFinder({ kind, plan, products, derived, hosting, powering,
           <>
             <label className="inline-flex items-center gap-1.5">
               <span className="text-muted">Kind:</span>
-              <Select className="py-1 text-sm" aria-label="Kind of camera" value={cam.form} onChange={(e) => setCam({ ...cam, form: e.target.value as CameraForm })}>
+              <Select
+                className="py-1 text-sm"
+                aria-label="Kind of camera"
+                value={cam.form}
+                onChange={(e) => setCam({ ...cam, form: e.target.value as CameraForm })}
+              >
                 <option value="any">Any</option>
                 {(Object.keys(CAMERA_FORM_LABEL) as Exclude<CameraForm, 'any'>[]).map((f) => (
                   <option key={f} value={f}>
@@ -224,7 +294,12 @@ export function DeviceFinder({ kind, plan, products, derived, hosting, powering,
             </label>
             <label className="inline-flex items-center gap-1.5">
               <span className="text-muted">Resolution:</span>
-              <Select className="py-1 text-sm" aria-label="Resolution" value={cam.minClass} onChange={(e) => setCam({ ...cam, minClass: e.target.value as CameraFilters['minClass'] })}>
+              <Select
+                className="py-1 text-sm"
+                aria-label="Resolution"
+                value={cam.minClass}
+                onChange={(e) => setCam({ ...cam, minClass: e.target.value as CameraFilters['minClass'] })}
+              >
                 <option value="any">Any</option>
                 <option value="2k">2K or more</option>
                 <option value="4k">4K</option>
@@ -247,7 +322,9 @@ export function DeviceFinder({ kind, plan, products, derived, hosting, powering,
         )}
       </fieldset>
       {found.options.length === 0 ? (
-        <p className="mt-3 text-sm">No {noun.one} we track{filtering ? ' fits the filters' : ''}.</p>
+        <p className="mt-3 text-sm">
+          No {noun.one} we track{filtering ? ' fits the filters' : ''}.
+        </p>
       ) : (
         <ul className="mt-2 divide-y divide-line">
           {found.options.map((o) => (

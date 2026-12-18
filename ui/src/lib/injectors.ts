@@ -6,4 +6,5 @@ import type { Derived } from '../api/types'
  * rating and name (see injector.go); it is then a one-port PoE supplier, with a budget of its own, that has to be plugged
  * into a switch port like any device.
  */
-export const isInjector = (d: Derived | null | undefined): boolean => !!d?.known.ports && d.ports.some((p) => p.source === 'injector')
+export const isInjector = (d: Derived | null | undefined): boolean =>
+  !!d?.known.ports && d.ports.some((p) => p.source === 'injector')

@@ -20,7 +20,14 @@ export function SidebarTab({ open, onToggle }: { open: boolean; onToggle: () => 
         open ? 'left-[18.125rem] rounded-md' : '-left-4 rounded-r-md border-l-0',
       )}
     >
-      <svg aria-hidden viewBox="0 0 16 16" className={cn('h-3.5 w-3.5', !open && 'rotate-180')} fill="none" stroke="currentColor" strokeWidth="1.5">
+      <svg
+        aria-hidden
+        viewBox="0 0 16 16"
+        className={cn('h-3.5 w-3.5', !open && 'rotate-180')}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      >
         <path d="M13 8H5M8 5 5 8l3 3M2.5 3v10" />
       </svg>
     </button>

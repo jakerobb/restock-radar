@@ -8,7 +8,9 @@ afterEach(() => vi.unstubAllGlobals())
 describe('AddProductForm', () => {
   it('sends the input, announces success, and clears the field', async () => {
     const calls = stubFetch({
-      'POST /v1/items': { body: { region: 'us', slug: 'ucg-fiber', title: 'Cloud Gateway Fiber', variants: 1, already_tracked: false } },
+      'POST /v1/items': {
+        body: { region: 'us', slug: 'ucg-fiber', title: 'Cloud Gateway Fiber', variants: 1, already_tracked: false },
+      },
       'GET /v1/products': { body: { last_sync: null, regions: ['us'], products: [], pending: [] } },
     })
     renderWithClient(<AddProductForm regions={['us']} />)
@@ -38,7 +40,9 @@ describe('AddProductForm', () => {
     const input = screen.getByRole('textbox')
     await userEvent.type(input, 'nope{Enter}')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(`Couldn't add that: the us store has no product with slug "nope".`)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      `Couldn't add that: the us store has no product with slug "nope".`,
+    )
     expect(input).toHaveValue('nope')
 
     await userEvent.type(input, 's')
@@ -56,10 +60,13 @@ describe('AddProductForm', () => {
   describe('with several regions', () => {
     const serve = () =>
       stubFetch({
-        'POST /v1/items': { body: { region: 'eu', slug: 'unas-2', title: 'UNAS 2', variants: 2, already_tracked: false } },
+        'POST /v1/items': {
+          body: { region: 'eu', slug: 'unas-2', title: 'UNAS 2', variants: 2, already_tracked: false },
+        },
         'GET /v1/products': { body: { last_sync: null, regions: ['us', 'eu', 'jp'], products: [], pending: [] } },
       })
-    const posted = (calls: { key: string; body?: string | null }[]) => JSON.parse(calls.find((c) => c.key === 'POST /v1/items')!.body!)
+    const posted = (calls: { key: string; body?: string | null }[]) =>
+      JSON.parse(calls.find((c) => c.key === 'POST /v1/items')!.body!)
 
     it('starts at the region the site is showing, and sends it', async () => {
       window.localStorage.setItem('restock-radar.region', 'eu')

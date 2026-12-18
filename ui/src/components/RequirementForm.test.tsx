@@ -15,7 +15,14 @@ describe('RequirementForm', () => {
   it('adds a port of any kind when nothing is chosen', async () => {
     const { onAdd, add } = setup()
     await add()
-    expect(onAdd).toHaveBeenCalledWith({ kind: 'port', minSpeedMbps: undefined, media: undefined, poeClass: undefined, poeDirection: undefined, minCount: undefined })
+    expect(onAdd).toHaveBeenCalledWith({
+      kind: 'port',
+      minSpeedMbps: undefined,
+      media: undefined,
+      poeClass: undefined,
+      poeDirection: undefined,
+      minCount: undefined,
+    })
   })
 
   it('adds a port with a speed, connector, PoE class and direction, and how many', async () => {
@@ -28,7 +35,14 @@ describe('RequirementForm', () => {
     await userEvent.selectOptions(field('PoE direction'), 'in (powers this)')
     await userEvent.type(field('How many'), '4')
     await add()
-    expect(onAdd).toHaveBeenCalledWith({ kind: 'port', minSpeedMbps: 10000, media: 'sfp+', poeClass: 'PoE+', poeDirection: 'in', minCount: 4 })
+    expect(onAdd).toHaveBeenCalledWith({
+      kind: 'port',
+      minSpeedMbps: 10000,
+      media: 'sfp+',
+      poeClass: 'PoE+',
+      poeDirection: 'in',
+      minCount: 4,
+    })
   })
 
   it('gives no direction for PoE in either direction', async () => {
@@ -98,8 +112,12 @@ describe('RequirementForm', () => {
   ])('refuses a number from "%s" to "%s"', async (min, max, message) => {
     const { onAdd, add, kind, field } = setup()
     await kind('metric')
-    if (min) await userEvent.type(field('At least'), min)
-    if (max) await userEvent.type(field('At most'), max)
+    if (min) {
+      await userEvent.type(field('At least'), min)
+    }
+    if (max) {
+      await userEvent.type(field('At most'), max)
+    }
     await add()
     expect(screen.getByRole('alert')).toHaveTextContent(message)
     expect(onAdd).not.toHaveBeenCalled()

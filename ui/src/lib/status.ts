@@ -33,9 +33,13 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** A date ("2027-01-31") as the store words it at a precision: "Jan 31" (date), "week of Jan 31" (week), "Jan 2027" (month), "Q1 2027" (quarter). */
 function dateLabel(date: string, precision: string): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
-  if (!m) return null
+  if (!m) {
+    return null
+  }
   const [year, month, day] = [m[1], Number(m[2]), Number(m[3])]
-  if (month < 1 || month > 12) return null
+  if (month < 1 || month > 12) {
+    return null
+  }
   switch (precision) {
     case 'date':
       return `${MONTHS[month - 1]} ${day}`
@@ -62,9 +66,13 @@ function isoDay(now: number): string {
  */
 export function expectedLabel(variant: Variant, now: number = Date.now()): string | null {
   const launch = variant.status === 'PreOrderRegister' ? variant.preorder?.launch_date : undefined
-  if (launch) return dateLabel(launch, 'month')
+  if (launch) {
+    return dateLabel(launch, 'month')
+  }
   const at = variant.available_from
-  if (!at || at.date < isoDay(now)) return null
+  if (!at || at.date < isoDay(now)) {
+    return null
+  }
   return dateLabel(at.date, at.precision)
 }
 
@@ -75,11 +83,19 @@ export function expectedLabel(variant: Variant, now: number = Date.now()): strin
 export function availabilityNotes(variant: Variant, now: number = Date.now()): string[] {
   const notes: string[] = []
   const pre = variant.status === 'PreOrderRegister' ? variant.preorder : undefined
-  if (pre?.queue_full) notes.push('pre-orders full')
+  if (pre?.queue_full) {
+    notes.push('pre-orders full')
+  }
   const expected = variant.status === 'Available' ? null : expectedLabel(variant, now)
-  if (expected) notes.push(`expected ${expected}`)
-  if (pre?.customer_cap) notes.push(`limit ${pre.customer_cap}`)
-  if (pre?.window_hours) notes.push(`${pre.window_hours} h to buy when ready`)
+  if (expected) {
+    notes.push(`expected ${expected}`)
+  }
+  if (pre?.customer_cap) {
+    notes.push(`limit ${pre.customer_cap}`)
+  }
+  if (pre?.window_hours) {
+    notes.push(`${pre.window_hours} h to buy when ready`)
+  }
   return notes
 }
 
@@ -89,8 +105,12 @@ export function availabilityNotes(variant: Variant, now: number = Date.now()): s
  */
 export function summarizeVariants(variants: Variant[]): StatusInfo {
   const first = variants[0]
-  if (first && variants.every((v) => v.status === first.status)) return statusInfo(first.status)
-  if (!first) return statusInfo('SoldOut')
+  if (first && variants.every((v) => v.status === first.status)) {
+    return statusInfo(first.status)
+  }
+  if (!first) {
+    return statusInfo('SoldOut')
+  }
   const inStock = variants.filter((v) => v.status === 'Available').length
   return { label: `${inStock} of ${variants.length} in stock`, tone: 'warn' }
 }
@@ -107,6 +127,8 @@ export function nameIsSku(variant: Variant): boolean {
 }
 
 export function variantName(variant: Variant): { title: string; sku?: string } {
-  if (variant.title === '' || variant.title.toLowerCase() === 'default') return { title: variant.sku }
+  if (variant.title === '' || variant.title.toLowerCase() === 'default') {
+    return { title: variant.sku }
+  }
   return { title: variant.title, sku: variant.sku }
 }

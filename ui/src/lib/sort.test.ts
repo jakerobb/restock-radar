@@ -18,8 +18,19 @@ function product(title: string, price: number | null, seen: string, changed: str
     techspecs_url: '',
     variants: [
       {
-        id: title, num: 1, sku: title, title: 'Default', status: 'Available', price_cents: price, regular_price_cents: null, price_with_surcharges_cents: null, surcharge_types: [],
-        currency: 'USD', last_checked: changed, last_changed: changed, first_seen: seen,
+        id: title,
+        num: 1,
+        sku: title,
+        title: 'Default',
+        status: 'Available',
+        price_cents: price,
+        regular_price_cents: null,
+        price_with_surcharges_cents: null,
+        surcharge_types: [],
+        currency: 'USD',
+        last_checked: changed,
+        last_changed: changed,
+        first_seen: seen,
       },
     ],
   }
@@ -32,10 +43,14 @@ const titles = (ps: Product[]) => ps.map((p) => p.title)
 
 describe('sortProducts', () => {
   it('sorts by name', () => expect(titles(sortProducts([c, b, a], 'name'))).toEqual(['Apple', 'Banana', 'Cherry']))
-  it('sorts newest added first', () => expect(titles(sortProducts([a, b, c], 'date'))).toEqual(['Banana', 'Apple', 'Cherry']))
-  it('sorts most recently updated first', () => expect(titles(sortProducts([a, b, c], 'updated'))).toEqual(['Cherry', 'Apple', 'Banana']))
-  it('sorts price ascending with unpriced last', () => expect(titles(sortProducts([c, a, b], 'price-asc'))).toEqual(['Banana', 'Apple', 'Cherry']))
-  it('sorts price descending with unpriced last', () => expect(titles(sortProducts([c, b, a], 'price-desc'))).toEqual(['Apple', 'Banana', 'Cherry']))
+  it('sorts newest added first', () =>
+    expect(titles(sortProducts([a, b, c], 'date'))).toEqual(['Banana', 'Apple', 'Cherry']))
+  it('sorts most recently updated first', () =>
+    expect(titles(sortProducts([a, b, c], 'updated'))).toEqual(['Cherry', 'Apple', 'Banana']))
+  it('sorts price ascending with unpriced last', () =>
+    expect(titles(sortProducts([c, a, b], 'price-asc'))).toEqual(['Banana', 'Apple', 'Cherry']))
+  it('sorts price descending with unpriced last', () =>
+    expect(titles(sortProducts([c, b, a], 'price-desc'))).toEqual(['Apple', 'Banana', 'Cherry']))
   it('does not mutate its input', () => {
     const input = [c, b, a]
     sortProducts(input, 'name')

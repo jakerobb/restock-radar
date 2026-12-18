@@ -1,6 +1,25 @@
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { addItem, deleteOverride, getDerived, getHistory, getMe, getOverrides, getOverrideHistory, getProductSpecs, getProducts, getSpecsGaps, getStatus, getUnifiDevices, markSpecsNotExpected, pinCategory, putOverride, refreshProduct, unmarkSpecsNotExpected, unpinCategory } from './client'
+import {
+  addItem,
+  deleteOverride,
+  getDerived,
+  getHistory,
+  getMe,
+  getOverrides,
+  getOverrideHistory,
+  getProductSpecs,
+  getProducts,
+  getSpecsGaps,
+  getStatus,
+  getUnifiDevices,
+  markSpecsNotExpected,
+  pinCategory,
+  putOverride,
+  refreshProduct,
+  unmarkSpecsNotExpected,
+  unpinCategory,
+} from './client'
 import { PUBLIC } from './site'
 import { checkForNewSnapshot, onNewSnapshot } from './snapshot'
 import type { OverrideRequest, Permission, SpecEntry } from './types'
@@ -55,7 +74,11 @@ export function useDerived() {
   return useQuery({ queryKey: ['derived'], queryFn: getDerived, staleTime: fresh(10 * 60_000) })
 }
 
-const specsQuery = (region: string, slug: string) => ({ queryKey: ['specs', region, slug], queryFn: () => getProductSpecs(region, slug), staleTime: fresh(60_000) })
+const specsQuery = (region: string, slug: string) => ({
+  queryKey: ['specs', region, slug],
+  queryFn: () => getProductSpecs(region, slug),
+  staleTime: fresh(60_000),
+})
 
 export function useProductSpecs(region: string, slug: string) {
   return useQuery(specsQuery(region, slug))
@@ -86,7 +109,7 @@ export function useRefreshProduct(region: string, slug: string) {
         queryClient.invalidateQueries({ queryKey: productsKey }),
         queryClient.invalidateQueries({ queryKey: ['specs', region, slug] }),
         queryClient.invalidateQueries({ queryKey: ['derived'] }),
-      queryClient.invalidateQueries({ queryKey: ['overrides'] }),
+        queryClient.invalidateQueries({ queryKey: ['overrides'] }),
         queryClient.invalidateQueries({ queryKey: ['history'] }),
       ]),
   })
@@ -133,7 +156,11 @@ export function useDeleteOverride(region: string, slug: string) {
 
 /** The changes made to a product's overrides, newest first; only those who may review them can read it. */
 export function useOverrideHistory(region: string, slug: string, enabled: boolean) {
-  return useQuery({ queryKey: ['override-history', region, slug], queryFn: () => getOverrideHistory(region, slug), enabled })
+  return useQuery({
+    queryKey: ['override-history', region, slug],
+    queryFn: () => getOverrideHistory(region, slug),
+    enabled,
+  })
 }
 
 /** The products with no tech specs, and those marked as having none to expect. */
@@ -146,7 +173,10 @@ export function useSetSpecsNotExpected() {
   const queryClient = useQueryClient()
   const done = () => queryClient.invalidateQueries({ queryKey: ['specs-gaps'] })
   return {
-    mark: useMutation({ mutationFn: (v: { slug: string; reason?: string }) => markSpecsNotExpected(v.slug, v.reason), onSuccess: done }),
+    mark: useMutation({
+      mutationFn: (v: { slug: string; reason?: string }) => markSpecsNotExpected(v.slug, v.reason),
+      onSuccess: done,
+    }),
     unmark: useMutation({ mutationFn: (slug: string) => unmarkSpecsNotExpected(slug), onSuccess: done }),
   }
 }
@@ -155,7 +185,8 @@ export function useSetSpecsNotExpected() {
 export function usePinCategory() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (v: { region: string; id: string; pinned: boolean }) => (v.pinned ? pinCategory(v.region, v.id) : unpinCategory(v.region, v.id)),
+    mutationFn: (v: { region: string; id: string; pinned: boolean }) =>
+      v.pinned ? pinCategory(v.region, v.id) : unpinCategory(v.region, v.id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['status'] }),
   })
 }
@@ -172,8 +203,15 @@ export function useUnifiDevices(enabled: boolean) {
 export function useSnapshotUpdates() {
   const queryClient = useQueryClient()
   useEffect(() => {
-    if (!PUBLIC) return
-    return onNewSnapshot(() => void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'snapshot' && q.queryKey[0] !== 'me' }))
+    if (!PUBLIC) {
+      return
+    }
+    return onNewSnapshot(
+      () =>
+        void queryClient.invalidateQueries({
+          predicate: (q) => q.queryKey[0] !== 'snapshot' && q.queryKey[0] !== 'me',
+        }),
+    )
   }, [queryClient])
   useQuery({
     queryKey: ['snapshot'],

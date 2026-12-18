@@ -1,8 +1,28 @@
-import { filterProducts, matchesVariantQuery, groupTags, isInStock, prefixCounts, tagPrefix, matchesQuery, tagCounts, typeCounts } from './filter'
+import {
+  filterProducts,
+  matchesVariantQuery,
+  groupTags,
+  isInStock,
+  prefixCounts,
+  tagPrefix,
+  matchesQuery,
+  tagCounts,
+  typeCounts,
+} from './filter'
 import { product, variant } from '../test/fixtures'
 
-const camera = product({ id: 'a', title: 'Camera G6 180', type: 'Cameras & Security', variants: [variant({ title: 'Black' }), variant({ title: 'White' })] })
-const gateway = product({ id: 'b', title: 'Cloud Gateway Fiber', type: 'Gateways', variants: [variant({ title: 'Default' })] })
+const camera = product({
+  id: 'a',
+  title: 'Camera G6 180',
+  type: 'Cameras & Security',
+  variants: [variant({ title: 'Black' }), variant({ title: 'White' })],
+})
+const gateway = product({
+  id: 'b',
+  title: 'Cloud Gateway Fiber',
+  type: 'Gateways',
+  variants: [variant({ title: 'Default' })],
+})
 const mystery = product({ id: 'c', title: 'Mystery Box', type: '' })
 
 describe('matchesQuery', () => {
@@ -19,9 +39,21 @@ describe('matchesQuery', () => {
 })
 
 describe('matchesQuery extras', () => {
-  const unvr = product({ title: 'Network Video Recorder', category: 'physical-security-nvr', variants: [variant({ title: 'Default', sku: 'UNVR' })] })
-  const aiKey = product({ title: 'AI Key', category: 'physical-security-nvr', variants: [variant({ title: 'Default', sku: 'AI-KEY' })] })
-  const nas = product({ title: 'Network Attached Storage', category: 'network-storage', variants: [variant({ sku: 'UNAS-2' })] })
+  const unvr = product({
+    title: 'Network Video Recorder',
+    category: 'physical-security-nvr',
+    variants: [variant({ title: 'Default', sku: 'UNVR' })],
+  })
+  const aiKey = product({
+    title: 'AI Key',
+    category: 'physical-security-nvr',
+    variants: [variant({ title: 'Default', sku: 'AI-KEY' })],
+  })
+  const nas = product({
+    title: 'Network Attached Storage',
+    category: 'network-storage',
+    variants: [variant({ sku: 'UNAS-2' })],
+  })
   it('matches SKUs and category words', () => {
     expect(matchesQuery(unvr, 'unvr')).toBe(true)
     expect(matchesQuery(aiKey, 'nvr')).toBe(true)
@@ -29,7 +61,9 @@ describe('matchesQuery extras', () => {
     expect(matchesQuery(gateway, 'nvr')).toBe(false)
   })
   it('expands aliases', () => {
-    expect(matchesQuery(product({ title: 'Network Video Recorder Pro', variants: [variant({ sku: 'X' })] }), 'nvr')).toBe(true)
+    expect(
+      matchesQuery(product({ title: 'Network Video Recorder Pro', variants: [variant({ sku: 'X' })] }), 'nvr'),
+    ).toBe(true)
     expect(matchesQuery(nas, 'nas')).toBe(true)
     expect(matchesQuery(product({ title: 'Dream Router 7' }), 'gateway')).toBe(true)
   })
@@ -49,7 +83,7 @@ describe('variant-level search', () => {
   const sw = variant({ id: 'sw', title: '12U Rack Cabinet', sku: 'UACC-Rack-12U-Wall-SW-G' })
   const other = variant({ id: 'o', title: '12U Rack Cabinet', sku: 'UACC-Rack-12U-Wall-450-G' })
   const rack = product({ id: 'r', title: '12U Rack Cabinet', variants: [other, sw] })
-  it('matches a variant by its own SKU or name and its product\'s name', () => {
+  it("matches a variant by its own SKU or name and its product's name", () => {
     expect(matchesVariantQuery(rack, sw, 'wall-sw-g')).toBe(true)
     expect(matchesVariantQuery(rack, other, 'wall-sw-g')).toBe(false)
     expect(matchesVariantQuery(rack, other, 'rack cabinet 450')).toBe(true)
@@ -100,7 +134,9 @@ describe('in stock filter', () => {
   it('keeps only the available variants of products that have any', () => {
     expect(isInStock(inStock)).toBe(true)
     expect(isInStock(soldOut)).toBe(false)
-    expect(filterProducts([inStock, soldOut], '', '', [], true)).toEqual([{ ...inStock, variants: [inStock.variants[1]] }])
+    expect(filterProducts([inStock, soldOut], '', '', [], true)).toEqual([
+      { ...inStock, variants: [inStock.variants[1]] },
+    ])
     expect(filterProducts([inStock, soldOut], '', '')).toEqual([inStock, soldOut])
   })
   it('keeps only the on-sale variants, and combines with in stock', () => {
@@ -167,7 +203,10 @@ describe('prefixCounts', () => {
   it('counts products once per prefix', () => {
     const a = product({ id: 'a', tags: ['feature:4k', 'feature:poe', 'color:red'] })
     const b = product({ id: 'b', tags: ['feature:4k', 'sale'] })
-    expect([...prefixCounts([a, b])]).toEqual([['feature', 2], ['color', 1]])
+    expect([...prefixCounts([a, b])]).toEqual([
+      ['feature', 2],
+      ['color', 1],
+    ])
     expect([...prefixCounts([b])]).toEqual([['feature', 1]])
   })
 })

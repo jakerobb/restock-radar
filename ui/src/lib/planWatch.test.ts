@@ -1,14 +1,35 @@
 import type { PlanWatch } from '../api/alerts'
 import { product, variant } from '../test/fixtures'
 import type { NamedPlan } from './planStore'
-import { MAX_WATCH_LINES, markWatchedHere, unmarkWatchedHere, watchedHere, watchLines, watchMatches, watchSteps } from './planWatch'
+import {
+  MAX_WATCH_LINES,
+  markWatchedHere,
+  unmarkWatchedHere,
+  watchedHere,
+  watchLines,
+  watchMatches,
+  watchSteps,
+} from './planWatch'
 
 const widget = product({ id: 'p1', slug: 'widget', region: 'us', variants: [variant({ sku: 'W-BLK' })] })
 const gadget = product({ id: 'p2', slug: 'gadget', region: 'eu', variants: [variant({ sku: 'G-1' })] })
 const products = new Map([widget, gadget].map((p) => [`${p.region}/${p.slug}`, p]))
-const line = (ref: string, sku: string, qty: number, owned?: number) => ({ ref, sku, qty, addedCents: null, ...(owned ? { owned } : {}) })
+const line = (ref: string, sku: string, qty: number, owned?: number) => ({
+  ref,
+  sku,
+  qty,
+  addedCents: null,
+  ...(owned ? { owned } : {}),
+})
 
-const plan = (id: string, lines = [line('us/widget', 'W-BLK', 2)], name = 'Office'): NamedPlan => ({ id, name, lines, hosting: {}, powering: {}, devices: [] })
+const plan = (id: string, lines = [line('us/widget', 'W-BLK', 2)], name = 'Office'): NamedPlan => ({
+  id,
+  name,
+  lines,
+  hosting: {},
+  powering: {},
+  devices: [],
+})
 const watch = (key: string, over: Partial<PlanWatch> = {}): PlanWatch => ({
   id: `w-${key}`,
   key,
@@ -23,7 +44,10 @@ const watch = (key: string, over: Partial<PlanWatch> = {}): PlanWatch => ({
 
 describe('watchLines', () => {
   it('holds what is still to buy, by product id, and counts what it leaves out', () => {
-    const got = watchLines([line('us/widget', 'W-BLK', 3, 1), line('eu/gadget', 'G-1', 2, 2), line('us/gone', 'X', 1)], products)
+    const got = watchLines(
+      [line('us/widget', 'W-BLK', 3, 1), line('eu/gadget', 'G-1', 2, 2), line('us/gone', 'X', 1)],
+      products,
+    )
     expect(got).toEqual({ lines: [{ product: 'p1', sku: 'W-BLK', region: 'us', qty: 2 }], skipped: 1 })
   })
 

@@ -39,8 +39,12 @@ function indexDevices(infos: UnifiDeviceInfo[]) {
   const bySysid = new Map<string, UnifiDeviceInfo[]>()
   const add = (m: Map<string, UnifiDeviceInfo[]>, k: string, i: UnifiDeviceInfo) => m.set(k, [...(m.get(k) ?? []), i])
   for (const i of infos) {
-    for (const n of i.shortnames) add(byName, n.toLowerCase(), i)
-    for (const id of i.sysids) add(bySysid, id.toLowerCase(), i)
+    for (const n of i.shortnames) {
+      add(byName, n.toLowerCase(), i)
+    }
+    for (const id of i.sysids) {
+      add(bySysid, id.toLowerCase(), i)
+    }
   }
   return { byName, bySysid }
 }
@@ -52,10 +56,17 @@ function indexDevices(infos: UnifiDeviceInfo[]) {
  */
 function resolve(d: FoundDevice, index: ReturnType<typeof indexDevices>): UnifiDeviceInfo | undefined {
   const suffix = /[0-9a-f]{4}$/i.exec(d.model)?.[0].toLowerCase()
-  const tries = [index.byName.get(d.model.toLowerCase()), d.shortname ? index.byName.get(d.shortname.toLowerCase()) : undefined, d.sysid ? index.bySysid.get(d.sysid) : undefined, suffix ? index.bySysid.get(suffix) : undefined]
+  const tries = [
+    index.byName.get(d.model.toLowerCase()),
+    d.shortname ? index.byName.get(d.shortname.toLowerCase()) : undefined,
+    d.sysid ? index.bySysid.get(d.sysid) : undefined,
+    suffix ? index.bySysid.get(suffix) : undefined,
+  ]
   for (const t of tries) {
     const found = unique(t ?? [])
-    if (found.length === 1) return found[0]
+    if (found.length === 1) {
+      return found[0]
+    }
   }
   return undefined
 }
@@ -72,23 +83,35 @@ function indexCatalog(products: Product[]): Map<string, CatalogEntry[]> {
   const add = (key: string, product: Product, variants: Variant[]) => {
     const list = index.get(key) ?? []
     const have = list.find((e) => e.product === product)
-    if (have) have.variants = [...new Set([...have.variants, ...variants])]
-    else list.push({ product, variants })
+    if (have) {
+      have.variants = [...new Set([...have.variants, ...variants])]
+    } else {
+      list.push({ product, variants })
+    }
     index.set(key, list)
   }
   for (const p of products) {
     add(norm(p.slug), p, p.variants)
-    for (const v of p.variants) add(norm(baseSku(v.sku)), p, [v])
+    for (const v of p.variants) {
+      add(norm(baseSku(v.sku)), p, [v])
+    }
   }
   return index
 }
 
 /** The product, and the variant of it, that a device of Ubiquiti's list is: its SKU, or failing that one of its other names. Undefined when none, or when more than one product has the name. */
-function findProduct(info: UnifiDeviceInfo, catalog: Map<string, CatalogEntry[]>): { product: Product; variant: Variant } | 'ambiguous' | undefined {
+function findProduct(
+  info: UnifiDeviceInfo,
+  catalog: Map<string, CatalogEntry[]>,
+): { product: Product; variant: Variant } | 'ambiguous' | undefined {
   for (const name of [info.sku, ...info.shortnames.map(baseSku)]) {
     const entries = catalog.get(norm(name))
-    if (!entries || entries.length === 0) continue
-    if (entries.length > 1) return 'ambiguous'
+    if (!entries || entries.length === 0) {
+      continue
+    }
+    if (entries.length > 1) {
+      return 'ambiguous'
+    }
     const { product, variants } = entries[0]!
     const exact = variants.find((v) => v.sku.toLowerCase() === info.sku.toLowerCase())
     const variant = exact ?? defaultVariant({ ...product, variants })
@@ -112,7 +135,12 @@ export function matchDevices(found: FoundDevice[], infos: UnifiDeviceInfo[], pro
     let id: string
     let row: Omit<ImportRow, 'count' | 'models'>
     if (hit && hit !== 'ambiguous') {
-      const line: PlanLine = { ref: productRef(hit.product), sku: hit.variant.sku, qty: 1, addedCents: totalCents(hit.variant) }
+      const line: PlanLine = {
+        ref: productRef(hit.product),
+        sku: hit.variant.sku,
+        qty: 1,
+        addedCents: totalCents(hit.variant),
+      }
       id = `${line.ref}:${line.sku}`
       row = { id, title: hit.product.title, state: 'matched', line, variant: hit.variant }
     } else {
@@ -122,8 +150,12 @@ export function matchDevices(found: FoundDevice[], infos: UnifiDeviceInfo[], pro
     const have = rows.get(id)
     if (have) {
       have.count++
-      if (!have.models.includes(d.model)) have.models.push(d.model)
-    } else rows.set(id, { ...row, count: 1, models: [d.model] })
+      if (!have.models.includes(d.model)) {
+        have.models.push(d.model)
+      }
+    } else {
+      rows.set(id, { ...row, count: 1, models: [d.model] })
+    }
   }
   const state = { matched: 0, 'not-tracked': 1, unknown: 2 }
   return [...rows.values()]

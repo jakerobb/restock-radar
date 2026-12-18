@@ -11,7 +11,10 @@ interface NoticeProps {
 /** A message banner; errors are announced assertively. */
 export function Notice({ tone, children, className }: NoticeProps) {
   return (
-    <div role={tone === 'bad' ? 'alert' : 'status'} className={cn('rounded-lg px-3.5 py-2.5', toneClasses[tone], className)}>
+    <div
+      role={tone === 'bad' ? 'alert' : 'status'}
+      className={cn('rounded-lg px-3.5 py-2.5', toneClasses[tone], className)}
+    >
       {children}
     </div>
   )

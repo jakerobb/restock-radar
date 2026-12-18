@@ -28,14 +28,25 @@ export function RecoveryLink({ id }: { id: string }) {
   }
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted">Anyone with this link can see and change your alerts, so keep it to yourself.</p>
-      <input readOnly value={link} aria-label="Recovery link" onFocus={(e) => e.currentTarget.select()} className="w-full rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs" />
+      <p className="text-sm text-muted">
+        Anyone with this link can see and change your alerts, so keep it to yourself.
+      </p>
+      <input
+        readOnly
+        value={link}
+        aria-label="Recovery link"
+        onFocus={(e) => e.currentTarget.select()}
+        className="w-full rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs"
+      />
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" onClick={() => void copy()}>
           {copied ? 'Copied' : 'Copy link'}
         </Button>
         {'share' in navigator && (
-          <Button variant="secondary" onClick={() => void navigator.share({ title: 'Restock Radar alerts', url: link }).catch(() => {})}>
+          <Button
+            variant="secondary"
+            onClick={() => void navigator.share({ title: 'Restock Radar alerts', url: link }).catch(() => {})}
+          >
             Share…
           </Button>
         )}

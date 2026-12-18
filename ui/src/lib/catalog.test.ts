@@ -14,7 +14,12 @@ describe('summarizePrice', () => {
   })
 
   it('falls back to the cheapest price seen when nothing is in stock', () => {
-    const p = product({ variants: [variant({ id: 'a', status: 'SoldOut', price_cents: 5000 }), variant({ id: 'b', status: 'SoldOut', price_cents: 4000 })] })
+    const p = product({
+      variants: [
+        variant({ id: 'a', status: 'SoldOut', price_cents: 5000 }),
+        variant({ id: 'b', status: 'SoldOut', price_cents: 4000 }),
+      ],
+    })
     expect(summarizePrice(p)).toMatchObject({ cents: 4000, stock: 'out', buyable: false })
   })
 
@@ -24,7 +29,9 @@ describe('summarizePrice', () => {
   })
 
   it('reports pre-orders ahead of coming soon, and neither as buyable', () => {
-    const p = product({ variants: [variant({ id: 'a', status: 'ComingSoon' }), variant({ id: 'b', status: 'PreOrderRegister' })] })
+    const p = product({
+      variants: [variant({ id: 'a', status: 'ComingSoon' }), variant({ id: 'b', status: 'PreOrderRegister' })],
+    })
     expect(summarizePrice(p)).toMatchObject({ stock: 'preorder', buyable: false })
     expect(stockInfo('preorder')).toEqual({ label: 'Available for pre-order', tone: 'info' })
   })
@@ -33,7 +40,9 @@ describe('summarizePrice', () => {
     const only = product({ variants: [variant({ id: 'a', status: 'RegionNotAvailable' })] })
     expect(summarizePrice(only)).toMatchObject({ stock: 'distributors', buyable: false })
     expect(stockInfo('distributors')).toEqual({ label: 'Distributors only', tone: 'neutral' })
-    const mixed = product({ variants: [variant({ id: 'a', status: 'RegionNotAvailable' }), variant({ id: 'b', status: 'SoldOut' })] })
+    const mixed = product({
+      variants: [variant({ id: 'a', status: 'RegionNotAvailable' }), variant({ id: 'b', status: 'SoldOut' })],
+    })
     expect(summarizePrice(mixed).stock).toBe('out')
   })
 
@@ -59,12 +68,23 @@ describe('columns', () => {
   it('has unique ids, and a default set for every type that exists', () => {
     expect(new Set(COLUMNS.map((c) => c.id)).size).toBe(COLUMNS.length)
     for (const type of ['Switches', 'WiFi', 'Gateways', 'Cameras & Security', '']) {
-      for (const id of defaultColumns(type)) expect(columnById(id), `${type}: ${id}`).toBeDefined()
+      for (const id of defaultColumns(type)) {
+        expect(columnById(id), `${type}: ${id}`).toBeDefined()
+      }
     }
   })
 
   it('reads the fastest data port, ignoring console ports and unknown speeds', () => {
-    const r = row(derived({ known, ports: [port({ max_speed_mbps: 1000 }), port({ max_speed_mbps: 10000, count: 2 }), port({ role: 'console', max_speed_mbps: 100000 })] }))
+    const r = row(
+      derived({
+        known,
+        ports: [
+          port({ max_speed_mbps: 1000 }),
+          port({ max_speed_mbps: 10000, count: 2 }),
+          port({ role: 'console', max_speed_mbps: 100000 }),
+        ],
+      }),
+    )
     expect(columnById('fastest_port')!.value(r)).toBe(10000)
     expect(columnById('fastest_port')!.format(10000)).toBe('10 GbE')
     expect(columnById('fastest_port')!.format(100)).toBe('100 Mbps')
@@ -73,19 +93,33 @@ describe('columns', () => {
     expect(columnById('fastest_port')!.value(row(derived({ known, ports: [port({ max_speed_mbps: 0 })] })))).toBeNull()
   })
 
-  it('has coverage columns that say their unit, and shows APs\' coverage by default', () => {
+  it("has coverage columns that say their unit, and shows APs' coverage by default", () => {
     expect(columnById('coverage_sqft')!.label).toBe('Coverage area (ft²)')
     expect(columnById('coverage_m2')!.label).toBe('Coverage area (m²)')
     expect(columnById('range_m')!.label).toBe('Link range')
     expect(defaultColumns('WiFi')).toContain('coverage_sqft')
-    const r = row(derived({ known, metrics: [{ name: 'coverage_sqft', value: 1500, unit: 'ft²', at_least: false, raw: '140 m² (1,500 ft²)' }] }))
+    const r = row(
+      derived({
+        known,
+        metrics: [{ name: 'coverage_sqft', value: 1500, unit: 'ft²', at_least: false, raw: '140 m² (1,500 ft²)' }],
+      }),
+    )
     expect(columnById('coverage_sqft')!.value(r)).toBe(1500)
     expect(columnById('coverage_sqft')!.format(1500)).toBe('1500 ft²')
     expect(columnById('coverage_m2')!.value(r)).toBeNull()
   })
 
   it('counts PoE-out ports only', () => {
-    const r = row(derived({ known, ports: [port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' }), port({ count: 1, poe_class: 'PoE++', poe_direction: 'in' }), port({ count: 4 })] }))
+    const r = row(
+      derived({
+        known,
+        ports: [
+          port({ count: 8, poe_class: 'PoE+', poe_direction: 'out' }),
+          port({ count: 1, poe_class: 'PoE++', poe_direction: 'in' }),
+          port({ count: 4 }),
+        ],
+      }),
+    )
     expect(columnById('poe_out_ports')!.value(r)).toBe(8)
   })
 
@@ -113,7 +147,13 @@ describe('sortRows', () => {
   const mk = (slug: string, title: string, cents: number | null, budget?: number) =>
     buildCatalog(
       [product({ slug, title, variants: [variant({ price_cents: cents })] })],
-      [derived({ slug, metrics: budget === undefined ? [] : [{ name: 'poe_budget_w', value: budget, unit: 'W', at_least: false, raw: '' }] })],
+      [
+        derived({
+          slug,
+          metrics:
+            budget === undefined ? [] : [{ name: 'poe_budget_w', value: budget, unit: 'W', at_least: false, raw: '' }],
+        }),
+      ],
     )[0]!
   const rows = [mk('a', 'Alpha', 300, 100), mk('b', 'Bravo', null), mk('c', 'Charlie', 100, 250), mk('d', 'Delta', 200)]
   const titles = (rs: ReturnType<typeof sortRows>) => rs.map((r) => r.product.title)
@@ -165,8 +205,24 @@ describe('price-per-unit columns', () => {
 
   it('has no value when the price or the quantity is missing, rather than dividing by zero', () => {
     expect(col('per_poe_w').value(row(30000, {}))).toBeNull()
-    expect(col('per_poe_w').value(row(30000, { metrics: [{ name: 'poe_budget_w', value: 0, unit: 'W', at_least: false, raw: '' }] }))).toBeNull()
-    expect(col('per_sqft').value(buildCatalog([product({ variants: [variant({ price_cents: null })] })], [derived({ known, metrics: [{ name: 'coverage_sqft', value: 1500, unit: 'ft²', at_least: false, raw: '' }] })])[0]!)).toBeNull()
+    expect(
+      col('per_poe_w').value(
+        row(30000, { metrics: [{ name: 'poe_budget_w', value: 0, unit: 'W', at_least: false, raw: '' }] }),
+      ),
+    ).toBeNull()
+    expect(
+      col('per_sqft').value(
+        buildCatalog(
+          [product({ variants: [variant({ price_cents: null })] })],
+          [
+            derived({
+              known,
+              metrics: [{ name: 'coverage_sqft', value: 1500, unit: 'ft²', at_least: false, raw: '' }],
+            }),
+          ],
+        )[0]!,
+      ),
+    ).toBeNull()
     // Known ports of which none qualify buy nothing, so there is no price per port (not an infinite one).
     expect(col('per_10g_port').value(row(30000, { ports: [port({ count: 8 })] }))).toBeNull()
     expect(col('per_poe_port').value(row(30000, { ports: [port({ count: 8 })] }))).toBeNull()
@@ -177,7 +233,11 @@ describe('price-per-unit columns', () => {
   it('sorts cheapest-per-unit first, unknowns last', () => {
     const m = (v: number) => [{ name: 'coverage_sqft', value: v, unit: 'ft²', at_least: false, raw: '' }]
     const rows = buildCatalog(
-      [product({ slug: 'a', title: 'A', variants: [variant({ price_cents: 20000 })] }), product({ slug: 'b', title: 'B', variants: [variant({ price_cents: 20000 })] }), product({ slug: 'c', title: 'C' })],
+      [
+        product({ slug: 'a', title: 'A', variants: [variant({ price_cents: 20000 })] }),
+        product({ slug: 'b', title: 'B', variants: [variant({ price_cents: 20000 })] }),
+        product({ slug: 'c', title: 'C' }),
+      ],
       [derived({ slug: 'a', metrics: m(1000) }), derived({ slug: 'b', metrics: m(2000) })],
     )
     expect(sortRows(rows, 'per_sqft', 'asc').map((r) => r.product.title)).toEqual(['B', 'A', 'C'])
@@ -190,7 +250,12 @@ describe('power method column', () => {
   const col = columnById('power')!
 
   it('lists how a product is powered, and is unknown when the specification doesn’t say', () => {
-    const r = row({ power: [{ kind: 'ac', poe_class: '', detail: 'AC' }, { kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }] })
+    const r = row({
+      power: [
+        { kind: 'ac', poe_class: '', detail: 'AC' },
+        { kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' },
+      ],
+    })
     expect(col.value(r)).toBe('AC, PoE+')
     expect(col.value(row({ power: [] }))).toBeNull()
     expect(col.value(buildCatalog([product()], [])[0]!)).toBeNull()
@@ -199,7 +264,10 @@ describe('power method column', () => {
   it('sorts alphabetically, unknowns last', () => {
     const rows = buildCatalog(
       [product({ slug: 'a', title: 'A' }), product({ slug: 'b', title: 'B' }), product({ slug: 'c', title: 'C' })],
-      [derived({ slug: 'a', power: [{ kind: 'usb', poe_class: '', detail: '' }] }), derived({ slug: 'b', power: [{ kind: 'ac', poe_class: '', detail: '' }] })],
+      [
+        derived({ slug: 'a', power: [{ kind: 'usb', poe_class: '', detail: '' }] }),
+        derived({ slug: 'b', power: [{ kind: 'ac', poe_class: '', detail: '' }] }),
+      ],
     )
     expect(sortRows(rows, 'power', 'asc').map((r) => r.product.title)).toEqual(['B', 'A', 'C'])
   })

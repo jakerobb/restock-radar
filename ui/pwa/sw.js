@@ -44,7 +44,10 @@ function showAlert(data) {
     options.tag = p.tag
     options.renotify = true
   }
-  return self.registration.showNotification(typeof p.title === 'string' && p.title !== '' ? p.title : 'Restock Radar', options)
+  return self.registration.showNotification(
+    typeof p.title === 'string' && p.title !== '' ? p.title : 'Restock Radar',
+    options,
+  )
 }
 
 const page = (path) => new URL(path, self.location.origin).href
@@ -52,7 +55,9 @@ const page = (path) => new URL(path, self.location.origin).href
 // The site's page for the alert's product, when it is about one (a grouped
 // alert, or one sent before alerts said which, isn't).
 function productPage(data) {
-  if (typeof data.region !== 'string' || data.region === '' || typeof data.slug !== 'string' || data.slug === '') return null
+  if (typeof data.region !== 'string' || data.region === '' || typeof data.slug !== 'string' || data.slug === '') {
+    return null
+  }
   return page(`/p/${encodeURIComponent(data.region)}/${encodeURIComponent(data.slug)}`)
 }
 
@@ -60,7 +65,9 @@ function productPage(data) {
 function target(url) {
   try {
     const u = new URL(url, self.location.origin)
-    if (u.protocol === 'https:' || u.origin === self.location.origin) return u.href
+    if (u.protocol === 'https:' || u.origin === self.location.origin) {
+      return u.href
+    }
   } catch {
     // Not a URL.
   }
@@ -86,11 +93,17 @@ async function showPage(url) {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const data = event.notification.data || {}
-  if (event.action === 'manage') return event.waitUntil(showPage(page('/alerts')))
+  if (event.action === 'manage') {
+    return event.waitUntil(showPage(page('/alerts')))
+  }
   // A watched plan's alert opens the plan, on the device that keeps it (elsewhere the plan page opens as it is).
-  if (typeof data.plan === 'string' && data.plan !== '') return event.waitUntil(showPage(page(`/plan?open=${encodeURIComponent(data.plan)}`)))
+  if (typeof data.plan === 'string' && data.plan !== '') {
+    return event.waitUntil(showPage(page(`/plan?open=${encodeURIComponent(data.plan)}`)))
+  }
   const product = productPage(data)
-  if (product) return event.waitUntil(showPage(product))
+  if (product) {
+    return event.waitUntil(showPage(product))
+  }
   const url = target(data.url || '/alerts')
   event.waitUntil(new URL(url).origin === self.location.origin ? showPage(url) : self.clients.openWindow(url))
 })

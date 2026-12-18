@@ -38,12 +38,30 @@ interface ConvertPlanProps {
 }
 
 /** Offers to make the plan again from another store's products, opened as a new plan (in a new tab) so the two can be compared. */
-export function ConvertPlan({ name, lines, hosting, powering, devices = [], products, regions, suggested, cta = false }: ConvertPlanProps) {
+export function ConvertPlan({
+  name,
+  lines,
+  hosting,
+  powering,
+  devices = [],
+  products,
+  regions,
+  suggested,
+  cta = false,
+}: ConvertPlanProps) {
   const [open, setOpen] = useState(false)
   const [target, setTarget] = useState(suggested)
-  const conversion = useMemo(() => (open ? convertPlan(lines, powering, products, target) : null), [open, lines, powering, products, target])
-  if (regions.length < 2 || lines.length === 0) return null
-  const slug = conversion && conversion.lines.length > 0 ? encodePlan(conversion.lines, products, hosting, conversion.powering, name, devices) : ''
+  const conversion = useMemo(
+    () => (open ? convertPlan(lines, powering, products, target) : null),
+    [open, lines, powering, products, target],
+  )
+  if (regions.length < 2 || lines.length === 0) {
+    return null
+  }
+  const slug =
+    conversion && conversion.lines.length > 0
+      ? encodePlan(conversion.lines, products, hosting, conversion.powering, name, devices)
+      : ''
   const counterparts = conversion?.outcomes.filter((o) => o.result === 'counterpart') ?? []
   const left = conversion?.outcomes.filter((o) => o.result === 'left') ?? []
   return (
@@ -113,7 +131,9 @@ export function ConvertPlan({ name, lines, hosting, powering, devices = [], prod
                 Open the converted plan in a new tab
               </a>
             ) : null}
-            <span className="text-sm text-muted">Your plan isn't changed. The new one opens as a shared plan, which you can keep from there.</span>
+            <span className="text-sm text-muted">
+              Your plan isn't changed. The new one opens as a shared plan, which you can keep from there.
+            </span>
           </div>
         </Dialog>
       )}

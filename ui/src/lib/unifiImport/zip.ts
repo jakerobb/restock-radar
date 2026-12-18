@@ -22,12 +22,16 @@ export function zipEntries(bytes: Uint8Array): ZipEntry[] | null {
       break
     }
   }
-  if (eocd < 0) return null
+  if (eocd < 0) {
+    return null
+  }
   const count = u16(view, eocd + 10)
   let at = u32(view, eocd + 16)
   const entries: ZipEntry[] = []
   for (let i = 0; i < count; i++) {
-    if (at + 46 > bytes.length || u32(view, at) !== 0x02014b50) return null
+    if (at + 46 > bytes.length || u32(view, at) !== 0x02014b50) {
+      return null
+    }
     const nameLen = u16(view, at + 28)
     const extraLen = u16(view, at + 30)
     const commentLen = u16(view, at + 32)
@@ -47,10 +51,16 @@ export function zipEntries(bytes: Uint8Array): ZipEntry[] | null {
 export async function zipRead(bytes: Uint8Array, entry: ZipEntry, limit: number): Promise<Uint8Array | null> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const at = entry.offset
-  if (at + 30 > bytes.length || u32(view, at) !== 0x04034b50) return null
+  if (at + 30 > bytes.length || u32(view, at) !== 0x04034b50) {
+    return null
+  }
   const start = at + 30 + u16(view, at + 26) + u16(view, at + 28)
   const raw = bytes.subarray(start, start + entry.compressedSize)
-  if (entry.method === 0) return raw.length <= limit ? raw : null
-  if (entry.method !== 8) return null
+  if (entry.method === 0) {
+    return raw.length <= limit ? raw : null
+  }
+  if (entry.method !== 8) {
+    return null
+  }
   return readAll(decompressed(streamOf(raw), 'deflate-raw'), limit)
 }

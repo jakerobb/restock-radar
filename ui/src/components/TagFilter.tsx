@@ -32,7 +32,9 @@ export function TagFilter({ tags, groupTotals, selected, onToggle, onClear }: Ta
   const desktop = useMediaQuery('(min-width: 64rem)')
   const [open, setOpen] = useState(desktop)
   const [search, setSearch] = useState('')
-  if (tags.length === 0) return null
+  if (tags.length === 0) {
+    return null
+  }
 
   const needle = search.trim().toLowerCase()
   const matching = open ? tags.filter((t) => !needle || t.tag.toLowerCase().includes(needle)) : tags
@@ -42,11 +44,19 @@ export function TagFilter({ tags, groupTotals, selected, onToggle, onClear }: Ta
   const visibleGroups = open ? groups : groups.filter((g) => g.options.some((o) => selected.includes(o.tag)))
   // Groups come first, then plain tags, each alphabetical (a group sorts by its prefix).
   // Chips with nothing to show sink to the bottom, alphabetical regardless of kind.
-  const empty = (e: Entry) => (e.group ? (groupTotals.get(e.group.prefix) ?? 0) === 0 && !e.group.options.some((o) => selected.includes(o.tag)) : e.tag?.count === 0 && !selected.includes(e.name))
+  const empty = (e: Entry) =>
+    e.group
+      ? (groupTotals.get(e.group.prefix) ?? 0) === 0 && !e.group.options.some((o) => selected.includes(o.tag))
+      : e.tag?.count === 0 && !selected.includes(e.name)
   const entries = [
     ...visible.map((t): Entry => ({ key: t.tag, name: t.tag, tag: t })),
     ...visibleGroups.map((g): Entry => ({ key: `${g.prefix}:`, name: g.prefix, group: g })),
-  ].sort((a, b) => Number(empty(a)) - Number(empty(b)) || (empty(a) ? 0 : Number(!!b.group) - Number(!!a.group)) || a.name.localeCompare(b.name))
+  ].sort(
+    (a, b) =>
+      Number(empty(a)) - Number(empty(b)) ||
+      (empty(a) ? 0 : Number(!!b.group) - Number(!!a.group)) ||
+      a.name.localeCompare(b.name),
+  )
 
   return (
     <div className="mb-4 flex flex-col lg:min-h-0 lg:flex-1" role="group" aria-label="Filter by tag">
@@ -76,13 +86,29 @@ export function TagFilter({ tags, groupTotals, selected, onToggle, onClear }: Ta
           />
         )}
       </div>
-      <div className={cn('flex flex-wrap content-start gap-2', open && 'max-h-80 overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1')}>
+      <div
+        className={cn(
+          'flex flex-wrap content-start gap-2',
+          open && 'max-h-80 overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1',
+        )}
+      >
         {entries.map((e) => {
           if (e.group) {
             const g = e.group
-            return <TagGroup key={e.key} prefix={g.prefix} options={g.options} total={groupTotals.get(g.prefix) ?? 0} selected={selected} onToggle={onToggle} />
+            return (
+              <TagGroup
+                key={e.key}
+                prefix={g.prefix}
+                options={g.options}
+                total={groupTotals.get(g.prefix) ?? 0}
+                selected={selected}
+                onToggle={onToggle}
+              />
+            )
           }
-          if (!e.tag) return null
+          if (!e.tag) {
+            return null
+          }
           const { tag, count } = e.tag
           const active = selected.includes(tag)
           return (
@@ -93,7 +119,9 @@ export function TagFilter({ tags, groupTotals, selected, onToggle, onClear }: Ta
               onClick={() => onToggle(tag)}
               className={cn(
                 'cursor-pointer rounded-full border px-3 py-1 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                active ? 'border-accent bg-accent text-on-accent' : 'border-line bg-surface text-ink hover:border-accent',
+                active
+                  ? 'border-accent bg-accent text-on-accent'
+                  : 'border-line bg-surface text-ink hover:border-accent',
                 count === 0 && !active && 'opacity-50',
               )}
             >
@@ -101,7 +129,9 @@ export function TagFilter({ tags, groupTotals, selected, onToggle, onClear }: Ta
             </button>
           )
         })}
-        {open && visible.length === 0 && visibleGroups.length === 0 && <p className="text-sm text-muted">No tags match “{search}”.</p>}
+        {open && visible.length === 0 && visibleGroups.length === 0 && (
+          <p className="text-sm text-muted">No tags match “{search}”.</p>
+        )}
       </div>
     </div>
   )

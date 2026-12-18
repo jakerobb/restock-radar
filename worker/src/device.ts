@@ -2,7 +2,15 @@
 import { hmac, newKey, newSubscriberID, sha256 } from './crypto'
 import { HttpError, bearer, json, noContent, readJSON } from './http'
 import { ipBucket } from './ip'
-import { type PlanRow, type SubscriptionRow, type TargetRow, planEventsOf, planJSON, subscriptionJSON, targetJSON } from './rows'
+import {
+  type PlanRow,
+  type SubscriptionRow,
+  type TargetRow,
+  planEventsOf,
+  planJSON,
+  subscriptionJSON,
+  targetJSON,
+} from './rows'
 import { DAY, now } from './time'
 import { verifyTurnstile } from './turnstile'
 import {
@@ -27,8 +35,12 @@ interface Subscriber {
 
 function presentedID(request: Request): string {
   const id = bearer(request)
-  if (id === null) throw new HttpError(401, 'no_id', 'Send the subscriber ID as a bearer token.')
-  if (!isSubscriberID(id)) throw new HttpError(401, 'invalid_id', "That isn't a subscriber ID.")
+  if (id === null) {
+    throw new HttpError(401, 'no_id', 'Send the subscriber ID as a bearer token.')
+  }
+  if (!isSubscriberID(id)) {
+    throw new HttpError(401, 'invalid_id', "That isn't a subscriber ID.")
+  }
   return id
 }
 
@@ -39,7 +51,9 @@ async function authenticate(request: Request, env: Env, ctx: ExecutionContext): 
   const row = await env.DB.prepare('SELECT sid, last_used_at FROM subscribers WHERE id_hash = ?')
     .bind(hash)
     .first<{ sid: string; last_used_at: number }>()
-  if (!row) throw new HttpError(401, 'unknown_id', 'No subscriber has that ID. Register it first.')
+  if (!row) {
+    throw new HttpError(401, 'unknown_id', 'No subscriber has that ID. Register it first.')
+  }
   const t = now()
   if (row.last_used_at < t - DAY) {
     ctx.waitUntil(env.DB.prepare('UPDATE subscribers SET last_used_at = ? WHERE sid = ?').bind(t, row.sid).run())
@@ -54,10 +68,14 @@ export async function register(request: Request, env: Env): Promise<Response> {
   const id = presentedID(request)
   const hash = await sha256(id)
   const existing = await env.DB.prepare('SELECT 1 FROM subscribers WHERE id_hash = ?').bind(hash).first()
-  if (existing) return json({ created: false })
+  if (existing) {
+    return json({ created: false })
+  }
 
   const secret = env.TURNSTILE_SECRET
-  if (!secret) throw new HttpError(503, 'not_configured', "Registering isn't set up yet.")
+  if (!secret) {
+    throw new HttpError(503, 'not_configured', "Registering isn't set up yet.")
+  }
   const body = await readJSON(request)
   const ip = request.headers.get('CF-Connecting-IP')
   const hour = Math.floor(now() / 3600)
@@ -148,7 +166,9 @@ export async function addTarget(request: Request, env: Env, ctx: ExecutionContex
 export async function removeTarget(request: Request, env: Env, ctx: ExecutionContext, id: string): Promise<Response> {
   const { sid } = await authenticate(request, env, ctx)
   const res = await env.DB.prepare('DELETE FROM targets WHERE id = ? AND sid = ? RETURNING id').bind(id, sid).run()
-  if (res.results.length === 0) throw new HttpError(404, 'not_found', 'No such device.')
+  if (res.results.length === 0) {
+    throw new HttpError(404, 'not_found', 'No such device.')
+  }
   return noContent()
 }
 
@@ -167,7 +187,16 @@ export async function addSubscription(request: Request, env: Env, ctx: Execution
   const below = s.price_drop_min && 'below' in s.price_drop_min ? s.price_drop_min.below : null
   const e = s.events
   const t = now()
-  const settings = [bit(e.restock), bit(e.price_drop), pct, below, bit(e.sold_out), bit(e.other_status), bit(e.price_increase), bit(s.paused)]
+  const settings = [
+    bit(e.restock),
+    bit(e.price_drop),
+    pct,
+    below,
+    bit(e.sold_out),
+    bit(e.other_status),
+    bit(e.price_increase),
+    bit(s.paused),
+  ]
   const [, inserted, found] = await env.DB.batch([
     env.DB.prepare(
       `UPDATE subscriptions SET restock = ?1, price_drop = ?2, price_drop_percent = ?3, price_below = ?4,
@@ -213,7 +242,9 @@ export async function updateSubscription(
   const row = await env.DB.prepare('SELECT * FROM subscriptions WHERE id = ? AND sid = ?')
     .bind(id, sid)
     .first<SubscriptionRow>()
-  if (!row) throw new HttpError(404, 'not_found', 'No such subscription.')
+  if (!row) {
+    throw new HttpError(404, 'not_found', 'No such subscription.')
+  }
   const current = subscriptionJSON(row)
   const events = parseEvents(body.events, current.events)
   const min = 'price_drop_min' in body ? parsePriceDropMin(body.price_drop_min, current.region) : current.price_drop_min
@@ -240,7 +271,9 @@ export async function updateSubscription(
       sid,
     )
     .first<SubscriptionRow>()
-  if (!updated) throw new HttpError(404, 'not_found', 'No such subscription.')
+  if (!updated) {
+    throw new HttpError(404, 'not_found', 'No such subscription.')
+  }
   return json(subscriptionJSON(updated))
 }
 
@@ -252,8 +285,12 @@ export async function removeSubscription(
   id: string,
 ): Promise<Response> {
   const { sid } = await authenticate(request, env, ctx)
-  const res = await env.DB.prepare('DELETE FROM subscriptions WHERE id = ? AND sid = ? RETURNING id').bind(id, sid).run()
-  if (res.results.length === 0) throw new HttpError(404, 'not_found', 'No such subscription.')
+  const res = await env.DB.prepare('DELETE FROM subscriptions WHERE id = ? AND sid = ? RETURNING id')
+    .bind(id, sid)
+    .run()
+  if (res.results.length === 0) {
+    throw new HttpError(404, 'not_found', 'No such subscription.')
+  }
   return noContent()
 }
 
@@ -276,7 +313,14 @@ export async function addPlan(request: Request, env: Env, ctx: ExecutionContext)
   const p = parsePlan(await readJSON(request))
   const t = now()
   const e = p.events
-  const fields = [p.name, JSON.stringify(p.lines), bit(e.buyable), bit(e.line_back), bit(e.line_price_drop), bit(p.paused)]
+  const fields = [
+    p.name,
+    JSON.stringify(p.lines),
+    bit(e.buyable),
+    bit(e.line_back),
+    bit(e.line_price_drop),
+    bit(p.paused),
+  ]
   const [, inserted, found] = await env.DB.batch([
     env.DB.prepare(
       `UPDATE plans SET name = ?1, lines = ?2, buyable = ?3, line_back = ?4, line_price_drop = ?5, paused = ?6, updated_at = ?7
@@ -291,7 +335,9 @@ export async function addPlan(request: Request, env: Env, ctx: ExecutionContext)
     env.DB.prepare('SELECT * FROM plans WHERE sid = ? AND key = ?').bind(sid, p.key),
   ])
   const row = found?.results[0] as PlanRow | undefined
-  if (!row) throw new HttpError(409, 'plan_limit', `An ID can watch at most ${MAX_PLANS} plans. Remove one first.`)
+  if (!row) {
+    throw new HttpError(409, 'plan_limit', `An ID can watch at most ${MAX_PLANS} plans. Remove one first.`)
+  }
   return json(planJSON(row), (inserted?.meta.changes ?? 0) > 0 ? 201 : 200)
 }
 
@@ -301,7 +347,9 @@ export async function updatePlan(request: Request, env: Env, ctx: ExecutionConte
   const { sid } = await authenticate(request, env, ctx)
   const body = await readJSON(request)
   const row = await env.DB.prepare('SELECT * FROM plans WHERE id = ? AND sid = ?').bind(id, sid).first<PlanRow>()
-  if (!row) throw new HttpError(404, 'not_found', 'No such plan watch.')
+  if (!row) {
+    throw new HttpError(404, 'not_found', 'No such plan watch.')
+  }
   const events = parsePlanEvents(body.events, planEventsOf(row))
   if (body.paused !== undefined && typeof body.paused !== 'boolean') {
     throw new HttpError(400, 'invalid', 'paused must be true or false.')
@@ -313,7 +361,9 @@ export async function updatePlan(request: Request, env: Env, ctx: ExecutionConte
   )
     .bind(bit(events.buyable), bit(events.line_back), bit(events.line_price_drop), bit(paused), now(), id, sid)
     .first<PlanRow>()
-  if (!updated) throw new HttpError(404, 'not_found', 'No such plan watch.')
+  if (!updated) {
+    throw new HttpError(404, 'not_found', 'No such plan watch.')
+  }
   return json(planJSON(updated))
 }
 
@@ -321,6 +371,8 @@ export async function updatePlan(request: Request, env: Env, ctx: ExecutionConte
 export async function removePlan(request: Request, env: Env, ctx: ExecutionContext, id: string): Promise<Response> {
   const { sid } = await authenticate(request, env, ctx)
   const res = await env.DB.prepare('DELETE FROM plans WHERE id = ? AND sid = ? RETURNING id').bind(id, sid).run()
-  if (res.results.length === 0) throw new HttpError(404, 'not_found', 'No such plan watch.')
+  if (res.results.length === 0) {
+    throw new HttpError(404, 'not_found', 'No such plan watch.')
+  }
   return noContent()
 }

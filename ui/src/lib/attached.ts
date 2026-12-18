@@ -21,18 +21,25 @@ export interface Placed<T> {
  */
 export function groupAttached<T extends Attachable>(items: T[]): Placed<T>[] {
   const parents = new Map<string, T[]>()
-  for (const p of items)
+  for (const p of items) {
     for (const c of items) {
-      if (c !== p && p.adds.includes(c.ref)) parents.set(c.key, [...(parents.get(c.key) ?? []), p])
+      if (c !== p && p.adds.includes(c.ref)) {
+        parents.set(c.key, [...(parents.get(c.key) ?? []), p])
+      }
     }
+  }
   const hasChildren = new Set([...parents.values()].flat().map((p) => p.key))
   const attached = (c: T) => (parents.get(c.key)?.length ?? 0) > 0 && !hasChildren.has(c.key)
   const out: Placed<T>[] = []
   for (const item of items) {
-    if (attached(item)) continue
+    if (attached(item)) {
+      continue
+    }
     out.push({ item, for: [] })
     for (const c of items) {
-      if (attached(c) && parents.get(c.key)![0] === item) out.push({ item: c, for: [...new Set(parents.get(c.key)!.map((p) => p.title))] })
+      if (attached(c) && parents.get(c.key)![0] === item) {
+        out.push({ item: c, for: [...new Set(parents.get(c.key)!.map((p) => p.title))] })
+      }
     }
   }
   return out

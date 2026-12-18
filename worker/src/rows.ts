@@ -41,8 +41,12 @@ export function eventsOf(row: SubscriptionRow): Events {
 }
 
 export function priceDropMinOf(row: SubscriptionRow): PriceDropMin {
-  if (row.price_drop_percent !== null) return { percent: row.price_drop_percent }
-  if (row.price_below !== null) return { below: row.price_below }
+  if (row.price_drop_percent !== null) {
+    return { percent: row.price_drop_percent }
+  }
+  if (row.price_below !== null) {
+    return { below: row.price_below }
+  }
   return null
 }
 

@@ -18,7 +18,17 @@ export interface Target {
 const textarea =
   'rounded-lg border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent'
 
-function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
+function Field({
+  label,
+  hint,
+  children,
+  className,
+}: {
+  label: string
+  hint?: string
+  children: ReactNode
+  className?: string
+}) {
   return (
     <label className={`flex flex-col gap-1 text-sm ${className ?? ''}`}>
       <span className="text-muted">{label}</span>
@@ -56,8 +66,19 @@ export function EntryForm({ region, slug, target, initial, published, revert, ca
   const error = save.error ?? remove.error
 
   const send = (action: OverrideRequest['action']) => {
-    const req: OverrideRequest = { region, slug, action, section: target.section, group: target.group || undefined, label: target.label, source_url: source.trim() || undefined, reason: reason.trim() || undefined }
-    if (action === 'set') Object.assign(req, { kind, value: value.trim(), note: note.trim() || undefined })
+    const req: OverrideRequest = {
+      region,
+      slug,
+      action,
+      section: target.section,
+      group: target.group || undefined,
+      label: target.label,
+      source_url: source.trim() || undefined,
+      reason: reason.trim() || undefined,
+    }
+    if (action === 'set') {
+      Object.assign(req, { kind, value: value.trim(), note: note.trim() || undefined })
+    }
     save.mutate(req, { onSuccess: onDone })
   }
 
@@ -80,7 +101,13 @@ export function EntryForm({ region, slug, target, initial, published, revert, ca
               <option value="false">No</option>
             </Select>
           ) : (
-            <textarea className={textarea} rows={2} value={value} onChange={(e) => setValue(e.target.value)} aria-label="Value" />
+            <textarea
+              className={textarea}
+              rows={2}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              aria-label="Value"
+            />
           )}
         </Field>
         <Field label="Kind">
@@ -92,10 +119,20 @@ export function EntryForm({ region, slug, target, initial, published, revert, ca
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Source (URL)" hint="Where the correction comes from.">
-          <TextInput value={source} onChange={(e) => setSource(e.target.value)} placeholder="https://…" aria-label="Source URL" />
+          <TextInput
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+            placeholder="https://…"
+            aria-label="Source URL"
+          />
         </Field>
         <Field label="Reason">
-          <TextInput value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. measured in a teardown" aria-label="Reason" />
+          <TextInput
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="e.g. measured in a teardown"
+            aria-label="Reason"
+          />
         </Field>
       </div>
       <Field label="Note" hint="Replaces the footnote the store publishes, when set.">
@@ -106,12 +143,24 @@ export function EntryForm({ region, slug, target, initial, published, revert, ca
           {save.isPending ? 'Saving…' : 'Save correction'}
         </Button>
         {canHide && (
-          <Button type="button" variant="secondary" className="px-3 text-sm" disabled={busy} onClick={() => send('hide')}>
+          <Button
+            type="button"
+            variant="secondary"
+            className="px-3 text-sm"
+            disabled={busy}
+            onClick={() => send('hide')}
+          >
             Hide this entry
           </Button>
         )}
         {revert && (
-          <Button type="button" variant="secondary" className="px-3 text-sm" disabled={busy} onClick={() => remove.mutate(revert.id, { onSuccess: onDone })}>
+          <Button
+            type="button"
+            variant="secondary"
+            className="px-3 text-sm"
+            disabled={busy}
+            onClick={() => remove.mutate(revert.id, { onSuccess: onDone })}
+          >
             {revert.label}
           </Button>
         )}
@@ -143,7 +192,12 @@ export function EntryEditor({ region, slug, entry, group, override }: EntryEdito
   const [open, setOpen] = useState(false)
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} aria-label={`Correct ${entry.label}`} className="mt-1 block cursor-pointer text-xs text-accent underline-offset-2 hover:underline">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Correct ${entry.label}`}
+        className="mt-1 block cursor-pointer text-xs text-accent underline-offset-2 hover:underline"
+      >
         Correct
       </button>
     )
@@ -154,9 +208,25 @@ export function EntryEditor({ region, slug, entry, group, override }: EntryEdito
       region={region}
       slug={slug}
       target={{ section: entry.section, group, label: entry.label }}
-      initial={{ kind: entry.kind, value: entry.value ?? '', note: entry.note ?? '', source_url: override?.source_url ?? '', reason: override?.reason ?? '' }}
-      published={entry.origin === 'override' ? (entry.published_value ?? '') : entry.origin === 'published' ? (entry.value ?? '') : undefined}
-      revert={overridden && entry.override_id ? { id: entry.override_id, label: entry.origin === 'added' ? 'Remove this entry' : 'Revert to published' } : undefined}
+      initial={{
+        kind: entry.kind,
+        value: entry.value ?? '',
+        note: entry.note ?? '',
+        source_url: override?.source_url ?? '',
+        reason: override?.reason ?? '',
+      }}
+      published={
+        entry.origin === 'override'
+          ? (entry.published_value ?? '')
+          : entry.origin === 'published'
+            ? (entry.value ?? '')
+            : undefined
+      }
+      revert={
+        overridden && entry.override_id
+          ? { id: entry.override_id, label: entry.origin === 'added' ? 'Remove this entry' : 'Revert to published' }
+          : undefined
+      }
       canHide={entry.origin !== 'added'}
       onDone={() => setOpen(false)}
     />
@@ -186,20 +256,42 @@ export function AddFact({ region, slug, sections }: { region: string; slug: stri
   }
   return (
     <Card title="Add a fact" titleClassName="mb-1 text-lg">
-      <p className="mt-1 mb-3 text-sm text-muted">For something the store doesn't publish for this product. It is kept as an override, beside the published specification.</p>
+      <p className="mt-1 mb-3 text-sm text-muted">
+        For something the store doesn't publish for this product. It is kept as an override, beside the published
+        specification.
+      </p>
       <form
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault()
           save.mutate(
-            { region, slug, action: 'set', section: section.trim(), group: group.trim() || undefined, label: label.trim(), kind: kind === 'flag' ? 'flag' : 'text', value: value.trim(), note: note.trim() || undefined, source_url: source.trim() || undefined, reason: reason.trim() || undefined },
+            {
+              region,
+              slug,
+              action: 'set',
+              section: section.trim(),
+              group: group.trim() || undefined,
+              label: label.trim(),
+              kind: kind === 'flag' ? 'flag' : 'text',
+              value: value.trim(),
+              note: note.trim() || undefined,
+              source_url: source.trim() || undefined,
+              reason: reason.trim() || undefined,
+            },
             { onSuccess: reset },
           )
         }}
       >
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Section">
-            <TextInput list={list} value={section} onChange={(e) => setSection(e.target.value)} placeholder="Hardware" aria-label="Section" required />
+            <TextInput
+              list={list}
+              value={section}
+              onChange={(e) => setSection(e.target.value)}
+              placeholder="Hardware"
+              aria-label="Section"
+              required
+            />
             <datalist id={list}>
               {sections.map((s) => (
                 <option key={s} value={s} />
@@ -210,7 +302,13 @@ export function AddFact({ region, slug, sections }: { region: string; slug: stri
             <TextInput value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Group" />
           </Field>
           <Field label="Label">
-            <TextInput value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Max. Bitrate" aria-label="Label" required />
+            <TextInput
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder="Max. Bitrate"
+              aria-label="Label"
+              required
+            />
           </Field>
         </div>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
@@ -234,7 +332,12 @@ export function AddFact({ region, slug, sections }: { region: string; slug: stri
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Source (URL)">
-            <TextInput value={source} onChange={(e) => setSource(e.target.value)} placeholder="https://…" aria-label="Source URL" />
+            <TextInput
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+              placeholder="https://…"
+              aria-label="Source URL"
+            />
           </Field>
           <Field label="Reason">
             <TextInput value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason" />
@@ -269,7 +372,19 @@ function overrideSummary(o: Pick<SpecOverride, 'action' | 'label' | 'value'>): s
 }
 
 /** Removes an override. */
-export function RemoveOverrideButton({ region, slug, id, label, className = 'ml-2 text-xs' }: { region: string; slug: string; id: number; label: string; className?: string }) {
+export function RemoveOverrideButton({
+  region,
+  slug,
+  id,
+  label,
+  className = 'ml-2 text-xs',
+}: {
+  region: string
+  slug: string
+  id: number
+  label: string
+  className?: string
+}) {
   const remove = useDeleteOverride(region, slug)
   return (
     <span className={`inline-flex items-center gap-2 ${className}`}>
@@ -309,7 +424,9 @@ export function OverrideHistory({ region, slug }: { region: string; slug: string
     <Card title="History of corrections" titleClassName="mb-1 text-lg">
       {isPending && <p className="mt-1 text-sm text-muted">Loading…</p>}
       {isError && <p className="mt-1 text-sm text-bad">Couldn't load the history.</p>}
-      {data && data.length === 0 && <p className="mt-1 text-sm text-muted">No corrections have been made to this product.</p>}
+      {data && data.length === 0 && (
+        <p className="mt-1 text-sm text-muted">No corrections have been made to this product.</p>
+      )}
       {data && data.length > 0 && (
         <ol className="mt-1 space-y-1.5 text-sm">
           {data.map((c) => (

@@ -1,4 +1,20 @@
-import { createPlan, deletePlan, getDevices, setDevices, nameTaken, uniqueName, getActiveId, getPlan, getPlanName, getPlans, renamePlan, resetPlanStore, selectPlan, setPlan, subscribePlan } from './planStore'
+import {
+  createPlan,
+  deletePlan,
+  getDevices,
+  setDevices,
+  nameTaken,
+  uniqueName,
+  getActiveId,
+  getPlan,
+  getPlanName,
+  getPlans,
+  renamePlan,
+  resetPlanStore,
+  selectPlan,
+  setPlan,
+  subscribePlan,
+} from './planStore'
 import { serializeLine } from './plan'
 
 const KEY = 'restock-radar.plans'
@@ -22,7 +38,10 @@ describe('planStore', () => {
     localStorage.setItem(KEY, '{not json')
     expect(getPlan()).toEqual([])
     resetPlanStore()
-    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: ['junk', serializeLine(l)] }] }))
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: ['junk', serializeLine(l)] }] }),
+    )
     expect(getPlan()).toEqual([l])
   })
 
@@ -45,7 +64,10 @@ describe('planStore', () => {
     const off = subscribePlan(seen)
     setPlan([l])
     expect(seen).toHaveBeenCalledTimes(1)
-    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [serializeLine({ ...l, qty: 5 })] }] }))
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [serializeLine({ ...l, qty: 5 })] }] }),
+    )
     window.dispatchEvent(new StorageEvent('storage', { key: KEY }))
     expect(seen).toHaveBeenCalledTimes(2)
     expect(getPlan()[0]!.qty).toBe(5)
@@ -117,13 +139,30 @@ describe('planStore', () => {
   })
 
   it('numbers duplicates it finds in storage', () => {
-    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'Same', lines: [] }, { id: 'b', name: 'same', lines: [] }] }))
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        active: 'a',
+        plans: [
+          { id: 'a', name: 'Same', lines: [] },
+          { id: 'b', name: 'same', lines: [] },
+        ],
+      }),
+    )
     expect(getPlans().map((p) => p.name)).toEqual(['Same', 'same (2)'])
   })
 })
 
 describe('described devices in the store', () => {
-  const d = { kind: 'device' as const, id: 'nas1', name: 'NAS', media: 'rj45' as const, speedMbps: 10000, poe: '' as const, count: 1 }
+  const d = {
+    kind: 'device' as const,
+    id: 'nas1',
+    name: 'NAS',
+    media: 'rj45' as const,
+    speedMbps: 10000,
+    poe: '' as const,
+    count: 1,
+  }
 
   it('keeps them with their plan across a reload, and only that plan', () => {
     setDevices([d])
@@ -137,13 +176,19 @@ describe('described devices in the store', () => {
     localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [] }] }))
     expect(getDevices()).toEqual([])
     resetPlanStore()
-    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [], devices: [d, { media: 'coax' }] }] }))
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [], devices: [d, { media: 'coax' }] }] }),
+    )
     expect(getDevices()).toEqual([d])
   })
 
   it('reads a device stored before kinds existed as a device', () => {
     const { kind: _kind, ...old } = d
-    localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [], devices: [old] }] }))
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [], devices: [old] }] }),
+    )
     expect(_kind).toBe('device')
     expect(getDevices()).toEqual([d])
   })

@@ -29,12 +29,15 @@ declare global {
 let loading: Promise<TurnstileApi> | undefined
 
 function load(): Promise<TurnstileApi> {
-  if (window.turnstile) return Promise.resolve(window.turnstile)
+  if (window.turnstile) {
+    return Promise.resolve(window.turnstile)
+  }
   loading ??= new Promise<TurnstileApi>((resolve, reject) => {
     const s = document.createElement('script')
     s.src = SCRIPT
     s.async = true
-    s.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error('Turnstile loaded without its API')))
+    s.onload = () =>
+      window.turnstile ? resolve(window.turnstile) : reject(new Error('Turnstile loaded without its API'))
     s.onerror = () => {
       loading = undefined
       s.remove()
@@ -64,7 +67,9 @@ export function Turnstile({ onToken, onError }: Props) {
     let gone = false
     load().then(
       (api) => {
-        if (gone || !box.current) return
+        if (gone || !box.current) {
+          return
+        }
         id = api.render(box.current, {
           sitekey: TURNSTILE_SITE_KEY,
           action: ACTION,
@@ -79,7 +84,9 @@ export function Turnstile({ onToken, onError }: Props) {
     )
     return () => {
       gone = true
-      if (id !== undefined) window.turnstile?.remove(id)
+      if (id !== undefined) {
+        window.turnstile?.remove(id)
+      }
     }
   }, [])
   return <div ref={box} />

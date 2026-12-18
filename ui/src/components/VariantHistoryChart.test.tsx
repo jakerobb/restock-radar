@@ -29,7 +29,13 @@ describe('price and stock charts on a ProductCard', () => {
             { time: iso(10), status: 'Available', price_cents: 9000, price_with_surcharges_cents: 9000 },
           ],
         },
-        { region: 'us', variant_id: 'w', from: iso(5), until: response.until, points: [{ time: iso(5), status: 'ComingSoon', price_cents: null, price_with_surcharges_cents: null }] },
+        {
+          region: 'us',
+          variant_id: 'w',
+          from: iso(5),
+          until: response.until,
+          points: [{ time: iso(5), status: 'ComingSoon', price_cents: null, price_with_surcharges_cents: null }],
+        },
       ],
     }),
     until,
@@ -70,7 +76,10 @@ describe('price and stock charts on a ProductCard', () => {
 
   it("shows the key, and draws a variant that didn't change in the window in its current state", () => {
     const none = indexHistory(historyResponse(), Date.now())
-    const tracked = product({ title: 'Camera G6', variants: [variant({ id: 'b', title: 'Black', first_seen: iso(40), last_changed: iso(30) })] })
+    const tracked = product({
+      title: 'Camera G6',
+      variants: [variant({ id: 'b', title: 'Black', first_seen: iso(40), last_changed: iso(30) })],
+    })
     render(<ProductCard product={tracked} showRegion={false} history={none} />)
     expect(screen.getByText('Last 30 days:')).toBeInTheDocument()
     const black = screen.getByRole('group', { name: /Camera G6, Black/ })

@@ -5,10 +5,16 @@ import { checkForNewSnapshot, onNewSnapshot, readSnapshot, resetSnapshot, snapsh
 function bucket(id: string, holders: Record<string, Record<string, unknown>>) {
   const files: Record<string, unknown> = {
     '/latest.json': { schema: 1, snapshot: id, generated_at: '2026-12-15T00:00:00Z', index: `snap/${id}/index.json` },
-    [`/snap/${id}/index.json`]: { schema: 1, snapshot: id, files: Object.fromEntries(Object.entries(holders).map(([h, f]) => [h, Object.keys(f)])) },
+    [`/snap/${id}/index.json`]: {
+      schema: 1,
+      snapshot: id,
+      files: Object.fromEntries(Object.entries(holders).map(([h, f]) => [h, Object.keys(f)])),
+    },
   }
   for (const [holder, fs] of Object.entries(holders)) {
-    for (const [path, body] of Object.entries(fs)) files[`/snap/${holder}/${path}`] = body
+    for (const [path, body] of Object.entries(fs)) {
+      files[`/snap/${holder}/${path}`] = body
+    }
   }
   return files
 }
@@ -40,9 +46,12 @@ describe('snapshotPath', () => {
     expect(snapshotPath(api)).toBe(file)
   })
 
-  it.each(['/v1/history', '/v1/history?days=x', '/v1/overrides/history?region=us&slug=x', '/health'])('%s has no file', (api) => {
-    expect(snapshotPath(api)).toBeUndefined()
-  })
+  it.each(['/v1/history', '/v1/history?days=x', '/v1/overrides/history?region=us&slug=x', '/health'])(
+    '%s has no file',
+    (api) => {
+      expect(snapshotPath(api)).toBeUndefined()
+    },
+  )
 })
 
 describe('readSnapshot', () => {
