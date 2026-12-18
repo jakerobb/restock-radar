@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useCombobox } from '../hooks/useCombobox';
 import { useRegion } from '../hooks/useRegion';
 import { cn } from '../lib/cn';
 import { FLAG_URLS } from '../lib/flags';
@@ -23,9 +24,16 @@ export function Flag({ region }: { region: string }) {
 export function RegionPicker() {
   const { region, regions, setRegion } = useRegion();
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
   const root = useRef<HTMLDivElement>(null);
-  const listId = useId();
+  const choose = (id: string) => {
+    setRegion(id);
+    setOpen(false);
+  };
+  const combo = useCombobox({ items: regions, open, onOpen: () => show(), onPick: choose, selectOnly: true });
+  const show = () => {
+    combo.setActive(Math.max(0, regions.indexOf(region)));
+    setOpen(true);
+  };
 
   useEffect(() => {
     if (!open) {
@@ -44,45 +52,13 @@ export function RegionPicker() {
     return null;
   }
 
-  const choose = (id: string) => {
-    setRegion(id);
-    setOpen(false);
-  };
-  const show = () => {
-    setActive(Math.max(0, regions.indexOf(region)));
-    setOpen(true);
-  };
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      setOpen(false);
-    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (!open) {
-        return show();
-      }
-      setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : regions.length - 1)) % regions.length);
-    } else if (e.key === 'Home' || e.key === 'End') {
-      if (!open) {
-        return;
-      }
-      e.preventDefault();
-      setActive(e.key === 'Home' ? 0 : regions.length - 1);
-    } else if ((e.key === 'Enter' || e.key === ' ') && open) {
-      e.preventDefault();
-      choose(regions[active] ?? region);
-    }
-  };
-
   return (
-    <div ref={root} className="relative min-w-0" onKeyDown={onKeyDown}>
+    <div ref={root} className="relative min-w-0">
       <button
         type="button"
-        role="combobox"
+        {...combo.inputProps}
+        onKeyDown={(e) => (e.key === 'Escape' ? setOpen(false) : combo.inputProps.onKeyDown(e))}
         aria-label="Store region"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-activedescendant={open ? `${listId}-${regions[active]}` : undefined}
         onClick={() => (open ? setOpen(false) : show())}
         className="flex max-w-full cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent"
       >
@@ -94,22 +70,18 @@ export function RegionPicker() {
       </button>
       {open && (
         <ul
-          id={listId}
-          role="listbox"
+          {...combo.listProps}
           aria-label="Store region"
           className="absolute right-0 z-20 mt-1 min-w-48 overflow-hidden rounded-lg border border-line bg-surface py-1 shadow-lg"
         >
           {regions.map((id, i) => (
             <li
               key={id}
-              id={`${listId}-${id}`}
-              role="option"
-              aria-selected={id === region}
-              onMouseEnter={() => setActive(i)}
+              {...combo.optionProps(i)}
               onClick={() => choose(id)}
               className={cn(
                 'flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm',
-                i === active && 'bg-line/40',
+                i === combo.current && 'bg-line/40',
                 id === region && 'font-semibold',
               )}
             >

@@ -2,8 +2,8 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useProducts } from '../api/queries';
 import type { Product } from '../api/types';
+import { suggestionClasses, useCombobox } from '../hooks/useCombobox';
 import { useRegion } from '../hooks/useRegion';
-import { cn } from '../lib/cn';
 import { productRef } from '../lib/compare';
 import { matchesQuery, nameHasPhrase, typeOf } from '../lib/filter';
 import { inRegion } from '../lib/region';
@@ -45,16 +45,11 @@ function ProductSearch({
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState(0);
   // The list goes away when the box is left or on Esc, and comes back on the way back in.
   const [open, setOpen] = useState(false);
-  const listId = useId();
   const products = useMemo(() => inRegion(data?.products ?? [], region), [data?.products, region]);
   const shown = useMemo(() => suggest(products, query), [products, query]);
   const expanded = open && query.trim() !== '' && data !== undefined;
-  const listed = expanded && shown.length > 0;
-  const current = Math.min(active, shown.length - 1);
-  const optionId = (i: number) => `${listId}-${i}`;
 
   const done = () => {
     setQuery('');
@@ -63,6 +58,15 @@ function ProductSearch({
     input.current?.blur();
     onChosen?.();
   };
+  const combo = useCombobox({
+    items: shown,
+    open: expanded,
+    onOpen: () => setOpen(true),
+    onPick: (p) => {
+      done();
+      void navigate({ to: '/p/$region/$slug', params: { region: p.region, slug: p.slug } });
+    },
+  });
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       if (!expanded) {
@@ -74,21 +78,7 @@ function ProductSearch({
       setOpen(false);
       return;
     }
-    if (shown.length === 0) {
-      return;
-    }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (!expanded) {
-        return setOpen(true);
-      }
-      setActive((current + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length);
-    } else if (e.key === 'Enter' && expanded) {
-      e.preventDefault();
-      const p = shown[current]!;
-      done();
-      void navigate({ to: '/p/$region/$slug', params: { region: p.region, slug: p.slug } });
-    }
+    combo.inputProps.onKeyDown(e);
   };
 
   return (
@@ -97,19 +87,14 @@ function ProductSearch({
         ref={input}
         type="search"
         className="w-full py-1! text-base lg:text-sm"
-        role="combobox"
+        {...combo.inputProps}
         aria-label="Search products"
-        aria-expanded={listed}
-        aria-controls={listed ? listId : undefined}
-        aria-activedescendant={listed ? optionId(current) : undefined}
-        aria-autocomplete="list"
         placeholder="Search products"
-        autoComplete="off"
         autoFocus={autoFocus}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
-          setActive(0);
+          combo.setActive(0);
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
@@ -119,23 +104,17 @@ function ProductSearch({
       {expanded && (
         <div className={listClassName}>
           {shown.length > 0 ? (
-            <ul id={listId} role="listbox" aria-label="Matching products" className="divide-y divide-line">
+            <ul {...combo.listProps} aria-label="Matching products" className="divide-y divide-line">
               {shown.map((p, i) => (
                 <li key={productRef(p)} role="presentation">
                   <Link
                     to="/p/$region/$slug"
                     params={{ region: p.region, slug: p.slug }}
-                    id={optionId(i)}
-                    role="option"
-                    aria-selected={i === current}
+                    {...combo.optionProps(i)}
                     tabIndex={-1}
-                    className={cn(
-                      'flex items-baseline justify-between gap-3 px-3 py-2 text-sm',
-                      i === current && 'bg-accent/10',
-                    )}
+                    className={suggestionClasses(i === combo.current)}
                     // The box keeps the focus, so leaving it doesn't take the list away before the click lands.
                     onMouseDown={(e) => e.preventDefault()}
-                    onMouseMove={() => i !== current && setActive(i)}
                     onClick={done}
                   >
                     <span className="min-w-0">{p.title}</span>
