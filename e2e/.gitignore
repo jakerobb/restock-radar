@@ -1,0 +1,7 @@
+node_modules/
+# Playwright's output
+test-results/
+playwright-report/
+blob-report/
+# build-server.sh's binary and serve.sh's database
+.server/

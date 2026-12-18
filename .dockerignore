@@ -9,3 +9,4 @@ ui/dist/
 src/internal/webui/dist/
 ui/dist-public/
 src/internal/webui/dist-public/
+e2e/

@@ -411,6 +411,16 @@ bucket's root with each snapshot, from `src/internal/webui/dist-public/`, which
 the Dockerfile fills from `ui/dist-public/` the same way (without it, the site
 already in the bucket stays as it is).
 
+End-to-end tests (Playwright, driving the built server's web UI on a copy of
+real data; see [e2e/README.md](e2e/README.md)):
+
+```sh
+cd e2e
+npm ci && npx playwright install chromium
+npm run build:server   # again after changing the server or the UI
+npm test
+```
+
 Subscriber service (a Cloudflare Worker, not part of the image; see
 [worker/README.md](worker/README.md)):
 
