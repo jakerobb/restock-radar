@@ -129,7 +129,7 @@ export function PlanWatchDialog({ plan, products, onClose }: PlanWatchDialogProp
         }}
         className="space-y-4"
       >
-        <p className="text-sm text-muted">
+        <p className="hint">
           Watches the {lines.length === 1 ? 'item' : `${lines.length} items`} still to buy, exactly as they are in the
           plan. What you own already is left out.
         </p>
@@ -139,7 +139,7 @@ export function PlanWatchDialog({ plan, products, onClose }: PlanWatchDialogProp
             {skipped === 1 ? 'it' : 'them'} out.
           </Notice>
         )}
-        {existing?.paused && <p className="text-sm text-muted">This watch is paused. Resume it on the Alerts page.</p>}
+        {existing?.paused && <p className="hint">This watch is paused. Resume it on the Alerts page.</p>}
         <fieldset>
           <legend className="mb-1 font-medium">Alert me when</legend>
           {PLAN_EVENT_LABELS.map(([key, label]) => (
@@ -165,9 +165,7 @@ export function PlanWatchDialog({ plan, products, onClose }: PlanWatchDialogProp
               Stop watching
             </Button>
           )}
-          {needsCheck && !token && !checkError && (
-            <span className="text-sm text-muted">Checking you're not a bot…</span>
-          )}
+          {needsCheck && !token && !checkError && <span className="hint">Checking you're not a bot…</span>}
         </div>
       </form>
     );

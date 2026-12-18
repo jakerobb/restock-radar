@@ -44,7 +44,7 @@ export function ProductCard({ product, showRegion, history, onPage = false, regi
           )}
           {/* With one variant its row says the same. */}
           {product.variants.length > 1 && <Badge tone={tone}>{label}</Badge>}
-          {showRegion && <span className="text-sm font-normal text-muted">{product.region}</span>}
+          {showRegion && <span className="hint font-normal">{product.region}</span>}
         </>
       }
       titleClassName="mb-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-lg"

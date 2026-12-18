@@ -66,7 +66,7 @@ export function DeviceDialog({
   });
   return (
     <Dialog title={initial ? 'Change device' : 'Add a device or drop'} onClose={onClose}>
-      <p className="mb-3 text-sm text-muted">
+      <p className="hint mb-3">
         Something that needs a port but isn't bought from the store: a desktop, a TV, a NAS, wall drops to rooms. It
         counts towards the plan's ports and PoE, and has no price.
       </p>
@@ -397,7 +397,7 @@ export function GearDialog({
   const title = initial ? `Change ${KIND_LABEL[initial.kind].toLowerCase()}` : 'Add third-party gear';
   return (
     <Dialog title={title} size="wide" onClose={onClose}>
-      <p className="mb-3 text-sm text-muted">
+      <p className="hint mb-3">
         A switch, gateway or rack that isn't from the UniFi store. Describe only what the checks need; it has no price
         and isn't in the store cart.
       </p>
@@ -577,19 +577,19 @@ export function DeviceRow({
   const title = deviceTitle(device);
   return (
     <tr className="border-b border-line align-top last:border-0">
-      <td className="px-2 py-2">
+      <td>
         <span className="font-medium">{title}</span>
         <div className="text-xs text-muted">
           {device.kind === 'device' ? '' : `Third-party ${KIND_LABEL[device.kind].toLowerCase()}: `}
           {deviceSummary(device)}; your own, not a store product
         </div>
       </td>
-      <td className="px-2 py-2 text-right text-muted">—</td>
-      <td className="px-2 py-2 text-right tabular-nums">{device.count}</td>
-      <td className="px-2 py-2 text-right text-muted">—</td>
-      <td className="px-2 py-2 text-muted">—</td>
+      <td className="text-right text-muted">—</td>
+      <td className="num">{device.count}</td>
+      <td className="text-right text-muted">—</td>
+      <td className="text-muted">—</td>
       {editable && (
-        <td className="px-2 py-2 text-right whitespace-nowrap">
+        <td className="text-right whitespace-nowrap">
           <button
             type="button"
             className="mr-3 cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink"

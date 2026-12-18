@@ -109,7 +109,7 @@ export function NavBar() {
               aria-current={here}
               className={cn(
                 // The weight is the same either way: bolding the current one would shift the ones after it.
-                'flex items-center border-y-3 border-transparent px-2.5 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent xl:px-4',
+                'focus-ring-inset flex items-center border-y-3 border-transparent px-2.5 text-sm font-medium whitespace-nowrap xl:px-4',
                 here ? 'border-b-accent bg-accent/10 text-accent' : 'text-muted hover:bg-line/40 hover:text-ink',
               )}
             >
@@ -119,7 +119,7 @@ export function NavBar() {
         })}
       </nav>
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
-        {signedIn && <span className="hidden truncate text-sm text-muted 2xl:inline">{signedIn}</span>}
+        {signedIn && <span className="hint hidden truncate 2xl:inline">{signedIn}</span>}
         <NavSearchBox />
         <RegionPicker />
         <NavSearchButton />
@@ -131,7 +131,7 @@ export function NavBar() {
             aria-expanded={open}
             aria-controls={menuId}
             onClick={() => setOpen(!open)}
-            className="cursor-pointer rounded-lg border border-line bg-surface px-3 py-1 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent"
+            className="focus-ring-flush cursor-pointer rounded-lg border border-line bg-surface px-3 py-1 text-sm text-ink"
           >
             <span aria-hidden>☰</span>
           </button>
@@ -159,7 +159,7 @@ export function NavBar() {
                   </Link>
                 );
               })}
-              {signedIn && <p className="mt-1 border-t border-line px-3 pt-2 pb-1 text-sm text-muted">{signedIn}</p>}
+              {signedIn && <p className="hint mt-1 border-t border-line px-3 pt-2 pb-1">{signedIn}</p>}
             </nav>
           )}
         </div>

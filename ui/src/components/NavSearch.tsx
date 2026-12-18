@@ -124,7 +124,7 @@ function ProductSearch({
               ))}
             </ul>
           ) : (
-            <p role="status" className="px-3 py-2 text-sm text-muted">
+            <p role="status" className="hint px-3 py-2">
               Nothing matches.
             </p>
           )}
@@ -194,7 +194,7 @@ export function NavSearchButton() {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(!open)}
-        className="flex h-7.5 cursor-pointer items-center rounded-lg border border-line bg-surface px-2.5 text-ink focus-visible:outline-2 focus-visible:outline-accent"
+        className="focus-ring-flush flex h-7.5 cursor-pointer items-center rounded-lg border border-line bg-surface px-2.5 text-ink"
       >
         <svg
           aria-hidden

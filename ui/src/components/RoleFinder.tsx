@@ -136,7 +136,7 @@ export function RoleFinder({
 
   return (
     <FinderCard title={heading} plan={plan} onClose={onClose}>
-      <p className="mt-1 text-sm text-muted">
+      <p className="hint mt-1">
         {replacing
           ? `Each is checked against the rest of the plan, as if ${oldName} weren't in it.`
           : "Each is added to what's already in the plan."}
@@ -154,7 +154,7 @@ export function RoleFinder({
           />
           {found.hostable.length > 0 && (
             <div className="mt-3 text-sm">
-              <div className="text-xs font-medium tracking-wide text-muted uppercase">Or self-host it</div>
+              <div className="eyebrow">Or self-host it</div>
               <p className="mt-0.5 text-muted">
                 You run the controller on a machine of your own. It isn't something you buy, but it goes in the plan as
                 an entry, so the checks count it and a shared link keeps it. How many devices it manages isn't checked.

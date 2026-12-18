@@ -22,9 +22,7 @@ export function PriceTag({ variant }: PriceTagProps) {
       <span className="text-base font-semibold">
         {/* With surcharges the regular price is in the breakdown; without, it sits right beside the price. */}
         {onSale(variant) && lines.length === 0 && (
-          <s className="mr-1.5 text-sm font-normal text-muted">
-            {formatPrice(variant.regular_price_cents, variant.currency)}
-          </s>
+          <s className="hint mr-1.5 font-normal">{formatPrice(variant.regular_price_cents, variant.currency)}</s>
         )}
         {formatPrice(totalCents(variant), variant.currency)}
       </span>

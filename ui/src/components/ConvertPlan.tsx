@@ -94,7 +94,7 @@ export function ConvertPlan({
               : `${conversion.lines.length} of ${lines.length} ${lines.length === 1 ? 'line carries' : 'lines carry'} over to ${regionName(target)}, at that store's prices and in its currency.`}
           </p>
           {counterparts.length > 0 && (
-            <div className="mt-2 text-sm text-muted">
+            <div className="hint mt-2">
               Sold there under another SKU:
               <ul className={LIST}>
                 {counterparts.map((o) => (
@@ -131,7 +131,7 @@ export function ConvertPlan({
                 Open the converted plan in a new tab
               </a>
             ) : null}
-            <span className="text-sm text-muted">
+            <span className="hint">
               Your plan isn't changed. The new one opens as a shared plan, which you can keep from there.
             </span>
           </div>

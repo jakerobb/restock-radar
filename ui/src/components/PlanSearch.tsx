@@ -75,7 +75,7 @@ export function PlanSearch({
           setAdded(null);
         }}
       />
-      <p className="mt-2 min-h-5 text-sm text-muted" role="status">
+      <p className="hint mt-2 min-h-5" role="status">
         {added
           ? `Added ${added}.`
           : query.trim() && shown.length === 0

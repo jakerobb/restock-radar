@@ -20,7 +20,7 @@ export function HistoryRangePicker({ days, onChange }: HistoryRangePickerProps) 
             onClick={() => onChange(range)}
             className={cn(
               'cursor-pointer border-l border-line px-3 py-1 first:border-l-0',
-              'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+              'focus-ring-inset',
               range === days ? 'bg-accent font-medium text-on-accent' : 'bg-surface text-ink hover:bg-canvas',
             )}
           >

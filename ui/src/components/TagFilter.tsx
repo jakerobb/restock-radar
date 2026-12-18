@@ -65,7 +65,7 @@ export function TagFilter({ tags, groupTotals, selected, onToggle, onClear }: Ta
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="focus-ring cursor-pointer font-medium"
         >
           {open ? '▾' : '▸'} Tags <span className="text-muted">{tags.length}</span>
         </button>
@@ -118,7 +118,7 @@ export function TagFilter({ tags, groupTotals, selected, onToggle, onClear }: Ta
               aria-pressed={active}
               onClick={() => onToggle(tag)}
               className={cn(
-                'cursor-pointer rounded-full border px-3 py-1 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                'focus-ring cursor-pointer rounded-full border px-3 py-1 text-sm',
                 active
                   ? 'border-accent bg-accent text-on-accent'
                   : 'border-line bg-surface text-ink hover:border-accent',
@@ -130,7 +130,7 @@ export function TagFilter({ tags, groupTotals, selected, onToggle, onClear }: Ta
           );
         })}
         {open && visible.length === 0 && visibleGroups.length === 0 && (
-          <p className="text-sm text-muted">No tags match “{search}”.</p>
+          <p className="hint">No tags match “{search}”.</p>
         )}
       </div>
     </div>

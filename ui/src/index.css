@@ -93,6 +93,78 @@
   .card > :is(p, ul, ol):not(:first-child) {
     margin-top: 0.5rem;
   }
+
+  /* Secondary text: a note, explanation or caption beside the main content. */
+  .hint {
+    @apply text-sm text-muted;
+  }
+
+  /* A small heading over a group, such as a finder option's "Cheapest that fits". */
+  .eyebrow {
+    @apply text-xs font-medium tracking-wide text-muted uppercase;
+  }
+
+  /*
+   * The keyboard focus ring. focus-ring stands clear of the element, focus-ring-flush sits on its edge (boxes with a
+   * border of their own), and focus-ring-inset sits inside it (tabs, and links in the nav bar, where outside it would
+   * be cut off).
+   */
+  .focus-ring {
+    @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+  }
+  .focus-ring-flush {
+    @apply focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent;
+  }
+  .focus-ring-inset {
+    @apply focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+
+  /*
+   * A table of data: its header muted under a rule, its cells evenly padded. Row borders are each table's own. Add
+   * `flush` to line the outer columns up with the text around the table, as in a card. A `num` cell is right-aligned
+   * in figures of even width. Utilities on a cell still win, so one can be padded or aligned differently.
+   */
+  .data-table {
+    @apply w-full border-collapse text-sm;
+  }
+  .data-table thead {
+    @apply border-b border-line text-muted;
+  }
+  .data-table :is(th, td) {
+    @apply px-2 py-2;
+  }
+  .data-table thead th {
+    @apply py-1.5 text-left font-medium;
+  }
+  .data-table.flush :is(th, td):first-child {
+    @apply pl-0;
+  }
+  .data-table.flush :is(th, td):last-child {
+    @apply pr-0;
+  }
+  .data-table .num {
+    @apply text-right whitespace-nowrap tabular-nums;
+  }
+
+  /* Text written in Markdown: the page's reset takes the look from the elements it makes, so this puts it back. */
+  .markdown {
+    @apply space-y-2;
+  }
+  .markdown a {
+    @apply text-accent underline underline-offset-2;
+  }
+  .markdown code {
+    @apply font-mono;
+  }
+  .markdown h3 {
+    @apply font-semibold;
+  }
+  .markdown ol {
+    @apply list-decimal pl-5;
+  }
+  .markdown ul {
+    @apply list-disc pl-5;
+  }
 }
 
 /* The topology graph: a family tree of nested lists, joined by lines. */

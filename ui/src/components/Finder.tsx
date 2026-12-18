@@ -84,7 +84,7 @@ export function FinderOption({
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
       <div className="min-w-0 flex-1 basis-56 text-sm">
-        {label && <div className="text-xs font-medium tracking-wide text-muted uppercase">{label}</div>}
+        {label && <div className="eyebrow">{label}</div>}
         <div className="mt-0.5">
           {parts.map((p, i) => (
             <span key={`${p.product.region}/${p.product.slug}`}>

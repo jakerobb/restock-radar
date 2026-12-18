@@ -23,7 +23,7 @@ export function TypeFilter({ types, selected, total, onChange }: TypeFilterProps
         aria-pressed={active}
         onClick={() => onChange(active ? '' : type)}
         className={cn(
-          '-mb-px cursor-pointer whitespace-nowrap border-b-2 px-0.5 pt-1 pb-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+          'focus-ring -mb-px cursor-pointer whitespace-nowrap border-b-2 px-0.5 pt-1 pb-2 text-sm',
           active
             ? 'border-accent font-semibold text-ink'
             : 'border-transparent text-muted hover:border-line hover:text-ink',

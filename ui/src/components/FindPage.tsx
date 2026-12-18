@@ -101,11 +101,7 @@ function ResultTable({
 }) {
   const cols = columns.map(columnById).filter((c) => c !== undefined);
   const head = (key: string, label: string, align = 'text-left') => (
-    <th
-      scope="col"
-      aria-sort={sort === key ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
-      className={cn('px-2 py-1.5 font-medium', align)}
-    >
+    <th scope="col" aria-sort={sort === key ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'} className={align}>
       <button type="button" onClick={() => onSort(key)} className="cursor-pointer whitespace-nowrap hover:text-accent">
         {label}
         {sort === key && <span aria-hidden> {dir === 'asc' ? '▲' : '▼'}</span>}
@@ -114,17 +110,15 @@ function ResultTable({
   );
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-max border-collapse text-sm">
-        <thead className="border-b border-line text-muted">
+      <table className="data-table min-w-max">
+        <thead>
           <tr>
-            <th scope="col" className="w-8 px-2 py-1.5">
+            <th scope="col" className="w-8">
               <span className="sr-only">Compare</span>
             </th>
             {head(NAME_SORT, 'Product')}
             {head(PRICE_SORT, 'Price', 'text-right')}
-            <th scope="col" className="px-2 py-1.5 text-left font-medium">
-              Stock
-            </th>
+            <th scope="col">Stock</th>
             {cols.map((c) => head(c.id, c.label, 'text-right'))}
           </tr>
         </thead>
@@ -134,7 +128,7 @@ function ResultTable({
             const status = stockInfo(price.stock);
             return (
               <tr key={productRef(product)} className="border-b border-line align-top last:border-0">
-                <td className="px-2 py-2">
+                <td>
                   <input
                     type="checkbox"
                     aria-label={`Compare ${product.title}`}
@@ -143,7 +137,7 @@ function ResultTable({
                     onChange={(e) => onPick(productRef(product), e.target.checked)}
                   />
                 </td>
-                <td className="px-2 py-2">
+                <td>
                   <Link
                     to="/p/$region/$slug"
                     params={{ region: product.region, slug: product.slug }}
@@ -163,7 +157,7 @@ function ResultTable({
                     </ul>
                   )}
                 </td>
-                <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap">
+                <td className="num">
                   {price.cents === null ? (
                     <span className="text-muted">n/a</span>
                   ) : (
@@ -173,7 +167,7 @@ function ResultTable({
                   )}
                   {price.variants > 1 && price.cents !== null && <span className="text-muted"> +</span>}
                 </td>
-                <td className="px-2 py-2 whitespace-nowrap">
+                <td className="whitespace-nowrap">
                   <Badge tone={status.tone}>
                     {price.variants > 1 && price.stock === 'in'
                       ? `${price.inStock} of ${price.variants} in stock`
@@ -183,7 +177,7 @@ function ResultTable({
                 {cols.map((c) => {
                   const v = c.value(row);
                   return (
-                    <td key={c.id} className="px-2 py-2 text-right tabular-nums whitespace-nowrap">
+                    <td key={c.id} className="num">
                       {v === null ? <span className="text-muted">?</span> : c.format(v, row)}
                     </td>
                   );
@@ -288,9 +282,7 @@ export default function FindPage() {
 
   return (
     <Page title="Product finder" width="6xl">
-      <p className="mt-1 text-sm text-muted">
-        Say what you need; see which products can do it, with current price and stock.
-      </p>
+      <p className="hint mt-1">Say what you need; see which products can do it, with current price and stock.</p>
 
       {isPending && <PageMessage>Loading…</PageMessage>}
       {(isError || derivedError) && (
@@ -427,7 +419,7 @@ export default function FindPage() {
                 </div>
               </details>
             )}
-            {reqs.length > 0 && <p className="mt-4 text-sm text-muted">{ruledOut} products ruled out.</p>}
+            {reqs.length > 0 && <p className="hint mt-4">{ruledOut} products ruled out.</p>}
           </section>
         </>
       )}

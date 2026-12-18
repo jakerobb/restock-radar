@@ -215,7 +215,7 @@ export function RequirementForm({
           </Select>
         </Field>
       ) : (
-        lead && <span className="basis-full text-sm text-muted">{lead}</span>
+        lead && <span className="hint basis-full">{lead}</span>
       )}
 
       {kind === 'port' && (
