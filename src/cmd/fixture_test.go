@@ -135,3 +135,39 @@ func TestFixtureAllRegions(t *testing.T) {
 		t.Error(`--regions=jp dropped jp`)
 	}
 }
+
+// A directory means its newest backup; --out writes a file instead of stdout.
+func TestFixtureFromBackupDirToFile(t *testing.T) {
+	dir := t.TempDir()
+	older, newer := filepath.Join(dir, "restock-radar-20260101-000000.db"), filepath.Join(dir, "restock-radar-20260102-000000.db")
+	for path, id := range map[string]string{older: "old-cat", newer: "new-cat"} {
+		src := newDB(t)
+		execAll(t, src, `INSERT INTO categories (region, id, first_seen) VALUES ('us', '`+id+`', '2026-01-01T00:00:00Z')`)
+		data, err := os.ReadFile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := filepath.Join(t.TempDir(), "fixture.sql")
+	code, stdout, errOut := fixtureRun(t, "make", "--out", out, dir)
+	if code != 0 || stdout != "" {
+		t.Fatalf("code %d, stdout %q, stderr %q", code, stdout, errOut)
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "new-cat") || strings.Contains(string(got), "old-cat") {
+		t.Errorf("not made from the newest backup:\n%.400s", got)
+	}
+	if !strings.Contains(string(got), "from restock-radar-20260102-000000.db") {
+		t.Errorf("header doesn't name the backup:\n%.200s", got)
+	}
+
+	if code, _, _ := fixtureRun(t, "make", t.TempDir()); code != 1 {
+		t.Errorf("an empty directory: code %d", code)
+	}
+}

@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -12,11 +14,12 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jakerobb/restock-radar/internal/dbcopy"
 	"github.com/jakerobb/restock-radar/internal/store"
 	"github.com/jakerobb/restock-radar/internal/util"
 )
 
-const fixtureUsage = `usage: restock-radar fixture make [--regions us,uk] BACKUP.db > fixture.sql
+const fixtureUsage = `usage: restock-radar fixture make [--regions us,uk] [--out fixture.sql] BACKUP
        restock-radar fixture load FIXTURE.sql NEW.db
 
 make turns a copy of the database (a nightly backup) into the end-to-end
@@ -25,7 +28,9 @@ so a newer backup's fixture differs from the last one's only where the data
 does. Only the given regions are kept (all of them with --regions ""). The
 public subscribers' data (every push_ table) is left out, and the names of
 whoever edited specs are replaced, so the fixture holds nothing the public site
-doesn't already show. The backup itself is only read.
+doesn't already show. The backup itself is only read. BACKUP is a database
+file, or a directory of backups (backup_dir), meaning the newest. The fixture
+goes to standard output, or to --out's file.
 
 load writes the script into a new database and opens it as the server would,
 so one made by older code is migrated.
@@ -99,28 +104,27 @@ func runFixture(args []string, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	switch args[0] {
 	case "make":
-		regions := []string{"us", "uk"}
-		rest := args[1:]
-		if len(rest) > 0 && strings.HasPrefix(rest[0], "--regions") {
-			v, ok := strings.CutPrefix(rest[0], "--regions=")
-			if !ok {
-				if len(rest) < 2 {
-					return usage()
-				}
-				v, rest = rest[1], rest[1:]
+		fs := flag.NewFlagSet("fixture make", flag.ContinueOnError)
+		fs.SetOutput(stderr)
+		fs.Usage = func() { _, _ = fmt.Fprint(stderr, fixtureUsage) }
+		regionList := fs.String("regions", "us,uk", "the regions to keep, comma-separated; empty for all")
+		out := fs.String("out", "", "write the fixture to this file instead of standard output")
+		if err := fs.Parse(args[1:]); err != nil {
+			if err == flag.ErrHelp {
+				return 0
 			}
-			rest = rest[1:]
-			regions = nil
-			for _, r := range strings.Split(v, ",") {
-				if r = strings.TrimSpace(r); r != "" {
-					regions = append(regions, r)
-				}
-			}
+			return 2
 		}
-		if len(rest) != 1 {
+		if fs.NArg() != 1 {
 			return usage()
 		}
-		if err := makeFixture(ctx, rest[0], regions, stdout); err != nil {
+		var regions []string
+		for _, r := range strings.Split(*regionList, ",") {
+			if r = strings.TrimSpace(r); r != "" {
+				regions = append(regions, r)
+			}
+		}
+		if err := makeFixtureTo(ctx, fs.Arg(0), regions, *out, stdout); err != nil {
 			_, _ = fmt.Fprintln(stderr, "fixture make:", err)
 			return 1
 		}
@@ -140,6 +144,41 @@ func runFixture(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+// makeFixtureTo makes the fixture from src, a database or a directory of
+// backups (the newest is used), and writes it to the file out, or to stdout
+// when out is empty. A file is written whole or not at all.
+func makeFixtureTo(ctx context.Context, src string, regions []string, out string, stdout io.Writer) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		if src, err = dbcopy.Newest(src); err != nil {
+			return err
+		}
+	}
+	if out == "" {
+		return makeFixture(ctx, src, regions, stdout)
+	}
+	f, err := os.CreateTemp(filepath.Dir(out), ".fixture-*.sql")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(f.Name()) }()
+	w := bufio.NewWriter(f)
+	err = makeFixture(ctx, src, regions, w)
+	if err == nil {
+		err = w.Flush()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), out)
+}
+
 // makeFixture writes the fixture made from the database at src to w.
 func makeFixture(ctx context.Context, src string, regions []string, w io.Writer) error {
 	if _, err := os.Stat(src); err != nil {
@@ -152,7 +191,9 @@ func makeFixture(ctx context.Context, src string, regions []string, w io.Writer)
 	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	// A private copy to scrub: VACUUM INTO reads src without writing to it.
-	in, err := sql.Open("sqlite", "file:"+src+"?mode=ro")
+	// immutable: a backup never changes once written, and it may be on a
+	// read-only share where SQLite couldn't take a lock.
+	in, err := sql.Open("sqlite", "file:"+src+"?mode=ro&immutable=1")
 	if err != nil {
 		return err
 	}
