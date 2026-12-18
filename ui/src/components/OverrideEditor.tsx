@@ -7,6 +7,7 @@ import { Button } from './ui/Button';
 import { Card } from './ui/Card';
 import { Select } from './ui/Select';
 import { TextInput } from './ui/TextInput';
+import { LoadState } from './ui/LoadState';
 
 /** The entry an override is about: where the store files it. */
 export interface Target {
@@ -418,11 +419,11 @@ function describeChange(c: OverrideChange): string {
 
 /** Who changed which corrections, and what they were before: for those who review them. */
 export function OverrideHistory({ region, slug }: { region: string; slug: string }) {
-  const { data, isError, isPending } = useOverrideHistory(region, slug, true);
+  const history = useOverrideHistory(region, slug, true);
+  const { data } = history;
   return (
     <Card title="History of corrections" titleClassName="mb-1 text-lg">
-      {isPending && <p className="hint mt-1">Loading…</p>}
-      {isError && <p className="mt-1 text-sm text-bad">Couldn't load the history.</p>}
+      <LoadState queries={[history]} what="the history" compact />
       {data && data.length === 0 && <p className="hint mt-1">No corrections have been made to this product.</p>}
       {data && data.length > 0 && (
         <ol className="mt-1 space-y-1.5 text-sm">

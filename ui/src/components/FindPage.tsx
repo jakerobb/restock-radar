@@ -33,10 +33,10 @@ import { RequirementChips, RequirementForm, withRequirement } from './Requiremen
 import { TypeFilter } from './TypeFilter';
 import { Badge } from './ui/Badge';
 import { Card } from './ui/Card';
-import { Notice } from './ui/Notice';
 import { TextInput } from './ui/TextInput';
 import { cn } from '../lib/cn';
-import { Page, PageMessage } from './ui/Page';
+import { Page } from './ui/Page';
+import { LoadState } from './ui/LoadState';
 
 /** What the finder keeps in the URL, so a search can be bookmarked and shared. */
 export interface FindSearch {
@@ -194,8 +194,10 @@ function ResultTable({
 export default function FindPage() {
   const search = useSearch({ strict: false }) as FindSearch;
   const navigate = useNavigate();
-  const { data: productData, isPending, isError } = useProducts();
-  const { data: derived, isError: derivedError } = useDerived();
+  const productsQuery = useProducts();
+  const derivedQuery = useDerived();
+  const { data: productData } = productsQuery;
+  const { data: derived } = derivedQuery;
   const { region } = useRegion();
 
   const type = search.type ?? '';
@@ -284,12 +286,7 @@ export default function FindPage() {
     <Page title="Product finder" width="6xl">
       <p className="hint mt-1">Say what you need; see which products can do it, with current price and stock.</p>
 
-      {isPending && <PageMessage>Loading…</PageMessage>}
-      {(isError || derivedError) && (
-        <Notice tone="bad" className="mt-4">
-          Couldn't load the catalog.
-        </Notice>
-      )}
+      <LoadState queries={[productsQuery, derivedQuery]} what="the catalog" className="mt-4" />
 
       {productData && (
         <>

@@ -75,7 +75,8 @@ import { Card } from './ui/Card';
 import { Notice } from './ui/Notice';
 import { Select } from './ui/Select';
 import type { Tone } from './ui/tone';
-import { Page, PageMessage } from './ui/Page';
+import { Page } from './ui/Page';
+import { LoadState } from './ui/LoadState';
 
 const STATE: Record<LineState, { label: string; tone: Tone }> = {
   in: statusInfo('Available'),
@@ -728,8 +729,10 @@ export default function PlanPage() {
     select(open);
     void navigate({ to: '/plan', search: {}, replace: true });
   }, [open, select, navigate]);
-  const { data: productData, isPending, isError } = useProducts();
-  const { data: derived } = useDerived();
+  const productsQuery = useProducts();
+  const derivedQuery = useDerived();
+  const { data: productData } = productsQuery;
+  const { data: derived } = derivedQuery;
   const { data: gaps } = useSpecsGaps();
   const { region, setRegion } = useRegion();
   // What can be added is what the chosen store sells; the plan itself may hold lines from any.
@@ -1089,12 +1092,7 @@ export default function PlanPage() {
           onClose={() => setSaving(false)}
         />
       )}
-      {isPending && <PageMessage>Loading…</PageMessage>}
-      {isError && (
-        <Notice tone="bad" className="mt-4">
-          Couldn't load the catalog.
-        </Notice>
-      )}
+      <LoadState queries={[productsQuery, derivedQuery]} what="the catalog" className="mt-4" />
 
       {productData && empty && (
         <p className="py-8 text-muted">

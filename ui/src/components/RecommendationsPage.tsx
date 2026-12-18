@@ -23,8 +23,8 @@ import { PriceTag } from './PriceTag';
 import { StatusBadge } from './StatusBadge';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
-import { Notice } from './ui/Notice';
-import { Page, PageMessage } from './ui/Page';
+import { Page } from './ui/Page';
+import { LoadState } from './ui/LoadState';
 
 const SETS: Recommendations = recommendations;
 
@@ -214,21 +214,14 @@ function ListSelector({ chosen }: { chosen: ListId }) {
 }
 
 export default function RecommendationsPage() {
-  const { data, isPending, isError, refetch } = useProducts();
+  const products = useProducts();
+  const { data } = products;
   const { region } = useRegion();
   const list = validateRecommendationsSearch(useSearch({ strict: false })).list ?? LISTS[0].id;
   return (
     <Page title="Recommendations" width="3xl">
       <ListSelector chosen={list} />
-      {isPending && <PageMessage>Loading…</PageMessage>}
-      {isError && !data && (
-        <Notice tone="bad" className="mt-4">
-          Couldn't load products.{' '}
-          <button className="cursor-pointer underline" onClick={() => refetch()}>
-            Retry
-          </button>
-        </Notice>
-      )}
+      <LoadState queries={[products]} what="products" className="mt-4" />
       {data && (
         <div className="mt-3 flex flex-col gap-4">
           {SETS[list].map((r) => (

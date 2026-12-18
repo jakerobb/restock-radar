@@ -7,6 +7,7 @@ import { AddFact, EntryForm, RemoveOverrideButton } from './OverrideEditor';
 import { Badge } from './ui/Badge';
 import { Card } from './ui/Card';
 import { Select } from './ui/Select';
+import { LoadState } from './ui/LoadState';
 
 /** What an override says the value is. */
 function overrideText(o: SpecOverride): string {
@@ -124,7 +125,8 @@ function AddOverride({
  * override of a spec the store publishes corrects it; one the store doesn't publish adds it.
  */
 export function SpecOverridesTab() {
-  const { data, isPending, isError } = useOverrides();
+  const overrides = useOverrides();
+  const { data } = overrides;
   const { data: derived } = useDerived();
   const canEdit = useCan('overrides:write');
   const titles = new Map((derived ?? []).map((d) => [`${d.region}/${d.slug}`, d.title]));
@@ -147,12 +149,7 @@ export function SpecOverridesTab() {
 
   return (
     <Card title="Spec overrides">
-      {isPending && <p className="mt-1 text-muted">Loading…</p>}
-      {isError && (
-        <p role="alert" className="mt-1 text-bad">
-          Couldn't load the overrides.
-        </p>
-      )}
+      <LoadState queries={[overrides]} what="the overrides" compact />
       {data && (
         <p className="hint mt-1">
           {total === 0
