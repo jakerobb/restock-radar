@@ -1,9 +1,7 @@
-import { Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import type { Derived, Product } from '../api/types';
 import { buildCatalog } from '../lib/catalog';
 import { productRef } from '../lib/compare';
-import { formatPrice } from '../lib/format';
 import { lineFor, type PlanLine } from '../lib/plan';
 import type { DerivedLine } from '../lib/planChecks';
 import { powerSummary } from '../lib/power';
@@ -22,10 +20,7 @@ import {
 } from '../lib/switchFinder';
 import { FinderFilterBar, HotSwapBox } from './FinderFilterBar';
 import { RequirementChips, RequirementForm, withRequirement } from './RequirementForm';
-import { Badge } from './ui/Badge';
-import { Button } from './ui/Button';
-import { PlanRegionNotice } from './PlanRegionNotice';
-import { Card } from './ui/Card';
+import { FinderCard, FinderFact, FinderOption, MoreOptions, MountsFact, OptionList, ReplacesFact } from './Finder';
 
 function facts(o: ListedSwitch): string {
   const { stats } = o;
@@ -56,74 +51,33 @@ function SwitchRow({
   /** The name of the switch this one would take the place of. */ replacing?: string;
   onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void;
 }) {
-  const names = partsOf(o)
-    .map((p) => `${p.qty > 1 ? `${p.qty} × ` : ''}${p.row.product.title}`)
-    .join(' and ');
   const parts = partsOf(o);
   const powers = parts.map((p) => powerSummary(p.row.derived?.power));
   const power = powers.every(Boolean) ? powers.join(' / ') : null;
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
-      <div className="min-w-0 flex-1 basis-56 text-sm">
-        {label && <div className="text-xs font-medium tracking-wide text-muted uppercase">{label}</div>}
-        <div className="mt-0.5">
-          {parts.map((p, i) => (
-            <span key={p.row.product.slug}>
-              {i > 0 && ' + '}
-              {p.qty > 1 && `${p.qty} × `}
-              <Link
-                to="/p/$region/$slug"
-                params={{ region: p.row.product.region, slug: p.row.product.slug }}
-                className="text-accent underline-offset-2 hover:underline"
-              >
-                {p.row.product.title}
-              </Link>
-            </span>
-          ))}
-          <span className="ml-2 font-medium tabular-nums">
-            {o.cents === null ? 'n/a' : formatPrice(o.cents, o.currency)}
-          </span>
-          <Badge tone={o.inStock ? 'ok' : 'bad'} className="ml-2">
-            {o.inStock ? 'In stock' : 'Not in stock'}
-          </Badge>
-        </div>
-        <div className="mt-0.5 text-muted">{facts(o)}</div>
-        <div className="mt-0.5 text-muted">{power ? `Powered by ${power}` : 'Power method not specified'}</div>
-        {o.mounts.length > 0 && (
-          <div className="mt-0.5 text-muted">
-            With {o.mounts.map((m) => `${m.qty > 1 ? `${m.qty} × ` : ''}${m.product.title}`).join(', ')}, which it needs
-            to go in a rack.
-          </div>
-        )}
-        {o.replaces.length > 0 && (
-          <div className="mt-0.5 text-muted">
-            Replaces {o.replaces.map((l) => l.view.product?.title ?? l.view.line.ref).join(', ')}, which can't be bought
-            now.
-          </div>
-        )}
-        {o.partial && (
-          <div className="mt-0.5 text-muted">
-            Some devices have no known power draw, so this counts only those that do.
-          </div>
-        )}
-      </div>
-      <Button
-        variant="secondary"
-        className="shrink-0 py-1 text-sm"
-        aria-label={replacing ? `Replace ${replacing} with ${names}` : `Add ${names} to the plan`}
-        onClick={() => {
-          const lines = parts.flatMap((p) => lineFor(p.row.product, p.qty) ?? []);
-          if (lines.length === parts.length) {
-            onAdd(
-              [...lines, ...mountLines(o.mounts)],
-              o.replaces.map((l) => l.view.line),
-            );
-          }
-        }}
-      >
-        {replacing ? 'Use this instead' : 'Add to plan'}
-      </Button>
-    </li>
+    <FinderOption
+      label={label}
+      parts={parts.map((p) => ({ product: p.row.product, qty: p.qty }))}
+      cents={o.cents}
+      currency={o.currency}
+      inStock={o.inStock}
+      replacing={replacing}
+      onAdd={() => {
+        const lines = parts.flatMap((p) => lineFor(p.row.product, p.qty) ?? []);
+        if (lines.length === parts.length) {
+          onAdd(
+            [...lines, ...mountLines(o.mounts)],
+            o.replaces.map((l) => l.view.line),
+          );
+        }
+      }}
+    >
+      <FinderFact>{facts(o)}</FinderFact>
+      <FinderFact>{power ? `Powered by ${power}` : 'Power method not specified'}</FinderFact>
+      <MountsFact mounts={o.mounts} />
+      <ReplacesFact replaces={o.replaces} />
+      {o.partial && <FinderFact>Some devices have no known power draw, so this counts only those that do.</FinderFact>}
+    </FinderOption>
   );
 }
 
@@ -183,21 +137,7 @@ export function SwitchFinder({
   const heading = old ? `Switches to replace ${oldName}` : 'Switches that would cover it';
 
   return (
-    <Card
-      className="mt-5"
-      title={heading}
-      titleClassName="text-lg"
-      aside={
-        <button
-          type="button"
-          className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink"
-          onClick={onClose}
-        >
-          Close
-        </button>
-      }
-    >
-      <PlanRegionNotice refs={plan.map((l) => l.view.line.ref)} />
+    <FinderCard title={heading} plan={plan} onClose={onClose}>
       <p className="mt-1 text-sm text-muted">
         {old
           ? `Each is checked against the rest of the plan, as if ${old.qty > 1 ? `the ${old.qty} × ${oldName} weren't` : `${oldName} weren't`} in it.`
@@ -248,35 +188,36 @@ export function SwitchFinder({
           device may want a higher PoE class than any switch offers.
         </p>
       ) : (
-        <ul className="mt-2 divide-y divide-line">
+        <OptionList>
           {found.options.map((o) => (
             <SwitchRow key={o.label} o={o} label={o.label} replacing={oldName} onAdd={onAdd} />
           ))}
-        </ul>
+        </OptionList>
       )}
       {extra > 0 ? (
-        <details className="mt-2 text-sm">
-          <summary className="cursor-pointer text-muted">
-            {found.all.length} {found.all.some((o) => o.also) ? 'options' : 'switches'} would work in all
-            {found.hidden > 0 && `; ${found.hidden} more on other power methods`}
-          </summary>
-          <ul className="mt-1 divide-y divide-line">
-            {found.all.map((o) => (
-              <SwitchRow
-                key={`${o.row.product.region}/${o.row.product.slug}/${o.qty}/${o.also?.row.product.slug ?? ''}/${o.also?.qty ?? ''}`}
-                o={o}
-                replacing={oldName}
-                onAdd={onAdd}
-              />
-            ))}
-          </ul>
-        </details>
+        <MoreOptions
+          summary={
+            <>
+              {found.all.length} {found.all.some((o) => o.also) ? 'options' : 'switches'} would work in all
+              {found.hidden > 0 && `; ${found.hidden} more on other power methods`}
+            </>
+          }
+        >
+          {found.all.map((o) => (
+            <SwitchRow
+              key={`${o.row.product.region}/${o.row.product.slug}/${o.qty}/${o.also?.row.product.slug ?? ''}/${o.also?.qty ?? ''}`}
+              o={o}
+              replacing={oldName}
+              onAdd={onAdd}
+            />
+          ))}
+        </MoreOptions>
       ) : (
         found.options.length > 0 &&
         found.hidden > 0 && (
           <p className="mt-2 text-sm text-muted">{found.hidden} more would work on other power methods.</p>
         )
       )}
-    </Card>
+    </FinderCard>
   );
 }

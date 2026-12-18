@@ -1,18 +1,13 @@
-import { Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import type { Derived, Product } from '../api/types';
 import { buildCatalog } from '../lib/catalog';
-import { formatPrice } from '../lib/format';
 import type { PlanLine } from '../lib/plan';
 import type { DerivedLine } from '../lib/planChecks';
 import type { OtherGear } from '../lib/rackFit';
 import { findRacks, rackFacts, rackNeeds, type RackFit, type RackNeeds } from '../lib/rackFinder';
 import { lineName, planWithout, rowsWithout } from '../lib/replace';
-import { Badge } from './ui/Badge';
-import { Button } from './ui/Button';
-import { Card } from './ui/Card';
 import { TextInput } from './ui/TextInput';
-import { PlanRegionNotice } from './PlanRegionNotice';
+import { FinderCard, FinderFact, FinderOption, MoreOptions, OptionList } from './Finder';
 
 /** What the rack fields hold as typed, before they are read as numbers. */
 export interface RackFieldValues {
@@ -126,7 +121,7 @@ export function describeNeeds(n: RackNeeds, free = 0): string {
   return `That's ${parts.join(', ')}${free > 0 ? `, with ${free}U to leave free` : ''}.`;
 }
 
-export function RackRow({
+function RackRow({
   f,
   label,
   replacing,
@@ -139,47 +134,27 @@ export function RackRow({
 }) {
   const { row, line, title } = f.candidate;
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
-      <div className="min-w-0 flex-1 basis-56 text-sm">
-        {label && <div className="text-xs font-medium tracking-wide text-muted uppercase">{label}</div>}
-        <div className="mt-0.5">
-          <Link
-            to="/p/$region/$slug"
-            params={{ region: row.product.region, slug: row.product.slug }}
-            className="text-accent underline-offset-2 hover:underline"
-          >
-            {title}
-          </Link>
-          <span className="ml-2 font-medium tabular-nums">
-            {f.cents === null ? 'n/a' : formatPrice(f.cents, f.currency)}
-          </span>
-          <Badge tone={f.inStock ? 'ok' : 'bad'} className="ml-2">
-            {f.inStock ? 'In stock' : 'Not in stock'}
-          </Badge>
-        </div>
-        <div className="mt-0.5 text-muted">
-          {rackFacts(f)}
-          {/* With other racks in the plan, what is left over is more than this one's. */}
-          {f.free !== null &&
-            f.rack?.capacity != null &&
-            f.free !== f.rack.capacity - f.rack.used &&
-            ` · ${f.free}U free in all the racks`}
-        </div>
-        {f.caveats.map((c) => (
-          <div key={c} className="mt-0.5 text-muted">
-            {c}
-          </div>
-        ))}
-      </div>
-      <Button
-        variant="secondary"
-        className="shrink-0 py-1 text-sm"
-        aria-label={replacing ? `Replace ${replacing} with ${title}` : `Add ${title} to the plan`}
-        onClick={() => onAdd({ ...line, addedCents: f.cents })}
-      >
-        {replacing ? 'Use this instead' : 'Add to plan'}
-      </Button>
-    </li>
+    <FinderOption
+      label={label}
+      parts={[{ product: row.product, title }]}
+      cents={f.cents}
+      currency={f.currency}
+      inStock={f.inStock}
+      replacing={replacing}
+      onAdd={() => onAdd({ ...line, addedCents: f.cents })}
+    >
+      <FinderFact>
+        {rackFacts(f)}
+        {/* With other racks in the plan, what is left over is more than this one's. */}
+        {f.free !== null &&
+          f.rack?.capacity != null &&
+          f.free !== f.rack.capacity - f.rack.used &&
+          ` · ${f.free}U free in all the racks`}
+      </FinderFact>
+      {f.caveats.map((c) => (
+        <FinderFact key={c}>{c}</FinderFact>
+      ))}
+    </FinderOption>
   );
 }
 
@@ -219,21 +194,7 @@ export function RackFinder({
   const heading = replacing ? `Racks to replace ${oldName}` : 'Racks that would hold it';
 
   return (
-    <Card
-      className="mt-5"
-      title={heading}
-      titleClassName="text-lg"
-      aside={
-        <button
-          type="button"
-          className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink"
-          onClick={onClose}
-        >
-          Close
-        </button>
-      }
-    >
-      <PlanRegionNotice refs={plan.map((l) => l.view.line.ref)} />
+    <FinderCard title={heading} plan={plan} onClose={onClose}>
       <p className="mt-1 text-sm text-muted">
         {replacing
           ? `Each is checked against the rest of the plan, as if ${oldName} weren't in it.`
@@ -265,34 +226,26 @@ export function RackFinder({
           {found.maybe.length > 0 ? ' for certain' : ''}.
         </p>
       ) : (
-        <ul className="mt-2 divide-y divide-line">
+        <OptionList>
           {found.options.map((o) => (
             <RackRow key={o.label} f={o} label={o.label} replacing={oldName} onAdd={add} />
           ))}
-        </ul>
+        </OptionList>
       )}
       {!empty && extra > 0 && (
-        <details className="mt-2 text-sm">
-          <summary className="cursor-pointer text-muted">{found.all.length} racks would work in all</summary>
-          <ul className="mt-1 divide-y divide-line">
-            {found.all.map((f) => (
-              <RackRow key={`${f.candidate.line.ref}/${f.candidate.line.sku}`} f={f} replacing={oldName} onAdd={add} />
-            ))}
-          </ul>
-        </details>
+        <MoreOptions summary={<>{found.all.length} racks would work in all</>}>
+          {found.all.map((f) => (
+            <RackRow key={`${f.candidate.line.ref}/${f.candidate.line.sku}`} f={f} replacing={oldName} onAdd={add} />
+          ))}
+        </MoreOptions>
       )}
       {!empty && found.maybe.length > 0 && (
-        <details className="mt-2 text-sm">
-          <summary className="cursor-pointer text-muted">
-            {found.maybe.length} more might, but the specifications don't say enough to tell
-          </summary>
-          <ul className="mt-1 divide-y divide-line">
-            {found.maybe.map((f) => (
-              <RackRow key={`${f.candidate.line.ref}/${f.candidate.line.sku}`} f={f} replacing={oldName} onAdd={add} />
-            ))}
-          </ul>
-        </details>
+        <MoreOptions summary={<>{found.maybe.length} more might, but the specifications don't say enough to tell</>}>
+          {found.maybe.map((f) => (
+            <RackRow key={`${f.candidate.line.ref}/${f.candidate.line.sku}`} f={f} replacing={oldName} onAdd={add} />
+          ))}
+        </MoreOptions>
       )}
-    </Card>
+    </FinderCard>
   );
 }
