@@ -29,7 +29,7 @@ test('a page opened directly by its address loads', async ({ page }) => {
   }
 });
 
-test('the server is healthy', async ({ request }) => {
+test('the server is healthy', { tag: '@server' }, async ({ request }) => {
   const res = await request.get('/health');
   expect(res.ok()).toBe(true);
 });

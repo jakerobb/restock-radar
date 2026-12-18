@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jakerobb/restock-radar/internal/auth"
+	"github.com/jakerobb/restock-radar/internal/buildinfo"
 	"github.com/jakerobb/restock-radar/internal/config"
 	"github.com/jakerobb/restock-radar/internal/metrics"
 	"github.com/jakerobb/restock-radar/internal/poller"
@@ -181,6 +182,9 @@ func (srv *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 // handleHealth reports the process is up and when the poller last finished.
 func (srv *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	body := map[string]any{"status": "ok"}
+	if buildinfo.Revision != "" {
+		body["revision"] = buildinfo.Revision
+	}
 	if t := srv.poller.LastCycle(); !t.IsZero() {
 		body["last_poll"] = t.UTC()
 	}

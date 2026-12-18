@@ -32,7 +32,12 @@ COPY src/ .
 COPY --from=ui /ui/dist/ ./internal/webui/dist/
 COPY --from=ui /ui/dist-public/ ./internal/webui/dist-public/
 
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o restock-radar "./cmd"
+# The commit, which /health reports (internal/buildinfo). Last, so a new one
+# only redoes the link.
+ARG REVISION=""
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+    -ldflags="-s -w -X github.com/jakerobb/restock-radar/internal/buildinfo.Revision=$REVISION" \
+    -o restock-radar "./cmd"
 
 FROM scratch
 

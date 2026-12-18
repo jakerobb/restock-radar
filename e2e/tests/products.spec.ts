@@ -62,6 +62,23 @@ test('searching from the navigation bar opens the product', async ({ page }) => 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cloud Gateway Fiber');
 });
 
+test('every store region lists products', async ({ page }) => {
+  await page.goto('/');
+  const picker = page.getByRole('combobox', { name: 'Store region' });
+  await picker.click();
+  const regions = await page.getByRole('listbox', { name: 'Store region' }).getByRole('option').allInnerTexts();
+  await page.keyboard.press('Escape');
+  expect(regions.length).toBeGreaterThan(1);
+
+  for (const region of regions) {
+    await picker.click();
+    await page.getByRole('listbox', { name: 'Store region' }).getByRole('option', { name: region }).click();
+    await expect(picker).toContainText(region);
+    await expect(productHeadings(page).first()).toBeVisible();
+    expect(await typeCount(page, 'All'), region).toBeGreaterThan(0);
+  }
+});
+
 test('the region picker switches to another store region', async ({ page }) => {
   await page.goto('/');
   await expect(
