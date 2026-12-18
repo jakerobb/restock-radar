@@ -14,6 +14,7 @@ import { RelativeTime } from './RelativeTime'
 import { SpecOverridesTab } from './SpecOverridesTab'
 import { Card } from './ui/Card'
 import { Notice } from './ui/Notice'
+import { Tabs } from './ui/Tabs'
 
 const nf = new Intl.NumberFormat()
 
@@ -321,41 +322,13 @@ const TABS = PUBLIC ? ALL_TABS.filter((t) => t.id !== 'overrides') : ALL_TABS
 
 function StatusContent({ s }: { s: StatusResponse }) {
   const [tab, setTab] = useState<TabId>('stats')
-  const move = (e: React.KeyboardEvent, i: number) => {
-    const next = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : null
-    if (next === null) return
-    e.preventDefault()
-    const t = TABS[(next + TABS.length) % TABS.length]!
-    setTab(t.id)
-    document.getElementById(`status-tab-${t.id}`)?.focus()
-  }
   return (
-    <>
-      <div role="tablist" aria-label="Status sections" className="mt-4 flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-line)]">
-        {TABS.map((t, i) => (
-          <button
-            key={t.id}
-            id={`status-tab-${t.id}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            aria-controls={`status-panel-${t.id}`}
-            tabIndex={tab === t.id ? 0 : -1}
-            onClick={() => setTab(t.id)}
-            onKeyDown={(e) => move(e, i)}
-            className={`shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 py-2 ${tab === t.id ? 'border-current font-semibold' : 'border-transparent text-muted'}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel" id={`status-panel-${tab}`} aria-labelledby={`status-tab-${tab}`} className="mt-4">
-        {tab === 'stats' && <StatsTab s={s} />}
-        {tab === 'no-specs' && <NoSpecsCard />}
-        {tab === 'issues' && <IssuesCard />}
-        {tab === 'overrides' && <SpecOverridesTab />}
-      </div>
-    </>
+    <Tabs label="Status sections" tabs={TABS} selected={tab} onSelect={setTab} className="mt-4" panelClassName="mt-4">
+      {tab === 'stats' && <StatsTab s={s} />}
+      {tab === 'no-specs' && <NoSpecsCard />}
+      {tab === 'issues' && <IssuesCard />}
+      {tab === 'overrides' && <SpecOverridesTab />}
+    </Tabs>
   )
 }
 
