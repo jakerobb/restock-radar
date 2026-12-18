@@ -273,9 +273,7 @@ export default function ComparePage() {
 
   return (
     <Page title="Compare">
-      <p className="mt-1 text-sm text-muted">
-        Products side by side. Corrections to the published specifications are included.
-      </p>
+      <p className="hint mt-1">Products side by side. Corrections to the published specifications are included.</p>
 
       {isPending && <PageMessage>Loading…</PageMessage>}
       {(isError || derivedError) && (
@@ -439,7 +437,7 @@ export default function ComparePage() {
                           <th
                             colSpan={slots.length + 1}
                             scope="colgroup"
-                            className="bg-canvas px-3 py-1.5 text-left text-xs font-semibold tracking-wide text-muted uppercase"
+                            className="eyebrow bg-canvas px-3 py-1.5 text-left font-semibold"
                           >
                             <span className="sticky left-3">{s.title}</span>
                           </th>
@@ -503,7 +501,7 @@ export default function ComparePage() {
                 </table>
               </div>
               {rows.length > 0 && specs.isPending && (
-                <p className="border-t border-line px-3 py-2 text-sm text-muted">Loading specifications…</p>
+                <p className="hint border-t border-line px-3 py-2">Loading specifications…</p>
               )}
               {specs.isError && (
                 <p className="border-t border-line px-3 py-2 text-sm text-bad">Couldn't load every specification.</p>

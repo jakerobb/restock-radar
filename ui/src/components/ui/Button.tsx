@@ -14,7 +14,7 @@ export function Button({ variant = 'primary', className, ...props }: ButtonProps
         variant === 'primary'
           ? 'bg-accent text-on-accent hover:opacity-90'
           : 'border border-line bg-surface font-normal text-ink hover:border-accent',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+        'focus-ring',
         'disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}

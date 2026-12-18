@@ -182,7 +182,7 @@ export function DeviceFinder({
 
   return (
     <FinderCard title={heading} plan={plan} onClose={onClose}>
-      <p className="mt-1 text-sm text-muted">
+      <p className="hint mt-1">
         Each is tried in the plan, as many as you ask for, and says whether the plan takes {qty === 1 ? 'it' : 'them'}{' '}
         as it is or what it would then fall short on
         {kind === 'ap'

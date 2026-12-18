@@ -195,7 +195,7 @@ export function RackFinder({
 
   return (
     <FinderCard title={heading} plan={plan} onClose={onClose}>
-      <p className="mt-1 text-sm text-muted">
+      <p className="hint mt-1">
         {replacing
           ? `Each is checked against the rest of the plan, as if ${oldName} weren't in it.`
           : "Each is added to what's already in the plan, so a rack you have already chosen still counts."}{' '}

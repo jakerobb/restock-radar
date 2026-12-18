@@ -24,7 +24,7 @@ export function SpecsExpectation({ region, slug }: { region: string; slug: strin
 
   if (marked) {
     return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+      <div className="hint flex flex-wrap items-center gap-x-3 gap-y-1">
         <span>
           No tech specs are expected for this product (in any region){entry?.reason ? `: ${entry.reason}` : ''}. Plans
           holding it aren't called unsure for lack of them.
@@ -52,7 +52,7 @@ export function SpecsExpectation({ region, slug }: { region: string; slug: strin
     return null;
   }
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+    <div className="hint flex flex-wrap items-center gap-x-3 gap-y-1">
       <span>
         {gap.published
           ? "What the store publishes for this product gives the plan checks nothing to use (its specs may be laid out per variant), so they can't tell what it needs."

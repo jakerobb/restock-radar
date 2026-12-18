@@ -41,7 +41,7 @@ function portText(p: Port): string {
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="py-1.5">
-      <dt className="text-sm text-muted">{label}</dt>
+      <dt className="hint">{label}</dt>
       <dd>{children}</dd>
     </div>
   );

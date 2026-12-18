@@ -154,7 +154,7 @@ export function SpecOverridesTab() {
         </p>
       )}
       {data && (
-        <p className="mt-1 text-sm text-muted">
+        <p className="hint mt-1">
           {total === 0
             ? 'No overrides yet.'
             : `${total} ${total === 1 ? 'override' : 'overrides'} on ${list.length} ${list.length === 1 ? 'product' : 'products'}.`}{' '}
@@ -163,7 +163,7 @@ export function SpecOverridesTab() {
       )}
       {list.length > 0 && (
         <div
-          className="mt-2 hidden gap-x-4 border-b border-line pb-1 text-sm text-muted sm:grid sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+          className="hint mt-2 hidden gap-x-4 border-b border-line pb-1 sm:grid sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
           aria-hidden
         >
           <span>Spec</span>
@@ -182,7 +182,7 @@ export function SpecOverridesTab() {
             >
               {g.title}
             </Link>{' '}
-            <span className="text-sm font-normal text-muted">{regionName(g.region)}</span>
+            <span className="hint font-normal">{regionName(g.region)}</span>
           </h3>
           <ul>
             {g.rows.map((o) => (

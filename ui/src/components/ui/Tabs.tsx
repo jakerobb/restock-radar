@@ -9,7 +9,7 @@ const row = 'flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0
 function tabClasses(selected: boolean) {
   return cn(
     'shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 py-2',
-    'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+    'focus-ring-inset',
     selected ? 'border-current font-semibold' : 'border-transparent text-muted hover:text-ink',
   );
 }

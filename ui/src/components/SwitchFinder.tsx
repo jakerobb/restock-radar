@@ -138,14 +138,14 @@ export function SwitchFinder({
 
   return (
     <FinderCard title={heading} plan={plan} onClose={onClose}>
-      <p className="mt-1 text-sm text-muted">
+      <p className="hint mt-1">
         {old
           ? `Each is checked against the rest of the plan, as if ${old.qty > 1 ? `the ${old.qty} × ${oldName} weren't` : `${oldName} weren't`} in it.`
           : "Each is added to what's already in the plan, with its own PoE budget and ports counted, so a switch you have already chosen still helps."}
       </p>
       <FinderFilterBar filters={filters} onChange={setFilters} hideHotSwap />
       <section className="mt-3 space-y-2 border-t border-line pt-3" aria-label="Ports to leave free">
-        <p className="text-sm text-muted">Leave ports free for devices that aren't in the plan yet:</p>
+        <p className="hint">Leave ports free for devices that aren't in the plan yet:</p>
         <RequirementChips reqs={ports} onRemove={(i) => setPorts(ports.filter((_, j) => j !== i))} />
         <RequirementForm
           kinds={['port']}
@@ -214,9 +214,7 @@ export function SwitchFinder({
         </MoreOptions>
       ) : (
         found.options.length > 0 &&
-        found.hidden > 0 && (
-          <p className="mt-2 text-sm text-muted">{found.hidden} more would work on other power methods.</p>
-        )
+        found.hidden > 0 && <p className="hint mt-2">{found.hidden} more would work on other power methods.</p>
       )}
     </FinderCard>
   );

@@ -28,9 +28,7 @@ export function RecoveryLink({ id }: { id: string }) {
   };
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted">
-        Anyone with this link can see and change your alerts, so keep it to yourself.
-      </p>
+      <p className="hint">Anyone with this link can see and change your alerts, so keep it to yourself.</p>
       <input
         readOnly
         value={link}

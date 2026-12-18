@@ -80,7 +80,7 @@ export function TagGroup({ prefix, options: unsorted, total, selected, onToggle 
         aria-expanded={open}
         onClick={toggle}
         className={cn(
-          'cursor-pointer rounded-full border px-3 py-1 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+          'focus-ring cursor-pointer rounded-full border px-3 py-1 text-sm',
           chosen > 0 ? 'border-accent bg-accent text-on-accent' : 'border-line bg-surface text-ink hover:border-accent',
           total === 0 && chosen === 0 && 'opacity-50',
         )}

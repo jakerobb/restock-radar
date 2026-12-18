@@ -103,7 +103,7 @@ function SubscriptionRow({ id, s, product }: { id: string; s: AlertSubscription;
             · {what} · {s.region ? `${regionName(s.region)} store` : 'any store'}
           </span>
           {s.paused && <span className="ml-2 text-sm text-warn">Paused</span>}
-          <p className="mt-1 text-sm text-muted">{describe(s, product)}</p>
+          <p className="hint mt-1">{describe(s, product)}</p>
         </div>
         <div className="flex shrink-0 gap-2">
           {product && (
@@ -164,7 +164,7 @@ function Subscriptions({
       title="Your alerts"
       titleClassName="text-lg"
       aside={
-        <span className="text-sm text-muted">
+        <span className="hint">
           {subscriptions.length} of {limit}
         </span>
       }
@@ -246,7 +246,7 @@ function PlanWatchRow({ id, w }: { id: string; w: PlanWatch }) {
             · {units === 1 ? '1 item' : `${units} items`} to buy{here ? '' : ' · kept on another device'}
           </span>
           {w.paused && <span className="ml-2 text-sm text-warn">Paused</span>}
-          <p className="mt-1 text-sm text-muted">{events.length ? events.join(' · ') : 'Nothing'}</p>
+          <p className="hint mt-1">{events.length ? events.join(' · ') : 'Nothing'}</p>
         </div>
         <div className="flex shrink-0 gap-2">
           <Button
@@ -288,7 +288,7 @@ function PlanWatches({ id, watches, limit }: { id: string; watches: PlanWatch[];
       titleClassName="text-lg"
       aside={
         limit !== undefined && (
-          <span className="text-sm text-muted">
+          <span className="hint">
             {watches.length} of {limit}
           </span>
         )
@@ -381,7 +381,7 @@ function Devices({ id, targets, limit }: { id: string; targets: AlertTarget[]; l
       title="Devices your alerts go to"
       titleClassName="text-lg"
       aside={
-        <span className="text-sm text-muted">
+        <span className="hint">
           {targets.length} of {limit}
         </span>
       }
@@ -395,7 +395,7 @@ function Devices({ id, targets, limit }: { id: string; targets: AlertTarget[]; l
               <span>
                 {pushServiceName(t.endpoint)}
                 {t.endpoint === endpoint && <strong className="ml-2 font-medium">(this device)</strong>}
-                <span className="ml-2 text-sm text-muted">added {formatRelative(t.created_at)}</span>
+                <span className="hint ml-2">added {formatRelative(t.created_at)}</span>
               </span>
               <Button
                 variant="secondary"
@@ -454,7 +454,7 @@ function Keeping({ id }: { id: string }) {
           Delete everything
         </Button>
       </div>
-      <p className="mt-2 text-sm text-muted">
+      <p className="hint mt-2">
         A new link replaces this one everywhere: the old one stops working, and your other devices need the new one.
       </p>
       {error && (
@@ -568,7 +568,7 @@ export default function AlertsPage() {
           <Keeping id={id} />
         </>
       )}
-      <p className="text-sm text-muted">
+      <p className="hint">
         No account, name or email address.{' '}
         <Link to="/about/privacy" className="text-accent underline-offset-2 hover:underline">
           What alerts store

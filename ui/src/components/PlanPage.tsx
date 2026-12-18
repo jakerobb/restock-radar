@@ -248,7 +248,7 @@ function LineRow({
   return (
     <>
       <tr className={owned ? 'align-top' : 'border-b border-line align-top last:border-0'}>
-        <td rowSpan={span} className={cn('px-2 py-2', attachedTo.length > 0 && 'pl-7')}>
+        <td rowSpan={span} className={cn(attachedTo.length > 0 && 'pl-7')}>
           {attachedTo.length > 0 && <div className="-ml-4 text-xs text-muted">↳ for {listTitles(attachedTo)}</div>}
           {product ? (
             <Link
@@ -360,7 +360,7 @@ function LineRow({
                   </Select>
                   {chosen && (
                     <>
-                      <span className="text-sm text-muted">×</span>
+                      <span className="hint">×</span>
                       <Select
                         className="block w-16 py-1 text-sm"
                         aria-label={`Number of drives for ${product.title}`}
@@ -428,7 +428,7 @@ function LineRow({
             </Select>
           )}
         </td>
-        <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap">
+        <td className="num">
           {view.unitCents === null ? (
             <span className="text-muted">n/a</span>
           ) : (
@@ -440,7 +440,7 @@ function LineRow({
             </div>
           )}
         </td>
-        <td className="px-2 py-2 text-right">
+        <td className="text-right">
           {editable ? (
             <QtyInput
               qty={line.qty}
@@ -451,18 +451,18 @@ function LineRow({
             <span className="tabular-nums">{line.qty}</span>
           )}
         </td>
-        <td className="px-2 py-2 text-right font-medium tabular-nums whitespace-nowrap">
+        <td className="num font-medium">
           {view.totalCents === null ? (
             <span className="text-muted">n/a</span>
           ) : (
             formatPrice(view.totalCents, view.currency)
           )}
         </td>
-        <td rowSpan={span} className="px-2 py-2 whitespace-nowrap">
+        <td rowSpan={span} className="whitespace-nowrap">
           {view.buy === 0 ? <Badge tone="neutral">Owned</Badge> : <Badge tone={state.tone}>{state.label}</Badge>}
         </td>
         {editable && (
-          <td rowSpan={span} className="px-2 py-2 text-right">
+          <td rowSpan={span} className="text-right">
             {onReplace && (
               <button
                 type="button"
@@ -486,7 +486,7 @@ function LineRow({
       </tr>
       {owned && (
         <tr className="border-b border-line align-top last:border-0">
-          <td colSpan={3} className="px-2 pb-2 text-right">
+          <td colSpan={3} className="pt-0 pb-2 text-right">
             {editable ? (
               <Select
                 className="ml-auto block w-full max-w-56 py-1 text-sm"
@@ -515,16 +515,16 @@ function HostedRow({ role, editable }: { role: HostedRole; editable: boolean }) 
   const { host } = usePlan();
   return (
     <tr className="border-b border-line align-top last:border-0">
-      <td className="px-2 py-2">
+      <td>
         <span className="font-medium">Self-hosted {APP_NAME[role]}</span>
         <div className="text-xs text-muted">You run it yourself; not a product</div>
       </td>
-      <td className="px-2 py-2 text-right text-muted">—</td>
-      <td className="px-2 py-2 text-right text-muted">—</td>
-      <td className="px-2 py-2 text-right text-muted">—</td>
-      <td className="px-2 py-2 text-muted">—</td>
+      <td className="text-right text-muted">—</td>
+      <td className="text-right text-muted">—</td>
+      <td className="text-right text-muted">—</td>
+      <td className="text-muted">—</td>
       {editable && (
-        <td className="px-2 py-2 text-right">
+        <td className="text-right">
           <button
             type="button"
             className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink"
@@ -919,7 +919,7 @@ export default function PlanPage() {
 
   return (
     <Page title="Build plan" width="4xl" className="xl:max-w-[88rem]">
-      <p className="mt-1 text-sm text-muted">
+      <p className="hint mt-1">
         What you intend to use, with current prices and whether it adds up. Nothing is bought here. Your plans are kept
         in this browser.
       </p>
@@ -1118,26 +1118,22 @@ export default function PlanPage() {
         (() => {
           const planCard = (
             <Card className="mt-4 overflow-x-auto" aria-label="Plan">
-              <table className="w-full border-collapse text-sm">
-                <thead className="border-b border-line text-muted">
+              <table className="data-table">
+                <thead>
                   <tr>
-                    <th scope="col" className="px-2 py-1.5 text-left font-medium">
-                      Product
-                    </th>
-                    <th scope="col" className="px-2 py-1.5 text-right font-medium">
+                    <th scope="col">Product</th>
+                    <th scope="col" className="text-right">
                       Each
                     </th>
-                    <th scope="col" className="px-2 py-1.5 text-right font-medium">
+                    <th scope="col" className="text-right">
                       Qty
                     </th>
-                    <th scope="col" className="px-2 py-1.5 text-right font-medium">
+                    <th scope="col" className="text-right">
                       Total
                     </th>
-                    <th scope="col" className="px-2 py-1.5 text-left font-medium">
-                      Stock
-                    </th>
+                    <th scope="col">Stock</th>
                     {!shared && (
-                      <th scope="col" className="px-2 py-1.5">
+                      <th scope="col">
                         <span className="sr-only">Replace or remove</span>
                       </th>
                     )}
@@ -1255,7 +1251,7 @@ export default function PlanPage() {
                   </div>
                 ))}
                 {totals.unpriced > 0 && (
-                  <div className="text-sm text-muted">
+                  <div className="hint">
                     {totals.unpriced === 1 ? '1 line has' : `${totals.unpriced} lines have`} no price and isn't counted.
                   </div>
                 )}
@@ -1279,9 +1275,7 @@ export default function PlanPage() {
               )}
               {groupChecks(checks).map((g) => (
                 <section key={g.title ?? 'general'} className="mt-3 first:mt-0" aria-label={g.title ?? undefined}>
-                  {g.title && (
-                    <h3 className="mt-3 mb-1 text-sm font-semibold uppercase tracking-wide text-muted">{g.title}</h3>
-                  )}
+                  {g.title && <h3 className="eyebrow mt-3 mb-1 text-sm font-semibold">{g.title}</h3>}
                   <ul className="divide-y divide-line text-sm">
                     {g.checks.map((c) => (
                       <li

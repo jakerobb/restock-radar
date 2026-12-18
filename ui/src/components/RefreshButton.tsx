@@ -33,7 +33,7 @@ export function RefreshButton({ region, slug }: { region: string; slug: string }
         {refresh.isPending ? 'Refreshing…' : 'Refresh from store'}
       </Button>
       {refresh.isSuccess && (
-        <span role="status" className="text-sm text-muted">
+        <span role="status" className="hint">
           {describeRefresh(refresh.data)}
         </span>
       )}

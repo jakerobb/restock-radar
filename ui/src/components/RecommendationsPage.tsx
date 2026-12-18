@@ -105,25 +105,24 @@ function RecommendationCard({
 
   return (
     <Card title={recommendation.title} titleClassName="text-lg">
-      {/* The styles put back what the page's reset takes from the elements Markdown makes. */}
-      <div className="mt-2 space-y-2 [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_code]:font-mono [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
+      <div className="markdown mt-2">
         <Markdown>{recommendation.text.join('\n\n')}</Markdown>
       </div>
-      <table className="mt-3 w-full border-collapse text-sm">
+      <table className="data-table flush mt-3">
         <thead>
-          <tr className="border-b border-line text-left text-muted">
-            <th className="py-1.5 pr-2 font-normal">Qty</th>
-            <th className="px-2 py-1.5 font-normal">Product</th>
-            <th className="px-2 py-1.5 font-normal">Status</th>
-            <th className="py-1.5 pl-2 text-right font-normal">Price each</th>
+          <tr>
+            <th>Qty</th>
+            <th>Product</th>
+            <th>Status</th>
+            <th className="text-right">Price each</th>
           </tr>
         </thead>
         <tbody>
           {/* A product can be listed twice, for two of its variants, and a store may sell neither: the position tells them apart. */}
           {rows.map((r, i) => (
             <tr key={`${r.slug}:${i}`} className="border-b border-line align-top">
-              <td className="py-1.5 pr-2 tabular-nums">{r.qty} ×</td>
-              <td className="px-2 py-1.5">
+              <td className="tabular-nums">{r.qty} ×</td>
+              <td>
                 {r.product ? (
                   <Link
                     to="/p/$region/$slug"
@@ -137,14 +136,14 @@ function RecommendationCard({
                 )}
                 {r.variantName && <span className="block text-muted">{r.variantName}</span>}
               </td>
-              <td className="px-2 py-1.5">
+              <td>
                 {r.variant ? (
                   <StatusBadge status={r.variant.status} />
                 ) : (
                   <span className="text-muted">Not in the {regionName(region)} store</span>
                 )}
               </td>
-              <td className="py-1.5 pl-2 text-right">
+              <td className="text-right">
                 {r.variant ? <PriceTag variant={r.variant} /> : <span className="text-muted">n/a</span>}
               </td>
             </tr>
@@ -156,7 +155,7 @@ function RecommendationCard({
           <Button onClick={addAll} disabled={lines.length === 0} title={`Adds to “${name}”`}>
             Add to Plan
           </Button>
-          <span role="status" className="text-sm text-muted">
+          <span role="status" className="hint">
             {addedIn === region && (
               <>
                 Added to “{name}”.{' '}
@@ -177,7 +176,7 @@ function RecommendationCard({
               )}
             </span>
             {left > 0 && (
-              <span className="block text-sm text-muted">
+              <span className="hint block">
                 without {left === 1 ? 'the product' : `the ${left} products`} with no price
               </span>
             )}
@@ -203,7 +202,7 @@ function ListSelector({ chosen }: { chosen: ListId }) {
           // The router marks the current link; without this it would count the first list's, which names none, as current on the others too.
           activeOptions={{ includeSearch: true, explicitUndefined: true }}
           className={cn(
-            'border-l border-line px-4 py-1 text-sm first:border-l-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+            'focus-ring-inset border-l border-line px-4 py-1 text-sm first:border-l-0',
             l.id === chosen ? 'bg-accent font-medium text-on-accent' : 'bg-surface text-ink hover:bg-canvas',
           )}
         >

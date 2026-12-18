@@ -101,12 +101,10 @@ export function InjectorFinder({
   return (
     <FinderCard title={heading} plan={plan} onClose={onClose}>
       {replacing && (
-        <p className="mt-1 text-sm text-muted">
-          Each is checked against the rest of the plan, as if {oldName} weren't in it.
-        </p>
+        <p className="hint mt-1">Each is checked against the rest of the plan, as if {oldName} weren't in it.</p>
       )}
       {(!replacing || found.devices > 0) && (
-        <p className="mt-1 text-sm text-muted">
+        <p className="hint mt-1">
           {found.devices === 1 ? 'One device has' : `${found.devices} devices have`} no port with the PoE class and
           power it needs on a switch. An injector goes between a switch port and the device, so each takes a port of the
           switch and a wall outlet. Only injectors of a high enough class are listed; one slower than a device's own

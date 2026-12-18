@@ -15,8 +15,7 @@ export interface Target {
   label: string;
 }
 
-const textarea =
-  'rounded-lg border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent';
+const textarea = 'focus-ring-flush rounded-lg border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted';
 
 function Field({
   label,
@@ -256,7 +255,7 @@ export function AddFact({ region, slug, sections }: { region: string; slug: stri
   };
   return (
     <Card title="Add a fact" titleClassName="mb-1 text-lg">
-      <p className="mt-1 mb-3 text-sm text-muted">
+      <p className="hint mt-1 mb-3">
         For something the store doesn't publish for this product. It is kept as an override, beside the published
         specification.
       </p>
@@ -351,7 +350,7 @@ export function AddFact({ region, slug, sections }: { region: string; slug: stri
             {save.isPending ? 'Adding…' : 'Add fact'}
           </Button>
           {save.isSuccess && (
-            <span role="status" className="text-sm text-muted">
+            <span role="status" className="hint">
               Added.
             </span>
           )}
@@ -422,11 +421,9 @@ export function OverrideHistory({ region, slug }: { region: string; slug: string
   const { data, isError, isPending } = useOverrideHistory(region, slug, true);
   return (
     <Card title="History of corrections" titleClassName="mb-1 text-lg">
-      {isPending && <p className="mt-1 text-sm text-muted">Loading…</p>}
+      {isPending && <p className="hint mt-1">Loading…</p>}
       {isError && <p className="mt-1 text-sm text-bad">Couldn't load the history.</p>}
-      {data && data.length === 0 && (
-        <p className="mt-1 text-sm text-muted">No corrections have been made to this product.</p>
-      )}
+      {data && data.length === 0 && <p className="hint mt-1">No corrections have been made to this product.</p>}
       {data && data.length > 0 && (
         <ol className="mt-1 space-y-1.5 text-sm">
           {data.map((c) => (

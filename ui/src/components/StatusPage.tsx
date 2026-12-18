@@ -38,7 +38,7 @@ function formatBytes(n: number): string {
 function Stat({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <div>
-      <dt className="text-sm text-muted">{label}</dt>
+      <dt className="hint">{label}</dt>
       <dd className="text-2xl font-semibold tabular-nums">{children}</dd>
       {hint && <dd className="text-xs text-muted">{hint}</dd>}
     </div>
@@ -52,7 +52,7 @@ function Time({ iso }: { iso: string | null }) {
   return (
     <>
       <time dateTime={iso}>{formatExact(iso)}</time>
-      <span className="block text-sm font-normal text-muted">
+      <span className="hint block font-normal">
         <RelativeTime iso={iso} />
       </span>
     </>
@@ -84,34 +84,34 @@ function RegionsCard({ regions }: { regions: StatusRegion[] }) {
   const overdue = sum((r) => r.overdue_variants);
   return (
     <Card title="Regions" className="overflow-x-auto sm:col-span-2">
-      <table className="mt-2 w-full min-w-max border-collapse text-sm">
+      <table className="data-table flush mt-2 min-w-max">
         <thead>
-          <tr className="border-b border-line text-left text-muted">
-            <th className="py-1.5 pr-3 font-normal">Region</th>
-            <th className="px-3 py-1.5 text-right font-normal">Products</th>
-            <th className="px-3 py-1.5 text-right font-normal">Variants</th>
-            <th className="px-3 py-1.5 text-right font-normal">In stock</th>
-            <th className="px-3 py-1.5 text-right font-normal">Categories</th>
-            <th className="px-3 py-1.5 font-normal">Read every</th>
-            <th className="px-3 py-1.5 font-normal">Newest check</th>
-            <th className="py-1.5 pl-3 font-normal">Stalest check</th>
+          <tr>
+            <th>Region</th>
+            <th className="text-right">Products</th>
+            <th className="text-right">Variants</th>
+            <th className="text-right">In stock</th>
+            <th className="text-right">Categories</th>
+            <th>Read every</th>
+            <th>Newest check</th>
+            <th>Stalest check</th>
           </tr>
         </thead>
         <tbody>
           {regions.map((r) => (
             <tr key={r.region} className="border-b border-line align-top">
-              <th scope="row" className="py-1.5 pr-3 text-left font-medium">
+              <th scope="row" className="text-left font-medium">
                 {regionName(r.region)}
               </th>
-              <td className="px-3 py-1.5 text-right tabular-nums">{nf.format(r.products)}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{nf.format(r.variants)}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{nf.format(r.in_stock)}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{nf.format(r.categories)}</td>
-              <td className="px-3 py-1.5 whitespace-nowrap">{every(r.read_every_seconds)}</td>
-              <td className="px-3 py-1.5 whitespace-nowrap">
+              <td className="num">{nf.format(r.products)}</td>
+              <td className="num">{nf.format(r.variants)}</td>
+              <td className="num">{nf.format(r.in_stock)}</td>
+              <td className="num">{nf.format(r.categories)}</td>
+              <td className="whitespace-nowrap">{every(r.read_every_seconds)}</td>
+              <td className="whitespace-nowrap">
                 {r.last_check ? <RelativeTime iso={r.last_check} /> : <span className="text-muted">never</span>}
               </td>
-              <td className="py-1.5 pl-3 whitespace-nowrap">
+              <td className="whitespace-nowrap">
                 {r.oldest_check ? <RelativeTime iso={r.oldest_check} /> : <span className="text-muted">never</span>}
                 {r.overdue_variants > 0 && (
                   <span className="block text-bad">
@@ -124,18 +124,18 @@ function RegionsCard({ regions }: { regions: StatusRegion[] }) {
         </tbody>
         <tfoot>
           <tr className="border-t-2 border-line align-top font-semibold">
-            <th scope="row" className="py-1.5 pr-3 text-left">
+            <th scope="row" className="text-left">
               Total
             </th>
-            <td className="px-3 py-1.5 text-right tabular-nums">{nf.format(sum((r) => r.products))}</td>
-            <td className="px-3 py-1.5 text-right tabular-nums">{nf.format(sum((r) => r.variants))}</td>
-            <td className="px-3 py-1.5 text-right tabular-nums">{nf.format(sum((r) => r.in_stock))}</td>
-            <td className="px-3 py-1.5 text-right tabular-nums">{nf.format(sum((r) => r.categories))}</td>
-            <td className="px-3 py-1.5" />
-            <td className="px-3 py-1.5 font-normal whitespace-nowrap">
+            <td className="num">{nf.format(sum((r) => r.products))}</td>
+            <td className="num">{nf.format(sum((r) => r.variants))}</td>
+            <td className="num">{nf.format(sum((r) => r.in_stock))}</td>
+            <td className="num">{nf.format(sum((r) => r.categories))}</td>
+            <td />
+            <td className="font-normal whitespace-nowrap">
               {lastCheck ? <RelativeTime iso={lastCheck} /> : <span className="text-muted">never</span>}
             </td>
-            <td className="py-1.5 pl-3 font-normal whitespace-nowrap">
+            <td className="font-normal whitespace-nowrap">
               {oldestCheck ? <RelativeTime iso={oldestCheck} /> : <span className="text-muted">never</span>}
               {overdue > 0 && <span className="block font-semibold text-bad">{nf.format(overdue)} overdue</span>}
             </td>
@@ -219,7 +219,7 @@ function RegionFilter({
             onClick={() => onChange(o.id)}
             className={cn(
               'shrink-0 cursor-pointer whitespace-nowrap border-l border-line px-3 py-1 first:border-l-0',
-              'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+              'focus-ring-inset',
               o.id === region ? 'bg-accent font-medium text-on-accent' : 'bg-surface text-ink hover:bg-canvas',
             )}
           >
@@ -294,7 +294,7 @@ function NoSpecsCard() {
         <Link to="/p/$region/$slug" params={r.regions[0]!} className="underline underline-offset-2">
           {r.title}
         </Link>{' '}
-        <span className="text-sm text-muted">
+        <span className="hint">
           {region === null && `${r.regions.map((x) => regionName(x.region)).join(', ')} · `}
           {r.published ? 'specs published, nothing usable' : 'none published'}
         </span>
@@ -321,7 +321,7 @@ function NoSpecsCard() {
           onChange={setPicked}
         />
       )}
-      <p className="mt-2 text-sm text-muted">
+      <p className="hint mt-2">
         {region !== null && `In ${regionName(region)}, `}
         {nf.format(open.length)} of {nf.format(list.length)} {list.length === 1 ? 'product is' : 'products are'} not
         marked as having none to expect. Plans holding an unmarked one are called unsure.
@@ -364,7 +364,7 @@ function IssuesCard() {
   const total = rows.reduce((n, d) => n + d.issues.length, 0);
   return (
     <Card title="Specs the parsers couldn't read or had doubts about">
-      <p className="mt-1 text-sm text-muted">
+      <p className="hint mt-1">
         {nf.format(total)} {total === 1 ? 'issue' : 'issues'} in {nf.format(rows.length)}{' '}
         {rows.length === 1 ? 'product' : 'products'}. The checks use what could be read; a correction or a parser fix
         clears one.
@@ -379,7 +379,7 @@ function IssuesCard() {
             >
               {d.title}
             </Link>{' '}
-            <span className="text-sm text-muted">{regionName(d.region)}</span>
+            <span className="hint">{regionName(d.region)}</span>
             <ul className="mt-0.5 text-sm">
               {d.issues.map((i, k) => (
                 <li key={k}>
@@ -487,7 +487,7 @@ function StatsTab({ s }: { s: StatusResponse }) {
           <Stat label="Notifications pending">{nf.format(s.pending_events)}</Stat>
           <Stat label="Notifications failed">{nf.format(s.failed_events)}</Stat>
         </dl>
-        <p className="mt-2 text-sm text-muted">
+        <p className="hint mt-2">
           Latest change: {s.latest_event ? <RelativeTime iso={s.latest_event} /> : 'none yet'}
         </p>
       </Card>
@@ -500,9 +500,7 @@ function StatsTab({ s }: { s: StatusResponse }) {
           {s.db_bytes !== null && <Stat label="Database size">{formatBytes(s.db_bytes)}</Stat>}
         </dl>
         {regions.length > 0 && (
-          <p className="mt-2 text-sm text-muted">
-            Regions: {regions.map(([id, n]) => `${id} (${nf.format(n)})`).join(', ')}
-          </p>
+          <p className="hint mt-2">Regions: {regions.map(([id, n]) => `${id} (${nf.format(n)})`).join(', ')}</p>
         )}
       </Card>
 
@@ -553,7 +551,7 @@ function CategoriesCard({
     >
       {regions.length > 1 && <RegionFilter regions={regions} total={all.length} region={region} onChange={setPicked} />}
       {(canPin || pinned.length > 0) && (
-        <p className="mt-1 text-sm text-muted">
+        <p className="hint mt-1">
           A pinned category's page is read every minute between cycles, as are the pages of products that sold out
           within a day or whose restock date has come.
           {pinned.length > 0 &&
@@ -577,7 +575,7 @@ function CategoriesCard({
               <span>
                 {categoryName(c.id)}
                 {showRegion && <span className="text-muted"> · {c.region}</span>}
-                {c.pinned && !canPin && <span className="text-sm text-muted"> · pinned</span>}
+                {c.pinned && !canPin && <span className="hint"> · pinned</span>}
               </span>
               <span className="flex items-center gap-3">
                 {canPin && (
@@ -602,7 +600,7 @@ function CategoriesCard({
         </ul>
       )}
       {uncategorized > 0 && (
-        <p className="mt-2 text-sm text-muted">
+        <p className="hint mt-2">
           {nf.format(uncategorized)} {uncategorized === 1 ? 'product has' : 'products have'} no known category yet.
         </p>
       )}

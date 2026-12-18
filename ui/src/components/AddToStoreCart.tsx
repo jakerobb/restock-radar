@@ -64,7 +64,7 @@ function CartSection({ cart, name }: { cart: StoreCart; name: string }) {
         </ul>
       )}
       {cart.skipped.length > 0 && (
-        <div className="mt-2 text-sm text-muted">
+        <div className="hint mt-2">
           Left out:{' '}
           {cart.skipped.map((s, i) => (
             <span key={i}>
@@ -120,7 +120,7 @@ export function AddToStoreCart({
             setPicked(null);
           }}
         >
-          <p className="text-sm text-muted">
+          <p className="hint">
             The store can’t be reached from here, so this uses a bookmark that runs on the store’s own page, with your
             own cart and sign-in. Nothing is sent to anyone but the store, and nothing is bought.
           </p>

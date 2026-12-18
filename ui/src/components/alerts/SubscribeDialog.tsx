@@ -237,7 +237,7 @@ function Settings({
       )}
       {needsCheck && <Turnstile key={check} onToken={setToken} onError={setCheckError} />}
       {needsCheck && (
-        <p className="text-sm text-muted">
+        <p className="hint">
           No account, name or email address.{' '}
           <a href="/about/privacy" target="_blank" className="text-accent underline-offset-2 hover:underline">
             What alerts store
@@ -256,7 +256,7 @@ function Settings({
             Remove this alert
           </Button>
         )}
-        {needsCheck && !token && !checkError && <span className="text-sm text-muted">Checking you're not a bot…</span>}
+        {needsCheck && !token && !checkError && <span className="hint">Checking you're not a bot…</span>}
       </div>
     </form>
   );
@@ -345,7 +345,7 @@ export function SubscribeDialog({ product, onClose, ...start }: SubscribeDialogP
           </label>
         </fieldset>
         {existing && (
-          <p className="text-sm text-muted">
+          <p className="hint">
             You have this alert already{existing.paused ? ', paused' : ''}. Change it here, or remove it.
           </p>
         )}

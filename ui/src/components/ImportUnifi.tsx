@@ -93,7 +93,7 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
       </Button>
       {open && (
         <Dialog title="Import from UniFi" size="wide" onClose={close}>
-          <p className="text-sm text-muted">
+          <p className="hint">
             Make a plan from the equipment a UniFi console already has. Choose a{' '}
             <strong className="text-ink">support file</strong> (the one with UniFi Network in it is the quickest) or a{' '}
             <strong className="text-ink">UniFi Network backup</strong> (.unf). The file is read in your browser and
@@ -110,7 +110,7 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
               className="block w-full cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 text-sm file:mr-3 file:cursor-pointer file:rounded file:border-0 file:bg-accent file:px-3 file:py-1 file:text-on-accent"
             />
           </label>
-          {reading && <p className="mt-3 text-sm text-muted">Reading…</p>}
+          {reading && <p className="hint mt-3">Reading…</p>}
           {error !== '' && (
             <Notice tone="bad" className="mt-3 text-sm">
               {error}
@@ -122,7 +122,7 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
               while.
             </Notice>
           )}
-          {found && !rows && !infos.isError && <p className="mt-3 text-sm text-muted">Matching…</p>}
+          {found && !rows && !infos.isError && <p className="hint mt-3">Matching…</p>}
           {rows && (
             <>
               <p className="mt-3 text-sm">
@@ -143,7 +143,7 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
                 </ul>
               )}
               {unmatched.length > 0 && (
-                <div className="mt-3 text-sm text-muted">
+                <div className="hint mt-3">
                   Not added:
                   <ul className={LIST}>
                     {unmatched.map((r) => (
@@ -166,7 +166,7 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
                 <Button onClick={make} disabled={chosen.length === 0 || full}>
                   Create a plan of {devices} {devices === 1 ? 'device' : 'devices'}
                 </Button>
-                <span className="text-sm text-muted">
+                <span className="hint">
                   {full ? `You already have ${MAX_PLANS} plans.` : 'It’s a new plan; the ones you have aren’t changed.'}
                 </span>
               </div>
