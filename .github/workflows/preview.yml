@@ -20,10 +20,12 @@ permissions:
 jobs:
   build:
     # Not for forks (their token can't push images or label), nor Renovate's
-    # dependency bumps, which CI checks well enough.
+    # dependency bumps, which CI checks well enough, nor the weekly test
+    # fixture refresh, which changes nothing a preview would show.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      !startsWith(github.head_ref, 'renovate/')
+      !startsWith(github.head_ref, 'renovate/') &&
+      github.head_ref != 'fixture-refresh'
     # Docker builds need a GitHub-hosted runner: the ARC pods have no daemon.
     runs-on: ubuntu-latest
     permissions:

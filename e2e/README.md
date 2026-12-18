@@ -61,7 +61,8 @@ Authelia itself isn't involved; what it does is outside what these test.
 database by the server's own `fixture` subcommand:
 
 ```sh
-restock-radar fixture make restock-radar-YYYYMMDD-HHMMSS.db > e2e/fixture.sql
+restock-radar fixture make --out e2e/fixture.sql restock-radar-YYYYMMDD-HHMMSS.db
+restock-radar fixture make --out e2e/fixture.sql /backups   # a directory: its newest backup
 ```
 
 It keeps the `us` and `uk` regions (`--regions` picks others), leaves out
@@ -78,5 +79,9 @@ fixture differs from the last one's only where the data does. `fixture load`
 writes it into a new database and opens it as the server would, so a fixture
 made before a migration is migrated, which tests the migration on real data.
 
-Refreshing it from a newer backup on a schedule is still to do; see
-[docs/todo/e2e-tests.md](../docs/todo/e2e-tests.md).
+It's refreshed weekly: a CronJob in the homelab cluster, where the backups
+are, runs `fixture make --out` on the newest one and opens (or updates) a pull
+request from the `fixture-refresh` branch, whose body lists the tables whose
+row counts changed. Merge it when `e2e` passes; if it fails, the new data has a
+shape the code or a test doesn't handle. See the homelab repo's
+[docs/restock-radar-fixture.md](https://github.com/jakerobb/homelab/blob/main/docs/restock-radar-fixture.md).

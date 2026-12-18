@@ -10,7 +10,7 @@ Features:
 
 Testing:
 
-- [End-to-end tests: what's left](e2e-tests.md): the weekly fixture refresh, a required check, preview checks
+- [End-to-end tests: what's left](e2e-tests.md): a required check, preview checks, more tests
 
 For public alerts:
 

@@ -73,6 +73,18 @@ func prune(dir string, keep int) error {
 	return nil
 }
 
+// Newest returns the path of the most recent backup in dir.
+func Newest(dir string) (string, error) {
+	names, err := list(dir)
+	if err != nil {
+		return "", err
+	}
+	if len(names) == 0 {
+		return "", fmt.Errorf("no backups (%s*%s) in %s", prefix, suffix, dir)
+	}
+	return filepath.Join(dir, names[len(names)-1]), nil
+}
+
 // newest returns the modification time of the most recent backup.
 func newest(dir string) (time.Time, bool) {
 	names, err := list(dir)
