@@ -2,12 +2,44 @@ import { test as base, expect } from '@playwright/test';
 
 export { expect };
 
+/** HTTP Basic credentials, sent only to `origin` (scheme://host[:port]). */
+export interface BasicAuth {
+  username: string;
+  password: string;
+  origin: string;
+}
+
 /**
  * Playwright's test, failing any test whose page logged an error, threw, or got
  * an error status from the server. A page that renders but broke on the way
  * there fails here even when its assertions pass.
  */
-export const test = base.extend<{ pageProblems: string[] }>({
+export const test = base.extend<{
+  pageProblems: string[];
+  basicAuth: BasicAuth | undefined;
+  sendBasicAuth: void;
+}>({
+  // Set by playwright.preview.config.ts. Unset locally, where no login is needed.
+  basicAuth: [undefined, { option: true }],
+
+  // The browser's own requests carry the login too. Playwright's httpCredentials
+  // only reach the browser after a 401 challenge, and Authelia answers a browser
+  // with a redirect to its login page instead, so add the header to every request
+  // for the login's origin (and no other: never send it to a third party).
+  sendBasicAuth: [
+    async ({ context, basicAuth }, use) => {
+      if (basicAuth) {
+        const authorization = `Basic ${Buffer.from(`${basicAuth.username}:${basicAuth.password}`).toString('base64')}`;
+        await context.route(
+          (url) => url.origin === basicAuth.origin,
+          (route) => route.continue({ headers: { ...route.request().headers(), authorization } }),
+        );
+      }
+      await use();
+    },
+    { auto: true },
+  ],
+
   pageProblems: [
     async ({ page, baseURL }, use) => {
       const problems: string[] = [];
