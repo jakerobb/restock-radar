@@ -2,7 +2,7 @@
 # public build it publishes with the snapshot. Runs natively on the build host
 # (the output is platform-independent), and the Go build below embeds both.
 # Base images are pinned by digest as well as tag; Renovate bumps both together.
-FROM --platform=$BUILDPLATFORM node:26.15.1@sha256:f7efbd697621b9f37c18767f5e02f116b2301818fb967b56ee7c049fa5d64be4 AS ui
+FROM --platform=$BUILDPLATFORM node:26.15.1@sha256:649bf8f021a612ea9e7f65ca019962367d0da8a51eda87f42ea53ccd2f280a5f AS ui
 
 WORKDIR /ui
 
