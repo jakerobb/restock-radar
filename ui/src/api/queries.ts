@@ -39,8 +39,14 @@ export function useProducts() {
   return useQuery({ queryKey: productsKey, queryFn: getProducts, refetchInterval: REFRESH_MS, staleTime: fresh(0) });
 }
 
-export function useStatus() {
-  return useQuery({ queryKey: ['status'], queryFn: getStatus, refetchInterval: REFRESH_MS, staleTime: fresh(0) });
+export function useStatus(enabled = true) {
+  return useQuery({
+    queryKey: ['status'],
+    queryFn: getStatus,
+    refetchInterval: REFRESH_MS,
+    staleTime: fresh(0),
+    enabled,
+  });
 }
 
 /**

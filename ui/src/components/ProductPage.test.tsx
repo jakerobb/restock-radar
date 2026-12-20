@@ -2,8 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { resetRegionChoice } from '../hooks/useRegion';
 import type { ProductSpecsResponse, SpecEntry } from '../api/types';
-import { derived, historyResponse, port, product, productsResponse } from '../test/fixtures';
-import { renderRoute, stubFetch } from '../test/render';
+import { derived, historyResponse, port, product, productsResponse, statusResponse } from '../test/fixtures';
+import { renderRoute, signedInMe, stubFetch } from '../test/render';
 import { getCompared, setCompared } from '../lib/compareStore';
 
 const entry = (o: Partial<SpecEntry>): SpecEntry => ({
@@ -398,5 +398,73 @@ describe('changing the region on a product page', () => {
         .getAllByRole('link')
         .map((l) => l.textContent),
     ).toEqual(['Europe']);
+  });
+});
+
+describe("pinning a product's category", () => {
+  const routes = (pinned: boolean) => ({
+    'GET /v1/products': {
+      body: productsResponse({ products: [product({ slug: 'widget', title: 'Widget', category: 'cameras' })] }),
+    },
+    'GET /v1/products/us/widget/specs': { body: specsResponse() },
+    'GET /v1/history?days=90': { body: historyResponse() },
+    'GET /v1/status': {
+      body: statusResponse({
+        categories: [
+          { region: 'us', id: 'cameras', products: 12, pinned },
+          { region: 'eu', id: 'cameras', products: 4, pinned: !pinned },
+        ],
+      }),
+    },
+  });
+
+  it("says the category isn't pinned and pins it", async () => {
+    const calls = stubFetch({ ...routes(false), 'PUT /v1/categories/us/cameras/pin': { status: 204, body: null } });
+    renderRoute('/p/us/widget');
+    const pin = await screen.findByRole('button', { name: 'Pin cameras' });
+    expect(pin.closest('p')).toHaveTextContent("This product's category, cameras, isn't pinned as hot. Pin");
+    expect(pin).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(pin);
+    await waitFor(() => expect(calls.some((c) => c.key === 'PUT /v1/categories/us/cameras/pin')).toBe(true));
+  });
+
+  it('says the category is pinned and unpins it', async () => {
+    const calls = stubFetch({ ...routes(true), 'DELETE /v1/categories/us/cameras/pin': { status: 204, body: null } });
+    renderRoute('/p/us/widget');
+    const unpin = await screen.findByRole('button', { name: 'Unpin cameras' });
+    expect(unpin.closest('p')).toHaveTextContent("This product's category, cameras, is pinned as hot. Unpin");
+    expect(unpin).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(unpin);
+    await waitFor(() => expect(calls.some((c) => c.key === 'DELETE /v1/categories/us/cameras/pin')).toBe(true));
+  });
+
+  it('says why a pin was refused', async () => {
+    stubFetch({
+      ...routes(false),
+      'PUT /v1/categories/us/cameras/pin': {
+        status: 409,
+        body: { error: 'at most 10 categories can be pinned; unpin one first' },
+      },
+    });
+    renderRoute('/p/us/widget');
+    const pin = await screen.findByRole('button', { name: 'Pin cameras' });
+    await userEvent.click(pin);
+    expect(await within(pin.closest('p')!).findByRole('alert')).toHaveTextContent('unpin one first');
+  });
+
+  it('shows nothing to someone who may not pin', async () => {
+    const calls = stubFetch({ ...routes(true), 'GET /v1/me': { body: signedInMe('kim', ['overrides:write']) } });
+    renderRoute('/p/us/widget');
+    await screen.findByRole('heading', { level: 1, name: 'Widget' });
+    expect(screen.queryByRole('button', { name: /pin cameras/i })).not.toBeInTheDocument();
+    expect(calls.some((c) => c.key === 'GET /v1/status')).toBe(false);
+  });
+
+  it('shows nothing when the category is not enrolled', async () => {
+    const calls = stubFetch({ ...routes(true), 'GET /v1/status': { body: statusResponse({ categories: [] }) } });
+    renderRoute('/p/us/widget');
+    await screen.findByRole('heading', { level: 1, name: 'Widget' });
+    await waitFor(() => expect(calls.some((c) => c.key === 'GET /v1/status')).toBe(true));
+    expect(screen.queryByRole('button', { name: /pin cameras/i })).not.toBeInTheDocument();
   });
 });

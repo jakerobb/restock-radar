@@ -1,40 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { StatusResponse } from '../api/types';
-import { derived } from '../test/fixtures';
+import { derived, statusResponse } from '../test/fixtures';
 import { renderRoute, renderWithClient, signedInMe, stubFetch } from '../test/render';
 import StatusPage, { every } from './StatusPage';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const status = (overrides: Partial<StatusResponse> = {}): StatusResponse => ({
-  now: '2026-11-15T12:00:00Z',
-  products: 42,
-  variants: 60,
-  last_sync: '2026-11-15T11:50:00Z',
-  oldest_check: '2026-11-15T09:00:00Z',
-  last_poll: null,
-  regions: { us: 42 },
-  by_region: [],
-  categories: [
-    { region: 'us', id: 'switching-enterprise', products: 30, pinned: false },
-    { region: 'us', id: 'cameras', products: 12, pinned: false },
-  ],
-  uncategorized: 0,
-  specs: { with: 10, without: 32, not_checked: 30 },
-  techspecs_url: { with: 40, without: 2, not_checked: 0 },
-  never_detailed: 5,
-  variants_by_status: { Available: 50, SoldOut: 10 },
-  watched_from_config: 3,
-  watched_from_ui: 1,
-  pending_items: 0,
-  events_24h: 4,
-  events_7d: 20,
-  pending_events: 0,
-  latest_event: null,
-  db_bytes: 2048,
-  ...overrides,
-});
+const status = statusResponse;
 
 describe('StatusPage', () => {
   it('shows totals, categories with counts, and the specs and techspecs splits', async () => {
