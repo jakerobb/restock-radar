@@ -277,7 +277,9 @@ With `push.enabled`, the service keeps a copy of the public subscribers, their
 devices and their subscriptions from the [subscriber service](worker/README.md),
 matches every stock and price change against them, and sends each subscriber's
 devices their alerts as web push. Restocks go at once; a subscriber's price
-changes are held for 10 minutes and go as one alert. The design is in
+changes are held for 10 minutes and go as one alert. Subscribers who turned on
+new-product alerts hear of each new product in their region, or any, with
+those found together in one alert. The design is in
 [DESIGN.md](DESIGN.md#push-alerts).
 
 ```yaml

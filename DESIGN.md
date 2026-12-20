@@ -746,6 +746,20 @@ reasons. It is off unless the `push:` section enables it.
   alert (`buyable` is NULL until then), so it starts from how the plan stands
   and an edit never alerts. A paused watch is still checked, so resuming it
   doesn't alert on what happened meanwhile.
+- **New-product alerts.** A subscriber's alerts for every product the radar
+  finds new come in the feed as kind `new_products`, with a region or none
+  for any, at most one per subscriber, copied to `push_new_products`. Each
+  `new` event matches those for its region and those for any region. The
+  store lists a product in each region as a new product of its own, so for
+  any region it matches only the product's first appearance: no earlier `new`
+  event for the product, and no other region tracking it from before the
+  event (a region read silently first). The new products one batch of events
+  finds for a subscriber go as one alert, at once: one product as itself
+  (kind `new_product`, opening its page in the web app), several as "5 new
+  products" listing the first four (kind `new_products`, opening the web
+  app's product list), since a launch or a new category arrives as a burst.
+  They aren't held like price alerts, being news worth having soon. They keep
+  for six hours, longer than a change of stock, and are `Urgency: normal`.
 - **The payload** is JSON for the web app's service worker (`push.Payload`):
   kind, title, body, the store's product page, a tag for replacing a shown
   notification, the product, SKU and region, and the subscriber's

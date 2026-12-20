@@ -461,6 +461,7 @@ var migrations = []string{
 	droppedMigration,
 	// The push sender's copy of plan watches (pushplans.go).
 	pushPlansMigration,
+	pushNewProductsMigration,
 }
 
 type Store struct {

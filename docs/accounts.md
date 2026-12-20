@@ -75,6 +75,8 @@ server holds only what it needs to send them alerts.
 - Its [subscriptions](subscriptions.md), and any plan being
   [watched](build-plan-watch.md), stored as its name and the lines still to
   buy, under the device's own id for the plan.
+- Whether it has [new-product alerts](subscriptions.md#new-products) on, and
+  for which region.
 - When it was created and last used, for expiry.
 
 Nothing else. Saved plans stay on the device and are uploaded only as part of

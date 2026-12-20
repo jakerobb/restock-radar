@@ -37,7 +37,7 @@ function intParam(url: URL, name: string, fallback: number, min: number, max: nu
 
 interface FeedRow {
   seq: number;
-  kind: 'target' | 'subscription' | 'plan';
+  kind: 'target' | 'subscription' | 'plan' | 'new_products';
   key: string;
   t_sid: string | null;
   t_kind: string | null;
@@ -64,6 +64,8 @@ interface FeedRow {
   p_line_back: number | null;
   p_line_price_drop: number | null;
   p_paused: number | null;
+  n_sid: string | null;
+  n_region: string | null;
 }
 
 // Each changed row once, under its latest change, in order. A row's state is
@@ -78,11 +80,13 @@ SELECT l.last AS seq, l.kind, l.key,
   s.sid AS s_sid, s.product, s.sku, s.region, s.restock, s.price_drop, s.price_drop_percent, s.price_below,
   s.sold_out, s.other_status, s.price_increase, s.paused,
   p.sid AS p_sid, p.key AS p_key, p.name AS p_name, p.lines AS p_lines, p.buyable AS p_buyable,
-  p.line_back AS p_line_back, p.line_price_drop AS p_line_price_drop, p.paused AS p_paused
+  p.line_back AS p_line_back, p.line_price_drop AS p_line_price_drop, p.paused AS p_paused,
+  n.sid AS n_sid, n.region AS n_region
 FROM latest l
 LEFT JOIN targets t ON l.kind = 'target' AND t.id = l.key
 LEFT JOIN subscriptions s ON l.kind = 'subscription' AND s.id = l.key
 LEFT JOIN plans p ON l.kind = 'plan' AND p.id = l.key
+LEFT JOIN new_products n ON l.kind = 'new_products' AND n.id = l.key
 ORDER BY l.last`;
 
 function feedEntry(r: FeedRow) {
@@ -95,6 +99,14 @@ function feedEntry(r: FeedRow) {
         r.t_sid === null
           ? null
           : { subscriber: r.t_sid, kind: r.t_kind, endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } },
+    };
+  }
+  if (r.kind === 'new_products') {
+    return {
+      seq: r.seq,
+      kind: r.kind,
+      id: r.key,
+      new_products: r.n_sid === null ? null : { subscriber: r.n_sid, region: r.n_region === '' ? null : r.n_region },
     };
   }
   if (r.kind === 'plan') {
@@ -136,8 +148,8 @@ function feedEntry(r: FeedRow) {
   };
 }
 
-// GET /api/v1/sync/changes?since=N&limit=M: targets, subscriptions and plan
-// watches changed after seq N. A null one means it was deleted. Ask again
+// GET /api/v1/sync/changes?since=N&limit=M: targets, subscriptions, plan
+// watches and new-product alerts changed after seq N. A null one means it was deleted. Ask again
 // with since=next while more is true. 410 means since is too old: deletions
 // after it have been forgotten, so drop the copy and start again from 0.
 export async function changes(request: Request, env: Env): Promise<Response> {

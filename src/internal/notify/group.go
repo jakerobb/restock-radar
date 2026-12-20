@@ -113,3 +113,27 @@ func FromEvents(events []store.Event, link func(store.Event) string) Message {
 		Tags:  tags,
 	}
 }
+
+// FromNewProducts renders several new-product events for one subscriber as one
+// alert, "5 new products", listing the first few with what newProductBody
+// says of each. One event is rendered as FromEvent renders it. link gives an
+// event's product page; the alert opens the first event's.
+func FromNewProducts(events []store.Event, link func(store.Event) string) Message {
+	if len(events) == 1 {
+		return FromEvent(events[0], link(events[0]))
+	}
+	lines := make([]string, 0, groupLines+1)
+	for i, e := range events {
+		if i == groupLines {
+			lines = append(lines, fmt.Sprintf("And %d more.", len(events)-groupLines))
+			break
+		}
+		lines = append(lines, regionTag(e)+e.ProductTitle+": "+newProductBody(e))
+	}
+	return Message{
+		Title: fmt.Sprintf("%d new products", len(events)),
+		Body:  strings.Join(lines, "\n"),
+		Click: link(events[0]),
+		Tags:  []string{"new"},
+	}
+}

@@ -44,6 +44,11 @@ const routes: Route[] = [
     methods: { PATCH: device.updatePlan, DELETE: device.removePlan },
     cors: true,
   },
+  {
+    pattern: /^\/api\/v1\/new-products$/,
+    methods: { PUT: device.setNewProducts, DELETE: device.removeNewProducts },
+    cors: true,
+  },
   { pattern: /^\/api\/v1\/sync\/changes$/, methods: { GET: sync.changes }, cors: false },
   { pattern: /^\/api\/v1\/sync\/reports$/, methods: { POST: sync.reports }, cors: false },
 ];

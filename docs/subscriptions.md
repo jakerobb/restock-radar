@@ -7,8 +7,8 @@ sends the alerts, grouping price alerts as below (see
 manages them (see the
 [static publish](static-publish.md#6-public-ui-build)). A
 subscription to a product the store drops is removed, and its subscriber
-told. The first version is alerts on specific products and variants; their
-events, matching and limits are below. A subscription
+told. The first version is alerts on specific products and variants, and on
+[new products](#new-products); their events, matching and limits are below. A subscription
 names a product by its id, the same in every region, and a variant by its
 SKU, since a variant's id differs between regions.
 
@@ -33,7 +33,7 @@ Later, each its own design (see [docs/todo](todo/README.md)):
 
 - **[Saved searches](todo/saved-search-alerts.md)**: requirements plus optional
   limits, alerting on any product that fits a need rather than a named one.
-- **[New products](todo/new-product-alerts.md)** in a category or region.
+- **[New products](#new-products)**: built, December 2026; below.
 - **[A whole plan](build-plan-watch.md)**: built, December 2026.
 
 ### Events
@@ -54,7 +54,26 @@ A price event carries its reason (sale started or ended, surcharge added or
 removed) where the radar knows one, as it does today.
 
 The radar's other kind of event, a new product, can't apply to a product
-already tracked; it belongs to new-product subscriptions, later.
+already tracked; it belongs to [new-product alerts](#new-products).
+
+### New products
+
+A subscriber can turn on an alert for every product the radar finds new: one
+it hadn't seen before, in a category it already reads (the first read of a
+category, or of a region, is silent, so those products aren't new). They are
+off by default, and an ID has them or not: a switch at the top of the Alerts
+page, which asks which store, as Get alerts does for a product.
+
+- **Regions.** The store the site shows, or any. The store lists a product in
+  each region as a new product of its own, so for any region a product alerts
+  once, from the first store to list it.
+- **Grouping.** A launch, or a new category and everything in it, arrives as
+  a burst, so the new products found together go as one alert ("5 new
+  products"), opening the web app's product list. One goes as itself,
+  opening its page. They aren't held for more, as price alerts are: a new
+  product is news worth having soon, sometimes on sale at once.
+- **Not by category.** Narrowing them to some categories would need the
+  store's categories offered in the dialog and matched at home; not built.
 
 ### Regions
 
@@ -102,18 +121,18 @@ change reaches each of them as one alert about what they follow.
 
 ### Limits
 
-About 100 subscriptions per ID, and about 10 delivery targets
-([abuse controls](accounts.md#abuse-controls)). At the cap, the
+About 100 subscriptions per ID, one set of new-product alerts, and about 10
+delivery targets ([abuse controls](accounts.md#abuse-controls)). At the cap, the
 subscribe button says so and links to the subscription list, to remove some
 first.
 
 ### The owner's alerts
 
 The owner becomes a subscriber like anyone else: the watch list becomes
-product subscriptions under the owner's ID. Alerts for every new product wait
-for [new-product subscriptions](todo/new-product-alerts.md); until then the
-ntfy topic carries them. It stays alongside for now as a sanity check anyway, sending what it
-sends today; when it goes is a separate decision.
+product subscriptions under the owner's ID. Alerts for every new product are
+[new-product alerts](#new-products), which the owner turns on in the web app
+like anyone else. The ntfy topic stays alongside for now as a sanity check,
+sending what it sends today; when it goes is a separate decision.
 
 Built (December 2026, see [DESIGN.md](../DESIGN.md#push-alerts)): the home
 server holds the owner's ID (`push.owner_id`) and keeps the products the

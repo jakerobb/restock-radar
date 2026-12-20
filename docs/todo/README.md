@@ -12,10 +12,6 @@ Testing:
 
 - [End-to-end tests: what's left](e2e-tests.md): a required check, more tests
 
-For public alerts:
-
-- [New-product alerts](new-product-alerts.md)
-
 Later, lower priority:
 
 - [Saved-search alerts](saved-search-alerts.md)

@@ -75,6 +75,7 @@ var fixtureTables = map[string]bool{
 	// follow, their plans and their alerts.
 	"push_dropped_subscriptions": false,
 	"push_held":                  false,
+	"push_new_products":          false,
 	"push_outbox":                false,
 	"push_owner_subscriptions":   false,
 	"push_plan_lines":            false,

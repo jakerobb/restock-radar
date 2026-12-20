@@ -85,6 +85,7 @@ export interface Feed {
     target?: Record<string, unknown> | null;
     subscription?: Record<string, unknown> | null;
     plan?: Record<string, unknown> | null;
+    new_products?: Record<string, unknown> | null;
   }>;
   next: number;
   more: boolean;

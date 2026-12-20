@@ -13,7 +13,7 @@ What building the sender settled, beyond what is below:
   restock replaces its first if that is still undelivered. A subscriber's
   grouped price alert has a topic of its own.
 - **Expiry:** a restock is worth sending for 5 minutes from when it was
-  found; everything else for an hour. An event already older than that when
+  found; a new product for six hours; everything else for an hour. An event already older than that when
   it is matched is dropped.
 - **Drops are told:** each alert a subscriber wanted and didn't get is logged
   with what it was and why, and the owner's ntfy topic gets one message per
