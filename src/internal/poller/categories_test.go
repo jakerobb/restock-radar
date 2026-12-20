@@ -28,10 +28,9 @@ func TestAnnouncesCategoriesThatAppearAfterTheBaseline(t *testing.T) {
 	}
 	titles := func() string {
 		var out []string
-		for _, m := range n.sent {
+		for _, m := range n.take(t, p) {
 			out = append(out, m.Title)
 		}
-		n.sent = nil
 		clear(p.discoverAt)
 		return strings.Join(out, "|")
 	}
@@ -97,10 +96,9 @@ func TestCollectionsAreAdoptedThenAnnounced(t *testing.T) {
 	}
 	sent := func() []string {
 		var out []string
-		for _, m := range n.sent {
+		for _, m := range n.take(t, p) {
 			out = append(out, m.Title)
 		}
-		n.sent = nil
 		clear(p.discoverAt)
 		return out
 	}
@@ -147,10 +145,13 @@ func TestCollectionsAreAdoptedThenAnnounced(t *testing.T) {
 	page("us/collection:drinkware", listing("m", "mug", "collection:drinkware", "Available"))
 	clicks := map[string]string{}
 	p.cycle(ctx)
-	for _, m := range n.sent {
+	var got []string
+	for _, m := range n.take(t, p) {
 		clicks[m.Title] = m.Click
+		got = append(got, m.Title)
 	}
-	if got := strings.Join(sent(), "|"); got != "New collection! Drinkware|New product! Mug|New product! Ui-shirt" {
+	clear(p.discoverAt)
+	if got := strings.Join(got, "|"); got != "New collection! Drinkware|New product! Mug|New product! Ui-shirt" {
 		t.Fatalf("got %q", got)
 	}
 	if got := clicks["New collection! Drinkware"]; got != "https://store.example/us/en/collections/drinkware" {

@@ -43,7 +43,6 @@ const status: StatusResponse = {
   events_24h: 0,
   events_7d: 0,
   pending_events: 0,
-  failed_events: 0,
   latest_event: null,
   db_bytes: 0,
 };

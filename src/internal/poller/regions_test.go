@@ -74,8 +74,8 @@ func TestEveryRegionIsAskedAboutTheCategoriesOthersHave(t *testing.T) {
 	if len(eu) != 1 || eu[0] != "widget-eu" {
 		t.Fatalf("EU should be tracking what its own page lists: %v", eu)
 	}
-	if len(n.sent) != 0 {
-		t.Fatalf("adopting a region's catalog must be silent: %+v", n.sent)
+	if got := n.take(t, p); len(got) != 0 {
+		t.Fatalf("adopting a region's catalog must be silent: %+v", got)
 	}
 
 	// c3 is asked of the EU store once, found missing, and left alone after that.
@@ -86,8 +86,8 @@ func TestEveryRegionIsAskedAboutTheCategoriesOthersHave(t *testing.T) {
 	// A product that later appears on the EU page is announced, labelled with its region.
 	page("eu", []string{"c1"}, listing("e1", "widget-eu", "c1", "Available"), listing("e2", "gizmo-eu", "c1", "Available"))
 	p.cycle(ctx)
-	if len(n.sent) != 1 || !strings.HasPrefix(n.sent[0].Title, "New product! [EU] Gizmo") {
-		t.Fatalf("want one EU new-product announcement, got %+v", n.sent)
+	if got := n.take(t, p); len(got) != 1 || !strings.HasPrefix(got[0].Title, "New product! [EU] Gizmo") {
+		t.Fatalf("want one EU new product, got %+v", got)
 	}
 
 	// Once the recheck time has passed the missing page is asked about again.

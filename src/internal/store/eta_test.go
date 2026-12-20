@@ -42,7 +42,7 @@ func TestRestockDateChangesAreRecorded(t *testing.T) {
 		t.Fatalf("restock: %+v", back)
 	}
 
-	if pending, err := s.PendingEvents(ctx); err != nil || len(pending) != 1 || pending[0].Kind != KindStatus {
+	if pending, err := recorded(ctx, s); err != nil || len(pending) != 1 || pending[0].Kind != KindStatus {
 		t.Errorf("pending = %+v (%v), want only the restock", pending, err)
 	}
 	vs, err := s.Variants(ctx, "us")

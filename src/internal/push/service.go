@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"sync"
 	"time"
 
@@ -52,9 +53,11 @@ type Service struct {
 	regions func(id string) (config.Region, bool)
 	now     func() time.Time
 	// owner is told about dropped alerts (the ntfy topic); drops counts them
-	// until it is. Only the delivery loop touches drops.
-	owner notify.Notifier
-	drops drops
+	// until it is, and health keeps what it is told about failures and quiet
+	// stretches (health.go). Only the delivery loop touches either.
+	owner  notify.Notifier
+	drops  drops
+	health health
 	// ownerAPI acts as the owner's subscriber ID, when push.owner_id is set
 	// (owner.go); ownerKey tells that ID's records from another's. Only
 	// KeepOwner's loop touches ownerRetryAt.
@@ -233,10 +236,12 @@ func (s *Service) report(ctx context.Context) error {
 
 // Deliver matches new events to subscriptions, releases price alerts whose
 // grouping window has closed, removes subscriptions to products the store has
-// dropped, sends what is due, and tells the owner about alerts dropped.
+// dropped, sends what is due, and tells the owner about alerts dropped and
+// about failures.
 func (s *Service) Deliver(ctx context.Context) {
 	if err := s.match(ctx); err != nil && ctx.Err() == nil {
 		slog.Error("push: failed to match events to subscriptions", "err", err)
+		s.failed("matching events to subscriptions", err)
 	}
 	if err := s.checkNewPlans(ctx); err != nil && ctx.Err() == nil {
 		slog.Error("push: failed to check new plan watches", "err", err)
@@ -246,11 +251,14 @@ func (s *Service) Deliver(ctx context.Context) {
 	}
 	if err := s.release(ctx); err != nil && ctx.Err() == nil {
 		slog.Error("push: failed to release held price alerts", "err", err)
+		s.failed("releasing held price alerts", err)
 	}
 	if err := s.send(ctx); err != nil && ctx.Err() == nil {
 		slog.Error("push: failed to send alerts", "err", err)
+		s.failed("sending the outbox", err)
 	}
 	s.tellOwner(ctx)
+	s.tellHealth(ctx)
 }
 
 func (s *Service) link(e store.Event) (string, bool) {
@@ -479,12 +487,17 @@ func (s *Service) settle(ctx context.Context, r sendResult, now time.Time) error
 	switch r.outcome {
 	case Delivered:
 		s.metrics.PushDelivery(metrics.PushSent)
-		return s.store.PushDelivered(ctx, d.ID, d.Target.Subscriber, now)
+		if err := s.store.PushDelivered(ctx, d.ID, d.Target.Subscriber, now); err != nil {
+			return err
+		}
+		s.delivered(now)
+		return nil
 	case Gone:
 		s.metrics.PushDelivery(metrics.PushGone)
 		slog.Info("push: device is gone; removing it", "target", d.Target.ID, "err", r.err)
 		return s.store.PushTargetGone(ctx, d.Target.ID, now)
 	case Retry:
+		s.failed("a push to "+host(d.Target.Endpoint), r.err)
 		wait := min(retryFirst<<min(d.Attempts, 10), retryMax)
 		wait = max(wait, r.retryAfter)
 		if !now.Add(wait).Before(d.ExpiresAt) {
@@ -499,6 +512,7 @@ func (s *Service) settle(ctx context.Context, r sendResult, now time.Time) error
 		slog.Warn("push: failed to send an alert; will retry", "target", d.Target.ID, "in", wait, "err", r.err)
 		return s.store.PushRetry(ctx, d.ID, now.Add(wait))
 	case Rejected:
+		s.failed("a push refused by "+host(d.Target.Endpoint), r.err)
 		s.metrics.PushDelivery(metrics.PushRejected)
 		if err := s.store.PushDrop(ctx, d.ID); err != nil {
 			return err
@@ -513,4 +527,13 @@ func (s *Service) settle(ctx context.Context, r sendResult, now time.Time) error
 	}
 	s.dropQueued(metrics.PushDropExpired, d, d.Attempts, nil)
 	return nil
+}
+
+// host is the push service an endpoint belongs to, e.g. fcm.googleapis.com, for
+// the owner's warnings: the rest of it identifies the device.
+func host(endpoint string) string {
+	if u, err := url.Parse(endpoint); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return "a push service"
 }

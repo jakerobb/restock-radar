@@ -202,7 +202,7 @@ var (
 		"specs":         presenceShape, "techspecs_url": presenceShape, "never_detailed": Number,
 		"variants_by_status":  dictOf(Number),
 		"watched_from_config": Number, "watched_from_ui": Number, "pending_items": Number,
-		"events_24h": Number, "events_7d": Number, "pending_events": Number, "failed_events": Number,
+		"events_24h": Number, "events_7d": Number, "pending_events": Number,
 		"latest_event": Time, "db_bytes": Number,
 	}
 )

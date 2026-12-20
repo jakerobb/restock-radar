@@ -154,13 +154,14 @@ func (p *Poller) checkCategorySources(ctx context.Context, region string, ids un
 	}
 }
 
-// flushCategories delivers pending category announcements, and reports whether
-// it is fine to go on to the product events behind them.
-func (p *Poller) flushCategories(ctx context.Context) bool {
+// flush sends the owner the announcements of new store categories still
+// waiting, in order, stopping at one that can't be sent yet. Product events
+// reach people as push alerts (package push), not here.
+func (p *Poller) flush(ctx context.Context) {
 	notices, err := p.store.PendingCategoryNotices(ctx)
 	if err != nil {
 		slog.Error("failed to load pending category notices", "err", err)
-		return false
+		return
 	}
 	for _, n := range notices {
 		if region, ok := p.cfg.RegionByID(n.Region); ok {
@@ -174,17 +175,16 @@ func (p *Poller) flushCategories(ctx context.Context) bool {
 			case err != nil:
 				p.metrics.Notification(metrics.NotifyFailed)
 				slog.Error("failed to send category notification; will retry", "categories", n.IDs, "err", err)
-				return false
+				return
 			default:
 				p.metrics.Notification(metrics.NotifySent)
 			}
 		}
 		if err := p.store.ClearCategoryNotice(ctx, n); err != nil {
 			slog.Error("failed to mark category notice sent", "categories", n.IDs, "err", err)
-			return false
+			return
 		}
 	}
-	return true
 }
 
 // baselined reports whether the region's pages of id's kind have all been

@@ -59,8 +59,7 @@ type Status struct {
 
 	Events24h     int
 	Events7d      int
-	PendingEvents int
-	FailedEvents  int
+	PendingEvents int // not yet matched by the push sender
 	LatestEvent   *time.Time
 }
 
@@ -179,9 +178,10 @@ func (s *Store) Status(ctx context.Context, now time.Time) (Status, error) {
 		&st.Events24h, &st.Events7d); err != nil {
 		return st, err
 	}
-	if err := one(`
-		SELECT COALESCE(SUM(notified_at IS NULL AND failed_at IS NULL), 0), COALESCE(SUM(failed_at IS NOT NULL), 0), MAX(ts)
-		FROM events`, nil, &st.PendingEvents, &st.FailedEvents, &latestEvent); err != nil {
+	if err := one(`SELECT MAX(ts) FROM events`, nil, &latestEvent); err != nil {
+		return st, err
+	}
+	if err := one(unmatchedEvents, nil, &st.PendingEvents); err != nil {
 		return st, err
 	}
 	st.LatestEvent = parseTS(latestEvent)

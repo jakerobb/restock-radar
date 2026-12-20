@@ -41,7 +41,7 @@ func TestMissedRestockIsInferredFromTheStoresSellOutTime(t *testing.T) {
 		t.Errorf("restock price = %v, want the price as last read", back.NewPriceCents)
 	}
 
-	pending, err := s.PendingEvents(ctx)
+	pending, err := recorded(ctx, s)
 	if err != nil || len(pending) != 0 {
 		t.Errorf("pending = %v (%v), want nothing queued to send", pending, err)
 	}

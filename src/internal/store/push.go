@@ -421,16 +421,19 @@ func (s *Store) DuePushes(ctx context.Context, now time.Time, limit int) ([]Push
 	return out, rows.Err()
 }
 
-// PushDelivered removes a delivered alert and notes that its subscriber was
-// reached, for the next report.
+// PushDelivered removes a delivered alert, notes that its subscriber was
+// reached, for the next report, and records when an alert was last delivered.
 func (s *Store) PushDelivered(ctx context.Context, id int64, subscriber string, now time.Time) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM push_outbox WHERE id = ?`, id); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `
+		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO push_reports (kind, key, at) VALUES ('used', ?, ?)
-			ON CONFLICT (kind, key) DO UPDATE SET at = MAX(at, excluded.at)`, subscriber, ts(now))
+			ON CONFLICT (kind, key) DO UPDATE SET at = MAX(at, excluded.at)`, subscriber, ts(now)); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE push_state SET delivered_at = ? WHERE id = 1`, ts(now))
 		return err
 	})
 }

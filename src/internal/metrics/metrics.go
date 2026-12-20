@@ -322,7 +322,7 @@ func (m *Metrics) Render(w io.Writer, g Gauges) {
 	writeFamily(w, "restock_radar_watched_items", "gauge", "Products on the watch list.")
 	_, _ = fmt.Fprintf(w, "restock_radar_watched_items %d\n", g.WatchedItems)
 
-	writeFamily(w, "restock_radar_pending_events", "gauge", "Detected changes not yet delivered as notifications.")
+	writeFamily(w, "restock_radar_pending_events", "gauge", "Detected changes not yet matched to alert subscriptions.")
 	_, _ = fmt.Fprintf(w, "restock_radar_pending_events %d\n", g.PendingEvents)
 
 	writeFamily(w, "restock_radar_variants", "gauge", "Tracked variants, by store status.")

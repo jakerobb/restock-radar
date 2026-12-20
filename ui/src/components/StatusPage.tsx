@@ -484,8 +484,7 @@ function StatsTab({ s }: { s: StatusResponse }) {
         <dl className="mt-2 grid grid-cols-2 gap-3">
           <Stat label="Changes, 24 hours">{nf.format(s.events_24h)}</Stat>
           <Stat label="Changes, 7 days">{nf.format(s.events_7d)}</Stat>
-          <Stat label="Notifications pending">{nf.format(s.pending_events)}</Stat>
-          <Stat label="Notifications failed">{nf.format(s.failed_events)}</Stat>
+          <Stat label="Waiting for push matching">{nf.format(s.pending_events)}</Stat>
         </dl>
         <p className="hint mt-2">
           Latest change: {s.latest_event ? <RelativeTime iso={s.latest_event} /> : 'none yet'}
