@@ -462,6 +462,8 @@ var migrations = []string{
 	// The push sender's copy of plan watches (pushplans.go).
 	pushPlansMigration,
 	pushNewProductsMigration,
+	// When the push sender last delivered an alert (pushhealth.go).
+	pushHealthMigration,
 }
 
 type Store struct {
@@ -1114,8 +1116,8 @@ func latest(a, b time.Time) time.Time {
 func insertEvent(ctx context.Context, tx *sql.Tx, e Event) (Event, error) {
 	var err error
 	// Nobody is told of an inferred event, which was over before we knew of it, or of a new restock or
-	// launch date. Recording one as already notified keeps it out of the queue; its time stands in for when,
-	// since nothing was sent.
+	// launch date. Such an event is recorded as already notified, which marks it as one nobody is told of
+	// (the push sender has its own reasons not to send them); its time stands in for when.
 	var notifiedAt *string
 	if e.Inferred || historyOnly(e.Kind) {
 		t := ts(e.Timestamp)
@@ -1207,26 +1209,6 @@ func (s *Store) hydrate(ctx context.Context, events []Event) ([]Event, error) {
 		out = append(out, got...)
 	}
 	return out, nil
-}
-
-// PendingEvents returns events still waiting to be delivered, oldest first.
-func (s *Store) PendingEvents(ctx context.Context) ([]Event, error) {
-	rows, err := s.db.QueryContext(ctx, eventSelect+` WHERE e.notified_at IS NULL AND e.failed_at IS NULL ORDER BY e.id`)
-	if err != nil {
-		return nil, err
-	}
-	return scanEvents(rows)
-}
-
-// MarkFailed gives up on delivering an event.
-func (s *Store) MarkFailed(ctx context.Context, id int64, now time.Time) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE events SET failed_at = ? WHERE id = ?`, ts(now), id)
-	return err
-}
-
-func (s *Store) MarkNotified(ctx context.Context, id int64, now time.Time) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE events SET notified_at = ? WHERE id = ?`, ts(now), id)
-	return err
 }
 
 // Events lists events with id > sinceID, oldest first. An empty region means all.
@@ -1674,13 +1656,13 @@ type Stats struct {
 	VariantsByStatus map[string]int
 }
 
-// Stats counts watched items, undelivered events, and variants by status.
+// Stats counts watched items, events the push sender hasn't matched yet, and variants by status.
 func (s *Store) Stats(ctx context.Context) (Stats, error) {
 	st := Stats{VariantsByStatus: map[string]int{}}
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM items`).Scan(&st.Items); err != nil {
 		return st, err
 	}
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM events WHERE notified_at IS NULL AND failed_at IS NULL`).Scan(&st.PendingEvents); err != nil {
+	if err := s.db.QueryRowContext(ctx, unmatchedEvents).Scan(&st.PendingEvents); err != nil {
 		return st, err
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT status, COUNT(*) FROM variants WHERE delisted_at = '' GROUP BY status`)

@@ -89,8 +89,8 @@ func hotSetup(t *testing.T) (*Poller, *pageFetcher, *fakeNotifier) {
 	n := &fakeNotifier{}
 	cfg := &config.Config{Regions: []config.Region{{ID: "us", BaseURL: "https://store.example", Path: "us/en"}}}
 	p := New(cfg, f, st, n)
-	p.flush(ctx) // the sell-out
-	n.sent = nil
+	p.flush(ctx)
+	n.take(t, p) // the sell-out
 	return p, f, n
 }
 
@@ -106,8 +106,8 @@ func TestHotPassCatchesARestock(t *testing.T) {
 	if !slices.Equal(f.reads, []string{"cameras"}) || !slices.Equal(f.conditional, []string{"cameras"}) {
 		t.Fatalf("reads %v, conditional %v", f.reads, f.conditional)
 	}
-	if len(n.sent) != 1 || !strings.Contains(n.sent[0].Title, "is in stock") {
-		t.Fatalf("want the restock sent at once, got %+v", n.sent)
+	if got := n.take(t, p); len(got) != 1 || !strings.Contains(got[0].Title, "is in stock") {
+		t.Fatalf("want the restock recorded at once, got %+v", got)
 	}
 	d := p.Diagnostics()
 	if d.HotPasses != 1 || !slices.Equal(d.HotRead, []string{"us/cameras"}) || !slices.Equal(d.HotChanged, []string{"us/cameras"}) {
@@ -127,8 +127,8 @@ func TestHotPassUnchangedPage(t *testing.T) {
 	p, f, n := hotSetup(t)
 	f.unchanged["cameras"] = true
 	p.hotPass(context.Background())
-	if !slices.Equal(f.reads, []string{"cameras"}) || len(n.sent) != 0 {
-		t.Fatalf("reads %v, sent %v", f.reads, n.sent)
+	if got := n.take(t, p); !slices.Equal(f.reads, []string{"cameras"}) || len(got) != 0 {
+		t.Fatalf("reads %v, recorded %v", f.reads, got)
 	}
 	if d := p.Diagnostics(); !slices.Equal(d.HotRead, []string{"us/cameras"}) || len(d.HotChanged) != 0 {
 		t.Errorf("diagnostics: read %v, changed %v", d.HotRead, d.HotChanged)

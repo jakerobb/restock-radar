@@ -77,7 +77,6 @@ type statusResponse struct {
 	Events24h     int        `json:"events_24h"`
 	Events7d      int        `json:"events_7d"`
 	PendingEvents int        `json:"pending_events"`
-	FailedEvents  int        `json:"failed_events"`
 	LatestEvent   *time.Time `json:"latest_event"`
 
 	// DBBytes is the size of the database file; null when it can't be read.
@@ -101,7 +100,7 @@ func (srv *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		NeverDetailed:     st.NeverDetailed,
 		VariantsByStatus:  st.VariantsByStatus,
 		WatchedFromConfig: st.WatchedFromConfig, WatchedFromUI: st.WatchedFromUI, PendingItems: st.PendingItems,
-		Events24h: st.Events24h, Events7d: st.Events7d, PendingEvents: st.PendingEvents, FailedEvents: st.FailedEvents,
+		Events24h: st.Events24h, Events7d: st.Events7d, PendingEvents: st.PendingEvents,
 		LatestEvent: st.LatestEvent,
 	}
 	resp.ByRegion, err = srv.regionStatus(r.Context(), now)

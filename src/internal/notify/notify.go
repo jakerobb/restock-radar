@@ -1,5 +1,5 @@
-// Package notify turns events into push notifications. Notifier is the seam
-// where APNs/FCM delivery will plug in alongside ntfy.
+// Package notify renders events as notifications (push alerts reuse the
+// wording) and sends the owner's messages to ntfy through Notifier.
 package notify
 
 import (

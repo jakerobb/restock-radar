@@ -86,7 +86,7 @@ func TestPreOrdersAreRecorded(t *testing.T) {
 		t.Errorf("pre-order = %+v, want none", vs[0].PreOrder)
 	}
 
-	pending, err := s.PendingEvents(ctx)
+	pending, err := recorded(ctx, s)
 	if err != nil {
 		t.Fatal(err)
 	}

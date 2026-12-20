@@ -413,7 +413,7 @@ func (p *Poller) dueItems(items []store.Item) []store.Item {
 // own request.
 func (p *Poller) cycle(ctx context.Context) (blocked bool) {
 	p.retryAfter = 0
-	p.flush(ctx) // retry anything a previous cycle failed to deliver
+	p.flush(ctx) // retry announcements a previous cycle failed to send
 
 	items, err := p.store.Items(ctx)
 	if err != nil {
@@ -854,51 +854,6 @@ func fetchResult(err error) string {
 func (p *Poller) sendAlert(ctx context.Context, m notify.Message) {
 	if err := p.notifier.Send(ctx, m); err != nil {
 		slog.Error("failed to send alert", "title", m.Title, "err", err)
-	}
-}
-
-// flush delivers pending events in order. An event is marked notified only
-// after a successful send, so failures are retried on the next flush.
-func (p *Poller) flush(ctx context.Context) {
-	if !p.flushCategories(ctx) {
-		return
-	}
-	events, err := p.store.PendingEvents(ctx)
-	if err != nil {
-		slog.Error("failed to load pending events", "err", err)
-		return
-	}
-	for _, e := range events {
-		region, ok := p.cfg.RegionByID(e.Region)
-		if !ok {
-			// The region was removed from config; nothing to link to or send.
-			_ = p.store.MarkNotified(ctx, e.ID, time.Now())
-			continue
-		}
-		link := fmt.Sprintf("%s/%s/products/%s", region.BaseURL, region.Path, e.ProductSlug)
-		err := p.notifier.Send(ctx, notify.FromEvent(e, link))
-		var rejected *notify.PermanentError
-		if errors.As(err, &rejected) {
-			// Retrying can't help, and leaving it at the head of the queue
-			// would hold up every notification behind it.
-			p.metrics.Notification(metrics.NotifyDropped)
-			slog.Error("notification permanently rejected; giving up on it", "event", e.ID, "err", err)
-			if err := p.store.MarkFailed(ctx, e.ID, time.Now()); err != nil {
-				slog.Error("failed to mark event failed", "event", e.ID, "err", err)
-				return
-			}
-			continue
-		}
-		if err != nil {
-			p.metrics.Notification(metrics.NotifyFailed)
-			slog.Error("failed to send notification; will retry", "event", e.ID, "err", err)
-			return
-		}
-		p.metrics.Notification(metrics.NotifySent)
-		if err := p.store.MarkNotified(ctx, e.ID, time.Now()); err != nil {
-			slog.Error("failed to mark event notified", "event", e.ID, "err", err)
-			return
-		}
 	}
 }
 

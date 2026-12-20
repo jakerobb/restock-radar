@@ -131,8 +131,9 @@ first.
 The owner becomes a subscriber like anyone else: the watch list becomes
 product subscriptions under the owner's ID. Alerts for every new product are
 [new-product alerts](#new-products), which the owner turns on in the web app
-like anyone else. The ntfy topic stays alongside for now as a sanity check,
-sending what it sends today; when it goes is a separate decision.
+like anyone else. The ntfy topic kept sending every event alongside, as a
+sanity check, until push was trusted; since December 2026 it carries only the
+owner's warnings ([DESIGN.md](../DESIGN.md#push-alerts)).
 
 Built (December 2026, see [DESIGN.md](../DESIGN.md#push-alerts)): the home
 server holds the owner's ID (`push.owner_id`) and keeps the products the

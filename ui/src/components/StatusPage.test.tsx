@@ -31,7 +31,6 @@ const status = (overrides: Partial<StatusResponse> = {}): StatusResponse => ({
   events_24h: 4,
   events_7d: 20,
   pending_events: 0,
-  failed_events: 0,
   latest_event: null,
   db_bytes: 2048,
   ...overrides,

@@ -279,12 +279,16 @@ the design assumes failure is normal and loud (see Failure handling).
   copies run the same cases (`src/internal/store/testdata/stock_summary.json`),
   so a change to one that isn't made to the other fails a test. A row's
   `last_change_context` is now only a price change's.
-- Events are the system's source of truth. Notification is a separate step:
-  an event is marked `notified_at` only after a successful send, and unsent
-  events are retried at the start of each cycle and after each product.
-- The owner's ntfy topic gets every change, with old and new values. Public
-  subscribers choose theirs ("only a price drop of 10% or more"), and the
-  push sender matches events against those choices ([Push alerts](#push-alerts)).
+- Events are the system's source of truth. Alerting is a separate step: the
+  push sender matches each event after the last one it matched
+  (`push_state.event_id`) against subscribers' choices ("only a price drop of
+  10% or more") ([Push alerts](#push-alerts)). The owner is a subscriber like
+  any other. Until December 2026 every event also went to the owner's ntfy
+  topic, marked `notified_at` once sent; that column now only marks the
+  events nobody is told of.
+- The ntfy topic is the owner's: it says when something is wrong or new to
+  the app (a failing item, a status it doesn't know, push alerts failing or
+  quiet, a new store category), not when stock or prices change.
 
 ## Identity and regions
 
@@ -538,16 +542,19 @@ devices, subscriptions, held price events and queued alerts cover the sender.
 
 ### Notification failures
 
-Delivery is in order and retried: an event is marked delivered only after ntfy
-accepts it. A transient failure (network error, 5xx, 429, 408) stops the pass
-and retries on the next one, so nothing is lost across an ntfy outage. So does
-a 401 or 403: a wrong or expired token, or a topic we may not publish to, is
-fixed in configuration, and dropping the message would lose every event until
-then. The queue waits instead, and the pending-events alert says so. A
-permanent rejection (any other 4xx) can never succeed, and retrying it would
-hold up every event behind it, so the event is marked `failed_at`, counted as
-`dropped`, and skipped. Message headers are built from store-supplied titles,
-so control characters are stripped and the length capped before sending.
+New-category announcements to ntfy are delivered in order and retried: one is
+cleared only after ntfy accepts it. A transient failure (network error, 5xx,
+429, 408) stops the pass and retries on the next one. So does a 401 or 403: a
+wrong or expired token, or a topic we may not publish to, is fixed in
+configuration. A permanent rejection (any other 4xx) can never succeed, so the
+announcement is counted as `dropped` and skipped. The owner's warnings are
+sent once, and those that must not be lost (an unknown status, a failing item)
+are tried again at the next chance. Message headers are built from
+store-supplied titles, so control characters are stripped and the length
+capped before sending.
+
+`pending_events` counts the events the push sender hasn't matched yet; it
+matches every 5 seconds, so a count that stays up means it is stuck or off.
 
 ### Backups
 
@@ -682,8 +689,8 @@ reasons. It is off unless the `push:` section enables it.
   `push_dropped_total`. The owner gets one ntfy message saying how many and
   why: it waits a minute for the rest of a burst (a restart's backlog), and
   another follows no sooner than 30 minutes later, so an outage costs the
-  topic restock alerts rely on two messages an hour at most. Restocks among
-  them make it high priority. The counts are kept in memory, so a restart
+  topic two messages an hour at most. Restocks among them make it high
+  priority. The counts are kept in memory, so a restart
   before the message goes loses it; the log keeps each drop.
 - **Reports.** After each sync the server posts the devices that are gone
   and when it last reached each subscriber (`POST /api/v1/sync/reports`),
@@ -707,8 +714,21 @@ reasons. It is off unless the `push:` section enables it.
   are still there. A refusal (the
   100-subscription limit, an ID that was deleted or replaced by a new
   recovery link) is logged and tried again 15 minutes later. This is the
-  only subscriber ID the server holds. The ntfy topic carries on as before
-  alongside it.
+  only subscriber ID the server holds, and the only way the owner gets
+  product alerts: the ntfy topic no longer carries them.
+- **Failing and quiet.** The owner's ntfy topic is warned when sending fails
+  (`push/health.go`): a push the push service didn't take (to retry, or
+  refused), or a step of delivery that failed (matching, releasing held
+  price events, sending the outbox). The first failure is told at once,
+  naming the push service and the error; then no sooner than 6 hours after
+  the last warning, with the count since, so an outage costs four messages a
+  day. Once alerts are delivered with no failure since a warning, the owner
+  is told that too. Separately, when no alert has been delivered for 24 hours
+  (`push_state.delivered_at`), the owner is told, with the events recorded
+  meanwhile and the devices registered (no events either points at the
+  poller), and again every 24 hours while it lasts; `quiet_warned_at` keeps a
+  restart from repeating it early. Failures are counted in memory, so a
+  restart forgets ones not yet told.
 - **Dropped products.** A product page that answers with a 404, or that the
   store sends to a category, is the store saying it has no such product
   (`unistore.ErrNotFound`). The first time starts a clock on the product in
@@ -789,9 +809,9 @@ accepts it (`internal/api/encoding.go`); `/v1/products` shrinks about 12x.
 ### Notifications
 
 `notify.Notifier` takes a delivery-agnostic `Message` (title, body, click URL,
-priority, tags). ntfy is the only implementation. APNs and FCM would be
-additional implementations. The click URL is always the product page, never
-a cart link.
+priority, tags). ntfy is the only implementation, for the owner's warnings and
+new-category announcements; subscribers' alerts are push (`internal/push`).
+The click URL is always the product page, never a cart link.
 
 ## Failure handling
 
@@ -804,7 +824,10 @@ a cart link.
 - **Per-item failures** (not found, schema drift, network): after
   `failure_alert_after` consecutive failures for one item, send one ntfy
   alert; send one more when it recovers.
-- **ntfy down:** events stay pending and are retried.
+- **ntfy down:** category announcements wait and are retried; warnings are
+  logged, and the important ones retried.
+- **Push alerts failing, or none for a day:** an ntfy warning, at most one
+  every 6 hours for failures and one a day for silence (see Push alerts).
 - **A status the app doesn't know** (see Pre-orders): one ntfy warning the
   first time any variant has it, retried at the next read if it can't be sent.
 - **Subscriber service unreachable:** the copy stays as it was, matching and

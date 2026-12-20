@@ -1,7 +1,8 @@
 # restock-radar
 
 A small Go service that watches products on the [UniFi store](https://store.ui.com)
-and sends an [ntfy](https://ntfy.sh) notification when stock or price changes.
+and sends push alerts when stock or price changes. Its owner hears through an
+[ntfy](https://ntfy.sh) topic when something is wrong or new to it.
 
 It reads the JSON the store's Next.js frontend already serves
 (`/_next/data/...`), so it needs no browser. See [DESIGN.md](DESIGN.md).
@@ -302,8 +303,8 @@ config or the web UI, not discovered ones) is then kept subscribed under it,
 for every event (sell-outs and price increases too, not just a new
 subscription's restocks and price drops); change or remove any in the web app
 and that sticks. Making a new recovery link in the app stops the old ID working, so
-update `owner_id` after doing that. The ntfy topic keeps sending everything,
-as before.
+update `owner_id` after doing that. Push is the only way product alerts go
+out: the ntfy topic carries the owner's warnings, not stock or price changes.
 
 Make the VAPID key once:
 
@@ -327,6 +328,14 @@ service) is logged as `push: dropped an alert`, with who it was for, what it
 said, its event ids and why, and counted in `push_dropped_total`. The ntfy
 topic gets one message saying how many: a minute after the first, so a burst
 is one message, and no sooner than 30 minutes after the last.
+
+The ntfy topic also hears when sending fails: a push the push service didn't
+take (to be retried, or refused) or a delivery step that failed. The first
+failure is told at once, and after that no sooner than 6 hours after the last
+warning, with a count of the failures since; once alerts go out with no
+failure since a warning, it says so. And when no alert has been delivered
+for 24 hours, it says so, with how many events were recorded meanwhile, and
+again every 24 hours while that lasts.
 
 A visitor can also watch a whole plan: an alert when everything still to buy
 can be had at once (in stock, or open for pre-order), and, if they choose, when
@@ -353,9 +362,9 @@ subscriptions fail and are retried.
 | `last_cycle_timestamp_seconds` | gauge | when the last poll cycle finished |
 | `fetches_total{result}` | counter | `ok`, `unchanged` (a hot page that hadn't changed: 304), `blocked` (403/429/503), `not_found`, `schema` (JSON changed shape), `error` |
 | `events_total{kind}` | counter | changes detected: `status`, `price` |
-| `notifications_total{result}` | counter | `sent`; `failed` (an attempt that will be retried); `dropped` (rejected for good by ntfy, given up on) |
+| `notifications_total{result}` | counter | new-category announcements to the ntfy topic: `sent`; `failed` (an attempt that will be retried); `dropped` (rejected for good by ntfy, given up on) |
 | `items_failing` | gauge | watched items whose last fetch failed |
-| `watched_items`, `pending_events` | gauge | watch list size; detected changes not yet delivered |
+| `watched_items`, `pending_events` | gauge | watch list size; detected changes the push sender hasn't matched to subscriptions yet (0 with push off) |
 | `variants{status}` | gauge | tracked variants by store status |
 | `last_backup_timestamp_seconds` | gauge | last successful backup (only when backups are on) |
 | `backups_total{result}` | counter | `ok`, `error` (only when backups are on) |
@@ -372,8 +381,8 @@ subscriptions fail and are retried.
 | `push_outbox` | gauge | alerts waiting to be delivered to a device |
 
 To alert on a stalled poller: `time() - restock_radar_last_success_timestamp_seconds > 3600`.
-To alert on stuck notifications: `restock_radar_pending_events > 0` for longer than a poll
-interval, or any increase in `notifications_total{result="dropped"}`.
+To alert on stuck alerts: `restock_radar_pending_events > 0` for longer than a minute (the
+push sender matches every 5 seconds), or any increase in `notifications_total{result="dropped"}`.
 To alert on a stale public site: `time() - restock_radar_last_publish_timestamp_seconds > 3600`
 (it publishes after every poll cycle).
 To alert on push alerts: `time() - restock_radar_last_push_sync_timestamp_seconds > 300` (it

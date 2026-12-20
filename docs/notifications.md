@@ -18,6 +18,9 @@ What building the sender settled, beyond what is below:
 - **Drops are told:** each alert a subscriber wanted and didn't get is logged
   with what it was and why, and the owner's ntfy topic gets one message per
   burst saying how many (at most one every 30 minutes).
+- **Failures and silence are told:** the owner's ntfy topic hears when
+  sending fails (at once, then at most every 6 hours while it goes on, and
+  once it recovers), and when no alert has been delivered for 24 hours.
 - **Retries:** after 30 seconds, doubling to 10 minutes and at least what the
   push service asks, until the alert would expire. A refusal other than gone
   (404, 410) is given up on.
@@ -31,8 +34,8 @@ What building the sender settled, beyond what is below:
   ([DESIGN.md](../DESIGN.md#push-alerts)).
 
 Before this, notifications went to the owner only: every event to one ntfy
-topic. That topic is a stopgap, so it isn't being refined (no filtering or
-batching on it). Users of the public site wanted their own alerts, for
+topic. Since December 2026 that topic no longer gets events; it tells the
+owner when something is wrong or new to the app. Users of the public site wanted their own alerts, for
 products first and later for saved searches and
 [plans](build-plan-watch.md).
 
@@ -62,9 +65,8 @@ products first and later for saved searches and
 - **Choosing what notifies.** Decided: each subscription chooses its
   events, with a minimum for price drops
   ([events](subscriptions.md#events)), and a region or any. The owner
-  becomes a subscriber like anyone else, with the ntfy topic kept alongside
-  for now as a sanity check
-  ([the owner's alerts](subscriptions.md#the-owners-alerts)).
+  becomes a subscriber like anyone else, and the ntfy topic stops sending
+  events ([the owner's alerts](subscriptions.md#the-owners-alerts)).
 - **Limits and fairness.** Decided: restocks go out at once, with a short
   expiry so a late one is dropped ([robustness](#robustness)); caps per ID
   ([limits](subscriptions.md#limits)); and every alert links to its
@@ -101,7 +103,7 @@ adds target kinds (APNs and FCM tokens) and changes nothing upstream.
 
 ### Robustness
 
-- **Durable outbox** per target, retried, as the ntfy sender already has.
+- **Durable outbox** per target, retried.
 - **Expiry.** Set `apns-expiration`, FCM `ttl` and web push `TTL` to a few
   minutes. A restock alert that arrives after the item sold out is worse
   than none, so a phone that was offline shouldn't get it later.

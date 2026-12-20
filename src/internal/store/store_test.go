@@ -95,30 +95,36 @@ func TestApplyDetectsChanges(t *testing.T) {
 	}
 }
 
-func TestPendingAndNotified(t *testing.T) {
+// recorded returns the events not recorded as already sent, oldest first: those an alert could be
+// about. Apply marks the ones nobody is told about (an inferred restock, say) sent as it records them.
+func recorded(ctx context.Context, s *Store) ([]Event, error) {
+	all, err := s.Events(ctx, "", 0, 1000)
+	return slices.DeleteFunc(all, func(e Event) bool { return e.NotifiedAt != nil }), err
+}
+
+// Pending events are the ones the push sender hasn't matched yet: none before it has ever run, then
+// those after the last it matched.
+func TestPendingEventsAreTheUnmatched(t *testing.T) {
 	ctx := context.Background()
 	s := openTest(t)
 	now := time.Now()
 	_, _ = s.Apply(ctx, "us", product("SoldOut", 10900), now)
-	events, _ := s.Apply(ctx, "us", product("Available", 10900), now)
-
-	pending, err := s.PendingEvents(ctx)
-	if err != nil || len(pending) != 1 {
-		t.Fatalf("want 1 pending, got %v err=%v", pending, err)
+	_, _ = s.Apply(ctx, "us", product("Available", 10900), now)
+	if st, _ := s.Stats(ctx); st.PendingEvents != 0 {
+		t.Fatalf("pending before the push sender ran = %d, want 0", st.PendingEvents)
 	}
-	if err := s.MarkNotified(ctx, events[0].ID, now); err != nil {
+	if _, _, err := s.PushState(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if pending, _ = s.PendingEvents(ctx); len(pending) != 0 {
-		t.Fatalf("want none pending, got %v", pending)
+	_, _ = s.Apply(ctx, "us", product("SoldOut", 10900), now)
+	if st, _ := s.Stats(ctx); st.PendingEvents != 1 {
+		t.Fatalf("pending = %d, want the one event since", st.PendingEvents)
 	}
-
-	all, _ := s.Events(ctx, "us", 0, 10)
-	if len(all) != 1 || all[0].NotifiedAt == nil {
-		t.Fatalf("want 1 notified event, got %+v", all)
+	if st, _ := s.Status(ctx, now); st.PendingEvents != 1 {
+		t.Fatalf("status pending = %d, want 1", st.PendingEvents)
 	}
 	if other, _ := s.Events(ctx, "gb", 0, 10); len(other) != 0 {
-		t.Fatalf("region filter failed: %+v", other)
+		t.Fatalf("other region has events: %+v", other)
 	}
 }
 
@@ -176,33 +182,11 @@ func TestSyncConfigItems(t *testing.T) {
 	}
 }
 
-func TestMarkFailedStopsRetrying(t *testing.T) {
-	ctx := context.Background()
-	s := openTest(t)
-	now := time.Now()
-	_, _ = s.Apply(ctx, "us", product("SoldOut", 10900), now)
-	events, _ := s.Apply(ctx, "us", product("Available", 10900), now)
-
-	if err := s.MarkFailed(ctx, events[0].ID, now); err != nil {
-		t.Fatal(err)
-	}
-	if pending, _ := s.PendingEvents(ctx); len(pending) != 0 {
-		t.Fatalf("a failed event must not be pending: %v", pending)
-	}
-	if st, _ := s.Stats(ctx); st.PendingEvents != 0 {
-		t.Fatalf("stats should not count failed events as pending: %+v", st)
-	}
-	all, _ := s.Events(ctx, "us", 0, 10)
-	if len(all) != 1 || all[0].FailedAt == nil || all[0].NotifiedAt != nil {
-		t.Fatalf("history should record the failure: %+v", all)
-	}
-}
-
-func TestUpgradeKeepsPendingEvents(t *testing.T) {
+func TestUpgradeKeepsEvents(t *testing.T) {
 	s := openBeforeMigration(t, "ADD COLUMN failed_at",
 		`INSERT INTO events (ts, region, product_id, variant_id, kind) VALUES ('2026-10-05T00:00:00Z', 'us', 'p', 'v', 'status')`)
-	if st, err := s.Stats(context.Background()); err != nil || st.PendingEvents != 1 {
-		t.Fatalf("existing event lost: %+v %v", st, err)
+	if n, err := s.EventsSince(context.Background(), time.Time{}); err != nil || n != 1 {
+		t.Fatalf("existing event lost: %d %v", n, err)
 	}
 }
 
@@ -344,7 +328,7 @@ func TestDiscover(t *testing.T) {
 	if len(items) != 1 || items[0].Source != SourceDiscovered || items[0].ProductID != "p1" || items[0].Category != "cat-a" {
 		t.Fatalf("discovered item not tracked: %+v", items)
 	}
-	if pending, _ := s.PendingEvents(ctx); len(pending) != 0 {
+	if pending, _ := recorded(ctx, s); len(pending) != 0 {
 		t.Fatalf("silent discovery queued %v", pending)
 	}
 	known, _ := s.KnownProducts(ctx, "us")
@@ -360,7 +344,7 @@ func TestDiscover(t *testing.T) {
 	if err != nil || ev == nil || ev.Kind != KindNew || ev.ProductSlug != "gadget" || ev.VariantCount != 2 || ev.NewStatus != "SoldOut" {
 		t.Fatalf("announced discovery: ev=%+v err=%v", ev, err)
 	}
-	if pending, _ := s.PendingEvents(ctx); len(pending) != 1 || pending[0].ID != ev.ID {
+	if pending, _ := recorded(ctx, s); len(pending) != 1 || pending[0].ID != ev.ID {
 		t.Fatalf("want the new-product event pending, got %v", pending)
 	}
 

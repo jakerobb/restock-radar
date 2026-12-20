@@ -4,12 +4,10 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"net/http"
-	"net/http/httptest"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -78,6 +76,8 @@ func listing(id, slug, cat, status string) unistore.Product {
 
 type fakeNotifier struct {
 	sent []notify.Message
+	// seen is the last event take has returned.
+	seen int64
 	fail bool
 	// reject, when set, permanently rejects messages whose title contains it.
 	reject string
@@ -92,6 +92,27 @@ func (n *fakeNotifier) Send(_ context.Context, m notify.Message) error {
 	}
 	n.sent = append(n.sent, m)
 	return nil
+}
+
+// take returns what the owner was sent, then the events recorded since the last call rendered as
+// alerts would be, and forgets them. Events reach people as push alerts, not through the notifier.
+func (n *fakeNotifier) take(t *testing.T, p *Poller) []notify.Message {
+	t.Helper()
+	out := n.sent
+	n.sent = nil
+	events, err := p.store.Events(context.Background(), "", n.seen, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range events {
+		n.seen = e.ID
+		if e.NotifiedAt != nil {
+			continue // recorded as nothing to tell anyone
+		}
+		region, _ := p.cfg.RegionByID(e.Region)
+		out = append(out, notify.FromEvent(e, fmt.Sprintf("%s/%s/products/%s", region.BaseURL, region.Path, e.ProductSlug)))
+	}
+	return out
 }
 
 func setup(t *testing.T) (*Poller, *fakeFetcher, *fakeNotifier) {
@@ -112,39 +133,41 @@ func setup(t *testing.T) (*Poller, *fakeFetcher, *fakeNotifier) {
 	return New(cfg, f, st, n), f, n
 }
 
-func TestNotifiesOnRestockNotOnBaseline(t *testing.T) {
+func TestRecordsRestockNotBaseline(t *testing.T) {
 	p, f, n := setup(t)
 	ctx := context.Background()
 
 	p.cycle(ctx)
-	if len(n.sent) != 0 {
-		t.Fatalf("baseline must not notify, got %v", n.sent)
+	if got := n.take(t, p); len(got) != 0 {
+		t.Fatalf("baseline must not record anything, got %v", got)
 	}
 	f.status = "Available"
 	p.cycle(ctx)
-	if len(n.sent) != 1 || n.sent[0].Click != "https://store.example/us/en/products/widget" {
-		t.Fatalf("want one in-stock notification, got %+v", n.sent)
+	if got := n.take(t, p); len(got) != 1 || got[0].Click != "https://store.example/us/en/products/widget" {
+		t.Fatalf("want one in-stock event, got %+v", got)
 	}
 	p.cycle(ctx)
-	if len(n.sent) != 1 {
-		t.Fatalf("no duplicate notification expected, got %d", len(n.sent))
+	if got := n.take(t, p); len(got) != 0 {
+		t.Fatalf("no duplicate expected, got %+v", got)
 	}
 }
 
-func TestRetriesFailedDelivery(t *testing.T) {
+// Product events aren't the owner's ntfy topic's business: they are recorded, and the push sender
+// delivers them, however the notifier is doing.
+func TestEventsDoNotGoToTheNotifier(t *testing.T) {
 	p, f, n := setup(t)
 	ctx := context.Background()
 	p.cycle(ctx)
 	f.status = "Available"
 	n.fail = true
 	p.cycle(ctx)
-	if len(n.sent) != 0 {
-		t.Fatal("send should have failed")
-	}
 	n.fail = false
 	p.cycle(ctx)
-	if len(n.sent) != 1 {
-		t.Fatalf("undelivered event should be retried, got %d sent", len(n.sent))
+	if len(n.sent) != 0 {
+		t.Fatalf("the notifier was sent %+v", n.sent)
+	}
+	if got := n.take(t, p); len(got) != 1 {
+		t.Fatalf("want the restock recorded, got %+v", got)
 	}
 }
 
@@ -273,8 +296,8 @@ func TestAdd(t *testing.T) {
 	// The baseline is silent, and a later restock alerts normally.
 	f.status = "Available"
 	p.cycle(ctx)
-	if len(n.sent) != 1 {
-		t.Fatalf("want one restock notification, got %d", len(n.sent))
+	if got := n.take(t, p); len(got) != 1 {
+		t.Fatalf("want one restock, got %+v", got)
 	}
 }
 
@@ -291,7 +314,7 @@ func TestMetricsFollowThePoll(t *testing.T) {
 	f.status = "Available"
 	p.cycle(ctx)
 	out := render()
-	for _, want := range []string{`fetches_total{result="ok"} 2`, `events_total{kind="status"} 1`, `notifications_total{result="sent"} 1`, "items_failing 0"} {
+	for _, want := range []string{`fetches_total{result="ok"} 2`, `events_total{kind="status"} 1`, "items_failing 0"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
@@ -311,91 +334,9 @@ func TestMetricsFollowThePoll(t *testing.T) {
 
 	f.err = nil
 	f.status = "SoldOut"
-	p.cycle(ctx) // restock reverses; delivery fails
-	if out = render(); !strings.Contains(out, `notifications_total{result="failed"} 1`) || !strings.Contains(out, "items_failing 0") {
+	p.cycle(ctx) // restock reverses
+	if out = render(); !strings.Contains(out, `events_total{kind="status"} 2`) || !strings.Contains(out, "items_failing 0") {
 		t.Errorf("failure metrics wrong:\n%s", out)
-	}
-}
-
-func TestPermanentRejectionDoesNotBlockTheQueue(t *testing.T) {
-	p, f, n := setup(t)
-	ctx := context.Background()
-	p.cycle(ctx) // baseline
-
-	// Two changes in one pass: a status change, then a price change. The
-	// status notification is the one the server will refuse.
-	f.status = "Available"
-	f.price = 9900
-	n.reject = "in stock"
-	p.cycle(ctx)
-
-	if len(n.sent) != 1 || !strings.Contains(n.sent[0].Title, "price decreased") {
-		t.Fatalf("the price alert behind the rejected one must still go out: %+v", n.sent)
-	}
-	pending, _ := p.store.PendingEvents(ctx)
-	if len(pending) != 0 {
-		t.Fatalf("a rejected event must not stay pending: %+v", pending)
-	}
-	var buf strings.Builder
-	p.Metrics().Render(&buf, metrics.Gauges{})
-	if !strings.Contains(buf.String(), `notifications_total{result="dropped"} 1`) {
-		t.Errorf("dropped metric missing:\n%s", buf.String())
-	}
-
-	// It is not retried on later cycles.
-	n.reject = ""
-	p.cycle(ctx)
-	if len(n.sent) != 1 {
-		t.Fatalf("a dropped event must stay dropped, got %d sent", len(n.sent))
-	}
-}
-
-// A wrong or expired ntfy token is a configuration problem, not a bad
-// message: the events wait, in order, until the token works again.
-func TestNtfyAuthFailureKeepsEventsPending(t *testing.T) {
-	p, f, _ := setup(t)
-	ctx := context.Background()
-	var mu sync.Mutex
-	status, got := http.StatusUnauthorized, []string{}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-		if status == http.StatusOK {
-			got = append(got, r.Header.Get("Title"))
-		}
-		w.WriteHeader(status)
-	}))
-	defer srv.Close()
-	p.notifier = notify.NewNtfy(srv.URL, "topic", "expired")
-	p.cycle(ctx) // baseline
-
-	f.status = "Available"
-	f.price = 9900
-	for _, code := range []int{http.StatusUnauthorized, http.StatusForbidden} {
-		mu.Lock()
-		status = code
-		mu.Unlock()
-		p.cycle(ctx)
-		if pending, _ := p.store.PendingEvents(ctx); len(pending) != 2 {
-			t.Fatalf("HTTP %d: %d events pending, want both kept", code, len(pending))
-		}
-	}
-	var buf strings.Builder
-	p.Metrics().Render(&buf, metrics.Gauges{})
-	if strings.Contains(buf.String(), `notifications_total{result="dropped"} 1`) || strings.Contains(buf.String(), `notifications_total{result="dropped"} 2`) {
-		t.Errorf("nothing should be dropped:\n%s", buf.String())
-	}
-
-	// The token is fixed: both go out, in order.
-	mu.Lock()
-	status = http.StatusOK
-	mu.Unlock()
-	p.cycle(ctx)
-	if pending, _ := p.store.PendingEvents(ctx); len(pending) != 0 {
-		t.Fatalf("%d events still pending", len(pending))
-	}
-	if len(got) != 2 || !strings.Contains(got[0], "in stock") || !strings.Contains(got[1], "price decreased") {
-		t.Errorf("sent %q", got)
 	}
 }
 
@@ -436,8 +377,8 @@ func TestCategoryPageReplacesPerItemRequests(t *testing.T) {
 	if f.productCalls != 2 || f.categoryCalls != 1 { // the discovered gadget is fetched once for its details
 		t.Fatalf("second cycle: %d product / %d category requests", f.productCalls, f.categoryCalls)
 	}
-	if len(n.sent) != 0 {
-		t.Fatalf("the first look at a category must not announce its products: %+v", n.sent)
+	if got := n.take(t, p); len(got) != 0 {
+		t.Fatalf("the first look at a category must not announce its products: %+v", got)
 	}
 	var gadget *store.Item
 	items, _ := p.store.Items(ctx)
@@ -456,11 +397,12 @@ func TestCategoryPageReplacesPerItemRequests(t *testing.T) {
 	if f.productCalls != 3 || f.categoryCalls != 2 { // ...and so is the new gizmo
 		t.Fatalf("third cycle: %d product / %d category requests", f.productCalls, f.categoryCalls)
 	}
-	if len(n.sent) != 2 {
-		t.Fatalf("want a restock and a new-product notification, got %+v", n.sent)
+	got := n.take(t, p)
+	if len(got) != 2 {
+		t.Fatalf("want a restock and a new product, got %+v", got)
 	}
 	var announced notify.Message
-	for _, m := range n.sent {
+	for _, m := range got {
 		if strings.HasPrefix(m.Title, "New product!") {
 			announced = m
 		}
@@ -470,8 +412,8 @@ func TestCategoryPageReplacesPerItemRequests(t *testing.T) {
 	}
 	// The announcement fires once.
 	p.cycle(ctx)
-	if len(n.sent) != 2 {
-		t.Fatalf("no repeat notifications expected, got %d", len(n.sent))
+	if got := n.take(t, p); len(got) != 0 {
+		t.Fatalf("no repeat expected, got %+v", got)
 	}
 
 	// When the page stops listing a discovered product we leave it alone, but a
@@ -900,8 +842,8 @@ func TestMalformedSpecEntriesDoNotStopTheProductBeingTracked(t *testing.T) {
 	p.cycle(ctx)
 	f.status = "Available"
 	p.cycle(ctx)
-	if len(n.sent) != 1 {
-		t.Errorf("the restock went unnoticed: %+v", n.sent)
+	if got := n.take(t, p); len(got) != 1 {
+		t.Errorf("the restock went unnoticed: %+v", got)
 	}
 	if got := specValue(t, p, "p1"); got != "680 g" {
 		t.Errorf("spec = %q", got)
@@ -961,7 +903,7 @@ func TestRefreshFetchesNowAndStoresNewSpecs(t *testing.T) {
 	}
 }
 
-func TestRefreshRecordsPriceAndStockButLeavesNotifyingToThePoll(t *testing.T) {
+func TestRefreshRecordsPriceAndStock(t *testing.T) {
 	ctx := context.Background()
 	p, f, n := setup(t)
 	p.cycle(ctx)
@@ -975,11 +917,10 @@ func TestRefreshRecordsPriceAndStockButLeavesNotifyingToThePoll(t *testing.T) {
 		t.Errorf("events = %d, want the restock", res.Events)
 	}
 	if len(n.sent) != 0 {
-		t.Errorf("a refresh sent %d notifications itself", len(n.sent))
+		t.Errorf("a refresh sent the owner %+v", n.sent)
 	}
-	p.cycle(ctx)
-	if len(n.sent) != 1 {
-		t.Errorf("the next poll sent %d notifications, want the one restock", len(n.sent))
+	if got := n.take(t, p); len(got) != 1 {
+		t.Errorf("recorded %+v, want the one restock", got)
 	}
 }
 

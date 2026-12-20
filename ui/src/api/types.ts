@@ -215,7 +215,6 @@ export interface StatusResponse {
   events_24h: number;
   events_7d: number;
   pending_events: number;
-  failed_events: number;
   latest_event: string | null;
   db_bytes: number | null;
 }
