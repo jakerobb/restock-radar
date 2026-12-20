@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { indexHistory } from '../lib/history';
 import { historyResponse, product, variant } from '../test/fixtures';
@@ -147,5 +147,54 @@ describe('price and stock charts on a ProductCard', () => {
     render(<ProductCard product={p} showRegion={false} />);
     expect(screen.queryByText('Last 30 days:')).not.toBeInTheDocument();
     expect(screen.getAllByRole('row')).toHaveLength(3);
+  });
+
+  describe('with an IntersectionObserver', () => {
+    let observed: { callback: IntersectionObserverCallback; target?: Element }[];
+    beforeEach(() => {
+      observed = [];
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          private readonly entry: { callback: IntersectionObserverCallback; target?: Element };
+          constructor(callback: IntersectionObserverCallback) {
+            this.entry = { callback };
+            observed.push(this.entry);
+          }
+          observe(target: Element) {
+            this.entry.target = target;
+          }
+          disconnect() {}
+        },
+      );
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const comeNear = (i: number) =>
+      act(() => {
+        const { callback, target } = observed[i]!;
+        callback([{ isIntersecting: true, target } as IntersectionObserverEntry], {} as IntersectionObserver);
+      });
+
+    it('draws a chart only once it comes near the window', () => {
+      render(<ProductCard product={p} showRegion={false} history={history} />);
+      expect(screen.queryAllByRole('group', { name: /Camera G6/ })).toHaveLength(0);
+      // Its row is still there, keeping a place for it.
+      expect(screen.getAllByRole('row')).toHaveLength(5);
+
+      comeNear(0);
+      expect(screen.getByRole('group', { name: /Camera G6, Black/ })).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: /Camera G6, White/ })).not.toBeInTheDocument();
+    });
+
+    it('draws every chart before printing', () => {
+      render(<ProductCard product={p} showRegion={false} history={history} />);
+      act(() => {
+        window.dispatchEvent(new Event('beforeprint'));
+      });
+      expect(screen.getAllByRole('group', { name: /Camera G6/ })).toHaveLength(2);
+    });
   });
 });
