@@ -10,7 +10,8 @@ export const FORGET_DELETIONS_AFTER = 30 * DAY;
 
 const GONE = `((c.kind = 'target' AND NOT EXISTS (SELECT 1 FROM targets WHERE id = c.key))
   OR (c.kind = 'subscription' AND NOT EXISTS (SELECT 1 FROM subscriptions WHERE id = c.key))
-  OR (c.kind = 'plan' AND NOT EXISTS (SELECT 1 FROM plans WHERE id = c.key)))`;
+  OR (c.kind = 'plan' AND NOT EXISTS (SELECT 1 FROM plans WHERE id = c.key))
+  OR (c.kind = 'new_products' AND NOT EXISTS (SELECT 1 FROM new_products WHERE id = c.key)))`;
 
 export async function maintain(env: Env, at = now()): Promise<Record<string, number>> {
   const forget = at - FORGET_DELETIONS_AFTER;

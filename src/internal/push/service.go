@@ -163,6 +163,7 @@ func (s *Service) resync(ctx context.Context) error {
 	targets := map[string]store.PushTarget{}
 	subs := map[string]store.PushSubscription{}
 	plans := map[string]store.PushPlan{}
+	news := map[string]store.PushNewProducts{}
 	var since int64
 	for {
 		changes, next, more, err := s.feed.Changes(ctx, since)
@@ -173,6 +174,10 @@ func (s *Service) resync(ctx context.Context) error {
 			delete(targets, c.ID)
 			delete(subs, c.ID)
 			delete(plans, c.ID)
+			delete(news, c.ID)
+			if c.NewProducts != nil {
+				news[c.ID] = *c.NewProducts
+			}
 			if c.Plan != nil {
 				plans[c.ID] = *c.Plan
 			}
@@ -200,8 +205,12 @@ func (s *Service) resync(ctx context.Context) error {
 	for _, p := range plans {
 		ps = append(ps, p)
 	}
-	slog.Info("push: read the subscriber service's copy again", "targets", len(ts), "subscriptions", len(ss), "plans", len(ps))
-	return s.store.ReplacePushCopy(ctx, ts, ss, ps, since)
+	ns := make([]store.PushNewProducts, 0, len(news))
+	for _, n := range news {
+		ns = append(ns, n)
+	}
+	slog.Info("push: read the subscriber service's copy again", "targets", len(ts), "subscriptions", len(ss), "plans", len(ps), "new_products", len(ns))
+	return s.store.ReplacePushCopy(ctx, ts, ss, ps, ns, since)
 }
 
 func (s *Service) report(ctx context.Context) error {
@@ -275,8 +284,16 @@ func (s *Service) match(ctx context.Context) error {
 		// Alerts for events already too old, dropped once the batch is
 		// recorded as matched so a failure doesn't count them twice.
 		var late []func()
+		// New products, sent as one alert per subscriber once the batch is matched.
+		var found newFound
 		for _, e := range events {
 			after = e.ID
+			if e.Kind == store.KindNew {
+				if err := s.matchNew(ctx, e, now, &found); err != nil {
+					return err
+				}
+				continue
+			}
 			c := classify(e)
 			link, ok := s.link(e)
 			if c == classNone || !ok {
@@ -328,12 +345,14 @@ func (s *Service) match(ctx context.Context) error {
 				}
 			}
 		}
+		msgs = append(msgs, found.messages(s.linkOrEmpty, now)...)
 		if err := s.store.QueuePush(ctx, after, msgs, held, now); err != nil {
 			return err
 		}
 		for _, f := range late {
 			f()
 		}
+		s.dropLateNew(&found, s.linkOrEmpty, now)
 		if len(msgs)+len(held) > 0 {
 			slog.Info("push: queued alerts", "alerts", len(msgs), "held_price_events", len(held), "through_event", after)
 		}

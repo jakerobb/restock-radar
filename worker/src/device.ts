@@ -3,9 +3,11 @@ import { hmac, newKey, newSubscriberID, sha256 } from './crypto';
 import { HttpError, bearer, json, noContent, readJSON } from './http';
 import { ipBucket } from './ip';
 import {
+  type NewProductsRow,
   type PlanRow,
   type SubscriptionRow,
   type TargetRow,
+  newProductsJSON,
   planEventsOf,
   planJSON,
   subscriptionJSON,
@@ -16,6 +18,7 @@ import { verifyTurnstile } from './turnstile';
 import {
   isSubscriberID,
   parseEvents,
+  parseNewProducts,
   parsePlan,
   parsePlanEvents,
   parsePriceDropMin,
@@ -104,12 +107,14 @@ export async function register(request: Request, env: Env): Promise<Response> {
 // GET /api/v1/subscriber: what is stored for the ID.
 export async function read(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const { sid } = await authenticate(request, env, ctx);
-  const [sub, targets, subscriptions, plans] = await env.DB.batch([
+  const [sub, targets, subscriptions, plans, newProducts] = await env.DB.batch([
     env.DB.prepare('SELECT created_at FROM subscribers WHERE sid = ?').bind(sid),
     env.DB.prepare('SELECT * FROM targets WHERE sid = ? ORDER BY created_at, id').bind(sid),
     env.DB.prepare('SELECT * FROM subscriptions WHERE sid = ? ORDER BY created_at, id').bind(sid),
     env.DB.prepare('SELECT * FROM plans WHERE sid = ? ORDER BY created_at, id').bind(sid),
+    env.DB.prepare('SELECT * FROM new_products WHERE sid = ?').bind(sid),
   ]);
+  const np = newProducts?.results[0] as NewProductsRow | undefined;
   const createdAt = (sub?.results[0] as { created_at: number } | undefined)?.created_at ?? now();
   return json({
     created_at: new Date(createdAt * 1000).toISOString(),
@@ -117,6 +122,7 @@ export async function read(request: Request, env: Env, ctx: ExecutionContext): P
     targets: ((targets?.results ?? []) as unknown as TargetRow[]).map(targetJSON),
     subscriptions: ((subscriptions?.results ?? []) as unknown as SubscriptionRow[]).map(subscriptionJSON),
     plans: ((plans?.results ?? []) as unknown as PlanRow[]).map(planJSON),
+    new_products: np ? newProductsJSON(np) : null,
   });
 }
 
@@ -295,13 +301,14 @@ export async function removeSubscription(
   return noContent();
 }
 
-// DELETE /api/v1/subscriptions: remove every alert, plan watches included,
-// keeping the ID and devices.
+// DELETE /api/v1/subscriptions: remove every alert, plan watches and
+// new-product alerts included, keeping the ID and devices.
 export async function removeAllSubscriptions(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const { sid } = await authenticate(request, env, ctx);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM subscriptions WHERE sid = ?').bind(sid),
     env.DB.prepare('DELETE FROM plans WHERE sid = ?').bind(sid),
+    env.DB.prepare('DELETE FROM new_products WHERE sid = ?').bind(sid),
   ]);
   return noContent();
 }
@@ -374,6 +381,34 @@ export async function removePlan(request: Request, env: Env, ctx: ExecutionConte
   const res = await env.DB.prepare('DELETE FROM plans WHERE id = ? AND sid = ? RETURNING id').bind(id, sid).run();
   if (res.results.length === 0) {
     throw new HttpError(404, 'not_found', 'No such plan watch.');
+  }
+  return noContent();
+}
+
+// PUT /api/v1/new-products: turn on alerts for new products, in a region or
+// any, or change the region of those that are on. An ID has one.
+export async function setNewProducts(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const { sid } = await authenticate(request, env, ctx);
+  const n = parseNewProducts(await readJSON(request));
+  const t = now();
+  const [existing, , found] = await env.DB.batch([
+    env.DB.prepare('SELECT 1 FROM new_products WHERE sid = ?').bind(sid),
+    env.DB.prepare(
+      `INSERT INTO new_products (id, sid, region, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)
+       ON CONFLICT (sid) DO UPDATE SET region = excluded.region, updated_at = excluded.updated_at`,
+    ).bind(newKey(), sid, n.region ?? '', t),
+    env.DB.prepare('SELECT * FROM new_products WHERE sid = ?').bind(sid),
+  ]);
+  const row = found?.results[0] as NewProductsRow;
+  return json(newProductsJSON(row), (existing?.results.length ?? 0) > 0 ? 200 : 201);
+}
+
+// DELETE /api/v1/new-products: turn them off.
+export async function removeNewProducts(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const { sid } = await authenticate(request, env, ctx);
+  const res = await env.DB.prepare('DELETE FROM new_products WHERE sid = ? RETURNING id').bind(sid).run();
+  if (res.results.length === 0) {
+    throw new HttpError(404, 'not_found', "New-product alerts aren't on.");
   }
   return noContent();
 }

@@ -35,6 +35,12 @@ type feedChange struct {
 	Target       *feedTarget       `json:"target"`
 	Subscription *feedSubscription `json:"subscription"`
 	Plan         *feedPlan         `json:"plan"`
+	NewProducts  *feedNewProducts  `json:"new_products"`
+}
+
+type feedNewProducts struct {
+	Subscriber string  `json:"subscriber"`
+	Region     *string `json:"region"`
 }
 
 type feedPlan struct {
@@ -116,6 +122,12 @@ func (c feedChange) toStore() store.PushChange {
 			plan.Lines = append(plan.Lines, store.PushPlanLine{Product: l.Product, SKU: l.SKU, Region: l.Region, Qty: l.Qty})
 		}
 		out.Plan = plan
+	}
+	if n := c.NewProducts; n != nil {
+		out.NewProducts = &store.PushNewProducts{ID: c.ID, Subscriber: n.Subscriber}
+		if n.Region != nil {
+			out.NewProducts.Region = *n.Region
+		}
 	}
 	return out
 }

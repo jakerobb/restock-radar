@@ -32,7 +32,8 @@ func open(status string, queueFull bool) bool {
 }
 
 // classify sorts an event into the events a subscription chooses from. A new
-// product is none of them: it can't be subscribed to before it is tracked.
+// product is none of them: it can't be subscribed to before it is tracked, and
+// goes to new-product alerts instead (newproducts.go).
 //
 // A restock is anything that makes the variant open to have (see open), and a
 // sell-out anything that closes it, since what a subscriber wants to know is
@@ -123,13 +124,15 @@ type Payload struct {
 	V int `json:"v"`
 	// Kind is restock, sold_out, status, price (one price event), prices
 	// (several, grouped), dropped (the store no longer sells the product, so
-	// the subscriptions to it are removed) or plan (every line of a watched
-	// plan can be had).
+	// the subscriptions to it are removed), plan (every line of a watched
+	// plan can be had), new_product (one product new to the store) or
+	// new_products (several, found together).
 	Kind  string `json:"kind"`
 	Title string `json:"title"`
 	Body  string `json:"body"`
 	// URL is the product's page on the store, opened when the alert is tapped
-	// if it isn't about one product (Region and Slug).
+	// if it isn't about one product (Region and Slug); for new_products, the
+	// web app's list of products ("/").
 	URL string `json:"url"`
 	// Tag is the notification's tag: one replaces another with the same tag.
 	Tag string `json:"tag"`

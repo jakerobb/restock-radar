@@ -285,3 +285,21 @@ export function parsePlan(body: Record<string, unknown>): PlanInput {
     paused: paused === true,
   };
 }
+
+export interface NewProductsInput {
+  region: string | null;
+}
+
+// parseNewProducts reads new-product alerts' settings: a region, or null for any.
+export function parseNewProducts(body: Record<string, unknown>): NewProductsInput {
+  const { region } = body;
+  for (const k of Object.keys(body)) {
+    if (k !== 'region') {
+      throw bad(`${k} isn't a setting of new-product alerts.`);
+    }
+  }
+  if (region !== undefined && region !== null && (typeof region !== 'string' || !REGION.test(region))) {
+    throw bad('region must be a region id (us, eu, ...) or null (any region).');
+  }
+  return { region: typeof region === 'string' ? region : null };
+}

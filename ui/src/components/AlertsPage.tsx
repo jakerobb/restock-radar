@@ -5,6 +5,7 @@ import {
   changePlanWatch,
   changeSubscription,
   deleteAllSubscriptions,
+  deleteNewProducts,
   deletePlanWatch,
   deleteSubscriber,
   deleteSubscription,
@@ -13,6 +14,7 @@ import {
   rotate,
   type AlertSubscription,
   type AlertTarget,
+  type NewProductAlerts,
   type PlanWatch,
 } from '../api/alerts';
 import { useProducts } from '../api/queries';
@@ -20,6 +22,7 @@ import type { Product } from '../api/types';
 import { useRefreshAlerts, useSubscriber, useThisDeviceEndpoint } from '../hooks/useAlerts';
 import { useRegion } from '../hooks/useRegion';
 import { forgetThisDevice, readyThisDevice, stopThisDevice } from '../lib/alertsDevice';
+import { cn } from '../lib/cn';
 import { formatPrice, formatRelative } from '../lib/format';
 import { askPermission, pushServiceName, pushSupport } from '../lib/push';
 import { regionName } from '../lib/region';
@@ -28,6 +31,7 @@ import { getPlans } from '../lib/planStore';
 import { unmarkWatchedHere } from '../lib/planWatch';
 import { idFromHash, storeSubscriberId } from '../lib/subscriber';
 import { AddToHomeScreen } from './alerts/AddToHomeScreen';
+import { NewProductsDialog, newProductsWhere } from './alerts/NewProductsDialog';
 import { RecoveryLink } from './alerts/RecoveryLink';
 import { PLAN_EVENT_LABELS } from './alerts/PlanWatchDialog';
 import { alertsErrorMessage, EVENT_LABELS, SubscribeDialog } from './alerts/SubscribeDialog';
@@ -200,7 +204,10 @@ function Subscriptions({
       )}
       {confirm && (
         <Dialog title="Remove all your alerts?" onClose={() => setConfirm(false)}>
-          <p>Your plan watches go too. Your devices and recovery link stay, so you can add alerts again.</p>
+          <p>
+            Your plan watches and new-product alerts go too. Your devices and recovery link stay, so you can add alerts
+            again.
+          </p>
           <div className="mt-4 flex gap-2">
             <Button
               onClick={() => {
@@ -307,6 +314,66 @@ function PlanWatches({ id, watches, limit }: { id: string; watches: PlanWatch[];
             <PlanWatchRow key={w.id} id={id} w={w} />
           ))}
         </ul>
+      )}
+    </Card>
+  );
+}
+
+/** The switch at the top of the Alerts page for new-product alerts. Turning them on asks which store, as Get alerts does. */
+function NewProducts({
+  id,
+  current,
+  onChoose,
+}: {
+  id: string | null;
+  current: NewProductAlerts | null;
+  /** Opens the dialog, which the page keeps, so that it stays open while turning them on gives this device its ID. */
+  onChoose: () => void;
+}) {
+  const { busy, error, run } = useAction();
+  const on = current !== null;
+  return (
+    <Card
+      title="New products"
+      titleClassName="text-lg"
+      aside={
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label="Alerts for new products"
+          disabled={busy}
+          onClick={() => (on && id ? void run(() => deleteNewProducts(id)) : onChoose())}
+          className={cn(
+            'focus-ring relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full transition-colors',
+            'disabled:cursor-not-allowed disabled:opacity-50',
+            on ? 'bg-accent' : 'bg-muted',
+          )}
+        >
+          <span
+            aria-hidden
+            className={cn(
+              'inline-block size-5 rounded-full bg-white shadow transition-transform',
+              on ? 'translate-x-5.5' : 'translate-x-0.5',
+            )}
+          />
+        </button>
+      }
+    >
+      {on ? (
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <p>On, for {newProductsWhere(current.region)}.</p>
+          <Button variant="secondary" className="px-3 py-1 text-sm" disabled={busy} onClick={onChoose}>
+            Change
+          </Button>
+        </div>
+      ) : (
+        <p className="mt-2 text-muted">Get a notification when the store lists something new.</p>
+      )}
+      {error && (
+        <Notice tone="bad" className="mt-2">
+          {error}
+        </Notice>
       )}
     </Card>
   );
@@ -542,10 +609,15 @@ export default function AlertsPage() {
     }
   }, [hash, navigate]);
   const offer = linked !== null && linked !== id;
+  const [choosingNew, setChoosingNew] = useState(false);
+  // Undefined while loading, or from a service from before new-product alerts.
+  const newProducts = id === null ? null : data?.new_products;
 
   return (
     <Page title="Alerts" width="3xl" className="space-y-5">
       {offer && <Adopt linked={linked} current={id} onDone={() => setLinked(null)} />}
+      {newProducts !== undefined && <NewProducts id={id} current={newProducts} onChoose={() => setChoosingNew(true)} />}
+      {choosingNew && <NewProductsDialog onClose={() => setChoosingNew(false)} />}
       {id === null ? (
         <Card title="You have no alerts yet" titleClassName="mb-2 text-lg">
           <p>

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { AlertSubscription, AlertTarget, PlanWatch } from '../api/alerts';
+import type { AlertSubscription, AlertTarget, NewProductAlerts, PlanWatch } from '../api/alerts';
 import type * as Snapshot from '../api/snapshot';
 import type * as PlanStore from '../lib/planStore';
 import type * as Subscriber from '../lib/subscriber';
@@ -69,6 +69,7 @@ interface Held {
   targets: AlertTarget[];
   subscriptions: AlertSubscription[];
   plans?: PlanWatch[];
+  new_products?: NewProductAlerts | null;
 }
 let service: Map<string, Held>;
 let calls: { key: string; auth?: string; body?: unknown }[];
@@ -97,6 +98,7 @@ function api(key: string, auth: string | undefined, body: unknown): { status: nu
         limits: { targets: 10, subscriptions: 100, plans: 20 },
         ...held,
         plans: held.plans ?? [],
+        new_products: held.new_products ?? null,
       },
     };
   }
@@ -114,6 +116,23 @@ function api(key: string, auth: string | undefined, body: unknown): { status: nu
   }
   if (key.startsWith('DELETE /api/v1/plans/')) {
     held.plans = held.plans!.filter((p) => p.id !== key.split('/').pop());
+    return { status: 204 };
+  }
+  if (key === 'PUT /api/v1/new-products') {
+    const was = held.new_products;
+    held.new_products = {
+      id: was?.id ?? 'n1',
+      region: (body as { region: string | null }).region,
+      created_at: 'x',
+      updated_at: 'x',
+    };
+    return { status: was ? 200 : 201, body: held.new_products };
+  }
+  if (key === 'DELETE /api/v1/new-products') {
+    if (!held.new_products) {
+      return { status: 404, body: { error: 'not_found', message: 'off' } };
+    }
+    held.new_products = null;
     return { status: 204 };
   }
   if (key === 'DELETE /api/v1/subscriber') {
@@ -426,6 +445,64 @@ describe('alerts on the public site', () => {
     expect(await screen.findByRole('heading', { name: 'Deleting it all' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getAllByRole('link', { name: 'Alerts page' })[0]).toHaveAttribute('href', '/alerts');
+  });
+
+  describe('new-product alerts', () => {
+    it('turns them on for a new visitor from the switch on the Alerts page, asking which store', async () => {
+      const user = userEvent.setup();
+      renderRoute('/alerts');
+      const card = await screen.findByRole('region', { name: 'New products' });
+      const toggle = within(card).getByRole('switch', { name: 'Alerts for new products' });
+      expect(toggle).not.toBeChecked();
+      await user.click(toggle);
+
+      const dialog = await screen.findByRole('dialog', { name: 'Alerts for new products' });
+      expect(within(dialog).getByRole('radio', { name: 'The United States store' })).toBeChecked();
+      const turnOn = within(dialog).getByRole('button', { name: 'Turn on alerts' });
+      await waitFor(() => expect(turnOn).toBeEnabled());
+      await user.click(turnOn);
+
+      expect(await within(dialog).findByText(/New-product alerts are on/)).toBeInTheDocument();
+      expect(apiCalls()).toEqual(['POST /api/v1/subscriber', 'POST /api/v1/targets', 'PUT /api/v1/new-products']);
+      expect(changes().at(-1)!.body).toEqual({ region: 'us' });
+      // The dialog stays open while the page takes up the new ID, to offer the link that keeps the alerts.
+      await user.click(within(dialog).getByRole('button', { name: 'Show my recovery link' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+
+      const after = await screen.findByRole('region', { name: 'New products' });
+      await waitFor(() => expect(within(after).getByRole('switch')).toBeChecked());
+      expect(within(after).getByText('On, for the United States store.')).toBeInTheDocument();
+    });
+
+    it('changes their store, and turns them off with the switch', async () => {
+      service.set(ID, {
+        targets: [{ id: 't1', kind: 'webpush', endpoint: ENDPOINT, created_at: '2026-12-16T00:00:00Z' }],
+        subscriptions: [],
+        new_products: { id: 'n1', region: null, created_at: 'x', updated_at: 'x' },
+      });
+      subscriber.storeSubscriberId(ID);
+      permission = 'granted';
+      pushSub = fakeSubscription();
+      const user = userEvent.setup();
+      renderRoute('/alerts');
+      const card = await screen.findByRole('region', { name: 'New products' });
+      expect(await within(card).findByText('On, for any store.')).toBeInTheDocument();
+
+      await user.click(within(card).getByRole('button', { name: 'Change' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Alerts for new products' });
+      expect(within(dialog).getByRole('radio', { name: 'Any store' })).toBeChecked();
+      await user.click(within(dialog).getByRole('radio', { name: 'The United States store' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+      expect(await within(dialog).findByText('Saved.')).toBeInTheDocument();
+      expect(changes().at(-1)).toMatchObject({ key: 'PUT /api/v1/new-products', body: { region: 'us' } });
+      await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+      expect(await within(card).findByText('On, for the United States store.')).toBeInTheDocument();
+
+      await user.click(within(card).getByRole('switch', { name: 'Alerts for new products' }));
+      await waitFor(() => expect(within(card).getByRole('switch')).not.toBeChecked());
+      expect(changes().at(-1)!.key).toBe('DELETE /api/v1/new-products');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 
   describe('plan watches', () => {

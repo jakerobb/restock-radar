@@ -59,7 +59,8 @@ type PushChange struct {
 	Target       *PushTarget
 	Subscription *PushSubscription
 	Plan         *PushPlan
-	// Kind is "target", "subscription" or "plan".
+	NewProducts  *PushNewProducts
+	// Kind is "target", "subscription", "plan" or "new_products".
 	Kind string
 }
 
@@ -67,6 +68,7 @@ const (
 	PushChangeTarget       = "target"
 	PushChangeSubscription = "subscription"
 	PushChangePlan         = "plan"
+	PushChangeNewProducts  = "new_products"
 )
 
 // PushMessage is one alert for one subscriber; it goes to each of their targets.
@@ -190,6 +192,10 @@ func (s *Store) ApplyPushChanges(ctx context.Context, changes []PushChange, next
 				err = upsertPushPlan(ctx, tx, *c.Plan)
 			case c.Kind == PushChangePlan:
 				err = deletePushPlan(ctx, tx, c.ID)
+			case c.Kind == PushChangeNewProducts && c.NewProducts != nil:
+				err = upsertPushNewProducts(ctx, tx, *c.NewProducts)
+			case c.Kind == PushChangeNewProducts:
+				_, err = tx.ExecContext(ctx, `DELETE FROM push_new_products WHERE id = ?`, c.ID)
 			default:
 				err = fmt.Errorf("unknown change kind %q", c.Kind)
 			}
@@ -205,10 +211,10 @@ func (s *Store) ApplyPushChanges(ctx context.Context, changes []PushChange, next
 	})
 }
 
-// ReplacePushCopy makes the copy exactly targets, subs and plans, as a full
-// read of the feed gave them, and records next. Targets that stay keep their
-// outbox.
-func (s *Store) ReplacePushCopy(ctx context.Context, targets []PushTarget, subs []PushSubscription, plans []PushPlan, next int64) error {
+// ReplacePushCopy makes the copy exactly targets, subs, plans and news (new-product
+// alerts), as a full read of the feed gave them, and records next. Targets that
+// stay keep their outbox.
+func (s *Store) ReplacePushCopy(ctx context.Context, targets []PushTarget, subs []PushSubscription, plans []PushPlan, news []PushNewProducts, next int64) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		ids := make([]string, len(targets))
 		for i, t := range targets {
@@ -238,6 +244,16 @@ func (s *Store) ReplacePushCopy(ctx context.Context, targets []PushTarget, subs 
 			}
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM push_plans WHERE id NOT IN (SELECT value FROM json_each(?))`, jsonArray(ids)); err != nil {
+			return err
+		}
+		ids = make([]string, len(news))
+		for i, n := range news {
+			ids[i] = n.ID
+			if err := upsertPushNewProducts(ctx, tx, n); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM push_new_products WHERE id NOT IN (SELECT value FROM json_each(?))`, jsonArray(ids)); err != nil {
 			return err
 		}
 		if err := pruneDropped(ctx, tx); err != nil {

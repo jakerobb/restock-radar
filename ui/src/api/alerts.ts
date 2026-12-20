@@ -66,6 +66,15 @@ export interface PlanWatch {
   updated_at: string;
 }
 
+/** Alerts for every product the radar finds new, in one region or any. An ID has these or not. */
+export interface NewProductAlerts {
+  id: string;
+  /** A region id, or null for any region (where a product alerts once, from the store it appears in first). */
+  region: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Subscriber {
   created_at: string;
   limits: { targets: number; subscriptions: number; plans?: number };
@@ -73,6 +82,8 @@ export interface Subscriber {
   subscriptions: AlertSubscription[];
   /** Absent from a service from before plan watches. */
   plans?: PlanWatch[];
+  /** null when they're off; absent from a service from before new-product alerts. */
+  new_products?: NewProductAlerts | null;
 }
 
 /** Watching a plan with a key that is watched already replaces it: its lines, name, events and paused. */
@@ -172,5 +183,11 @@ export const changePlanWatch = (id: string, watch: string, change: PlanWatchChan
 export const deletePlanWatch = (id: string, watch: string) =>
   call<null>(id, `/plans/${encodeURIComponent(watch)}`, { method: 'DELETE' });
 
-/** Removes every alert, plan watches included, keeping the ID and its devices. */
+/** Turns on new-product alerts for a region, or null for any; for an ID that has them, changes the region. */
+export const setNewProducts = (id: string, region: string | null) =>
+  call<NewProductAlerts>(id, '/new-products', json('PUT', { region }));
+
+export const deleteNewProducts = (id: string) => call<null>(id, '/new-products', { method: 'DELETE' });
+
+/** Removes every alert, plan watches and new-product alerts included, keeping the ID and its devices. */
 export const deleteAllSubscriptions = (id: string) => call<null>(id, '/subscriptions', { method: 'DELETE' });

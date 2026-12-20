@@ -22,9 +22,12 @@ const feedJSON = `{
     { "seq": 43, "kind": "subscription", "id": "b", "subscription": { "subscriber": "s1", "product": "p2", "sku": "SKU-1", "region": null, "events": { "restock": false, "price_drop": true, "sold_out": true, "other_status": false, "price_increase": true }, "price_drop_min": { "below": 9900 }, "paused": true } },
     { "seq": 44, "kind": "subscription", "id": "c", "subscription": null },
     { "seq": 45, "kind": "target", "id": "t2", "target": null },
-    { "seq": 46, "kind": "target", "id": "t3", "target": { "subscriber": "s1", "kind": "apns", "endpoint": "", "keys": { "p256dh": "", "auth": "" } } }
+    { "seq": 46, "kind": "target", "id": "t3", "target": { "subscriber": "s1", "kind": "apns", "endpoint": "", "keys": { "p256dh": "", "auth": "" } } },
+    { "seq": 47, "kind": "new_products", "id": "n1", "new_products": { "subscriber": "s1", "region": "eu" } },
+    { "seq": 48, "kind": "new_products", "id": "n2", "new_products": { "subscriber": "s2", "region": null } },
+    { "seq": 49, "kind": "new_products", "id": "n3", "new_products": null }
   ],
-  "next": 46,
+  "next": 49,
   "more": true
 }`
 
@@ -43,7 +46,7 @@ func TestClientChanges(t *testing.T) {
 	if gotAuth != "Bearer secret" || gotURL != "/api/v1/sync/changes?since=40&limit=500" {
 		t.Errorf("request %s with %q", gotURL, gotAuth)
 	}
-	if next != 46 || !more || len(changes) != 6 {
+	if next != 49 || !more || len(changes) != 9 {
 		t.Fatalf("next %d, more %v, %d changes", next, more, len(changes))
 	}
 	if tg := changes[0].Target; tg == nil || *tg != (store.PushTarget{ID: "t1", Subscriber: "s1", Endpoint: "https://fcm.googleapis.com/fcm/send/x", P256dh: "BP", Auth: "au"}) {
@@ -67,6 +70,15 @@ func TestClientChanges(t *testing.T) {
 	}
 	if changes[5].Target != nil {
 		t.Errorf("a target of a kind this server can't send to should read as deleted: %+v", changes[5].Target)
+	}
+	if n := changes[6].NewProducts; n == nil || *n != (store.PushNewProducts{ID: "n1", Subscriber: "s1", Region: "eu"}) {
+		t.Errorf("new products n1 %+v", n)
+	}
+	if n := changes[7].NewProducts; n == nil || *n != (store.PushNewProducts{ID: "n2", Subscriber: "s2"}) {
+		t.Errorf("new products n2 %+v", n)
+	}
+	if changes[8].NewProducts != nil || changes[8].Kind != store.PushChangeNewProducts || changes[8].ID != "n3" {
+		t.Errorf("deleted new products %+v", changes[8])
 	}
 }
 

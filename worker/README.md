@@ -64,10 +64,12 @@ stores its SHA-256 only. An unknown or malformed ID gets 401 (`unknown_id`,
 | `POST /api/v1/subscriptions` | Subscribe (below). 201, or 200 when the same product, SKU and region was subscribed already, whose settings it replaces. At most 100 per ID: 409 `subscription_limit` |
 | `PATCH /api/v1/subscriptions/{id}` | Change `events` (only the ones given), `price_drop_min` or `paused`. What it is subscribed to can't change |
 | `DELETE /api/v1/subscriptions/{id}` | Remove one. 204, or 404 |
-| `DELETE /api/v1/subscriptions` | Remove them all, plan watches included, keeping the ID and its devices. 204 |
+| `DELETE /api/v1/subscriptions` | Remove them all, plan watches and new-product alerts included, keeping the ID and its devices. 204 |
 | `POST /api/v1/plans` | Watch a plan (below). 201, or 200 when a plan with that `key` is watched already: it is replaced (lines, name, events, paused), which is how the web app keeps a watch in step with its plan. At most 20 per ID, apart from subscriptions: 409 `plan_limit` |
 | `PATCH /api/v1/plans/{id}` | Change `events` (only the ones given) or `paused` |
 | `DELETE /api/v1/plans/{id}` | Stop watching it. 204, or 404 |
+| `PUT /api/v1/new-products` | Turn on new-product alerts (below), or change their region. 201, or 200 when they were on already |
+| `DELETE /api/v1/new-products` | Turn them off. 204, or 404 when they weren't on |
 
 A plan watch:
 
@@ -92,6 +94,15 @@ A plan watch:
   comes back; `line_price_drop`, any line's price drops. They default as
   shown. `GET /api/v1/subscriber` lists them under `plans`, and `limits` has
   `plans`.
+
+New-product alerts, an alert for every product the radar finds new: body
+`{ "region": "us" }`, a region id or `null` for any region. An ID has them or
+not. `GET /api/v1/subscriber` shows them under `new_products`, `null` when
+they are off:
+
+```json
+{ "id": "m2n3...", "region": null, "created_at": "2026-12-19T22:43:06.000Z", "updated_at": "2026-12-19T22:43:06.000Z" }
+```
 
 A subscription:
 
@@ -139,8 +150,9 @@ change, in order:
 ```
 
 A plan watch comes as `{ "kind": "plan", "plan": { "subscriber", "key",
-"name", "lines", "events", "paused" } }`. A `null` target, subscription or plan
-was deleted. Keep `next` and ask from it; ask
+"name", "lines", "events", "paused" } }`, and new-product alerts as
+`{ "kind": "new_products", "new_products": { "subscriber", "region" } }`. A
+`null` target, subscription, plan or new-product alerts was deleted. Keep `next` and ask from it; ask
 again at once while `more` is true. `subscriber` is the subscriber's own key,
 not its ID or hash: alerts are grouped by it, and rotating an ID doesn't change
 it. Start from 0 for a full copy. A 410 `resync` means `since` is older than the

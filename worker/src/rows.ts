@@ -115,3 +115,20 @@ export function planJSON(row: PlanRow) {
     updated_at: iso(row.updated_at),
   };
 }
+
+export interface NewProductsRow {
+  id: string;
+  sid: string;
+  region: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export function newProductsJSON(row: NewProductsRow) {
+  return {
+    id: row.id,
+    region: row.region === '' ? null : row.region,
+    created_at: iso(row.created_at),
+    updated_at: iso(row.updated_at),
+  };
+}
