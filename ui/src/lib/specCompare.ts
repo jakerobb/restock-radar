@@ -108,7 +108,8 @@ const REPEATS: Record<string, string> = { 'max. power consumption': 'power_draw_
 /**
  * Puts the specification after the computed sections, without saying anything twice. Where both have a number to
  * compare, the computed line stays, as it marks the best; for dimensions the published text stays, as it says more
- * (a round product's diameter).
+ * (a round product's diameter). Published mounting ("Ceiling, Wall") and the computed rack mounting become one line:
+ * the store's words where it has them, and whether it fits a rack where it doesn't.
  */
 export function withSpecs(computed: CompareSection[], published: CompareSection[]): CompareSection[] {
   const shown = new Map(computed.flatMap((s) => s.lines).map((l) => [l.id, l]));
@@ -116,7 +117,9 @@ export function withSpecs(computed: CompareSection[], published: CompareSection[
   /** True when `by` has something for every product that `l` does. */
   const covers = (by: CompareLine, l: CompareLine) => l.cells.every((_, i) => !listed(l, i) || by.cells[i] !== null);
 
+  const rack = shown.get('rack');
   let dims: CompareLine | undefined;
+  let mounting: CompareLine | undefined;
   const rest = published.flatMap((s) => {
     const lines = s.lines.filter((l) => {
       if (l.group) {
@@ -125,6 +128,10 @@ export function withSpecs(computed: CompareSection[], published: CompareSection[
       if (normal(l.label) === 'dimensions') {
         dims ??= l;
       }
+      if (rack && !mounting && normal(l.label) === 'mounting') {
+        mounting = l;
+        return false;
+      }
       const by = shown.get(REPEATS[normal(l.label)] ?? '');
       return !by || !covers(by, l);
     });
@@ -132,8 +139,15 @@ export function withSpecs(computed: CompareSection[], published: CompareSection[
   });
   const computedDims = shown.get('dims');
   const dropDims = computedDims && dims && computedDims.cells.every((c, i) => c === null || listed(dims!, i));
+  const merged = (l: CompareLine): CompareLine => {
+    if (!mounting || l !== rack) {
+      return l;
+    }
+    const cells = l.cells.map((c, i) => (listed(mounting!, i) ? mounting!.cells[i]! : c));
+    return { ...l, cells, differs: new Set(cells.map(sameness)).size > 1 };
+  };
   const kept = computed.flatMap((s) => {
-    const lines = s.lines.filter((l) => !(dropDims && l.id === 'dims'));
+    const lines = s.lines.filter((l) => !(dropDims && l.id === 'dims')).map(merged);
     return lines.length > 0 ? [{ ...s, lines }] : [];
   });
   return [...kept, ...rest];
