@@ -104,7 +104,7 @@ coming soon, white where nothing was observed). A form at the top adds a product
 or by pasting its store URL. The product is checked against the live store
 first, so a typo is rejected with a message instead of being saved.
 
-On every other page the same search is in the top bar (a magnifying glass on narrow screens).
+On every other page the same search is in the top bar (a magnifying glass on narrow screens). Wherever products are searched for (here, and the compare and plan pages' "add" boxes), each match shows its price (its cheapest variant in stock, else its cheapest) and whether it is in stock.
 
 A dropdown at the top (with the store's flags) picks which region's products the site shows, and appears when more than one region is tracked. It starts at the region your browser's language points to (`en-GB` is the UK, `de-DE` Europe, `ja` Japan, ...) and remembers what you choose in the browser. Lists, the finder, compare and the plan's "add" searches follow it; a product page link or a plan keeps whatever regions it already names.
 

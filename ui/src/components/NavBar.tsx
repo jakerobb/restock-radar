@@ -110,7 +110,7 @@ export function NavBar() {
               aria-current={here}
               className={cn(
                 // The weight is the same either way: bolding the current one would shift the ones after it.
-                'focus-ring-inset flex items-center border-y-3 border-transparent px-2.5 text-sm font-medium whitespace-nowrap xl:px-4',
+                'focus-ring-inset flex items-center border-y-3 border-transparent px-2.5 text-sm font-medium whitespace-nowrap 2xl:px-4',
                 here ? 'border-b-accent bg-accent/10 text-accent' : 'text-muted hover:bg-line/40 hover:text-ink',
               )}
             >

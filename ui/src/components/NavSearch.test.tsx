@@ -1,13 +1,21 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { product, productsResponse } from '../test/fixtures';
+import { product, productsResponse, variant } from '../test/fixtures';
 import { renderRoute, stubFetch } from '../test/render';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const catalog = [
   product({ id: 'p1', slug: 'switch-pro', title: 'Switch Pro' }),
-  product({ id: 'p2', slug: 'switch-lite', title: 'Switch Lite' }),
+  product({
+    id: 'p2',
+    slug: 'switch-lite',
+    title: 'Switch Lite',
+    variants: [
+      variant({ id: 'v-out', status: 'SoldOut', price_cents: 9900 }),
+      variant({ id: 'v-in', status: 'Available', price_cents: 10900 }),
+    ],
+  }),
   product({ id: 'p3', slug: 'camera', title: 'Camera' }),
   product({ id: 'p4', slug: 'switch-eu', title: 'Switch Europe', region: 'eu' }),
 ];
@@ -27,7 +35,8 @@ const options = () => {
   const list = screen.queryByRole('listbox', { name: 'Matching products' });
   return list ? within(list).queryAllByRole('option') : [];
 };
-const titles = () => options().map((o) => o.firstChild!.textContent);
+// Each option's first part is the name over the type; the name comes first in it.
+const titles = () => options().map((o) => o.firstChild!.firstChild!.textContent);
 
 describe('NavSearch', () => {
   it("lists the region's matches as you type and goes to the one picked with the arrows and Enter", async () => {
@@ -38,6 +47,18 @@ describe('NavSearch', () => {
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/p/us/switch-pro'));
     expect(box).toHaveValue('');
     expect(options()).toEqual([]);
+  });
+
+  it("shows each match's price and whether it is in stock", async () => {
+    const { user, box } = await setup();
+    await user.type(box, 'switch lite');
+    const [lite] = await vi.waitFor(() => {
+      expect(options()).toHaveLength(1);
+      return options();
+    });
+    // The price is the cheapest variant in stock's.
+    expect(lite).toHaveTextContent('$109');
+    expect(within(lite!).getByText('In stock')).toBeInTheDocument();
   });
 
   it('goes to the one clicked', async () => {

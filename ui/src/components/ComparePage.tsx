@@ -20,6 +20,7 @@ import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
 import { Notice } from './ui/Notice';
+import { ProductSuggestion } from './ProductSuggestion';
 import { TextInput } from './ui/TextInput';
 import { Page } from './ui/Page';
 import { LoadState } from './ui/LoadState';
@@ -110,8 +111,7 @@ function AddProduct({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => add(r)}
             >
-              <span>{r.product.title}</span>
-              <span className="text-xs text-muted">{typeOf(r.product)}</span>
+              <ProductSuggestion product={r.product} />
             </li>
           ))}
         </ul>

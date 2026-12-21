@@ -2,12 +2,11 @@ import { useMemo, useRef, useState } from 'react';
 import type { Product } from '../api/types';
 import { suggestionClasses, useCombobox } from '../hooks/useCombobox';
 import { productRef } from '../lib/compare';
-import { matchesQuery, typeOf } from '../lib/filter';
-import { formatPrice } from '../lib/format';
-import { defaultVariant, lineFor, type PlanLine } from '../lib/plan';
+import { matchesQuery } from '../lib/filter';
+import { lineFor, type PlanLine } from '../lib/plan';
 import { Dialog } from './Dialog';
 import { PlanRegionNotice } from './PlanRegionNotice';
-import { Badge } from './ui/Badge';
+import { ProductSuggestion } from './ProductSuggestion';
 import { TextInput } from './ui/TextInput';
 
 /** The most results listed; a longer list is a cue to type more. */
@@ -88,9 +87,7 @@ export function PlanSearch({
         className="mt-1 max-h-80 divide-y divide-line overflow-y-auto"
       >
         {shown.map((p, i) => {
-          const line = lineFor(p);
           const count = inPlan(productRef(p));
-          const inStock = p.variants.some((v) => v.status === 'Available');
           return (
             <li
               key={productRef(p)}
@@ -98,21 +95,7 @@ export function PlanSearch({
               className={suggestionClasses(i === combo.current)}
               onClick={() => pick(p)}
             >
-              <span className="min-w-0">
-                <span className="block truncate">{p.title}</span>
-                <span className="block text-xs text-muted">
-                  {typeOf(p)}
-                  {count > 0 && ` · in plan (${count})`}
-                </span>
-              </span>
-              <span className="flex shrink-0 items-baseline gap-2">
-                {line?.addedCents != null && (
-                  <span className="tabular-nums">
-                    {formatPrice(line.addedCents, defaultVariant(p)?.currency ?? 'USD')}
-                  </span>
-                )}
-                <Badge tone={inStock ? 'ok' : 'bad'}>{inStock ? 'In stock' : 'Not in stock'}</Badge>
-              </span>
+              <ProductSuggestion product={p} note={count > 0 ? `in plan (${count})` : undefined} />
             </li>
           );
         })}
