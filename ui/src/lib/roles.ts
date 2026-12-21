@@ -58,6 +58,9 @@ export function formatRate(mbps: number): string {
   return mbps >= 1000 ? `${Math.round((mbps / 1000) * 100) / 100} Gbps` : `${mbps} Mbps`;
 }
 
+/** The IDS/IPS throughput a product states, in Mbps: how much traffic it can inspect. 0 when it states none. */
+export const idsMbps = (d: Derived | null): number => metric(d, 'ids_ips_throughput_mbps');
+
 /** "5 Gbps gateway" (the figure is its IDS/IPS throughput, what it can inspect), or just "gateway" when that isn't known. */
 export function gatewayLabel(d: Derived | null): string {
   const v = metric(d, 'ids_ips_throughput_mbps');
@@ -198,6 +201,44 @@ function capacityOf(live: DerivedLine[], metricName: string) {
   return known.reduce<(typeof known)[number] | null>((a, b) => (a === null || b.value > a.value ? b : a), null);
 }
 
+/** Gateways in the plan whose IDS/IPS is slower than its internet connection, which a faster one would replace. None when any of them is fast enough. */
+export function slowGateways(lines: DerivedLine[], ispMbps: number | undefined): DerivedLine[] {
+  const live = lines.filter((l) => l.view.state === 'in' && isGatewayLine(l));
+  return ispMbps !== undefined && live.length > 0 && gatewaySpeedCheck(live, ispMbps).verdict === 'warn' ? live : [];
+}
+
+/**
+ * Whether a gateway in the plan can inspect traffic (IDS/IPS) as fast as the internet connection brings it. The fastest counts, as a
+ * site has one gateway doing the work. A slower one is only a warning: it still routes, faster with the inspection off.
+ */
+function gatewaySpeedCheck(live: DerivedLine[], ispMbps: number): PlanCheck {
+  const base = { id: 'role-gateway-speed', label: 'Internet speed' };
+  const isp = formatRate(ispMbps);
+  const best = live.reduce((a, b) => (idsMbps(b.derived) > idsMbps(a.derived) ? b : a));
+  const most = idsMbps(best.derived);
+  if (most >= ispMbps) {
+    return {
+      ...base,
+      verdict: 'ok',
+      text: `${name(best)} inspects traffic (IDS/IPS) at up to ${formatRate(most)}, enough for your ${isp} connection.`,
+    };
+  }
+  const silent = live.filter((l) => idsMbps(l.derived) === 0);
+  if (silent.length > 0) {
+    return {
+      ...base,
+      verdict: 'unknown',
+      text: `Can't tell whether ${silent.map(name).join(', ')} can inspect traffic (IDS/IPS) as fast as your ${isp} connection: its throughput isn't known.`,
+    };
+  }
+  return {
+    ...base,
+    verdict: 'warn',
+    roleShortfall: 'gateway',
+    text: `${name(best)} inspects traffic (IDS/IPS) at up to ${formatRate(most)}, slower than your ${isp} connection. With IDS/IPS on, you won't get its full speed.`,
+  };
+}
+
 /** Controllers in the plan that manage fewer devices than the plan has, which a bigger one would replace. */
 export function undersized(lines: DerivedLine[], hosting: Hosting = {}): DerivedLine[] {
   return roleCheck(lines, hosting).flatMap((c) => {
@@ -252,9 +293,10 @@ function capacityCheck(
 
 /**
  * Whether the plan has something to fill each role it needs, and which role is missing when it hasn't. A role
- * only filled by something that can't be bought now counts as missing too (with a warning that says so).
+ * only filled by something that can't be bought now counts as missing too (with a warning that says so). With
+ * `ispMbps`, the speed of the internet connection, also whether the gateway keeps up with it.
  */
-export function roleCheck(lines: DerivedLine[], hosting: Hosting = {}): PlanCheck[] {
+export function roleCheck(lines: DerivedLine[], hosting: Hosting = {}, ispMbps?: number): PlanCheck[] {
   const out: PlanCheck[] = [];
   for (const role of ROLES) {
     if (role === 'network') {
@@ -298,6 +340,9 @@ export function roleCheck(lines: DerivedLine[], hosting: Hosting = {}): PlanChec
       });
     } else {
       out.push({ ...base, verdict: 'ok', text: FILLED[role](live) });
+      if (role === 'gateway' && ispMbps !== undefined) {
+        out.push(gatewaySpeedCheck(live, ispMbps));
+      }
       const cap = CAPACITY[role];
       const need = cap ? qtyOf(cap.counted(lines)) : 0;
       if (cap && need > 0) {

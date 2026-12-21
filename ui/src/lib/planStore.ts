@@ -1,4 +1,13 @@
-import { cleanKeepDays, cleanName, DEFAULT_PLAN_NAME, MAX_NAME, parsePlan, serializeLine, type PlanLine } from './plan';
+import {
+  cleanIspMbps,
+  cleanKeepDays,
+  cleanName,
+  DEFAULT_PLAN_NAME,
+  MAX_NAME,
+  parsePlan,
+  serializeLine,
+  type PlanLine,
+} from './plan';
 import { parseDevices, type PlanDevice } from './devices';
 import type { Powering } from './powering';
 import { HOSTED_ROLES, type Hosting } from './roles';
@@ -18,6 +27,8 @@ export interface NamedPlan {
   devices: PlanDevice[];
   /** How many days of footage its NVRs are to keep; absent when there is no target. */
   keepDays?: number;
+  /** The speed of its internet connection, in Mbps; absent when it isn't given. */
+  ispMbps?: number;
 }
 
 interface State {
@@ -110,6 +121,7 @@ function parsePlans(raw: unknown): State | null {
       powering: parsePowering(p.powering),
       devices: parseDevices(p.devices),
       keepDays: cleanKeepDays(p.keepDays),
+      ispMbps: cleanIspMbps(p.ispMbps),
     });
     if (out.length >= MAX_PLANS) {
       break;
@@ -156,6 +168,7 @@ function commit(next: State): void {
           powering: p.powering,
           ...(p.devices.length > 0 ? { devices: p.devices } : {}),
           ...(p.keepDays !== undefined ? { keepDays: p.keepDays } : {}),
+          ...(p.ispMbps !== undefined ? { ispMbps: p.ispMbps } : {}),
         })),
       }),
     );
@@ -166,7 +179,7 @@ function commit(next: State): void {
 }
 
 function updateActive(
-  change: Partial<Pick<NamedPlan, 'name' | 'lines' | 'hosting' | 'powering' | 'devices' | 'keepDays'>>,
+  change: Partial<Pick<NamedPlan, 'name' | 'lines' | 'hosting' | 'powering' | 'devices' | 'keepDays' | 'ispMbps'>>,
 ): void {
   const s = read();
   commit({ ...s, plans: s.plans.map((p) => (p.id === s.active ? { ...p, ...change } : p)) });
@@ -196,6 +209,11 @@ export const setDevices = (next: PlanDevice[]): void => updateActive({ devices: 
 export const getKeepDays = (): number | undefined => activePlan(read()).keepDays;
 
 export const setKeepDays = (next: number | undefined): void => updateActive({ keepDays: next });
+
+/** The speed of the plan's internet connection, in Mbps; undefined when it isn't given. */
+export const getIspMbps = (): number | undefined => activePlan(read()).ispMbps;
+
+export const setIspMbps = (next: number | undefined): void => updateActive({ ispMbps: next });
 
 /** The name of the plan being edited. */
 export const getPlanName = (): string => activePlan(read()).name;
@@ -231,13 +249,14 @@ export function createPlan(
   powering: Powering = {},
   devices: PlanDevice[] = [],
   keepDays?: number,
+  ispMbps?: number,
 ): string | null {
   const s = read();
   const clean = cleanName(name) || DEFAULT_PLAN_NAME;
   if (s.plans.length >= MAX_PLANS || nameTaken(s.plans, clean)) {
     return null;
   }
-  const plan: NamedPlan = { ...blank(clean), lines, hosting, powering, devices, keepDays };
+  const plan: NamedPlan = { ...blank(clean), lines, hosting, powering, devices, keepDays, ispMbps };
   commit({ plans: [...s.plans, plan], active: plan.id });
   return plan.id;
 }
@@ -246,7 +265,15 @@ export function createPlan(
 export function deletePlan(): void {
   const s = read();
   if (s.plans.length <= 1) {
-    updateActive({ lines: [], hosting: {}, powering: {}, devices: [], keepDays: undefined, name: DEFAULT_PLAN_NAME });
+    updateActive({
+      lines: [],
+      hosting: {},
+      powering: {},
+      devices: [],
+      keepDays: undefined,
+      ispMbps: undefined,
+      name: DEFAULT_PLAN_NAME,
+    });
     return;
   }
   const at = s.plans.findIndex((p) => p.id === s.active);

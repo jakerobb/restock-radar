@@ -9,9 +9,11 @@ import {
   fillsLine,
   isGatewayProduct,
   HOSTED_ROLES,
+  idsMbps,
   needers,
   ROLES,
   roleCheck,
+  slowGateways,
   undersized,
   type HostedRole,
   type Hosting,
@@ -30,28 +32,37 @@ export interface RoleOption {
   inStock: boolean;
   /** Rack-mount accessories to buy with them (the rack filter's), already in `cents`. */
   mounts: Mount[];
-  /** Products in the plan that fill a role but can't be bought now, or manage fewer devices than the plan has, which these stand in for (the plan is checked without them). */
+  /** Products in the plan that fill a role but can't be bought now, manage fewer devices than the plan has, or are slower than its internet connection, which these stand in for (the plan is checked without them). */
   replaces: DerivedLine[];
-  /** Of those, the ones that are too small (the rest can't be bought). */
+  /** Of those, the ones that are too small. */
   undersized: DerivedLine[];
+  /** Of those, the gateways that are too slow. Those in neither can't be bought. */
+  slow: DerivedLine[];
   /** The roles that were missing and now are filled. */
   covers: Role[];
   /** True when the store doesn't say how many devices a controller manages, so it can't be shown to manage the plan's. */
   unverified: boolean;
+  /**
+   * How its gateway's IDS/IPS compares with the plan's internet speed: 'slower', or 'unknown' when the store doesn't state it.
+   * Null when it is fast enough, or there is nothing to compare (no speed given, or no gateway missing).
+   */
+  speed: 'slower' | 'unknown' | null;
   /** True for two products that each fill part of it, rather than one that fills it all. */
   split: boolean;
 }
 
 export type ListedRole = Omit<RoleOption, 'label'>;
-type Fit = Omit<ListedRole, 'replaces' | 'undersized'>;
+type Fit = Omit<ListedRole, 'replaces' | 'undersized' | 'slow'>;
 
 export interface RoleSuggestions {
   /** What was missing (after leaving out what can't be bought now). */
   missing: Role[];
   /** The missing roles that can be run on a machine of your own instead of on a product. */
   hostable: HostedRole[];
+  /** True when a gateway in the plan is too slow for its internet connection, so only faster ones were looked for. */
+  tooSlow: boolean;
   options: RoleOption[];
-  /** Every product or pair that fills them, in stock or not, cheapest first. */
+  /** Every product or pair that fills them, in stock or not, cheapest first; with an internet speed, those whose gateway keeps up with it before the rest. */
   all: ListedRole[];
 }
 
@@ -64,6 +75,9 @@ const refOf = (r: CatalogRow) => `${r.product.region}/${r.product.slug}`;
  * the consoles that do both. A product in the plan that can't be bought now, or manages fewer devices than the
  * plan has, doesn't count, and is replaced. The controllers that are still missing can also be run somewhere
  * else (see `hostable`), which isn't a product. Adding a product mustn't leave the switch ports short.
+ *
+ * With `ispMbps`, the speed of the internet connection, gateways whose IDS/IPS is at least that fast are preferred: the
+ * picks are made among them when there are any. A gateway in the plan that is slower is replaced, and only by one that isn't.
  */
 export function findRoles(
   fullPlan: DerivedLine[],
@@ -71,19 +85,32 @@ export function findRoles(
   products: Map<string, Product>,
   hosting: Hosting = {},
   filters: FinderFilters = NO_FILTERS,
+  ispMbps?: number,
 ): RoleSuggestions {
   const filling = (l: DerivedLine) => ROLES.some((r) => needers(fullPlan, r).length > 0 && fillsLine(l, r));
   const small = undersized(fullPlan, hosting);
-  const replaces = [...new Set([...fullPlan.filter((l) => l.view.state !== 'in' && filling(l)), ...small])];
+  const slow = slowGateways(fullPlan, ispMbps);
+  const replaces = [...new Set([...fullPlan.filter((l) => l.view.state !== 'in' && filling(l)), ...small, ...slow])];
   const plan = fullPlan.filter((l) => !replaces.includes(l));
   const missingOf = (lines: DerivedLine[]) =>
     roleCheck(lines, hosting).flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []));
-  const missing = missingOf(plan);
+  // What the plan needed of the lines being replaced it still needs, even when nothing else in it does (a plan of only a gateway).
+  const lost = (r: Role) =>
+    needers(fullPlan, r).length > 0 && !(r !== 'gateway' && hosting[r]) && !plan.some((l) => fillsLine(l, r));
+  const unfilled = missingOf(plan);
+  const missing = ROLES.filter((r) => unfilled.includes(r) || lost(r));
   const hostable = missing.filter((r): r is HostedRole => (HOSTED_ROLES as readonly Role[]).includes(r));
   if (missing.length === 0) {
-    return { missing, hostable, options: [], all: [] };
+    return { missing, hostable, tooSlow: false, options: [], all: [] };
   }
   const gone = new Set(replaces.map((l) => l.view.line.ref));
+  const speedOf = (added: CatalogRow[]): ListedRole['speed'] => {
+    if (ispMbps === undefined || !missing.includes('gateway')) {
+      return null;
+    }
+    const most = Math.max(...added.map((r) => idsMbps(r.derived)));
+    return most >= ispMbps ? null : most > 0 ? 'slower' : 'unknown';
+  };
 
   const cands = rows
     .filter(
@@ -135,6 +162,7 @@ export function findRoles(
     return {
       rows: items.map((i) => i.row),
       unverified: items.some((i) => i.unverified),
+      speed: speedOf(items.map((i) => i.row)),
       split,
       mounts,
       ...withMounts(
@@ -147,12 +175,12 @@ export function findRoles(
     };
   };
 
-  const fits: Fit[] = [];
+  const found: Fit[] = [];
   for (const c of cands) {
     if (c.covers.length === missing.length) {
       const f = fitOf([c], false);
       if (f) {
-        fits.push(f);
+        found.push(f);
       }
     }
   }
@@ -167,10 +195,12 @@ export function findRoles(
       } // one of them does it all, or adds nothing
       const f = fitOf([a, b], true);
       if (f) {
-        fits.push(f);
+        found.push(f);
       }
     }
   });
+  // One slow gateway is no replacement for another.
+  const fits = slow.length > 0 ? found.filter((f) => f.speed === null) : found;
 
   const price = (f: Fit) => f.cents ?? Infinity;
   const apps = (f: Fit) =>
@@ -180,9 +210,13 @@ export function findRoles(
     );
   const best = (xs: Fit[], by: (f: Fit) => number) =>
     xs.reduce<Fit | undefined>((a, b) => (a === undefined || by(b) < by(a) ? b : a), undefined);
-  // Those that can be shown to manage the plan's devices come first; the rest only when there are none (they stay in the full list).
-  const verified = fits.filter((f) => !f.unverified);
-  const preferred = verified.length > 0 ? verified : fits;
+  // Those whose gateway keeps up with the internet connection come first, then those that can be shown to manage the plan's devices;
+  // the rest only when there are none (they stay in the full list).
+  const orAll = (xs: Fit[], of: (f: Fit) => boolean) => (xs.some(of) ? xs.filter(of) : xs);
+  const preferred = orAll(
+    orAll(fits, (f) => f.speed === null),
+    (f) => !f.unverified,
+  );
   const ones = preferred.filter((f) => !f.split);
   const stocked = (ones.some((f) => f.inStock) ? ones : preferred).filter((f) => f.inStock);
   const cheapest = best(stocked, price);
@@ -215,11 +249,16 @@ export function findRoles(
   const options: RoleOption[] = [];
   for (const [label, fit] of picks) {
     if (fit && !options.some((o) => same(o, fit))) {
-      options.push({ ...fit, label, replaces, undersized: small });
+      options.push({ ...fit, label, replaces, undersized: small, slow });
     }
   }
   const all = fits
-    .map((f) => ({ ...f, replaces, undersized: small }))
-    .sort((a, b) => price(a) - price(b) || a.rows[0]!.product.title.localeCompare(b.rows[0]!.product.title));
-  return { missing, hostable, options, all };
+    .map((f) => ({ ...f, replaces, undersized: small, slow }))
+    .sort(
+      (a, b) =>
+        Number(a.speed !== null) - Number(b.speed !== null) ||
+        price(a) - price(b) ||
+        a.rows[0]!.product.title.localeCompare(b.rows[0]!.product.title),
+    );
+  return { missing, hostable, tooSlow: slow.length > 0, options, all };
 }

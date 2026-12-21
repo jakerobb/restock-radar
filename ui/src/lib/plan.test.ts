@@ -105,6 +105,15 @@ describe('plan slugs', () => {
     });
   });
 
+  it('carries the speed of the internet connection, and refuses what no plan would have', () => {
+    const slug = (ispMbps?: number, days?: number) => encodePlan(lines, catalog, {}, {}, 'Home', [], days, ispMbps);
+    expect(decodePlan(slug(2500, 30), catalog)).toMatchObject({ ispMbps: 2500, keepDays: 30, name: 'Home' });
+    expect(decodePlan(slug(100_000), catalog)?.ispMbps).toBe(100_000);
+    expect(decodePlan(slug(), catalog)?.ispMbps).toBeUndefined();
+    expect(decodePlan(slug(100_001), catalog)).toBeNull();
+    expect(decodePlan(slug(0), catalog)).toBeNull();
+  });
+
   it('carries how many days of footage to keep, and refuses what no plan would ask for', () => {
     const slug = (days?: number) => encodePlan(lines, catalog, { network: 'self' }, {}, 'Home', [], days);
     expect(decodePlan(slug(30), catalog)).toMatchObject({ keepDays: 30, name: 'Home', hosting: { network: 'self' } });

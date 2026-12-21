@@ -596,3 +596,84 @@ describe('gateways filed as accessories, and Official UniFi Hosting', () => {
     });
   });
 });
+
+describe('the speed of the internet connection', () => {
+  const m = (name: string, value: number, at_least = false) => ({ name, value, unit: '', at_least, raw: '' });
+  const gateway = (slug: string, cents: number, ids: number | null, over: Partial<Spec> = {}): Spec => ({
+    slug,
+    type: 'Gateways',
+    cents,
+    d: { metrics: [...app('network'), ...(ids === null ? [] : [m('ids_ips_throughput_mbps', ids)])] },
+    ...over,
+  });
+  const x = world([
+    { slug: 'ap', type: 'WiFi' },
+    gateway('silent', 5000, null),
+    gateway('one', 10000, 1000),
+    gateway('two', 20000, 2300),
+    gateway('five', 30000, 5000),
+    gateway('eight', 40000, 8000),
+  ]);
+  const speed = (ispMbps: number | undefined, ...items: [string, number][]) =>
+    planChecks(x.plan(...items), {}, {}, undefined, undefined, ispMbps).find((c) => c.id === 'role-gateway-speed');
+  const find = (ispMbps: number | undefined, ...items: [string, number][]) =>
+    findRoles(x.plan(...items), x.rows, x.map, {}, NO_FILTERS, ispMbps);
+  const slugs = (xs: { rows: { product: { slug: string } }[] }[]) =>
+    xs.map((o) => o.rows.map((r) => r.product.slug).join('+'));
+
+  it('is checked against what the gateway can inspect, and only warns', () => {
+    expect(speed(1000, ['ap', 1], ['one', 1])).toMatchObject({
+      verdict: 'ok',
+      text: 'one inspects traffic (IDS/IPS) at up to 1 Gbps, enough for your 1 Gbps connection.',
+    });
+    expect(speed(1200, ['ap', 1], ['one', 1])).toMatchObject({
+      verdict: 'warn',
+      roleShortfall: 'gateway',
+      text: "one inspects traffic (IDS/IPS) at up to 1 Gbps, slower than your 1.2 Gbps connection. With IDS/IPS on, you won't get its full speed.",
+    });
+  });
+
+  it('is not checked when it is not given, or there is no gateway to check', () => {
+    expect(speed(undefined, ['ap', 1], ['one', 1])).toBeUndefined();
+    expect(speed(1000, ['ap', 1])).toBeUndefined();
+  });
+
+  it("can't be told when a gateway's throughput isn't known, unless another is fast enough", () => {
+    expect(speed(1000, ['ap', 1], ['silent', 1])?.verdict).toBe('unknown');
+    expect(speed(2000, ['ap', 1], ['silent', 1], ['one', 1])?.verdict).toBe('unknown');
+    expect(speed(2000, ['ap', 1], ['silent', 1], ['five', 1])?.verdict).toBe('ok');
+  });
+
+  it('has the finder prefer the gateways that keep up with it, and list the others after them', () => {
+    expect(slugs(find(undefined, ['ap', 1]).all)).toEqual(['silent', 'one', 'two', 'five', 'eight']);
+    const found = find(2500, ['ap', 1]);
+    expect(slugs(found.options)).toEqual(['five']);
+    expect(slugs(found.all)).toEqual(['five', 'eight', 'silent', 'one', 'two']);
+    expect(found.all.map((o) => o.speed)).toEqual([null, null, 'unknown', 'slower', 'slower']);
+  });
+
+  it('still suggests a gateway when none keeps up with it', () => {
+    expect(slugs(find(10000, ['ap', 1]).options)).toEqual(['silent']);
+  });
+
+  it('replaces a gateway that is too slow, only with one that is not', () => {
+    const found = find(2500, ['ap', 1], ['one', 1]);
+    expect(slugs(found.all)).toEqual(['five', 'eight']);
+    expect(found.options[0]?.replaces.map((l) => l.view.line.ref)).toEqual(['us/one']);
+    expect(found.options[0]?.slow).toHaveLength(1);
+    // Even when nothing but the gateway needs one.
+    expect(slugs(find(2500, ['one', 1]).all)).toEqual(['five', 'eight']);
+    expect(find(10000, ['ap', 1], ['one', 1])).toMatchObject({ tooSlow: true, options: [], all: [] });
+  });
+
+  it('is not needed to replace a sold-out gateway that is all the plan has', () => {
+    const y = world([gateway('gone', 10000, 1000, { status: 'SoldOut' }), gateway('here', 20000, 1000)]);
+    const found = findRoles(y.plan(['gone', 1]), y.rows, y.map);
+    expect(slugs(found.options)).toEqual(['here']);
+    expect(found.options[0]?.replaces.map((l) => l.view.line.ref)).toEqual(['us/gone']);
+  });
+
+  it('is left out of it when the plan has a gateway that is fast enough', () => {
+    expect(find(5000, ['ap', 1], ['five', 1]).missing).toEqual([]);
+  });
+});

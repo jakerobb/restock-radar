@@ -30,6 +30,8 @@ interface ConvertPlanProps {
   devices?: readonly PlanDevice[];
   /** How many days of footage the plan's NVRs are to keep, which it keeps. */
   keepDays?: number;
+  /** The speed of the plan's internet connection in Mbps, which it keeps. */
+  ispMbps?: number;
   /** Every tracked product, in every region. */
   products: Product[];
   regions: string[];
@@ -47,6 +49,7 @@ export function ConvertPlan({
   powering,
   devices = [],
   keepDays,
+  ispMbps,
   products,
   regions,
   suggested,
@@ -63,7 +66,7 @@ export function ConvertPlan({
   }
   const slug =
     conversion && conversion.lines.length > 0
-      ? encodePlan(conversion.lines, products, hosting, conversion.powering, name, devices, keepDays)
+      ? encodePlan(conversion.lines, products, hosting, conversion.powering, name, devices, keepDays, ispMbps)
       : '';
   const counterparts = conversion?.outcomes.filter((o) => o.result === 'counterpart') ?? [];
   const left = conversion?.outcomes.filter((o) => o.result === 'left') ?? [];

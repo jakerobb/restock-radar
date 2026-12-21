@@ -92,7 +92,7 @@ export function derived(overrides: Partial<Derived> = {}): Derived {
 }
 
 /** What the browser has stored for the plan being edited: `lines` as the texts kept, or its `hosting`, `powering` or `name`. */
-export function stored(part: 'lines' | 'hosting' | 'powering' | 'name' | 'devices' | 'keepDays'): unknown {
+export function stored(part: 'lines' | 'hosting' | 'powering' | 'name' | 'devices' | 'keepDays' | 'ispMbps'): unknown {
   const raw = JSON.parse(localStorage.getItem('restock-radar.plans')!) as {
     active: string;
     plans: {
@@ -103,6 +103,7 @@ export function stored(part: 'lines' | 'hosting' | 'powering' | 'name' | 'device
       powering: unknown;
       devices?: unknown;
       keepDays?: unknown;
+      ispMbps?: unknown;
     }[];
   };
   return raw.plans.find((p) => p.id === raw.active)![part];

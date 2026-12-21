@@ -20,6 +20,7 @@ import {
   getActiveId,
   getDevices,
   getHosting,
+  getIspMbps,
   getKeepDays,
   getPlan,
   getPlanName,
@@ -29,6 +30,7 @@ import {
   selectPlan,
   setDevices,
   setHosting,
+  setIspMbps,
   setKeepDays,
   setPlan,
   setPowering,
@@ -46,6 +48,7 @@ export function usePlan() {
   const powering = useSyncExternalStore(subscribePlan, getPowering);
   const devices = useSyncExternalStore(subscribePlan, getDevices);
   const keepDays = useSyncExternalStore(subscribePlan, getKeepDays);
+  const ispMbps = useSyncExternalStore(subscribePlan, getIspMbps);
   const name = useSyncExternalStore(subscribePlan, getPlanName);
   const plans = useSyncExternalStore(subscribePlan, getPlans);
   const activeId = useSyncExternalStore(subscribePlan, getActiveId);
@@ -93,7 +96,7 @@ export function usePlan() {
   }, []);
   /** Swaps lines for others, which go where the first of them was (or at the end, with none to replace). */
   const substitute = useCallback((keys: string[], to: PlanLine[]) => setPlan(substituteLines(getPlan(), keys, to)), []);
-  /** Replaces the plan, where its controllers run (nowhere else, unless said) and the devices described in it (none, unless said). It has no footage target. */
+  /** Replaces the plan, where its controllers run (nowhere else, unless said) and the devices described in it (none, unless said). It has no footage target or internet speed. */
   const replace = useCallback(
     (next: PlanLine[], hosted: Hosting = {}, powered: Powering = {}, described: PlanDevice[] = []) => {
       setPlan(next);
@@ -101,6 +104,7 @@ export function usePlan() {
       setPowering(powered);
       setDevices(described);
       setKeepDays(undefined);
+      setIspMbps(undefined);
     },
     [],
   );
@@ -138,6 +142,8 @@ export function usePlan() {
     devices,
     keepDays,
     setKeepDays,
+    ispMbps,
+    setIspMbps,
     putDevice,
     removeDevice,
     power,

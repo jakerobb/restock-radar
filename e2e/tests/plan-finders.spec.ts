@@ -50,6 +50,18 @@ test('a switch is found that leaves the ports asked for free', async ({ page }) 
   await takeFirst(page, 'Switches that would cover it');
 });
 
+test('a gateway slower than the internet connection is warned about', async ({ page }) => {
+  await planWithGateway(page);
+  const speed = page.getByRole('spinbutton', { name: 'Internet speed' });
+  await speed.fill('100');
+  await expect(check(page, 'Internet speed:')).toContainText('enough for your 100 Mbps connection');
+  // As it is typed: a number, then its unit.
+  await speed.fill('99.5');
+  await page.getByRole('combobox', { name: 'Unit of the internet speed' }).selectOption('Gbps');
+  await expect(check(page, 'Internet speed:')).toContainText('slower than your 99.5 Gbps connection');
+  await expect(page.getByRole('button', { name: 'Find a gateway' })).toBeVisible();
+});
+
 test('a camera is found for a plan, then an NVR to record it', async ({ page }) => {
   await planWithGateway(page);
   await page.getByRole('button', { name: 'Find a camera' }).click();
