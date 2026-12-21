@@ -1,8 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import App from './App';
 import { historyResponse, product, productsResponse, variant } from './test/fixtures';
-import { renderWithClient, stubFetch } from './test/render';
+import { renderRoute, stubFetch } from './test/render';
 
 /** jsdom has no matchMedia; stub one that reports every min-width query as matching (a desktop) or not (a phone). */
 function stubViewport(desktop: boolean) {
@@ -43,7 +42,7 @@ describe('App', () => {
         }),
       },
     });
-    renderWithClient(<App />);
+    renderRoute('/catalog');
 
     expect(await screen.findByRole('heading', { name: /Camera G6/ })).toBeInTheDocument();
     expect(screen.getByText(/Last synced/)).toBeInTheDocument();
@@ -58,14 +57,14 @@ describe('App', () => {
       'GET /v1/history?days=90': { body: historyResponse() },
       'GET /v1/products': { body: productsResponse({ last_sync: null, products: [] }) },
     });
-    renderWithClient(<App />);
+    renderRoute('/catalog');
     expect(await screen.findByText(/Not synced yet/)).toBeInTheDocument();
     expect(screen.getByText(/No products tracked yet/)).toBeInTheDocument();
   });
 
   it('offers a retry when the API is down', async () => {
     stubFetch({ 'GET /v1/products': { status: 500, body: { error: 'boom' } } });
-    renderWithClient(<App />);
+    renderRoute('/catalog');
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load products.");
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
@@ -82,7 +81,7 @@ describe('App', () => {
 
     it('defaults to 90 days', async () => {
       const calls = stubFetch(routes());
-      renderWithClient(<App />);
+      renderRoute('/catalog');
       await screen.findByRole('heading', { name: /Camera G6/ });
       expect(screen.getByRole('button', { name: '90 days' })).toHaveAttribute('aria-pressed', 'true');
       expect(historyCalls(calls)).toEqual(['GET /v1/history?days=90']);
@@ -90,7 +89,7 @@ describe('App', () => {
 
     it('switches range in place and remembers it', async () => {
       const calls = stubFetch(routes());
-      renderWithClient(<App />);
+      renderRoute('/catalog');
       await screen.findByRole('heading', { name: /Camera G6/ });
 
       await userEvent.click(screen.getByRole('button', { name: '7 days' }));
@@ -105,7 +104,7 @@ describe('App', () => {
     it('starts on the remembered range', async () => {
       window.localStorage.setItem('restock-radar.history-days', '365');
       const calls = stubFetch(routes());
-      renderWithClient(<App />);
+      renderRoute('/catalog');
       await screen.findByRole('heading', { name: /Camera G6/ });
       expect(screen.getByRole('button', { name: '1 year' })).toHaveAttribute('aria-pressed', 'true');
       expect(historyCalls(calls)).toEqual(['GET /v1/history?days=365']);
@@ -127,7 +126,7 @@ describe('App', () => {
       },
     });
     const user = userEvent.setup();
-    renderWithClient(<App />);
+    renderRoute('/catalog');
     await screen.findByRole('heading', { name: /AI Port/ });
 
     const tags = screen.getByRole('group', { name: 'Filter by tag' });
@@ -166,7 +165,7 @@ describe('App', () => {
       },
     });
     const user = userEvent.setup();
-    renderWithClient(<App />);
+    renderRoute('/catalog');
     await screen.findByRole('heading', { name: /Gadget/ });
 
     const toggle = screen.getByRole('button', { name: /Tags/ });
@@ -200,7 +199,7 @@ describe('tag filter on a phone', () => {
       },
     });
     const user = userEvent.setup();
-    renderWithClient(<App />);
+    renderRoute('/catalog');
     await screen.findByRole('heading', { name: /AI Port/ });
     const toggle = screen.getByRole('button', { name: /Tags/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -226,7 +225,7 @@ describe('tag order', () => {
       },
     });
     const user = userEvent.setup();
-    renderWithClient(<App />);
+    renderRoute('/catalog');
     await screen.findByRole('heading', { name: /Gadget/ });
     const names = () =>
       within(screen.getByRole('group', { name: 'Filter by tag' }))
@@ -253,7 +252,7 @@ describe('single-product tags', () => {
         }),
       },
     });
-    renderWithClient(<App />);
+    renderRoute('/catalog');
     await screen.findByRole('heading', { name: /AI Port/ });
     const tags = screen.getByRole('group', { name: 'Filter by tag' });
     expect(tags).toHaveTextContent('shared');
@@ -269,13 +268,49 @@ describe('filter column toggle', () => {
       'GET /v1/products': { body: productsResponse({ products: [product({ id: 'p1', title: 'AI Port' })] }) },
     });
     const user = userEvent.setup();
-    renderWithClient(<App />);
+    renderRoute('/catalog');
     await screen.findByRole('heading', { name: /AI Port/ });
     const toggle = screen.getByRole('button', { name: 'Hide Filters' });
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await user.click(toggle);
     expect(screen.getByRole('button', { name: 'Show Filters' })).toHaveAttribute('aria-expanded', 'false');
     localStorage.clear();
+  });
+});
+
+describe('search in the address', () => {
+  const products = () =>
+    stubFetch({
+      'GET /v1/history?days=90': { body: historyResponse() },
+      'GET /v1/products': {
+        body: productsResponse({
+          products: [product({ id: 'p1', title: 'Alpha' }), product({ id: 'p2', title: 'Beta' })],
+        }),
+      },
+    });
+
+  it('starts with the words a link brings, and keeps what is typed in the address', async () => {
+    products();
+    const user = userEvent.setup();
+    const { router } = renderRoute('/catalog?q=beta');
+    await screen.findByRole('heading', { name: /Beta/ });
+    expect(screen.queryByRole('heading', { name: /Alpha/ })).toBeNull();
+    const box = screen.getByRole('searchbox', { name: 'Search products and variants' });
+    expect(box).toHaveValue('beta');
+    await user.clear(box);
+    expect(await screen.findByRole('heading', { name: /Alpha/ })).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({});
+    await user.type(box, 'alp');
+    expect(router.state.location.search).toEqual({ q: 'alp' });
+  });
+
+  it('shows the filter column, where the words are, even when it was hidden, without forgetting that', async () => {
+    localStorage.setItem('restock-radar.sidebar-open', 'false');
+    products();
+    renderRoute('/catalog?q=beta');
+    await screen.findByRole('heading', { name: /Beta/ });
+    expect(screen.getByRole('button', { name: 'Hide Filters' })).toHaveAttribute('aria-expanded', 'true');
+    expect(localStorage.getItem('restock-radar.sidebar-open')).toBe('false');
   });
 });
 
@@ -294,7 +329,7 @@ describe('tag counts', () => {
       },
     });
     const user = userEvent.setup();
-    renderWithClient(<App />);
+    renderRoute('/catalog');
     await screen.findByRole('heading', { name: /Alpha Two/ });
     expect(screen.getByRole('button', { name: /^sale 3/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^feature 3/ })).toBeInTheDocument();
@@ -323,7 +358,7 @@ describe('type counts', () => {
       },
     });
     const user = userEvent.setup();
-    renderWithClient(<App />);
+    renderRoute('/catalog');
     await screen.findByRole('heading', { name: /Alpha Cam/ });
     expect(screen.getByRole('button', { name: /^All\s*3/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Gateways\s*2/ })).toBeInTheDocument();

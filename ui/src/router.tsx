@@ -6,7 +6,7 @@ import {
   redirect,
   type RouterHistory,
 } from '@tanstack/react-router';
-import App from './App';
+import App, { validateCatalogSearch } from './App';
 import { useSnapshotUpdates } from './api/queries';
 import { PUBLIC } from './api/site';
 import AboutPage from './components/AboutPage';
@@ -56,7 +56,12 @@ const aboutTabs = aboutRoute.addChildren([
 
 const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/catalog', component: App }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/catalog',
+    component: App,
+    validateSearch: validateCatalogSearch,
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/status', component: StatusPage }),
   aboutTabs,
   createRoute({
