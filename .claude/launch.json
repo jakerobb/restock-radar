@@ -1,0 +1,39 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "worker",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "worker",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "8787"
+      ],
+      "port": 8787
+    },
+    {
+      "name": "ui-public",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "ui",
+        "run",
+        "dev:public",
+        "--",
+        "--port",
+        "5173",
+        "--strictPort"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "e2e-server",
+      "runtimeExecutable": "./e2e/serve.sh",
+      "port": 18080
+    }
+  ]
+}
