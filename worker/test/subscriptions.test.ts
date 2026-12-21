@@ -23,7 +23,14 @@ describe('subscriptions', () => {
       product: PRODUCT,
       sku: null,
       region: 'us',
-      events: { restock: true, price_drop: true, sold_out: false, other_status: false, price_increase: false },
+      events: {
+        restock: true,
+        price_drop: true,
+        sold_out: false,
+        other_status: false,
+        price_increase: false,
+        date_change: false,
+      },
       price_drop_min: null,
       paused: false,
     });
@@ -87,12 +94,16 @@ describe('subscriptions', () => {
     let res = await call(`/api/v1/subscriptions/${s.id}`, {
       method: 'PATCH',
       id,
-      body: { events: { price_drop: false }, paused: true, product: '00000000-0000-0000-0000-000000000000' },
+      body: {
+        events: { price_drop: false, date_change: true },
+        paused: true,
+        product: '00000000-0000-0000-0000-000000000000',
+      },
     });
     expect(res.status).toBe(200);
     let got = await res.json<Sub>();
     expect(got).toMatchObject({ product: PRODUCT, paused: true, price_drop_min: { below: 5000 } });
-    expect(got.events).toMatchObject({ restock: true, price_drop: false });
+    expect(got.events).toMatchObject({ restock: true, price_drop: false, date_change: true });
 
     res = await call(`/api/v1/subscriptions/${s.id}`, { method: 'PATCH', id, body: { price_drop_min: null } });
     got = await res.json<Sub>();

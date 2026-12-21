@@ -551,3 +551,41 @@ func TestUndeliveredAlertIsReplacedBySameTopic(t *testing.T) {
 		t.Errorf("outbox has %d; want the latest restock and the sold out", st.Outbox)
 	}
 }
+
+func TestDateChangeAlertsOnlyThoseWhoAskedForIt(t *testing.T) {
+	h := newHarness(t)
+	soldOut := func(eta string) *unistore.Product {
+		p := product(widget, "widget", "SoldOut", 10000, "W-BLK")
+		p.Variants[0].RestockETA = eta
+		return p
+	}
+	h.apply("us", soldOut(""))
+	h.target("t1", "s1")
+	h.target("t2", "s2")
+	h.subscribe("sub1", "s1", widget, "", "us", func(p *store.PushSubscription) { p.DateChange = true })
+	h.subscribe("sub2", "s2", widget, "", "us", func(p *store.PushSubscription) { p.OtherStatus = true })
+	if got := h.tick(); len(got) != 0 {
+		t.Fatalf("sent %d alerts for events from before the sender started", len(got))
+	}
+
+	h.apply("us", soldOut("2027-01-15"))
+	got := h.tick()
+	if len(got) != 1 || got[0].Target.ID != "t1" {
+		t.Fatalf("pushes %+v, want one to t1", got)
+	}
+	pl := payloadOf(t, got[0])
+	if pl.Kind != "date" || pl.Title != "WIDGET (W-BLK): restock expected Jan 15, 2027" || pl.SKU != "W-BLK" ||
+		!slices.Equal(pl.Subscriptions, []string{"sub1"}) || !strings.HasPrefix(got[0].Topic, "d") || got[0].Urgency != "normal" {
+		t.Errorf("push %+v, payload %+v", got[0], pl)
+	}
+
+	h.apply("us", soldOut("2027-02-01"))
+	if got := h.tick(); len(got) != 1 || payloadOf(t, got[0]).Title != "WIDGET (W-BLK): restock pushed back to Feb 1, 2027" {
+		t.Errorf("moved date: %+v", got)
+	}
+
+	h.apply("us", soldOut(""))
+	if got := h.tick(); len(got) != 0 {
+		t.Errorf("a cleared date sent %d alerts", len(got))
+	}
+}

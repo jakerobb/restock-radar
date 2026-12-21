@@ -82,6 +82,7 @@ type feedSubscription struct {
 		SoldOut       bool `json:"sold_out"`
 		OtherStatus   bool `json:"other_status"`
 		PriceIncrease bool `json:"price_increase"`
+		DateChange    bool `json:"date_change"`
 	} `json:"events"`
 	PriceDropMin *struct {
 		Percent *float64 `json:"percent"`
@@ -100,7 +101,8 @@ func (c feedChange) toStore() store.PushChange {
 		p := &store.PushSubscription{
 			ID: c.ID, Subscriber: s.Subscriber, Product: s.Product,
 			Restock: s.Events.Restock, PriceDrop: s.Events.PriceDrop, SoldOut: s.Events.SoldOut,
-			OtherStatus: s.Events.OtherStatus, PriceIncrease: s.Events.PriceIncrease, Paused: s.Paused,
+			OtherStatus: s.Events.OtherStatus, PriceIncrease: s.Events.PriceIncrease, DateChange: s.Events.DateChange,
+			Paused: s.Paused,
 		}
 		if s.SKU != nil {
 			p.SKU = *s.SKU
@@ -217,6 +219,7 @@ func (c *Client) Subscribe(ctx context.Context, product, region string) (string,
 		SoldOut       bool `json:"sold_out"`
 		OtherStatus   bool `json:"other_status"`
 		PriceIncrease bool `json:"price_increase"`
+		DateChange    bool `json:"date_change"`
 	}
 	body := struct {
 		Product      string    `json:"product"`
@@ -225,7 +228,9 @@ func (c *Client) Subscribe(ctx context.Context, product, region string) (string,
 		Events       events    `json:"events"`
 		PriceDropMin *struct{} `json:"price_drop_min"`
 		Paused       bool      `json:"paused"`
-	}{Product: product, Region: region, Events: events{Restock: true, PriceDrop: true, SoldOut: true, OtherStatus: true, PriceIncrease: true}}
+	}{Product: product, Region: region, Events: events{
+		Restock: true, PriceDrop: true, SoldOut: true, OtherStatus: true, PriceIncrease: true, DateChange: true,
+	}}
 	var out OwnedSubscription
 	if err := c.do(ctx, http.MethodPost, "/v1/subscriptions", body, &out); err != nil {
 		return "", err

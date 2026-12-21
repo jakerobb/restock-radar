@@ -112,7 +112,7 @@ A subscription:
   "product": "d309d375-e84e-41f1-8f21-5ff63968910f",
   "sku": "UACC-DAC-QSFP28-0.5M",
   "region": "us",
-  "events": { "restock": true, "price_drop": true, "sold_out": false, "other_status": false, "price_increase": false },
+  "events": { "restock": true, "price_drop": true, "sold_out": false, "other_status": false, "price_increase": false, "date_change": false },
   "price_drop_min": { "percent": 10 },
   "paused": false,
   "created_at": "2026-12-15T22:43:06.000Z",
@@ -125,7 +125,8 @@ A subscription:
 - `sku` is one variant, or `null` for all of them. A SKU rather than the
   variant's `id`, because variant ids differ between regions.
 - `region` is a region id, or `null` for any region.
-- `events` default as shown. `price_drop_min` is `null`, `{ "percent": n }`
+- `events` default as shown. `date_change` is a variant's restock date, or
+  its pre-order launch date, that the store sets or moves. `price_drop_min` is `null`, `{ "percent": n }`
   (over 0, at most 100), or `{ "below": n }`, a price in minor units of the
   region's currency, so only with a region.
 

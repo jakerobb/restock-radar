@@ -33,9 +33,9 @@ const ownerEvery = time.Minute
 
 // ownerSettings is which settings the subscriptions made for the owner have, so
 // that a change to them reaches those made before it: 0 was restocks and price
-// drops, 1 is every event. Raise it when Client.Subscribe asks for different
-// settings.
-const ownerSettings = 1
+// drops, 1 every event then, 2 is every event with restock and launch dates.
+// Raise it when Client.Subscribe asks for different settings.
+const ownerSettings = 2
 
 // ownerRetry is how long to wait after the service refused or failed.
 const ownerRetry = 15 * time.Minute

@@ -44,7 +44,14 @@ describe('the subscriber service client', () => {
       product: 'p',
       sku: null,
       region: null,
-      events: { restock: true, price_drop: false, sold_out: false, other_status: false, price_increase: false },
+      events: {
+        restock: true,
+        price_drop: false,
+        sold_out: false,
+        other_status: false,
+        price_increase: false,
+        date_change: false,
+      },
       price_drop_min: null,
       paused: false,
     }).catch((e: unknown) => e);

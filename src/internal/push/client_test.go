@@ -19,7 +19,7 @@ const feedJSON = `{
   "changes": [
     { "seq": 41, "kind": "target", "id": "t1", "target": { "subscriber": "s1", "kind": "webpush", "endpoint": "https://fcm.googleapis.com/fcm/send/x", "keys": { "p256dh": "BP", "auth": "au" } } },
     { "seq": 42, "kind": "subscription", "id": "a", "subscription": { "subscriber": "s1", "product": "d309d375-e84e-41f1-8f21-5ff63968910f", "sku": null, "region": "us", "events": { "restock": true, "price_drop": true, "sold_out": false, "other_status": true, "price_increase": false }, "price_drop_min": { "percent": 12.5 }, "paused": false } },
-    { "seq": 43, "kind": "subscription", "id": "b", "subscription": { "subscriber": "s1", "product": "p2", "sku": "SKU-1", "region": null, "events": { "restock": false, "price_drop": true, "sold_out": true, "other_status": false, "price_increase": true }, "price_drop_min": { "below": 9900 }, "paused": true } },
+    { "seq": 43, "kind": "subscription", "id": "b", "subscription": { "subscriber": "s1", "product": "p2", "sku": "SKU-1", "region": null, "events": { "restock": false, "price_drop": true, "sold_out": true, "other_status": false, "price_increase": true, "date_change": true }, "price_drop_min": { "below": 9900 }, "paused": true } },
     { "seq": 44, "kind": "subscription", "id": "c", "subscription": null },
     { "seq": 45, "kind": "target", "id": "t2", "target": null },
     { "seq": 46, "kind": "target", "id": "t3", "target": { "subscriber": "s1", "kind": "apns", "endpoint": "", "keys": { "p256dh": "", "auth": "" } } },
@@ -53,12 +53,12 @@ func TestClientChanges(t *testing.T) {
 		t.Errorf("target %+v", tg)
 	}
 	a := changes[1].Subscription
-	if a == nil || a.SKU != "" || a.Region != "us" || !a.Restock || !a.PriceDrop || a.SoldOut || !a.OtherStatus || a.PriceIncrease ||
+	if a == nil || a.SKU != "" || a.Region != "us" || !a.Restock || !a.PriceDrop || a.SoldOut || !a.OtherStatus || a.PriceIncrease || a.DateChange ||
 		a.PriceDropPercent == nil || *a.PriceDropPercent != 12.5 || a.PriceDropBelow != nil || a.Paused {
 		t.Errorf("subscription a %+v", a)
 	}
 	b := changes[2].Subscription
-	if b == nil || b.SKU != "SKU-1" || b.Region != "" || b.Restock || !b.SoldOut || !b.PriceIncrease ||
+	if b == nil || b.SKU != "SKU-1" || b.Region != "" || b.Restock || !b.SoldOut || !b.PriceIncrease || !b.DateChange ||
 		b.PriceDropBelow == nil || *b.PriceDropBelow != 9900 || b.PriceDropPercent != nil || !b.Paused {
 		t.Errorf("subscription b %+v", b)
 	}
@@ -164,7 +164,7 @@ func TestClientAsSubscriber(t *testing.T) {
 
 	want := []string{
 		"GET /api/v1/subscriber Bearer " + id + " ",
-		"POST /api/v1/subscriptions Bearer " + id + ` {"product":"p2","sku":null,"region":"eu","events":{"restock":true,"price_drop":true,"sold_out":true,"other_status":true,"price_increase":true},"price_drop_min":null,"paused":false}`,
+		"POST /api/v1/subscriptions Bearer " + id + ` {"product":"p2","sku":null,"region":"eu","events":{"restock":true,"price_drop":true,"sold_out":true,"other_status":true,"price_increase":true,"date_change":true},"price_drop_min":null,"paused":false}`,
 		"DELETE /api/v1/subscriptions/gone Bearer " + id + " ",
 		"DELETE /api/v1/subscriptions/other Bearer " + id + " ",
 	}

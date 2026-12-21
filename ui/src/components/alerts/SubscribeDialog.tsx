@@ -29,6 +29,7 @@ export const EVENT_LABELS: [keyof AlertEvents, string][] = [
   ['price_drop', 'Price drops'],
   ['sold_out', 'Sold out or pre-orders full'],
   ['other_status', 'Other stock changes (coming soon and the like)'],
+  ['date_change', 'Restock or pre-order launch date set or moved'],
   ['price_increase', 'Price increases'],
 ];
 
@@ -85,7 +86,7 @@ function Settings({
 }) {
   const refresh = useRefreshAlerts();
   const id = useSubscriberId();
-  const [events, setEvents] = useState<AlertEvents>(existing?.events ?? DEFAULT_EVENTS);
+  const [events, setEvents] = useState<AlertEvents>({ ...DEFAULT_EVENTS, ...existing?.events });
   const min = existing?.price_drop_min ?? null;
   const [minKind, setMinKind] = useState<MinKind>(min === null ? 'any' : 'percent' in min ? 'percent' : 'below');
   const currency = (product.variants.find((v) => v.sku === sku) ?? product.variants[0])?.currency ?? '';

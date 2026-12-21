@@ -142,8 +142,9 @@ the design assumes failure is normal and loud (see Failure handling).
   so how the store's promises moved can be looked back on: in December 2026 the
   SuperLink Gateway's went from Dec 9 to Dec 17, came back early on Dec 11
   anyway, then moved to Dec 22 and Dec 23. These events are history only: never
-  notified or pushed, left out of the stock and price history, and not counted
-  as the variant's last change. The first sight of a variant is its baseline,
+  sent to ntfy, left out of the stock and price history, and not counted as
+  the variant's last change. A push subscription can ask for a date set or
+  moved (see Push alerts); one cleared alerts nobody. The first sight of a variant is its baseline,
   as for stock and price, and a restock usually clears the date in the same read.
 - **Pre-orders.** The store first took pre-orders in December 2026, for the
   UniFi Remote KVM: status `PreOrderRegister`. A pre-order is a place in line
@@ -653,7 +654,10 @@ reasons. It is off unless the `push:` section enables it.
   the line, and a sell-out anything that closes it: pre-orders opening, or
   a full line making room, is a restock, and the line filling up a sell-out.
   A restock, sold out or other status change is queued at once, one alert per
-  subscriber however many of their subscriptions match. A price change is
+  subscriber however many of their subscriptions match, and so is a restock
+  or pre-order launch date the store sets or moves, for a subscription that
+  asks for those ("U7 Pro: restock pushed back to Jan 9, 2027"). A date
+  cleared isn't an alert: it goes when the variant comes back, which is. A price change is
   held for the subscriber (`push_held`), and when their oldest held one is
   10 minutes old, everything held goes as one alert ("Price dropped on 14 of
   your products"), or as itself if it is alone. The first start begins after
