@@ -1,3 +1,4 @@
+import { deflateSync, inflateSync } from 'fflate';
 import type { Product, Variant } from '../api/types';
 import { totalCents } from './format';
 import type { Powering } from './powering';
@@ -133,11 +134,39 @@ export function parsePlan(list: unknown): PlanLine[] {
 // ---- Share links ----
 //
 // A shared plan is a slug: its name (UTF-8, after a number that says how long it is), then, for each line, the variant's permanent number (which says which product, in
-// which region, and which variant) and the quantity, each as a variable-length integer, in base64url; then the devices
-// described in it. Prices don't travel; whoever opens the link sees today's.
+// which region, and which variant) and the quantity, each as a variable-length integer; then the devices described in it.
+// Those bytes are deflated when that makes them shorter, and put in base64url. Prices don't travel; whoever opens the link
+// sees today's.
 
 /** Longest slug we'll read; MAX_LINES lines, MAX_DEVICES devices and a name of MAX_NAME characters need well under this. */
 export const MAX_SLUG = 10000;
+/** The most bytes a plan's integers can come to once inflated: what MAX_SLUG characters of base64url hold uncompressed. */
+const MAX_PLAN_BYTES = (MAX_SLUG * 3) / 4;
+/**
+ * The first byte of a deflated slug. A plan's integers never start with it (the first is always at least 1), so a slug
+ * that does is the deflated form, and one that doesn't is the bytes as they are.
+ */
+const DEFLATED = 0;
+
+/** A plan's bytes as they go in the link: deflated behind DEFLATED when that is shorter, else as they are. */
+function packPlan(bytes: number[]): number[] {
+  const deflated = deflateSync(new Uint8Array(bytes), { level: 9, mem: 12 });
+  return deflated.length + 1 < bytes.length ? [DEFLATED, ...deflated] : bytes;
+}
+
+/** The inverse; null when deflated bytes don't inflate, or inflate to more than a plan can hold. */
+function unpackPlan(bytes: number[]): number[] | null {
+  if (bytes[0] !== DEFLATED) {
+    return bytes;
+  }
+  try {
+    // A buffer of fixed size bounds what a crafted link can make us allocate; filling it means there was more.
+    const out = inflateSync(new Uint8Array(bytes.slice(1)), { out: new Uint8Array(MAX_PLAN_BYTES + 1) });
+    return out.length > 0 && out.length <= MAX_PLAN_BYTES && out[0] !== DEFLATED ? [...out] : null;
+  } catch {
+    return null;
+  }
+}
 
 export const toBase64Url = (b: number[]): string =>
   btoa(String.fromCharCode(...b))
@@ -277,7 +306,7 @@ export function encodePlan(
   if (bytes.length === namePart) {
     return '';
   }
-  return toBase64Url(bytes);
+  return toBase64Url(packPlan(bytes));
 }
 
 const poeCode = (c: DevicePoe): number => (c ? POE_CLASSES.indexOf(c) + 1 : 0);
@@ -452,10 +481,13 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
   if (slug === '' || slug.length > MAX_SLUG || !/^[A-Za-z0-9_-]+$/.test(slug)) {
     return null;
   }
-  let bytes: number[];
+  let bytes: number[] | null;
   try {
-    bytes = fromBase64Url(slug);
+    bytes = unpackPlan(fromBase64Url(slug));
   } catch {
+    return null;
+  }
+  if (!bytes) {
     return null;
   }
   const byNum = variantsByNum(products);
