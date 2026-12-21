@@ -166,7 +166,7 @@ func (p *Poller) flush(ctx context.Context) {
 	for _, n := range notices {
 		if region, ok := p.cfg.RegionByID(n.Region); ok {
 			link := fmt.Sprintf("%s/%s/%s", region.BaseURL, region.Path, category.PagePath(n.IDs[0]))
-			err := p.notifier.Send(ctx, notify.FromCategory(n, link))
+			err := p.notifier.Send(ctx, notify.FromCategory(n, link, len(p.cfg.Regions) > 1))
 			var rejected *notify.PermanentError
 			switch {
 			case errors.As(err, &rejected):

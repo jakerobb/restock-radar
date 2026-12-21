@@ -23,15 +23,16 @@ func categoryName(id string) string {
 }
 
 // FromCategory renders the announcement of a new category, subcategory or
-// collection. storeURL is its page in its region.
-func FromCategory(n store.CategoryNotice, storeURL string) Message {
+// collection. storeURL is its page in its region; tagged is as for
+// FromEvent.
+func FromCategory(n store.CategoryNotice, storeURL string, tagged bool) Message {
 	names := make([]string, len(n.IDs))
 	untyped := false
 	for i, id := range n.IDs {
 		names[i] = categoryName(id)
 		untyped = untyped || category.Type(id) == ""
 	}
-	region := regionTag(store.Event{Region: n.Region})
+	region := regionTag(n.Region, tagged)
 	m := Message{Click: storeURL, Tags: []string{"file_folder"}}
 	if _, ok := category.CollectionSlug(n.IDs[0]); ok {
 		// A collection's page is a family of one, with nothing more to list.

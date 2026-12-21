@@ -232,9 +232,10 @@ func encodePayload(p Payload) string {
 	return string(b)
 }
 
-// eventMessage is the alert for one event of class c to one subscriber.
-func eventMessage(e store.Event, c class, link, subscriber string, subscriptions []string) store.PushMessage {
-	m := notify.FromEvent(e, link)
+// eventMessage is the alert for one event of class c to one subscriber, saying
+// which region it is in if tagged.
+func eventMessage(e store.Event, c class, link string, tagged bool, subscriber string, subscriptions []string) store.PushMessage {
+	m := notify.FromEvent(e, link, tagged)
 	urgency, prefix := "normal", "s"
 	switch {
 	case c == classRestock:
@@ -269,19 +270,20 @@ func ids(events []store.Event) []int64 {
 }
 
 // groupMessage is one subscriber's alert for price events held together. If
-// they are all one variant's, it is the alert for the latest of them.
-func groupMessage(events []store.Event, link func(store.Event) string, subscriber string, subscriptions []string, now time.Time) store.PushMessage {
+// they are all one variant's, it is the alert for the latest of them. tagged
+// has it say which region each is in.
+func groupMessage(events []store.Event, link func(store.Event) string, tagged bool, subscriber string, subscriptions []string, now time.Time) store.PushMessage {
 	variants := map[string]bool{}
 	for _, e := range events {
 		variants[e.Region+"/"+e.VariantID] = true
 	}
 	if len(variants) == 1 {
 		e := events[len(events)-1]
-		m := eventMessage(e, classify(e), link(e), subscriber, subscriptions)
+		m := eventMessage(e, classify(e), link(e), tagged, subscriber, subscriptions)
 		m.Events = ids(events)
 		return m
 	}
-	m := notify.FromEvents(events, link)
+	m := notify.FromEvents(events, link, tagged)
 	return store.PushMessage{
 		Subscriber: subscriber,
 		Payload: encodePayload(Payload{

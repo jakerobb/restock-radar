@@ -75,7 +75,8 @@ func TestDroppedProductsSubscriptionsAreRemovedAndToldOnce(t *testing.T) {
 	}
 	if len(got) != 2 || subs["s2"].Body != "No store sells it any more, so your alert for it has been removed." ||
 		subs["s2"].Title != "WIDGET is no longer sold" ||
-		subs["s3"].Title != "[EU] WIDGET is no longer sold" {
+		subs["s3"].Title != "WIDGET is no longer sold" ||
+		subs["s3"].Body != "The EU store no longer sells it, so your alert for it has been removed." {
 		t.Errorf("got %+v", subs)
 	}
 	h.tick()

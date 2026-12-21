@@ -110,7 +110,7 @@ func (n *fakeNotifier) take(t *testing.T, p *Poller) []notify.Message {
 			continue // recorded as nothing to tell anyone
 		}
 		region, _ := p.cfg.RegionByID(e.Region)
-		out = append(out, notify.FromEvent(e, fmt.Sprintf("%s/%s/products/%s", region.BaseURL, region.Path, e.ProductSlug)))
+		out = append(out, notify.FromEvent(e, fmt.Sprintf("%s/%s/products/%s", region.BaseURL, region.Path, e.ProductSlug), len(p.cfg.Regions) > 1))
 	}
 	return out
 }

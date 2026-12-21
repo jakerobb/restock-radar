@@ -24,7 +24,7 @@ export function VariantRow({ variant, chart, href, named = true, regionRestocks 
   const now = useNow();
   const notes = availabilityNotes(variant, now);
   // Worked out as of now, not when the data was read: on the published site that may be a while ago.
-  const stock = stockSummary(now, Date.parse(variant.first_seen), variant.restocks ?? [], regionRestocks);
+  const stock = stockSummary(now, variant.restocks ?? [], regionRestocks);
   return (
     <>
       <tr className="border-t border-line align-baseline">

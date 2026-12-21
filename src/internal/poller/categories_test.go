@@ -151,10 +151,10 @@ func TestCollectionsAreAdoptedThenAnnounced(t *testing.T) {
 		got = append(got, m.Title)
 	}
 	clear(p.discoverAt)
-	if got := strings.Join(got, "|"); got != "New collection! Drinkware|New product! Mug|New product! Ui-shirt" {
+	if got := strings.Join(got, "|"); got != "New collection! [US] Drinkware|New product! [US] Mug|New product! [US] Ui-shirt" {
 		t.Fatalf("got %q", got)
 	}
-	if got := clicks["New collection! Drinkware"]; got != "https://store.example/us/en/collections/drinkware" {
+	if got := clicks["New collection! [US] Drinkware"]; got != "https://store.example/us/en/collections/drinkware" {
 		t.Errorf("the announcement should link the collection's page, got %q", got)
 	}
 

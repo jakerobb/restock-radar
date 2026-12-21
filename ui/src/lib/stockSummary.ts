@@ -24,14 +24,9 @@ const QUICK_SELLOUT = 30 * MINUTE;
 /**
  * Says, as of `now`, how a variant's restocks have gone: a sentence or two, or '' when there's nothing worth
  * saying. `restocks` are the variant's, oldest first and none beginning after now; `region` are those of every
- * variant in its region (at least those of the last 30 days); `firstSeen` is when the variant was first tracked.
+ * variant in its region (at least those of the last 30 days).
  */
-export function stockSummary(
-  now: number,
-  firstSeen: number,
-  restocks: readonly Restock[],
-  region: readonly Restock[],
-): string {
+export function stockSummary(now: number, restocks: readonly Restock[], region: readonly Restock[]): string {
   const last = restocks.at(-1);
   if (!last) {
     return '';
@@ -64,10 +59,6 @@ export function stockSummary(
   } else if (month > 1) {
     parts.push(`Back in stock ${month} times in the last 30 days.`);
   }
-  // Said only of a restock as it happens: later, it is no longer news.
-  else if (!last.ended_at && !last.launch && lastAt === now && now - firstSeen >= RESTOCK_LOOKBACK) {
-    parts.push('First restock in 30 days.');
-  }
   if (last.ended_at) {
     return parts.join(' ');
   }
@@ -89,9 +80,9 @@ export function stockSummary(
       const quick = quickSellouts(r);
       if (oftenQuick(quick, r.length)) {
         const pct = Math.round((100 * quick) / r.length);
-        parts.push(`In this region, ${pct}% of restocks in the last 30 days sold out within ${WITHIN}.`);
+        parts.push(`Storewide, ${pct}% of restocks in the last 30 days sold out within ${WITHIN}.`);
       } else {
-        parts.push(`Restocks in this region usually last ${about(median(r))}.`);
+        parts.push(`Restocks storewide usually last ${about(median(r))}.`);
       }
     }
   }

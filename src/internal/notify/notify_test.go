@@ -39,7 +39,7 @@ func TestFromEventStatusBody(t *testing.T) {
 			e.PreviousStateSince = now.Add(-time.Hour)
 			e.OldPriceCents, e.NewPriceCents = p(12900), p(12900)
 			e.Context = "Back in stock 3 times in the last 24 hours. 2 of its last 5 restocks sold out within 30 minutes."
-		}, "Was sold out for 1 hour. Still $129.00. Back in stock 3 times in the last 24 hours. 2 of its last 5 restocks sold out within 30 minutes."},
+		}, "Was sold out for 1 hour. Back in stock 3 times in the last 24 hours. 2 of its last 5 restocks sold out within 30 minutes. Still $129.00."},
 		{"price dropped, first seen baseline", func(e *store.Event) {
 			e.OldStatus, e.NewStatus = "SoldOut", "Available"
 			e.PreviousStateSince, e.PreviousStateSinceFirstSeen = now.Add(-5*time.Minute), true
@@ -53,7 +53,7 @@ func TestFromEventStatusBody(t *testing.T) {
 	for _, tt := range tests {
 		e := base
 		tt.mutate(&e)
-		if got := FromEvent(e, "").Body; got != tt.want {
+		if got := FromEvent(e, "", false).Body; got != tt.want {
 			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
 		}
 	}
@@ -62,18 +62,18 @@ func TestFromEventStatusBody(t *testing.T) {
 func TestFromEventNewProduct(t *testing.T) {
 	price := int64(19900)
 	e := store.Event{Kind: store.KindNew, ProductTitle: "G6 180", NewStatus: "Available", NewPriceCents: &price, Currency: "USD", VariantCount: 1}
-	m := FromEvent(e, "https://store.example/p")
+	m := FromEvent(e, "https://store.example/p", false)
 	if m.Title != "New product! G6 180" || m.Body != "In stock, $199.00." || m.Click != "https://store.example/p" {
 		t.Errorf("single variant: %+v", m)
 	}
 
 	e.NewStatus, e.VariantCount = "ComingSoon", 3
-	if m := FromEvent(e, ""); m.Body != "3 variants." {
+	if m := FromEvent(e, "", false); m.Body != "3 variants." {
 		t.Errorf("several variants: %+v", m)
 	}
 
 	e.NewStatus, e.VariantCount, e.NewPriceCents = "SoldOut", 1, nil
-	if m := FromEvent(e, ""); m.Body != "Sold out." {
+	if m := FromEvent(e, "", false); m.Body != "Sold out." {
 		t.Errorf("no price: %+v", m)
 	}
 }
@@ -109,13 +109,13 @@ func TestFromEventPreOrder(t *testing.T) {
 	for _, tt := range tests {
 		e := base
 		tt.mutate(&e)
-		if m := FromEvent(e, ""); m.Title != tt.title || m.Body != tt.body {
+		if m := FromEvent(e, "", false); m.Title != tt.title || m.Body != tt.body {
 			t.Errorf("%s: got %q / %q, want %q / %q", tt.name, m.Title, m.Body, tt.title, tt.body)
 		}
 	}
 
 	e := store.Event{Kind: store.KindNew, ProductTitle: "UniFi Remote KVM", NewStatus: "PreOrderRegister", NewPriceCents: &price, Currency: "USD", VariantCount: 1}
-	if m := FromEvent(e, ""); m.Body != "Available for pre-order, $199.00." {
+	if m := FromEvent(e, "", false); m.Body != "Available for pre-order, $199.00." {
 		t.Errorf("new product: %+v", m)
 	}
 }
@@ -126,11 +126,11 @@ func TestFromEventDistributorsOnly(t *testing.T) {
 	e := store.Event{Kind: store.KindStatus, Timestamp: now, Currency: "USD", ProductTitle: "Redundant Power",
 		OldStatus: "Available", NewStatus: "RegionNotAvailable", OldPriceCents: &price, NewPriceCents: &price,
 		PreviousStateSince: now.Add(-3 * 24 * time.Hour)}
-	if m := FromEvent(e, ""); m.Title != "Redundant Power is sold only through distributors" || m.Body != "Was available for 3 days." {
+	if m := FromEvent(e, "", false); m.Title != "Redundant Power is sold only through distributors" || m.Body != "Was available for 3 days." {
 		t.Errorf("to distributors only: %q / %q", m.Title, m.Body)
 	}
 	e.OldStatus, e.NewStatus = "RegionNotAvailable", "Available"
-	if m := FromEvent(e, ""); m.Title != "Redundant Power is in stock" || m.Body != "Was sold only through distributors for 3 days. Still $639.00." {
+	if m := FromEvent(e, "", false); m.Title != "Redundant Power is in stock" || m.Body != "Was sold only through distributors for 3 days. Still $639.00." {
 		t.Errorf("from distributors only: %q / %q", m.Title, m.Body)
 	}
 }
@@ -202,7 +202,7 @@ func TestFromEventPriceChange(t *testing.T) {
 	for _, tt := range tests {
 		e := base
 		tt.mutate(&e)
-		m := FromEvent(e, "")
+		m := FromEvent(e, "", false)
 		if m.Title != tt.wantTitle || m.Body != tt.wantBody {
 			t.Errorf("%s:\n got %q / %q\nwant %q / %q", tt.name, m.Title, m.Body, tt.wantTitle, tt.wantBody)
 		}
@@ -213,7 +213,7 @@ func TestStatusBodyUsesSurchargePrice(t *testing.T) {
 	p := func(c int64) *int64 { return &c }
 	e := store.Event{Kind: store.KindStatus, Currency: "USD", ProductTitle: "Switch", OldStatus: "SoldOut", NewStatus: "Available",
 		OldPriceCents: p(129900), NewPriceCents: p(129900), OldTotalCents: p(143100), NewTotalCents: p(143100)}
-	if got := FromEvent(e, "").Body; got != "Was sold out. Still $1431.00." {
+	if got := FromEvent(e, "", false).Body; got != "Was sold out. Still $1431.00." {
 		t.Errorf("got %q", got)
 	}
 }
@@ -239,18 +239,23 @@ func TestMoneyUsesTheCurrencysOwnUnits(t *testing.T) {
 	}
 }
 
-func TestNotificationsNameTheirRegionUnlessItIsTheUS(t *testing.T) {
-	e := store.Event{Kind: store.KindNew, ProductTitle: "Gizmo", NewStatus: "Available", VariantCount: 1}
-	if got := FromEvent(e, "").Title; got != "New product! Gizmo" {
-		t.Errorf("US title = %q", got)
-	}
-	e.Region = "uk"
-	if got := FromEvent(e, "").Title; got != "New product! [UK] Gizmo" {
-		t.Errorf("UK title = %q", got)
-	}
-	e.Kind = store.KindStatus
-	if got := FromEvent(e, "").Title; !strings.HasPrefix(got, "[UK] Gizmo") {
-		t.Errorf("UK status title = %q", got)
+func TestTaggedNotificationsNameTheirRegion(t *testing.T) {
+	for _, region := range []string{"us", "uk"} {
+		tag := "[" + strings.ToUpper(region) + "] "
+		e := store.Event{Kind: store.KindNew, Region: region, ProductTitle: "Gizmo", NewStatus: "Available", VariantCount: 1}
+		if got := FromEvent(e, "", true).Title; got != "New product! "+tag+"Gizmo" {
+			t.Errorf("tagged new product = %q", got)
+		}
+		if got := FromEvent(e, "", false).Title; got != "New product! Gizmo" {
+			t.Errorf("untagged new product = %q", got)
+		}
+		e.Kind = store.KindStatus
+		if got := FromEvent(e, "", true).Title; got != tag+"Gizmo is in stock" {
+			t.Errorf("tagged restock = %q", got)
+		}
+		if got := FromEvent(e, "", false).Title; got != "Gizmo is in stock" {
+			t.Errorf("untagged restock = %q", got)
+		}
 	}
 }
 
@@ -280,7 +285,7 @@ func TestFromEventDateChange(t *testing.T) {
 		{"launch later", launch("2027-03-01", "2027-04-15"), "U7 Pro (White): launch pushed back to Apr 15, 2027", "Was Mar 1, 2027."},
 	}
 	for _, tt := range tests {
-		m := FromEvent(tt.e, "")
+		m := FromEvent(tt.e, "", false)
 		if m.Title != tt.title || m.Body != tt.body || !slices.Equal(m.Tags, []string{"calendar"}) {
 			t.Errorf("%s: got %q / %q %v, want %q / %q", tt.name, m.Title, m.Body, m.Tags, tt.title, tt.body)
 		}

@@ -94,13 +94,16 @@ type PushPlanMatch struct {
 	LineBack      bool
 	LinePriceDrop bool
 	Paused        bool
+	// MultiRegion is whether its lines are in more than one region.
+	MultiRegion bool
 }
 
 // PushPlansFor lists the plan watches, paused ones included, with a line for
 // the variant with this SKU of the product in region.
 func (s *Store) PushPlansFor(ctx context.Context, product, sku, region string) ([]PushPlanMatch, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT p.id, p.subscriber, p.line_back, p.line_price_drop, p.paused
+		SELECT p.id, p.subscriber, p.line_back, p.line_price_drop, p.paused,
+			EXISTS (SELECT 1 FROM push_plan_lines o WHERE o.plan = l.plan AND o.region <> l.region)
 		FROM push_plan_lines l JOIN push_plans p ON p.id = l.plan
 		WHERE l.product = ? AND l.sku = ? AND l.region = ?
 		ORDER BY p.subscriber, p.id`, product, sku, region)
@@ -111,7 +114,7 @@ func (s *Store) PushPlansFor(ctx context.Context, product, sku, region string) (
 	var out []PushPlanMatch
 	for rows.Next() {
 		var m PushPlanMatch
-		if err := rows.Scan(&m.ID, &m.Subscriber, &m.LineBack, &m.LinePriceDrop, &m.Paused); err != nil {
+		if err := rows.Scan(&m.ID, &m.Subscriber, &m.LineBack, &m.LinePriceDrop, &m.Paused, &m.MultiRegion); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

@@ -17,7 +17,8 @@ import (
 // notification, the API and the UI all say the same thing.
 //
 // A restock or a sell-out says how the variant's restocks have gone, as of that
-// moment: see StockSummary.
+// moment: see StockSummary. The first restock in a while says how long the
+// variant was in stock before it sold out: see stockBefore.
 //
 // A price change compares the base price, without surcharges: totals were only
 // recorded from November 2026, and a surcharge would make a price look like a
@@ -37,6 +38,9 @@ const (
 	// quickly, and when at least a third of them did, that's what is said.
 	recentRestocks = 10
 	quickSellout   = 30 * time.Minute
+	// minKnownInStock is how long a variant that was in stock when first seen
+	// must have stayed so before "at least" that long is worth saying.
+	minKnownInStock = 24 * time.Hour
 	// minTracked is how long a variant must have been tracked before its price
 	// is called the lowest or highest yet, and lowPriceLookback the window of
 	// "lowest in 90 days" (which also needs that long tracked).
@@ -96,11 +100,59 @@ func eventContext(e eventFacts, variant, region []eventFacts, firstSeen time.Tim
 	switch {
 	case e.isRestock() || e.isSellout():
 		// Said at the moment of the event, of the variant's restocks up to and including it.
-		return StockSummary(e.at, firstSeen, restocksOf(append(slices.Clone(variant), e)), restocksOf(region))
+		before := stockBefore(e, variant, firstSeen)
+		if before != "" {
+			// Its own last spell in stock says more than how long others' last.
+			region = nil
+		}
+		return strings.TrimSpace(before + " " + StockSummary(e.at, restocksOf(append(slices.Clone(variant), e)), restocksOf(region)))
 	case e.kind == KindPrice:
 		return priceContext(e, variant, firstSeen)
 	}
 	return ""
+}
+
+// stockBefore says, of a restock, how long the variant had been in stock
+// before it sold out ("It had been in stock for 45 days before that."), so that
+// a short gap in a long supply doesn't read as a rare restock. It is "" when the
+// variant came back at another time within restockLookback, which StockSummary
+// counts instead, or has been out of stock for longer than that, or when we
+// don't know. variant is the variant's earlier events, oldest first.
+func stockBefore(e eventFacts, variant []eventFacts, firstSeen time.Time) string {
+	if !e.isRestock() || e.isLaunch() {
+		return ""
+	}
+	since := e.at.Add(-restockLookback)
+	var statuses []eventFacts
+	for _, f := range variant {
+		if f.kind != KindStatus {
+			continue
+		}
+		if f.isRestock() && !f.isLaunch() && f.at.After(since) {
+			return ""
+		}
+		statuses = append(statuses, f)
+	}
+	if len(statuses) == 0 {
+		return ""
+	}
+	out := statuses[len(statuses)-1]
+	if !out.isSellout() || !out.at.After(since) {
+		return ""
+	}
+	began, atLeast := firstSeen, "at least "
+	if len(statuses) > 1 {
+		in := statuses[len(statuses)-2]
+		if !in.isRestock() || in.inferred {
+			return ""
+		}
+		began, atLeast = in.at, ""
+	}
+	lasted := out.at.Sub(began)
+	if atLeast != "" && lasted < minKnownInStock {
+		return ""
+	}
+	return "It had been in stock for " + atLeast + strings.TrimPrefix(about(lasted), "about ") + " before that."
 }
 
 func median(d []time.Duration) time.Duration {

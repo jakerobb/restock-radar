@@ -34,15 +34,18 @@ type newFound struct {
 	late   map[string][]store.Event
 	// watch is each subscriber's new-product alerts' id.
 	watch map[string]string
+	// tagged is whether they are for any region, so the alert says which.
+	tagged map[string]bool
 }
 
 func (f *newFound) add(n store.PushNewProducts, e store.Event, tooOld bool) {
 	if f.watch == nil {
-		f.events, f.late, f.watch = map[string][]store.Event{}, map[string][]store.Event{}, map[string]string{}
+		f.events, f.late = map[string][]store.Event{}, map[string][]store.Event{}
+		f.watch, f.tagged = map[string]string{}, map[string]bool{}
 	}
 	if _, ok := f.watch[n.Subscriber]; !ok {
 		f.order = append(f.order, n.Subscriber)
-		f.watch[n.Subscriber] = n.ID
+		f.watch[n.Subscriber], f.tagged[n.Subscriber] = n.ID, n.Region == ""
 	}
 	if tooOld {
 		f.late[n.Subscriber] = append(f.late[n.Subscriber], e)
@@ -86,7 +89,7 @@ func (f *newFound) messages(link func(store.Event) string, now time.Time) []stor
 	var out []store.PushMessage
 	for _, sub := range f.order {
 		if events := f.events[sub]; len(events) > 0 {
-			out = append(out, newProductMessage(events, link, sub, f.watch[sub], now))
+			out = append(out, newProductMessage(events, link, f.tagged[sub], sub, f.watch[sub], now))
 		}
 	}
 	return out
@@ -106,8 +109,8 @@ func newProductTopic(events []store.Event) string {
 // newProductMessage is one subscriber's alert for the new products a match
 // pass found for them (at least one). One opens its page in the web app; more
 // open the web app's list of products, where new ones are first.
-func newProductMessage(events []store.Event, link func(store.Event) string, subscriber, watch string, now time.Time) store.PushMessage {
-	m := notify.FromNewProducts(events, link)
+func newProductMessage(events []store.Event, link func(store.Event) string, tagged bool, subscriber, watch string, now time.Time) store.PushMessage {
+	m := notify.FromNewProducts(events, link, tagged)
 	t := newProductTopic(events)
 	p := Payload{Kind: "new_products", Title: m.Title, Body: m.Body, URL: "/", Tag: t, Subscriptions: []string{watch}, At: now.UTC()}
 	expires := events[0].Timestamp
@@ -135,7 +138,7 @@ func newProductMessage(events []store.Event, link func(store.Event) string, subs
 func (s *Service) dropLateNew(f *newFound, link func(store.Event) string, now time.Time) {
 	for _, sub := range f.order {
 		for _, e := range f.late[sub] {
-			m := notify.FromEvent(e, link(e))
+			m := notify.FromEvent(e, link(e), f.tagged[sub])
 			s.drop(metrics.PushDropLate, dropFields{
 				subscriber: sub,
 				payload: Payload{Kind: "new_product", Title: m.Title, URL: m.Click,
