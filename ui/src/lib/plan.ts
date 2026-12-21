@@ -48,6 +48,13 @@ export const MAX_KEEP_DAYS = 365;
 export const cleanKeepDays = (raw: unknown): number | undefined =>
   typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= MAX_KEEP_DAYS ? raw : undefined;
 
+/** The fastest internet connection a plan can have, in Mbps (100 Gbps). */
+export const MAX_ISP_MBPS = 100_000;
+
+/** An internet speed as it is kept in a plan: a whole number of Mbps from 1 to MAX_ISP_MBPS, else undefined (not said). */
+export const cleanIspMbps = (raw: unknown): number | undefined =>
+  typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= MAX_ISP_MBPS ? raw : undefined;
+
 /** How many of a line are to be bought: what isn't already owned. */
 export const buyQty = (l: Pick<PlanLine, 'qty' | 'owned'>): number => l.qty - Math.min(l.qty, l.owned ?? 0);
 /** What a plan is called until it is named. */
@@ -214,6 +221,7 @@ export function readVarint(bytes: number[], at: number): { value: number; next: 
  *   - OWNED_BASE + a variant's number, followed by how many of the line are already owned;
  *   - HOSTING_BASE + a role's position in HOSTED_ROLES, followed by 1, for each controller run on your own machine;
  *   - KEEP_DAYS, followed by how many days of footage the NVRs are to keep, when the plan says;
+ *   - ISP_MBPS, followed by the speed of the internet connection in Mbps, when the plan says;
  *   - DEVICE_BASE + how many, for each device described in the plan, followed by its port's kind (its position in DEVICE_MEDIA),
  *     its speed in Mbps, its PoE class (0 for none, else its position in POE_CLASSES plus one), its draw in tenths of a watt
  *     (0 for the class's maximum), and the length in bytes of its name followed by those bytes of UTF-8;
@@ -227,6 +235,7 @@ const POWER_BASE = 2 ** 29;
 const OWNED_BASE = POWER_BASE + 2 ** 28;
 const HOSTING_BASE = 2 ** 30;
 const KEEP_DAYS = HOSTING_BASE + 2 ** 28;
+const ISP_MBPS = KEEP_DAYS + 1;
 const DEVICE_BASE = HOSTING_BASE + 2 ** 29;
 const GEAR_BASE = DEVICE_BASE + 2 ** 16;
 const MAX_DEVICE_NAME_BYTES = MAX_DEVICE_NAME * 4;
@@ -263,6 +272,7 @@ export function encodePlan(
   name = '',
   devices: readonly PlanDevice[] = [],
   keepDays?: number,
+  ispMbps?: number,
 ): string {
   const numByKey = new Map<string, number>();
   for (const [num, { ref, sku }] of variantsByNum(products)) {
@@ -318,6 +328,10 @@ export function encodePlan(
   if (keepDays !== undefined) {
     writeVarint(bytes, KEEP_DAYS);
     writeVarint(bytes, keepDays);
+  }
+  if (ispMbps !== undefined) {
+    writeVarint(bytes, ISP_MBPS);
+    writeVarint(bytes, ispMbps);
   }
   return toBase64Url(packPlan(bytes));
 }
@@ -489,6 +503,8 @@ export interface DecodedPlan {
   devices: PlanDevice[];
   /** How many days of footage its NVRs are to keep; absent when it doesn't say. */
   keepDays?: number;
+  /** The speed of its internet connection, in Mbps; absent when it doesn't say. */
+  ispMbps?: number;
 }
 
 /** The inverse. Null when the slug isn't one we made. */
@@ -515,6 +531,7 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
   let unknown = 0;
   let name = '';
   let keepDays: number | undefined;
+  let ispMbps: number | undefined;
   for (let at = 0; at < bytes.length;) {
     const num = readVarint(bytes, at);
     if (num && num.value >= NAME_BASE) {
@@ -548,6 +565,14 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
     if (num && qty && num.value === KEEP_DAYS) {
       keepDays = cleanKeepDays(qty.value);
       if (keepDays === undefined) {
+        return null;
+      }
+      at = qty.next;
+      continue;
+    }
+    if (num && qty && num.value === ISP_MBPS) {
+      ispMbps = cleanIspMbps(qty.value);
+      if (ispMbps === undefined) {
         return null;
       }
       at = qty.next;
@@ -610,7 +635,7 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
       lines[i] = { ...lines[i]!, owned: Math.min(count, lines[i]!.qty) };
     }
   }
-  return { name: name || DEFAULT_PLAN_NAME, lines, unknown, hosting, powering, devices, keepDays };
+  return { name: name || DEFAULT_PLAN_NAME, lines, unknown, hosting, powering, devices, keepDays, ispMbps };
 }
 
 /** Adds a line, or raises the quantity of the one already there. */

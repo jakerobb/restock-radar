@@ -18,7 +18,8 @@ or click) that adds a product straight to the plan.
 - A short link, `/plan/{slug}`, carries a plan to someone else. The slug holds
   the plan's name, then each line's variant number and quantity, and the
   choices below that belong to the plan (how switches are powered, which
-  controllers you run yourself, how many days of footage to keep).
+  controllers you run yourself, how many days of footage to keep, the internet
+  speed).
 - Whoever opens it sees the name and can save a copy, under that name or one
   they type. A name already taken is suggested as "name (2)".
 
@@ -67,7 +68,9 @@ its row, kept with the plan and in its share link.
 ### Ports and placement
 
 Every device with a network port needs a switch port, and so does every switch,
-for its uplink. The gateway needs none; the internet connection isn't modelled.
+for its uplink. The gateway needs none; of the internet connection only its
+speed is asked for, and only [the gateway](#controllers-and-gateways) is checked
+against it.
 The plan is wired the way a network builder would:
 
 - **Switches.** The switch with the most SFP-style cages is the root and
@@ -217,6 +220,12 @@ A role filled only by something that can't be bought now counts as missing.
   gateways, as does any product stating an IDS/IPS throughput. A gateway is
   always a product. More than one thing running UniFi Network is a warning (a
   site has one; the extras probably belong to another site).
+- **Internet speed.** Under the gateway's check you can give the speed of your
+  internet connection, in Mbps or Gbps (up to 100 Gbps). A gateway whose IDS/IPS
+  throughput is lower is a warning, since it still routes faster than that with
+  IDS/IPS off, and one that doesn't state its throughput is "can't tell". With
+  several gateways the fastest counts. The speed is kept with the plan, carried
+  in its share link, and stays when the plan is converted to another region.
 - **Self-hosting.** The Network, Access and Talk controllers can be run on your
   own machine: an entry in the plan, not a product, so with no price or stock.
   It counts as filling the role (capacity isn't checked), is carried in the
@@ -285,6 +294,11 @@ applications. Gateways are described by their IDS/IPS throughput ("5 Gbps
 gateway"). It also offers pairs that fill the roles between them (a Gateway Lite
 and a Cloud Key can undercut a console) and self-hosting the Network, Access and
 Talk controllers. A controller that is too small is replaced.
+
+With an internet speed in the plan, it suggests among the gateways whose IDS/IPS
+is at least that fast, if there are any. The others stay in the full list, after
+those and marked as slower. A gateway in the plan that is slower than the
+connection is replaced, and only one that isn't slower is offered for it.
 
 **Find a rack** is offered when anything in the plan goes in a rack, or the plan
 has a rack. It tries every rack we track, in each height it comes in (the

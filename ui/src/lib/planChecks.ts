@@ -1278,7 +1278,7 @@ function specsCheck(lines: DerivedLine[]): PlanCheck[] {
  * What the plan adds up to, from the products' derived specifications: whether the PoE switches can
  * power the PoE devices, whether every other device has a switch port, and how much rack they take. A check appears only when the plan has something
  * for it, and says "can't tell" rather than guessing when a number is missing. `keepDays` is how long the plan's NVRs are to keep
- * footage, if there is a target.
+ * footage, if there is a target, and `ispMbps` the speed of its internet connection, if it is given.
  */
 export function planChecks(
   lines: DerivedLine[],
@@ -1286,6 +1286,7 @@ export function planChecks(
   powering: Powering = {},
   trace?: Trace,
   keepDays?: number,
+  ispMbps?: number,
 ): PlanCheck[] {
   const first = layout(lines, powering, new Map());
   let best = first;
@@ -1331,7 +1332,7 @@ export function planChecks(
     ...powerInputCheck(lines, powering),
     ...run.net,
     ...nvrCheck(lines, keepDays),
-    ...roleCheck(lines, hosting),
+    ...roleCheck(lines, hosting, ispMbps),
     ...rackCheck(lines, trace),
     ...outletCheck(lines, powering, trace),
   ];

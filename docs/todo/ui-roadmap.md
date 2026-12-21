@@ -75,9 +75,9 @@ offers starting sets, and devices that aren't store products (a NAS, wall
 drops) can be added to a plan. What is left is asking the questions and turning
 the answers into requirements:
 
-- ISP speed and WAN type: gateway ports and an IDS/IPS throughput at least the
-  ISP speed. The gateway finder takes a minimum throughput, but nothing asks for
-  the ISP speed.
+- WAN type: a gateway port of the kind and speed the internet connection comes
+  in on. A plan has the connection's speed, but only the gateway's IDS/IPS
+  throughput is checked against it.
 - Wi-Fi coverage: area in sq ft or m² against AP `coverage_m2`, as a labelled
   heuristic. The access point finder doesn't work coverage out. No floor-plan
   or RF modelling; Ubiquiti has its own design tools.

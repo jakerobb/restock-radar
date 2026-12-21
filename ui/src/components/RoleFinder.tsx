@@ -11,6 +11,7 @@ import type { Hosting } from '../lib/roles';
 import {
   APP_NAME,
   appsRun,
+  formatRate,
   gatewayLabel,
   hostedNote,
   isGatewayProduct,
@@ -42,13 +43,28 @@ function roles(r: ListedRole['rows'][number], withName: boolean): string {
   return withName ? `${r.product.title}: ${what}` : what;
 }
 
+/** Why an option stands in for lines of the plan: that they can't be bought now, are too small, or are too slow. */
+function whyReplaced(o: ListedRole): string {
+  const small = o.replaces.some((l) => o.undersized.includes(l));
+  const slow = o.replaces.some((l) => o.slow.includes(l));
+  const reasons = [
+    o.replaces.some((l) => !o.undersized.includes(l) && !o.slow.includes(l)) && "can't be bought now",
+    small && 'manages too few devices for the plan',
+    slow && 'is slower than your internet connection',
+  ].filter((r) => r !== false);
+  // Every reason holds for a single line; for several, each has one of them.
+  return reasons.join(o.replaces.length === 1 ? ' and ' : ' or ');
+}
+
 function RoleRow({
   o,
+  ispMbps,
   label,
   replacing,
   onAdd,
 }: {
   o: ListedRole;
+  ispMbps?: number;
   label?: string;
   /** The name of the line this would take the place of. */ replacing?: string;
   onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void;
@@ -84,16 +100,14 @@ function RoleRow({
           The store doesn't say how many devices it manages, so it can't be shown to manage the plan's.
         </FinderFact>
       )}
-      <ReplacesFact
-        replaces={o.replaces}
-        why={
-          o.replaces.every((l) => o.undersized.includes(l))
-            ? 'manages too few devices for the plan'
-            : o.replaces.some((l) => o.undersized.includes(l))
-              ? "can't be bought now or manages too few devices for the plan"
-              : "can't be bought now"
-        }
-      />
+      {o.speed && ispMbps !== undefined && (
+        <FinderFact>
+          {o.speed === 'slower'
+            ? `Its IDS/IPS is slower than your ${formatRate(ispMbps)} connection.`
+            : `The store doesn't give its IDS/IPS throughput, so it can't be shown to keep up with your ${formatRate(ispMbps)} connection.`}
+        </FinderFact>
+      )}
+      <ReplacesFact replaces={o.replaces} why={whyReplaced(o)} />
     </FinderOption>
   );
 }
@@ -108,6 +122,7 @@ export function RoleFinder({
   products,
   derived,
   hosting,
+  ispMbps,
   onAdd,
   onHost,
   onClose,
@@ -117,6 +132,8 @@ export function RoleFinder({
   products: Product[];
   derived: Derived[];
   hosting: Hosting;
+  /** The speed of the plan's internet connection, if given: gateways that keep up with it are preferred. */
+  ispMbps?: number;
   onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void;
   onHost: (role: HostedRole, only: boolean) => void;
   onClose: () => void;
@@ -125,8 +142,8 @@ export function RoleFinder({
   const rows = useMemo(() => rowsWithout(buildCatalog(products, derived), replacing), [products, derived, replacing]);
   const found = useMemo(() => {
     const byRef = new Map(products.map((p) => [productRef(p), p]));
-    return findRoles(planWithout(plan, replacing), rows, byRef, hosting, filters);
-  }, [plan, replacing, products, rows, hosting, filters]);
+    return findRoles(planWithout(plan, replacing), rows, byRef, hosting, filters, ispMbps);
+  }, [plan, replacing, products, rows, hosting, filters, ispMbps]);
   const oldName = replacing && lineName(replacing);
   const unneeded = !!replacing && rolesLost(replacing, found.missing).length === 0;
   const extra = found.all.length - found.options.length;
@@ -140,6 +157,11 @@ export function RoleFinder({
         {replacing
           ? `Each is checked against the rest of the plan, as if ${oldName} weren't in it.`
           : "Each is added to what's already in the plan."}
+        {ispMbps !== undefined &&
+          found.missing.includes('gateway') &&
+          (found.tooSlow
+            ? ` Only gateways that can inspect traffic (IDS/IPS) at your ${formatRate(ispMbps)} or faster are listed.`
+            : ` Gateways that can inspect traffic (IDS/IPS) at your ${formatRate(ispMbps)} or faster come first.`)}
       </p>
       {unneeded ? (
         <p className="mt-3 text-sm">
@@ -179,12 +201,13 @@ export function RoleFinder({
           {found.options.length === 0 ? (
             <p className="mt-3 text-sm">
               Nothing we track{isFiltering(filters) ? ' that fits the filters' : ''} fills {what || 'these roles'}
-              {found.missing.length > 1 ? ', alone or as a pair' : ''}, without leaving the plan short of switch ports.
+              {found.missing.length > 1 ? ', alone or as a pair' : ''}, without leaving the plan short of switch ports
+              {found.tooSlow ? ` and with IDS/IPS as fast as your ${formatRate(ispMbps ?? 0)} connection` : ''}.
             </p>
           ) : (
             <OptionList>
               {found.options.map((o) => (
-                <RoleRow key={o.label} o={o} label={o.label} replacing={oldName} onAdd={onAdd} />
+                <RoleRow key={o.label} o={o} ispMbps={ispMbps} label={o.label} replacing={oldName} onAdd={onAdd} />
               ))}
             </OptionList>
           )}
@@ -194,6 +217,7 @@ export function RoleFinder({
                 <RoleRow
                   key={o.rows.map((r) => productRef(r.product)).join('+')}
                   o={o}
+                  ispMbps={ispMbps}
                   replacing={oldName}
                   onAdd={onAdd}
                 />

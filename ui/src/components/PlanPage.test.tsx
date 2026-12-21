@@ -720,6 +720,61 @@ describe('PlanPage', () => {
     expect(stored('lines')).toEqual(['us/unvr:UNVR:2:29900']);
   });
 
+  it('takes the internet speed, warns of a gateway slower than it, and finds a faster one', async () => {
+    const ps = [
+      ['slow', 'Slow Gateway'],
+      ['fast', 'Fast Gateway'],
+    ].map(([slug, title], i) =>
+      product({
+        id: slug,
+        slug: slug!,
+        title: title!,
+        type: 'Gateways',
+        variants: [variant({ id: slug, num: i + 1, sku: slug!.toUpperCase() })],
+      }),
+    );
+    const gateway = (slug: string, ids: number) =>
+      derived({
+        slug,
+        known,
+        ports: [port({ count: 4 })],
+        metrics: [metric('app_network', 1), metric('ids_ips_throughput_mbps', ids)],
+      });
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ products: ps }) },
+      'GET /v1/derived': { body: [gateway('slow', 1000), gateway('fast', 5000)] },
+    });
+    const lines = [line({ ref: 'us/slow', sku: 'SLOW' })];
+    setPlan(lines);
+    const user = userEvent.setup();
+    const { unmount } = renderRoute('/plan');
+    const box = await screen.findByLabelText('Internet speed');
+    const checks = screen.getByLabelText('Does it add up?');
+    expect(checks).not.toHaveTextContent('Internet speed: ');
+
+    await user.type(box, '2');
+    expect(checks).toHaveTextContent('enough for your 2 Mbps connection');
+    await user.selectOptions(screen.getByLabelText('Unit of the internet speed'), 'Gbps');
+    expect(stored('ispMbps')).toBe(2000);
+    expect(checks).toHaveTextContent('up to 1 Gbps, slower than your 2 Gbps connection');
+
+    await user.click(screen.getByRole('button', { name: 'Find a gateway' }));
+    expect(screen.getByText(/at your 2 Gbps or faster are listed/)).toBeInTheDocument();
+    const add = screen.getByRole('button', { name: 'Add Fast Gateway to the plan' });
+    expect(add.closest('li')).toHaveTextContent(
+      'Replaces Slow Gateway, which is slower than your internet connection.',
+    );
+    await user.click(add);
+    expect(stored('lines')).toEqual([expect.stringContaining('us/fast')]);
+    expect(checks).toHaveTextContent('enough for your 2 Gbps connection');
+    unmount();
+
+    // Somebody else's plan says its speed in the check, with no box to change it.
+    renderRoute(`/plan/${encodePlan(lines, ps, {}, {}, '', [], undefined, 2000)}`);
+    expect(await screen.findByText(/slower than your 2 Gbps connection/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Internet speed')).not.toBeInTheDocument();
+  });
+
   it('takes a number of days of footage to keep, checks the storage against it, and carries it in the link', async () => {
     const nvrs = [
       product({
