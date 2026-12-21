@@ -61,7 +61,7 @@ describe('HomePage', () => {
     expect(await screen.findByRole('searchbox', { name: 'Search products and variants' })).toHaveValue('gateway fiber');
   });
 
-  it('lists what is new or came back into stock lately, the latest first, each linking to its page', async () => {
+  it("lists what's new lately, the latest first, each linking to its page, and links to all of it", async () => {
     await setup('/', [
       ...catalog,
       product({
@@ -78,23 +78,45 @@ describe('HomePage', () => {
         new_at: hoursAgo(1),
         variants: [variant({ id: 'g6', status: 'ComingSoon', price_cents: 49900 })],
       }),
+      product({
+        id: 'p5',
+        slug: 'u7-pro',
+        title: 'U7 Pro',
+        variants: [
+          variant({
+            id: 'u7',
+            price_cents: 15900,
+            price_drops: [
+              { at: hoursAgo(2), from_cents: 18900, to_cents: 15900, sale: true, context: 'Lowest price in 90 days.' },
+            ],
+          }),
+        ],
+      }),
     ]);
-    const strip = await screen.findByRole('region', { name: 'New and Just Restocked' });
-    const [first, second] = within(strip).getAllByRole('link');
+    const strip = await screen.findByRole('region', { name: "What's new" });
+    expect(within(strip).getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/events');
+    const [first, second, third] = within(strip)
+      .getAllByRole('listitem')
+      .map((li) => within(li).getByRole('link'));
     expect(first).toHaveAttribute('href', '/p/us/g6-pro');
     expect(first).toHaveTextContent('New');
     expect(first).toHaveTextContent('Cameras & Security · Coming soon');
     expect(first).toHaveTextContent('$499');
     expect(first).toHaveTextContent('Listed 1 hour ago');
-    expect(second).toHaveAttribute('href', '/p/us/switch-flex');
-    expect(second).toHaveTextContent('$129');
-    expect(second).toHaveTextContent('Back 3 hours ago');
-    expect(second).not.toHaveTextContent('New');
+    expect(second).toHaveAttribute('href', '/p/us/u7-pro');
+    expect(second).toHaveTextContent('Sale');
+    expect(second).toHaveTextContent('Lowest price in 90 days.');
+    expect(second).toHaveTextContent('$159$189−16%');
+    expect(second).toHaveTextContent('Dropped 2 hours ago');
+    expect(third).toHaveAttribute('href', '/p/us/switch-flex');
+    expect(third).toHaveTextContent('$129');
+    expect(third).toHaveTextContent('Back 3 hours ago');
+    expect(third).not.toHaveTextContent('New');
   });
 
-  it('has no such list when nothing is new or came back lately', async () => {
+  it('has no such list when nothing happened lately', async () => {
     await setup();
-    expect(screen.queryByRole('region', { name: 'New and Just Restocked' })).toBeNull();
+    expect(screen.queryByRole('region', { name: "What's new" })).toBeNull();
   });
 
   it('leaves the full list of products to the catalog, which has the nav bar’s search', async () => {

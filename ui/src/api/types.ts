@@ -32,6 +32,10 @@ export interface Variant {
   first_seen: string;
   /** Its restocks of the last 90 days, oldest first, from which the row says how they've gone as of now (lib/stockSummary); absent when none. */
   restocks?: Restock[];
+  /** Its price drops of the last week, oldest first; absent when none. */
+  price_drops?: PriceDrop[];
+  /** When the store started taking pre-orders for it in the last week, oldest first; absent when it didn't. */
+  preorders_opened?: string[];
   /** Client-side only: the tags of the member product this variant came from, set when products are grouped by collection. */
   tags?: string[];
   /** Client-side only: the slug of the member product this variant came from, set when products are grouped by collection. */
@@ -67,6 +71,18 @@ export interface Restock {
   ended_status?: string;
   /** It came and went between two reads, so how long it lasted is a guess. */
   inferred?: boolean;
+}
+
+/** A price event that lowered what a variant costs out the door. */
+export interface PriceDrop {
+  at: string;
+  /** The out-the-door price before and after (price plus surcharges, or the price alone for an old event). */
+  from_cents: number;
+  to_cents: number;
+  /** The store showed the new price as a sale, under a struck-through regular price. */
+  sale?: boolean;
+  /** Whether it was notable ("Lowest price in 90 days."); absent when not. */
+  context?: string;
 }
 
 export interface Product {

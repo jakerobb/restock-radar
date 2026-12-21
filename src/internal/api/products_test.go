@@ -177,6 +177,35 @@ func TestProductsSayWhenNew(t *testing.T) {
 	}
 }
 
+// A variant carries its price drops and pre-order openings of the last week.
+func TestProductsSendPriceDropsAndPreorders(t *testing.T) {
+	srv, _ := newTestServer(t)
+	alpha := func(status string, price int64) *unistore.Product {
+		return &unistore.Product{ID: "p1", Slug: "alpha", Title: "Alpha Switch", Variants: []unistore.Variant{
+			{ID: "v1", SKU: "ALPHA", Title: "Default", Status: status, Price: &unistore.Money{Amount: price, Currency: "USD"}}}}
+	}
+	start := time.Now().Add(time.Minute).Truncate(time.Second)
+	for i, p := range []*unistore.Product{alpha("SoldOut", 9900), alpha("PreOrderRegister", 9900)} {
+		if _, err := srv.store.Apply(context.Background(), "us", p, start.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got productsResponse
+	if err := json.Unmarshal(request(srv, "GET", "/v1/products", "", nil).Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	v := got.Products[0].Variants[0]
+	if len(v.PriceDrops) != 1 || v.PriceDrops[0].FromCents != 10900 || v.PriceDrops[0].ToCents != 9900 || !v.PriceDrops[0].At.Equal(start) {
+		t.Errorf("price drops = %+v, want $109 to $99", v.PriceDrops)
+	}
+	if len(v.PreordersOpened) != 1 || !v.PreordersOpened[0].Equal(start.Add(time.Minute)) {
+		t.Errorf("pre-orders opened = %v", v.PreordersOpened)
+	}
+	if z := got.Products[1].Variants[0]; len(z.PriceDrops)+len(z.PreordersOpened) != 0 {
+		t.Errorf("an unchanged variant has news: %+v", z)
+	}
+}
+
 func TestProductsEmptyIsArraysNotNull(t *testing.T) {
 	st, _ := store.Open(filepath.Join(t.TempDir(), "e.db"))
 	t.Cleanup(func() { _ = st.Close() })

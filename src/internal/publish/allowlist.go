@@ -103,7 +103,9 @@ var (
 		"preorder":       Object{"launch_date": String, "customer_cap": Number, "window_hours": Number, "queue_full": Bool},
 		"available_from": Object{"date": String, "precision": String},
 		"last_checked":   Time, "last_changed": Time, "last_change": String, "last_change_context": String, "first_seen": Time,
-		"restocks": listOf(restockShape),
+		"restocks":         listOf(restockShape),
+		"price_drops":      listOf(Object{"at": Time, "from_cents": Number, "to_cents": Number, "sale": Bool, "context": String}),
+		"preorders_opened": listOf(Time),
 	}
 	productShape = Object{
 		"region": String, "id": String, "slug": String, "title": String, "type": String, "category": String,

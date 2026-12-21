@@ -6,6 +6,7 @@ const pages = [
   { link: 'Finder', heading: 'Product finder', path: '/find' },
   { link: 'Compare', heading: 'Compare', path: '/compare' },
   { link: /^Plan/, heading: 'Build plan', path: '/plan' },
+  { link: 'Events', heading: 'Events', path: '/events' },
   { link: 'Recommendations', heading: 'Recommendations', path: '/recommendations' },
   { link: 'Status', heading: 'Status', path: '/status' },
   { link: 'About', heading: 'About', path: '/about' },

@@ -14,6 +14,7 @@ import ContactTab from './components/about/ContactTab';
 import FaqTab from './components/about/FaqTab';
 import PrivacyTab from './components/about/PrivacyTab';
 import AlertsPage from './components/AlertsPage';
+import EventsPage, { validateEventsSearch } from './components/EventsPage';
 import ComparePage, { validateCompareSearch } from './components/ComparePage';
 import FindPage, { validateFindSearch } from './components/FindPage';
 import HomePage from './components/HomePage';
@@ -64,6 +65,12 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/status', component: StatusPage }),
   aboutTabs,
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/events',
+    component: EventsPage,
+    validateSearch: validateEventsSearch,
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/recommendations',
