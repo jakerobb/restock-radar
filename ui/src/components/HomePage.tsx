@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { JustRestocked } from './JustRestocked';
 import { ProductSearch, SearchIcon } from './NavSearch';
+import { RadarLogo } from './RadarLogo';
 
 /**
  * The front page: the name and one search box, which has the focus, so a first visit can start typing at once, and
@@ -22,7 +23,7 @@ export default function HomePage() {
   const words = query.trim();
   return (
     <main className="flex flex-col items-center px-4 pt-[16dvh] pb-12">
-      <img src="/favicon.svg" alt="" className="size-14 sm:size-16" />
+      <RadarLogo className="size-14 sm:size-16" />
       <h1 className="mt-3 text-3xl font-bold sm:text-4xl">Restock Radar</h1>
       <div className="relative mt-8 w-full max-w-xl">
         {/* Over the box, which is drawn after it; the list opens below, so the middle of this is the box's. */}
