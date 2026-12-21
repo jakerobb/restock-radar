@@ -1,7 +1,7 @@
 # End-to-end tests
 
 [Playwright](https://playwright.dev) tests that run the real server and drive
-its web UI in Chromium, as somebody would use it. CI runs them on every pull
+its web UI and the public site in Chromium, as somebody would use them. CI runs them on every pull
 request (the `e2e` job in [ci.yml](../.github/workflows/ci.yml)), and again
 against the PR's preview when it has one ([below](#against-a-preview)).
 
@@ -14,13 +14,17 @@ npm run build:server                        # after changing the server or the U
 npm test                                    # or `npm run test:ui` to watch and debug
 ```
 
-`build:server` ([build-server.sh](build-server.sh)) builds the UI and the Go
-binary with it embedded, as the Dockerfile does, into `.server/`.
+`build:server` ([build-server.sh](build-server.sh)) builds the UI, the public
+site and the Go binary with both embedded, as the Dockerfile does, into
+`.server/`.
 Playwright starts it with [serve.sh](serve.sh), which loads
 [fixture.sql](fixture.sql) into a fresh database, so every run starts from the
-same data. Locally a server already listening on port 18080 is reused, so a
-run straight after another sees what that one changed; stop it for a clean
-start. CI always starts its own.
+same data. Beside it, [serve-site.sh](serve-site.sh) makes the public site from
+the same fixture with `restock-radar snapshot`, and serves the files with
+[serve-site.ts](serve-site.ts), as its host does. Locally a server already
+listening on port 18080 or 18081 is reused, so a run straight after another
+sees what that one changed; stop it for a clean start. CI always starts its
+own.
 
 A failed run in CI uploads the report, with traces of the failures, as the
 `playwright-report` artifact. Unzip it and run `npx playwright show-report
@@ -38,6 +42,11 @@ Authelia. The tests are the proxy: each Playwright project sends the
 |---|---|---|
 | `viewer` | somebody in no group with a role | every `*.spec.ts` but the admin ones |
 | `admin` | the owner, in `admins` | `*.admin.spec.ts` |
+| `site` | a visitor to the public site; no server, so no headers | everything but `@local`, `@server` and the admin tests |
+
+`viewer` leaves out `@site` tests, for what only the public site has. The
+site's alerts service ([worker/](../worker)) isn't run, so a test of the alerts
+page answers for it.
 
 Authelia itself isn't involved; what it does is outside what these test.
 
@@ -54,7 +63,7 @@ the fixture refresh; there the job is skipped, which GitHub counts as passed.
 
 | Project | Where | Runs |
 |---|---|---|
-| `web` | the web UI and API | everything but `@local` |
+| `web` | the web UI and API | everything but `@local` and `@site` |
 | `site` | the public site, built from the preview's database | everything but `@local`, `@server` and the admin tests |
 
 A preview has no auth of its own (Authelia guards it), so in `web` the tests
@@ -84,8 +93,8 @@ served with an `index.html` fallback, it runs without a cluster.
   change something no other test looks at, and undo it.
 - Tests run against previews too, on production's data in every region. Tag a
   test that only holds against the local server `@local` (permissions, which
-  need its proxy auth), and one that needs the server rather than the public
-  site's snapshot `@server`: `test('...', { tag: '@local' }, async ...)`.
+  need its proxy auth), one that needs the server rather than the public
+  site's snapshot `@server`, and one only the public site can pass `@site`: `test('...', { tag: '@local' }, async ...)`.
 
 ## The fixture
 

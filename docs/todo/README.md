@@ -10,7 +10,7 @@ Features:
 
 Testing:
 
-- [End-to-end tests: what's left](e2e-tests.md): auto-merge, more tests
+- [End-to-end tests: what's left](e2e-tests.md): auto-merge, screenshot comparisons
 
 Later, lower priority:
 
