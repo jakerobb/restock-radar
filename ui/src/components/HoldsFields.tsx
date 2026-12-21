@@ -1,11 +1,15 @@
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { suggestionClasses, useCombobox } from '../hooks/useCombobox';
 import { usePlan } from '../hooks/usePlan';
 import type { CatalogRow } from '../lib/catalog';
 import { matchesQuery, nameHasPhrase } from '../lib/filter';
 import { linesFor, rackNeeds } from '../lib/rackFinder';
 import { describeNeeds, readRackFields, RackFields, type RackFieldValues } from './RackFinder';
-import { Button } from './ui/Button';
+import { ProductSuggestion } from './ProductSuggestion';
 import { TextInput } from './ui/TextInput';
+
+/** The most matches listed; a longer list is a cue to type more. */
+const MAX_RESULTS = 8;
 
 export interface Held {
   slug: string;
@@ -14,7 +18,8 @@ export interface Held {
 
 /**
  * What a rack must hold, for the product finder: products picked from those that go in a rack, equipment not sold here
- * by its size, and rack units to leave free. Says what that adds up to as it is filled in.
+ * by its size, and rack units to leave free. Says what that adds up to as it is filled in. Choosing a match (click, or
+ * arrows and Enter) adds one of it, or one more.
  */
 export function HoldsFields({
   gear,
@@ -29,12 +34,11 @@ export function HoldsFields({
   fields: RackFieldValues;
   onFields: (next: RackFieldValues) => void;
 }) {
-  const listId = useId();
   const [query, setQuery] = useState('');
-  const [miss, setMiss] = useState<false | 'many' | 'none'>(false);
+  // The list goes away when the box is left or on Esc, and comes back on the way back in.
+  const [open, setOpen] = useState(false);
   const { lines: planLines } = usePlan();
   const bySlug = useMemo(() => new Map(gear.map((r) => [r.product.slug, r])), [gear]);
-  const byTitle = useMemo(() => new Map(gear.map((r) => [r.product.title.toLowerCase(), r])), [gear]);
   // What goes in a rack among the plan's lines, by slug: the plan may be from another region, whose slugs are the same.
   const fromPlan = useMemo(() => {
     const out = new Map<string, number>();
@@ -52,17 +56,20 @@ export function HoldsFields({
     [items, gear, read],
   );
 
-  const pick = () => {
-    // The exact name, or the one product the words match (or, of those, the one whose name has them as typed).
-    const matches = query.trim() === '' ? [] : gear.filter((r) => matchesQuery(r.product, query));
-    const named = matches.filter((r) => nameHasPhrase(r.product, query));
-    const row =
-      byTitle.get(query.trim().toLowerCase()) ??
-      (matches.length === 1 ? matches[0] : named.length === 1 ? named[0] : undefined);
-    if (!row) {
-      return setMiss(query.trim() !== '' ? (matches.length > 1 ? 'many' : 'none') : false);
+  // What goes in a rack matching the words typed, those whose name has the whole phrase first, then by name.
+  const shown = useMemo(() => {
+    if (query.trim() === '') {
+      return [];
     }
-    setMiss(false);
+    const named = (r: CatalogRow) => Number(nameHasPhrase(r.product, query));
+    return gear
+      .filter((r) => matchesQuery(r.product, query))
+      .sort((a, b) => named(b) - named(a) || a.product.title.localeCompare(b.product.title))
+      .slice(0, MAX_RESULTS);
+  }, [gear, query]);
+  const expanded = open && query.trim() !== '';
+
+  const pick = (row: CatalogRow) => {
     setQuery('');
     const have = items.find((i) => i.slug === row.product.slug);
     onItems(
@@ -71,6 +78,7 @@ export function HoldsFields({
         : [...items, { slug: row.product.slug, qty: 1 }],
     );
   };
+  const combo = useCombobox({ items: shown, open: expanded, onOpen: () => setOpen(true), onPick: pick });
   const setQty = (slug: string, text: string) => {
     const n = Number(text);
     if (Number.isInteger(n) && n >= 1) {
@@ -81,33 +89,67 @@ export function HoldsFields({
   return (
     <div className="basis-full space-y-3">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm sm:max-w-sm">
-          <span className="text-muted">Equipment to go in it</span>
-          <TextInput
-            list={listId}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setMiss(false);
-            }}
-            onKeyDown={(e) => {
-              // Enter picks the product rather than adding the requirement.
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                pick();
-              }
-            }}
-            placeholder="Search for a product"
-          />
-          <datalist id={listId}>
-            {gear.map((r) => (
-              <option key={r.product.slug} value={r.product.title} />
-            ))}
-          </datalist>
-        </label>
-        <Button type="button" variant="secondary" onClick={pick}>
-          Pick
-        </Button>
+        <div className="relative min-w-0 flex-1 sm:max-w-sm">
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-muted">Equipment to go in it</span>
+            <TextInput
+              type="search"
+              {...combo.inputProps}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                combo.setActive(0);
+                setOpen(true);
+              }}
+              onFocus={() => setOpen(true)}
+              onBlur={() => setOpen(false)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  // The first Esc closes the list only.
+                  if (expanded) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setOpen(false);
+                  }
+                  return;
+                }
+                combo.inputProps.onKeyDown(e);
+                // Enter picks a product (or, with none listed, does nothing) rather than adding the requirement.
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                }
+              }}
+              placeholder="Search by name, SKU or slug"
+            />
+          </label>
+          {expanded && (
+            <div className="absolute inset-x-0 z-20 mt-1 max-h-96 overflow-y-auto rounded-lg border border-line bg-surface shadow-lg">
+              {shown.length > 0 ? (
+                <ul {...combo.listProps} aria-label="Matching products" className="divide-y divide-line">
+                  {shown.map((r, i) => {
+                    const count = items.find((x) => x.slug === r.product.slug)?.qty;
+                    return (
+                      <li
+                        key={r.product.slug}
+                        {...combo.optionProps(i)}
+                        className={suggestionClasses(i === combo.current)}
+                        // The box keeps the focus, so the list stays up for the next one.
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => pick(r)}
+                      >
+                        <ProductSuggestion product={r.product} note={count ? `${count} added` : undefined} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p role="status" className="hint px-3 py-2">
+                  No product that goes in a rack matches.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
         {fromPlan.length > 0 && (
           <button
             type="button"
@@ -118,13 +160,6 @@ export function HoldsFields({
           </button>
         )}
       </div>
-      {miss && (
-        <p className="text-sm text-bad">
-          {miss === 'many'
-            ? 'More than one product matches: pick one from the list.'
-            : 'No product that goes in a rack matches. Pick one from the list.'}
-        </p>
-      )}
       {items.length > 0 && (
         <ul className="space-y-1 text-sm" aria-label="Equipment to go in the rack">
           {items.map((i) => (
