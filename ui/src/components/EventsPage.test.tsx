@@ -100,4 +100,14 @@ describe('EventsPage', () => {
     renderRoute('/events');
     expect(await screen.findByText('Nothing happened in the last week.')).toBeInTheDocument();
   });
+
+  it('says so when nothing matches the filter, or every kind is filtered out', async () => {
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: products() }) } });
+    renderRoute('/events?show=preorder');
+    expect(
+      await screen.findByText('Nothing happened in the last week that matches your event filter.'),
+    ).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Pre-orders/ }));
+    expect(screen.getByText('All event types are filtered out.')).toBeInTheDocument();
+  });
 });
