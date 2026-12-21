@@ -22,6 +22,10 @@ const (
 	classOtherStatus
 	classPriceDrop
 	classPriceIncrease
+	// classDateChange is a restock or pre-order launch date the store set or
+	// moved. One it clears isn't an alert: it goes when the variant comes back,
+	// which is a restock alert of its own.
+	classDateChange
 )
 
 const available = unistore.StatusAvailable
@@ -66,6 +70,14 @@ func classify(e store.Event) class {
 		case *newP > *oldP:
 			return classPriceIncrease
 		}
+	case store.KindRestockETA:
+		if e.NewRestockETA != "" {
+			return classDateChange
+		}
+	case store.KindPreOrderLaunch:
+		if e.NewLaunchDate != "" {
+			return classDateChange
+		}
 	}
 	return classNone
 }
@@ -87,6 +99,8 @@ func wants(p store.PushSubscription, e store.Event, c class) bool {
 		return p.OtherStatus
 	case classPriceIncrease:
 		return p.PriceIncrease
+	case classDateChange:
+		return p.DateChange
 	case classPriceDrop:
 		if !p.PriceDrop {
 			return false
@@ -122,7 +136,8 @@ func ttlOf(c class) time.Duration {
 type Payload struct {
 	// V is the payload's version.
 	V int `json:"v"`
-	// Kind is restock, sold_out, status, price (one price event), prices
+	// Kind is restock, sold_out, status, date (a restock or launch date set or
+	// moved), price (one price event), prices
 	// (several, grouped), dropped (the store no longer sells the product, so
 	// the subscriptions to it are removed), plan (every line of a watched
 	// plan can be had), new_product (one product new to the store) or
@@ -160,6 +175,8 @@ func kindOf(c class) string {
 		return "sold_out"
 	case classOtherStatus:
 		return "status"
+	case classDateChange:
+		return "date"
 	}
 	return "price"
 }
@@ -224,6 +241,8 @@ func eventMessage(e store.Event, c class, link, subscriber string, subscriptions
 		urgency, prefix = "high", "r"
 	case c.price():
 		prefix = "p"
+	case c == classDateChange:
+		prefix = "d"
 	}
 	t := topic(prefix, e)
 	return store.PushMessage{

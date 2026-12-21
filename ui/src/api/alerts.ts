@@ -10,6 +10,8 @@ export interface AlertEvents {
   sold_out: boolean;
   other_status: boolean;
   price_increase: boolean;
+  /** A restock date, or a pre-order's launch date, that the store set or moved. */
+  date_change: boolean;
 }
 
 /** A price drop alerts only when at least this big: a percentage, or a price at or below `below` (minor units, one region's currency). */
@@ -109,6 +111,7 @@ export const DEFAULT_EVENTS: AlertEvents = {
   sold_out: false,
   other_status: false,
   price_increase: false,
+  date_change: false,
 };
 
 /** A refusal from the subscriber service, with its code (unknown_id, subscription_limit, turnstile_failed, ...). */

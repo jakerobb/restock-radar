@@ -15,6 +15,7 @@ export interface SubscriptionRow {
   sold_out: number;
   other_status: number;
   price_increase: number;
+  date_change: number;
   paused: number;
   created_at: number;
   updated_at: number;
@@ -37,6 +38,7 @@ export function eventsOf(row: SubscriptionRow): Events {
     sold_out: row.sold_out === 1,
     other_status: row.other_status === 1,
     price_increase: row.price_increase === 1,
+    date_change: row.date_change === 1,
   };
 }
 

@@ -43,6 +43,8 @@ type PushSubscription struct {
 	SoldOut       bool
 	OtherStatus   bool
 	PriceIncrease bool
+	// DateChange is a restock or pre-order launch date set or moved.
+	DateChange bool
 	// PriceDropPercent and PriceDropBelow are the optional minimum for a price
 	// drop: at least this many percent, or to at most this price (minor units of
 	// the region's currency). At most one is set.
@@ -161,15 +163,15 @@ func upsertPushTarget(ctx context.Context, tx *sql.Tx, t PushTarget) error {
 func upsertPushSubscription(ctx context.Context, tx *sql.Tx, p PushSubscription) error {
 	_, err := tx.ExecContext(ctx, `
 		INSERT INTO push_subscriptions (id, subscriber, product, sku, region, restock, price_drop, price_drop_percent,
-			price_drop_below, sold_out, other_status, price_increase, paused)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			price_drop_below, sold_out, other_status, price_increase, date_change, paused)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET subscriber = excluded.subscriber, product = excluded.product, sku = excluded.sku,
 			region = excluded.region, restock = excluded.restock, price_drop = excluded.price_drop,
 			price_drop_percent = excluded.price_drop_percent, price_drop_below = excluded.price_drop_below,
 			sold_out = excluded.sold_out, other_status = excluded.other_status,
-			price_increase = excluded.price_increase, paused = excluded.paused`,
+			price_increase = excluded.price_increase, date_change = excluded.date_change, paused = excluded.paused`,
 		p.ID, p.Subscriber, p.Product, p.SKU, p.Region, p.Restock, p.PriceDrop, p.PriceDropPercent,
-		p.PriceDropBelow, p.SoldOut, p.OtherStatus, p.PriceIncrease, p.Paused)
+		p.PriceDropBelow, p.SoldOut, p.OtherStatus, p.PriceIncrease, p.DateChange, p.Paused)
 	return err
 }
 
@@ -270,7 +272,7 @@ func (s *Store) ReplacePushCopy(ctx context.Context, targets []PushTarget, subs 
 func (s *Store) PushSubscriptionsFor(ctx context.Context, product, sku, region string) ([]PushSubscription, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, subscriber, product, sku, region, restock, price_drop, price_drop_percent, price_drop_below,
-			sold_out, other_status, price_increase, paused
+			sold_out, other_status, price_increase, date_change, paused
 		FROM push_subscriptions
 		WHERE product = ? AND (sku = '' OR sku = ?) AND (region = '' OR region = ?)
 		ORDER BY subscriber, id`, product, sku, region)
@@ -282,7 +284,7 @@ func (s *Store) PushSubscriptionsFor(ctx context.Context, product, sku, region s
 	for rows.Next() {
 		var p PushSubscription
 		if err := rows.Scan(&p.ID, &p.Subscriber, &p.Product, &p.SKU, &p.Region, &p.Restock, &p.PriceDrop,
-			&p.PriceDropPercent, &p.PriceDropBelow, &p.SoldOut, &p.OtherStatus, &p.PriceIncrease, &p.Paused); err != nil {
+			&p.PriceDropPercent, &p.PriceDropBelow, &p.SoldOut, &p.OtherStatus, &p.PriceIncrease, &p.DateChange, &p.Paused); err != nil {
 			return nil, err
 		}
 		out = append(out, p)

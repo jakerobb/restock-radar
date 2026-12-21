@@ -26,18 +26,20 @@ const (
 	// KindNew marks a product we hadn't seen before, found on a category page.
 	KindNew = "new"
 	// KindRestockETA is a change in the restock date the store publishes for a variant: set, moved or
-	// cleared. It is history only, never notified.
+	// cleared. It is history only: the ntfy notifier never sends it, though a push subscription can ask
+	// for one that sets or moves a date.
 	KindRestockETA = "restock_eta"
 	// KindPreOrderQueue is the store's pre-order queue for a variant filling up or opening again, while its
 	// status stays StatusPreOrderRegister. It is notified like a sell-out or a restock.
 	KindPreOrderQueue = "preorder_queue"
 	// KindPreOrderLaunch is a change in the launch date the store gives for a variant up for pre-order: set,
-	// moved or cleared. Like KindRestockETA, it is history only, never notified.
+	// moved or cleared. Like KindRestockETA, it is history only.
 	KindPreOrderLaunch = "preorder_launch"
 )
 
-// historyOnly reports whether events of a kind are kept for looking back on, and never notified, shown in
-// the stock and price history or counted as the variant's last change.
+// historyOnly reports whether events of a kind are kept for looking back on, and never sent to ntfy, shown
+// in the stock and price history or counted as the variant's last change. Push subscriptions can still ask
+// for them (internal/push's classify).
 func historyOnly(kind string) bool { return kind == KindRestockETA || kind == KindPreOrderLaunch }
 
 // migrations are applied in order; PRAGMA user_version records how many ran.
@@ -464,6 +466,8 @@ var migrations = []string{
 	pushNewProductsMigration,
 	// When the push sender last delivered an alert (pushhealth.go).
 	pushHealthMigration,
+	// Whether a subscription alerts on a restock or launch date set or moved (push.go).
+	`ALTER TABLE push_subscriptions ADD COLUMN date_change INTEGER NOT NULL DEFAULT 0;`,
 }
 
 type Store struct {
@@ -1115,9 +1119,9 @@ func latest(a, b time.Time) time.Time {
 
 func insertEvent(ctx context.Context, tx *sql.Tx, e Event) (Event, error) {
 	var err error
-	// Nobody is told of an inferred event, which was over before we knew of it, or of a new restock or
-	// launch date. Such an event is recorded as already notified, which marks it as one nobody is told of
-	// (the push sender has its own reasons not to send them); its time stands in for when.
+	// ntfy isn't told of an inferred event, which was over before we knew of it, or of a new restock or
+	// launch date. Such an event is recorded as already notified, which keeps it from ntfy (the push sender
+	// reads events on its own, and decides for itself which it alerts on); its time stands in for when.
 	var notifiedAt *string
 	if e.Inferred || historyOnly(e.Kind) {
 		t := ts(e.Timestamp)

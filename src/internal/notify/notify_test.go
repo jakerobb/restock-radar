@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -250,5 +251,38 @@ func TestNotificationsNameTheirRegionUnlessItIsTheUS(t *testing.T) {
 	e.Kind = store.KindStatus
 	if got := FromEvent(e, "").Title; !strings.HasPrefix(got, "[UK] Gizmo") {
 		t.Errorf("UK status title = %q", got)
+	}
+}
+
+func TestFromEventDateChange(t *testing.T) {
+	base := store.Event{ProductTitle: "U7 Pro", VariantTitle: "White", OldStatus: "SoldOut", NewStatus: "SoldOut"}
+	eta := func(from, to string) store.Event {
+		e := base
+		e.Kind, e.OldRestockETA, e.NewRestockETA = store.KindRestockETA, from, to
+		return e
+	}
+	launch := func(from, to string) store.Event {
+		e := base
+		e.Kind, e.OldLaunchDate, e.NewLaunchDate = store.KindPreOrderLaunch, from, to
+		return e
+	}
+	tests := []struct {
+		name  string
+		e     store.Event
+		title string
+		body  string
+	}{
+		{"set", eta("", "2026-12-02"), "U7 Pro (White): restock expected Dec 2, 2026", ""},
+		{"later", eta("2026-12-02", "2027-01-09"), "U7 Pro (White): restock pushed back to Jan 9, 2027", "Was Dec 2, 2026."},
+		{"sooner", eta("2027-01-09", "2026-12-20"), "U7 Pro (White): restock moved up to Dec 20, 2026", "Was Jan 9, 2027."},
+		{"not a day", eta("2026-12-02", "Q1"), "U7 Pro (White): restock date changed to Q1", "Was Dec 2, 2026."},
+		{"launch set", launch("", "2027-03-01"), "U7 Pro (White): launch expected Mar 1, 2027", ""},
+		{"launch later", launch("2027-03-01", "2027-04-15"), "U7 Pro (White): launch pushed back to Apr 15, 2027", "Was Mar 1, 2027."},
+	}
+	for _, tt := range tests {
+		m := FromEvent(tt.e, "")
+		if m.Title != tt.title || m.Body != tt.body || !slices.Equal(m.Tags, []string{"calendar"}) {
+			t.Errorf("%s: got %q / %q %v, want %q / %q", tt.name, m.Title, m.Body, m.Tags, tt.title, tt.body)
+		}
 	}
 }

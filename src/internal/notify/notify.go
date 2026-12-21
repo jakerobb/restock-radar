@@ -180,6 +180,43 @@ func newProductBody(e store.Event) string {
 	return body + "."
 }
 
+// storeDate is how the store writes a restock or launch date: a day, or
+// sometimes something looser ("Q1"), which is shown as it is.
+const storeDate = "2006-01-02"
+
+// humanDate renders a store date as "Dec 2, 2026", or as given if it isn't a day.
+func humanDate(s string) string {
+	if t, err := time.Parse(storeDate, s); err == nil {
+		return t.Format("Jan 2, 2006")
+	}
+	return s
+}
+
+// dateEvent is the title and body for a restock or launch date set or moved
+// (one cleared isn't alerted on): "U7 Pro: restock pushed back to Jan 9, 2027",
+// "Was Dec 2, 2026."
+func dateEvent(e store.Event) (string, string) {
+	what, oldD, newD := "restock", e.OldRestockETA, e.NewRestockETA
+	if e.Kind == store.KindPreOrderLaunch {
+		what, oldD, newD = "launch", e.OldLaunchDate, e.NewLaunchDate
+	}
+	title := name(e) + ": " + what
+	if oldD == "" {
+		return title + " expected " + humanDate(newD), ""
+	}
+	oldT, errOld := time.Parse(storeDate, oldD)
+	newT, errNew := time.Parse(storeDate, newD)
+	switch {
+	case errOld != nil || errNew != nil:
+		title += " date changed to "
+	case newT.After(oldT):
+		title += " pushed back to "
+	default:
+		title += " moved up to "
+	}
+	return title + humanDate(newD), "Was " + humanDate(oldD) + "."
+}
+
 // preOrderTitle is the title, priority and tags for a variant now taking pre-orders, or whose pre-order
 // line filled up or made room again: like a restock when one can be had, like a sell-out when not.
 func preOrderTitle(name string, e store.Event) (string, int, []string) {
@@ -229,6 +266,9 @@ func FromEvent(e store.Event, storeURL string) Message {
 		m.Title = "New product! " + regionTag(e) + e.ProductTitle
 		m.Body = newProductBody(e)
 		m.Tags = []string{"new"}
+	case store.KindRestockETA, store.KindPreOrderLaunch:
+		m.Title, m.Body = dateEvent(e)
+		m.Tags = []string{"calendar"}
 	case store.KindPrice:
 		m.Title, m.Body = priceEvent(e)
 		m.Tags = []string{"moneybag"}

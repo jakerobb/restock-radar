@@ -44,7 +44,11 @@ describe('the change feed', () => {
     const id = await registered();
     const t = await addTarget(id, 301);
     const s = await subscribe(id);
-    await call(`/api/v1/subscriptions/${s.id}`, { method: 'PATCH', id, body: { paused: true } });
+    await call(`/api/v1/subscriptions/${s.id}`, {
+      method: 'PATCH',
+      id,
+      body: { paused: true, events: { date_change: true } },
+    });
 
     const page = await feed(start);
     expect(page.changes.map((c) => [c.kind, c.id])).toEqual([
@@ -55,6 +59,7 @@ describe('the change feed', () => {
     expect(target).toMatchObject({ kind: 'webpush', endpoint: pushTarget(301).endpoint, keys: pushTarget(301).keys });
     const sub = page.changes[1]?.subscription as Record<string, unknown>;
     expect(sub).toMatchObject({ product: PRODUCT, sku: null, region: 'us', paused: true });
+    expect(sub.events).toMatchObject({ restock: true, date_change: true });
     expect(sub.subscriber).toBe(target.subscriber);
     // The subscriber is its stable key, never the ID or its hash.
     expect(JSON.stringify(page)).not.toContain(id);

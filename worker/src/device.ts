@@ -202,19 +202,20 @@ export async function addSubscription(request: Request, env: Env, ctx: Execution
     bit(e.other_status),
     bit(e.price_increase),
     bit(s.paused),
+    bit(e.date_change),
   ];
   const [, inserted, found] = await env.DB.batch([
     env.DB.prepare(
       `UPDATE subscriptions SET restock = ?1, price_drop = ?2, price_drop_percent = ?3, price_below = ?4,
-         sold_out = ?5, other_status = ?6, price_increase = ?7, paused = ?8, updated_at = ?9
-       WHERE sid = ?10 AND product = ?11 AND sku = ?12 AND region = ?13`,
+         sold_out = ?5, other_status = ?6, price_increase = ?7, paused = ?8, date_change = ?9, updated_at = ?10
+       WHERE sid = ?11 AND product = ?12 AND sku = ?13 AND region = ?14`,
     ).bind(...settings, t, sid, s.product, sku, region),
     env.DB.prepare(
       `INSERT INTO subscriptions (restock, price_drop, price_drop_percent, price_below, sold_out, other_status,
-         price_increase, paused, created_at, updated_at, sid, product, sku, region, id)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10, ?11, ?12, ?13, ?14
-       WHERE (SELECT COUNT(*) FROM subscriptions WHERE sid = ?10) < ?15
-         AND NOT EXISTS (SELECT 1 FROM subscriptions WHERE sid = ?10 AND product = ?11 AND sku = ?12 AND region = ?13)`,
+         price_increase, paused, date_change, created_at, updated_at, sid, product, sku, region, id)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11, ?12, ?13, ?14, ?15
+       WHERE (SELECT COUNT(*) FROM subscriptions WHERE sid = ?11) < ?16
+         AND NOT EXISTS (SELECT 1 FROM subscriptions WHERE sid = ?11 AND product = ?12 AND sku = ?13 AND region = ?14)`,
     ).bind(...settings, t, sid, s.product, sku, region, newKey(), MAX_SUBSCRIPTIONS),
     env.DB.prepare('SELECT * FROM subscriptions WHERE sid = ? AND product = ? AND sku = ? AND region = ?').bind(
       sid,
@@ -261,7 +262,7 @@ export async function updateSubscription(
   const paused = typeof body.paused === 'boolean' ? body.paused : current.paused;
   const updated = await env.DB.prepare(
     `UPDATE subscriptions SET restock = ?, price_drop = ?, price_drop_percent = ?, price_below = ?, sold_out = ?,
-       other_status = ?, price_increase = ?, paused = ?, updated_at = ?
+       other_status = ?, price_increase = ?, date_change = ?, paused = ?, updated_at = ?
      WHERE id = ? AND sid = ? RETURNING *`,
   )
     .bind(
@@ -272,6 +273,7 @@ export async function updateSubscription(
       bit(events.sold_out),
       bit(events.other_status),
       bit(events.price_increase),
+      bit(events.date_change),
       bit(paused),
       now(),
       id,

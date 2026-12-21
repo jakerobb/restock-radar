@@ -38,8 +38,9 @@ Later, each its own design (see [docs/todo](todo/README.md)):
 
 ### Events
 
-Every stock and price event the radar records can be subscribed to; a
-subscription can be for stock, price or both. Defaults for a new
+Every stock and price event the radar records can be subscribed to, and
+the restock and pre-order launch dates the store publishes; a subscription
+can be for stock, price, dates or any of them. Defaults for a new
 subscription:
 
 | Event | Default |
@@ -49,6 +50,7 @@ subscription:
 | Sold out (status leaves Available) | off |
 | Other status changes (Coming Soon and the like) | off |
 | Price increase, a surcharge added included | off |
+| Restock or pre-order launch date set or moved (one cleared isn't alerted) | off |
 
 A price event carries its reason (sale started or ended, surcharge added or
 removed) where the radar knows one, as it does today.

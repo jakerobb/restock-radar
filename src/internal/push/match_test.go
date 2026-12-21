@@ -45,3 +45,40 @@ func TestClassifyPreOrders(t *testing.T) {
 		}
 	}
 }
+
+func TestClassifyDates(t *testing.T) {
+	eta := func(from, to string) store.Event {
+		return store.Event{Kind: store.KindRestockETA, OldStatus: "SoldOut", NewStatus: "SoldOut", OldRestockETA: from, NewRestockETA: to}
+	}
+	launch := func(from, to string) store.Event {
+		return store.Event{Kind: store.KindPreOrderLaunch, OldStatus: "PreOrderRegister", NewStatus: "PreOrderRegister",
+			OldLaunchDate: from, NewLaunchDate: to}
+	}
+	tests := []struct {
+		name string
+		e    store.Event
+		want class
+	}{
+		{"restock date set", eta("", "2027-01-15"), classDateChange},
+		{"restock date moved", eta("2027-01-15", "2027-02-01"), classDateChange},
+		{"restock date cleared", eta("2027-01-15", ""), classNone},
+		{"launch date set", launch("", "2027-03-01"), classDateChange},
+		{"launch date moved", launch("2027-03-01", "2027-02-01"), classDateChange},
+		{"launch date cleared", launch("2027-03-01", ""), classNone},
+	}
+	for _, tt := range tests {
+		if got := classify(tt.e); got != tt.want {
+			t.Errorf("%s: class %d, want %d", tt.name, got, tt.want)
+		}
+	}
+	e := eta("", "2027-01-15")
+	if wants(store.PushSubscription{Restock: true, OtherStatus: true}, e, classDateChange) {
+		t.Error("a subscription without date changes wants one")
+	}
+	if !wants(store.PushSubscription{DateChange: true}, e, classDateChange) {
+		t.Error("a subscription with date changes doesn't want one")
+	}
+	if wants(store.PushSubscription{DateChange: true, Paused: true}, e, classDateChange) {
+		t.Error("a paused subscription wants a date change")
+	}
+}

@@ -79,6 +79,8 @@ export interface Events {
   sold_out: boolean;
   other_status: boolean;
   price_increase: boolean;
+  /** A restock or pre-order launch date set or moved. */
+  date_change: boolean;
 }
 
 // A new subscription's events, unless it says otherwise.
@@ -88,6 +90,7 @@ export const DEFAULT_EVENTS: Events = {
   sold_out: false,
   other_status: false,
   price_increase: false,
+  date_change: false,
 };
 
 // A price drop alerts only past this: a percentage, or a price (minor units in
