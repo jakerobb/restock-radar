@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { type Ref, useEffect, useRef, useState } from 'react';
 import { describeChange } from '../lib/changes';
 import type { ChangeEvent, HistoryModel, PriceStep } from '../lib/history';
 import { dayTicks, tickEveryDays } from '../lib/history';
-import { formatMoney } from '../lib/format';
+import { formatExact, formatMoney } from '../lib/format';
 import { statusInfo } from '../lib/status';
 import type { Tone } from './ui/tone';
 
@@ -31,8 +31,10 @@ interface HistoryChartProps {
   label: string;
 }
 
-const shortDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-const exactTime = (ms: number) => new Date(ms).toLocaleString();
+// Made once: a page of charts formats thousands of dates, and making a formatter costs far more than using one.
+const shortDateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const shortDate = (ms: number) => shortDateFormat.format(ms);
+const exactTime = formatExact;
 
 interface Marker {
   x: number;
@@ -55,6 +57,18 @@ function useDrawingWidth() {
     return () => observer.disconnect();
   }, []);
   return [ref, width] as const;
+}
+
+/** Where a chart will be, the size it will be drawn at, for before it is drawn. */
+export function ChartPlaceholder({ ref }: { ref?: Ref<HTMLDivElement> }) {
+  return (
+    <div
+      ref={ref}
+      aria-hidden
+      className="w-full"
+      style={{ aspectRatio: `${MIN_WIDTH} / ${HEIGHT}`, maxHeight: HEIGHT * MAX_SCALE }}
+    />
+  );
 }
 
 /**

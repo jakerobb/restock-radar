@@ -3,6 +3,35 @@ export function minorPerUnit(currency: string): number {
   return currency === 'JPY' ? 1 : 100;
 }
 
+/**
+ * Intl formatters, made once and kept. Making one is far slower than using it, and a long product list formats
+ * thousands of prices and dates.
+ */
+const currencyFormats = new Map<string, Intl.NumberFormat>();
+
+/** The currency formatter for `currency`; `minimumFractionDigits` when given. Throws for an unknown currency code. */
+function currencyFormat(currency: string, minimumFractionDigits?: number): Intl.NumberFormat {
+  const key = `${currency}/${minimumFractionDigits ?? ''}`;
+  let format = currencyFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits });
+    currencyFormats.set(key, format);
+  }
+  return format;
+}
+
+/** As toLocaleString() formats a date: its default fields, spelled out so the formatter can be kept. */
+const exactFormat = new Intl.DateTimeFormat(undefined, {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+});
+
+const relativeFormat = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+
 /** Formats minor units (cents) as currency, e.g. 10900 USD -> "$109.00". */
 export function formatMoney(cents: number | null, currency: string): string {
   if (cents === null) {
@@ -10,7 +39,7 @@ export function formatMoney(cents: number | null, currency: string): string {
   }
   const amount = cents / minorPerUnit(currency);
   try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount);
+    return currencyFormat(currency).format(amount);
   } catch {
     // An empty or unknown currency code.
     return amount.toFixed(minorPerUnit(currency) === 1 ? 0 : 2);
@@ -33,11 +62,7 @@ export function formatPrice(cents: number | null, currency: string): string {
   const per = minorPerUnit(currency);
   const whole = cents % per === 0;
   try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: whole ? 0 : 2,
-    }).format(cents / per);
+    return currencyFormat(currency, whole ? 0 : 2).format(cents / per);
   } catch {
     return (cents / per).toFixed(whole ? 0 : 2);
   }
@@ -117,11 +142,11 @@ export function formatRelative(iso: string, now: number = Date.now()): string {
     return 'just now';
   }
   const [unit, size] = UNITS.find(([, size]) => Math.abs(seconds) >= size) ?? UNITS[UNITS.length - 1]!;
-  return new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(Math.round(seconds / size), unit);
+  return relativeFormat.format(Math.round(seconds / size), unit);
 }
 
-/** The exact local time, for tooltips. */
-export function formatExact(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+/** The exact local time, for tooltips: an ISO timestamp, or epoch ms. */
+export function formatExact(time: string | number): string {
+  const date = new Date(time);
+  return Number.isNaN(date.getTime()) ? '' : exactFormat.format(date);
 }

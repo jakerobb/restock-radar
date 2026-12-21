@@ -1,4 +1,4 @@
-import { formatMoney, formatPrice, formatRelative, priceLines, priceTitle, totalCents } from './format';
+import { formatExact, formatMoney, formatPrice, formatRelative, priceLines, priceTitle, totalCents } from './format';
 
 describe('yen', () => {
   it('are whole yen, not hundredths', () => {
@@ -86,5 +86,17 @@ describe('formatPrice', () => {
     expect(formatPrice(249, 'USD')).toBe('$2.49');
     expect(formatPrice(1050, 'USD')).toBe('$10.50');
     expect(formatPrice(null, 'USD')).toBe('n/a');
+  });
+});
+
+describe('formatExact', () => {
+  it('formats as toLocaleString does', () => {
+    const iso = '2026-03-04T05:06:07Z';
+    expect(formatExact(iso)).toBe(new Date(iso).toLocaleString());
+    expect(formatExact(Date.parse(iso))).toBe(new Date(iso).toLocaleString());
+  });
+
+  it('is empty for what is not a time', () => {
+    expect(formatExact('soon')).toBe('');
   });
 });
