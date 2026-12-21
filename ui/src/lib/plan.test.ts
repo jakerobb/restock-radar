@@ -6,6 +6,7 @@ import {
   addLine,
   decodePlan,
   encodePlan,
+  fromBase64Url,
   MAX_SLUG,
   MAX_NAME,
   cleanName,
@@ -22,9 +23,11 @@ import {
   serializeLine,
   setOwned,
   setQty,
+  toBase64Url,
   viewLine,
   type PlanLine,
 } from './plan';
+import { deflateSync } from 'fflate';
 import { product, variant } from '../test/fixtures';
 
 const line = (over: Partial<PlanLine> = {}): PlanLine => ({
@@ -154,6 +157,50 @@ describe('plan slugs', () => {
     });
     expect(encodePlan(lines, catalog, {})).toBe(encodePlan(lines, catalog));
     expect(decodePlan(encodePlan(lines, catalog), catalog)?.hosting).toEqual({});
+  });
+});
+
+describe('compressed plan slugs', () => {
+  const ps = Array.from({ length: 40 }, (_, i) =>
+    product({ slug: `p${i}`, variants: [variant({ sku: `SKU-${i}`, num: 3000 + i })] }),
+  );
+  const many = ps.map((x, i) => ({ ref: `us/${x.slug}`, sku: `SKU-${i}`, qty: 2, addedCents: null, owned: 1 }));
+  const deflated = (raw: number[]) => toBase64Url([0, ...deflateSync(new Uint8Array(raw))]);
+
+  it('deflates a big plan, and gets it back', () => {
+    const slug = encodePlan(many, ps, { network: 'self' }, {}, 'Whole house');
+    expect(fromBase64Url(slug)[0]).toBe(0);
+    expect(decodePlan(slug, ps)).toMatchObject({
+      name: 'Whole house',
+      lines: many.map((l) => ({ ...l, addedCents: null })),
+      hosting: { network: 'self' },
+    });
+  });
+
+  it('leaves a small plan as it is, where deflating would only add to it', () => {
+    const slug = encodePlan([many[0]!], ps);
+    expect(fromBase64Url(slug)[0]).not.toBe(0);
+    expect(decodePlan(slug, ps)!.lines).toHaveLength(1);
+  });
+
+  it('reads deflated bytes whatever made them', () => {
+    expect(decodePlan(deflated([0x0c, 0x01]), [product({ variants: [variant({ sku: 'S', num: 12 })] })])).toMatchObject(
+      { lines: [{ sku: 'S', qty: 1 }] },
+    );
+  });
+
+  it('refuses deflated bytes that are broken, cut short, nested, or inflate to more than a plan holds', () => {
+    const big = encodePlan(many, ps);
+    const bad = [
+      toBase64Url([0]),
+      toBase64Url([0, 0xff, 0xff, 0xff]),
+      big.slice(0, big.length - 6),
+      deflated([0, ...deflateSync(new Uint8Array([0x0c, 0x01]))]),
+      deflated(new Array<number>(MAX_SLUG).fill(1)),
+    ];
+    for (const slug of bad) {
+      expect(decodePlan(slug, ps), slug).toBeNull();
+    }
   });
 });
 
