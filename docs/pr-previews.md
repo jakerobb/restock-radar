@@ -13,7 +13,8 @@ merged or closed:
 
 Both are behind Authelia. A comment on the PR has the links. A preview's page
 heading says "PR #<N>" in place of the logo and name, and its tab title starts
-with it, so it can't be mistaken for the real site.
+with it, so it can't be mistaken for the real site. On the home page, that
+badge opens a menu with links to the preview's other site and to the PR.
 
 ## How it works
 
