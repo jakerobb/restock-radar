@@ -16,6 +16,7 @@ const ALL_PAGES = [
   { to: '/find', label: 'Finder' },
   { to: '/plan', label: 'Plan' },
   { to: '/alerts', label: 'Alerts' },
+  { to: '/events', label: 'Events' },
   { to: '/recommendations', label: 'Recommendations' },
   { to: '/status', label: 'Status' },
   { to: '/about', label: 'About' },

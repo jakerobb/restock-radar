@@ -1,12 +1,12 @@
 import { Link } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
-import { NewAndRestocked } from './NewAndRestocked';
+import { WhatsNew } from './WhatsNew';
 import { ProductSearch, SearchIcon } from './NavSearch';
 import { RadarLogo } from './RadarLogo';
 
 /**
  * The front page: the name and one search box, which has the focus, so a first visit can start typing at once, and
- * under it what is new to the store or just came back into stock. The whole list of products is the catalog's, a click away in the
+ * under it what's new: new products, restocks, sales and pre-orders. The whole list of products is the catalog's, a click away in the
  * navigation bar or by "Advanced search" under the box, which takes what has been typed with it. It has no Page frame: its title is the name over the box rather than a heading at the top.
  */
 /** To the catalog, its search holding `words`. */
@@ -51,7 +51,7 @@ export default function HomePage() {
           Advanced search
         </AdvancedSearch>
       </div>
-      <NewAndRestocked />
+      <WhatsNew />
     </main>
   );
 }

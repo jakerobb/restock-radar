@@ -91,11 +91,12 @@ The server's root (`/`) is a React app (source in [ui/](ui/)). Its home page is
 one search box, focused so you can start typing: matching products are listed
 as you type (by name, slug, SKU or store category); click one, or use the
 arrows and Enter, to open its page. "Advanced search" under the box goes to the
-catalog with whatever has been typed already in its search. Below that, "New and Just Restocked" lists up to
-eight products that, in the last week, were found new to the store (those that
-sent a "New product!" alert, in stock or not, marked "New") or came back into
-stock and still are, the latest first, with the price and when it happened (a
-store collection's colours and sizes count once).
+catalog with whatever has been typed already in its search. Below that, "What's new" lists the eight latest
+things of the last week that still hold: products found new to the store (those
+that sent a "New product!" alert, in stock or not), restocks still in stock,
+sales and price drops the price hasn't gone back up from, and pre-orders still
+open, each product once at its latest (a store collection's colours and sizes
+count once), with the price and when it happened. "See all" opens the Events page.
 
 The catalog (`/catalog`) lists every tracked
 product (or those its search finds, which is kept in the address as `?q=`, so it can be linked to) with its variants grouped underneath, each variant's stock status and
@@ -123,6 +124,7 @@ Other pages (client-side routes; the server falls back to `index.html` for them)
 | `/compare` | Up to ten products side by side: price, sale and latest price change, stock, price per unit, performance and power, ports, each Wi-Fi band's TX power, antenna gain, data rate and streams, and size, with the best number marked, then everything else in the published specification (a camera's sensor, lens, field of view and so on), by the store's sections, and an option to show only the differences. The comparison is kept in the browser (and can be cleared in one go) and counted in the nav bar, and shared by link (`/compare/…`), which opens read-only until you keep it |
 | `/plan` | The build plan: the products you intend to use, each with a variant and quantity, live prices, a total and whether it is all in stock. It checks PoE power, ports, rack space, NVR storage and controllers from the derived specs, draws the result as a topology, and suggests products that fix what falls short. Plans are kept in the browser and shared by link; nothing is bought here. See [docs/build-plan.md](docs/build-plan.md) |
 | `/status` | Collection status in four tabs (Stats, Products without tech specs, Parser issues, Spec overrides). Stats has a row for each region: what it holds, how often it is read, and how fresh it is; the second tab lists the products with no usable tech specs (those marked as having none to expect in a list of their own below the rest), and the third lists the products whose specs the parsers couldn't read, or read two ways that disagree (the same issues `/v1/derived` carries); the last tab lists every spec override by product, the official value beside the override, and lets an editor add, change or remove one |
+| `/events` | Everything of the last week, newest first and by day: new products, restocks, sales, price drops and pre-orders opening, each product once per kind at its latest. What no longer holds (a restock that sold out again, a price that went back up) is dimmed and says so. Buttons pick the kinds shown, kept in the URL (`?show=sale,drop`) |
 | `/recommendations` | Recommended setups for people getting started: each one's products with their price and stock in the chosen region, and a button that adds the whole set to the plan. A selector switches between the Network, Protect and Both sets (`?list=protect`, `?list=both`). The sets are in `ui/src/data/recommendations.json` |
 | `/about` | About the project, linked from the header, in three tabs with their own addresses: the FAQ (`/about`), the privacy policy (`/about/privacy`, also at `/privacy`) and contact details (`/about/contact`). Static text in `ui/src/components/about/` |
 

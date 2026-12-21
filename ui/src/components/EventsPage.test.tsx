@@ -1,0 +1,103 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { product, productsResponse, variant } from '../test/fixtures';
+import { renderRoute, stubFetch } from '../test/render';
+
+// Noon, so an hour or two ago is today and a day ago is yesterday, wherever the tests run.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 20, 12, 0, 0));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+
+const products = () => [
+  product({
+    id: 'p1',
+    slug: 'g6-pro',
+    title: 'G6 Pro',
+    type: 'Cameras & Security',
+    new_at: hoursAgo(1),
+    variants: [variant({ id: 'a', status: 'ComingSoon', price_cents: 49900 })],
+  }),
+  product({
+    id: 'p2',
+    slug: 'switch-flex',
+    title: 'Switch Flex',
+    variants: [
+      variant({
+        id: 'b',
+        status: 'SoldOut',
+        price_cents: 12900,
+        restocks: [{ at: hoursAgo(4), ended_at: hoursAgo(2), ended_status: 'SoldOut' }],
+      }),
+    ],
+  }),
+  product({
+    id: 'p3',
+    slug: 'u7-pro',
+    title: 'U7 Pro',
+    variants: [
+      variant({
+        id: 'c',
+        price_cents: 15900,
+        price_drops: [{ at: hoursAgo(26), from_cents: 18900, to_cents: 15900, sale: true }],
+      }),
+    ],
+  }),
+];
+
+const setup = async (path = '/events') => {
+  stubFetch({ 'GET /v1/products': { body: productsResponse({ products: products() }) } });
+  const { router } = renderRoute(path);
+  await screen.findByRole('region', { name: 'Today' });
+  return { user: userEvent.setup(), router };
+};
+
+const rows = (day: string) => within(screen.getByRole('region', { name: day })).getAllByRole('listitem');
+
+describe('EventsPage', () => {
+  it("lists the week's events by day, newest first, saying what no longer holds", async () => {
+    await setup();
+    expect(screen.getByRole('heading', { level: 1, name: 'Events' })).toBeInTheDocument();
+    const [g6, flex] = rows('Today');
+    expect(g6).toHaveTextContent('New');
+    expect(g6).toHaveTextContent('Cameras & Security · Coming soon');
+    expect(within(g6!).getByRole('link', { name: 'G6 Pro' })).toHaveAttribute('href', '/p/us/g6-pro');
+    expect(flex).toHaveTextContent('Back in stock');
+    expect(flex).toHaveTextContent('Sold out after about 2 hours');
+    const [u7] = rows('Yesterday');
+    expect(u7).toHaveTextContent('Sale');
+    expect(u7).toHaveTextContent('$159$189−16%');
+  });
+
+  it('shows only the kinds of event picked, kept in the address', async () => {
+    const { user, router } = await setup();
+    const chip = (name: RegExp) => screen.getByRole('button', { name });
+    expect(chip(/^Restocks 1/)).toHaveAttribute('aria-pressed', 'true');
+    await user.click(chip(/^New products/));
+    await user.click(chip(/^Restocks/));
+    expect(router.state.location.search).toEqual({ show: 'sale,drop,preorder' });
+    expect(chip(/^New products/)).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('region', { name: 'Today' })).toBeNull();
+    expect(rows('Yesterday')).toHaveLength(1);
+  });
+
+  it('starts with the kinds the address names', async () => {
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: products() }) } });
+    renderRoute('/events?show=back');
+    expect(await screen.findByRole('region', { name: 'Today' })).toHaveTextContent('Switch Flex');
+    expect(rows('Today')).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Yesterday' })).toBeNull();
+  });
+
+  it('says so when nothing happened', async () => {
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: [product()] }) } });
+    renderRoute('/events');
+    expect(await screen.findByText('Nothing happened in the last week.')).toBeInTheDocument();
+  });
+});

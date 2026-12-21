@@ -52,6 +52,10 @@ type variantJSON struct {
 	// Restocks are those of the last 90 days, oldest first, from which the UI says how its restocks have gone
 	// as of when it is read (store.StockSummary).
 	Restocks []store.Restock `json:"restocks,omitempty"`
+	// PriceDrops are its price drops of the last week, oldest first (store.RecentNews).
+	PriceDrops []store.PriceDrop `json:"price_drops,omitempty"`
+	// PreordersOpened are when the store started taking pre-orders for it in the last week, oldest first.
+	PreordersOpened []time.Time `json:"preorders_opened,omitempty"`
 }
 
 // retiredJSON is a variant the store has taken off a product, kept so that old plan links to it still resolve.
@@ -138,6 +142,11 @@ func (srv *Server) handleProducts(w http.ResponseWriter, r *http.Request) {
 		serverError(w, "failed to list new products", err)
 		return
 	}
+	drops, preorders, err := srv.store.RecentNews(r.Context(), time.Now())
+	if err != nil {
+		serverError(w, "failed to list recent news", err)
+		return
+	}
 
 	resp := productsResponse{Regions: []string{}, Products: []productJSON{}, Pending: []pendingJSON{}, RegionRestocks: regionRestocks}
 	for _, reg := range srv.cfg.Regions {
@@ -174,7 +183,9 @@ func (srv *Server) handleProducts(w http.ResponseWriter, r *http.Request) {
 			PriceCents: v.PriceCents, RegularPriceCents: v.RegularPriceCents,
 			PriceWithSurchargesCents: v.PriceWithSurchargesCents, SurchargeTypes: v.SurchargeTypes, Currency: v.Currency,
 			RestockETA: v.RestockETA, PreOrder: v.PreOrder, AvailableFrom: unistore.AvailableFrom(v.ProductTags, v.Region, v.SKU), LastChecked: v.LastChecked, LastChanged: v.LastChanged, LastChange: v.LastChange, LastChangeContext: v.LastChangeContext, FirstSeen: v.FirstSeen,
-			Restocks: restocks[[2]string{v.Region, v.VariantID}],
+			Restocks:        restocks[[2]string{v.Region, v.VariantID}],
+			PriceDrops:      drops[[2]string{v.Region, v.VariantID}],
+			PreordersOpened: preorders[[2]string{v.Region, v.VariantID}],
 		})
 	}
 	linked, none, err := srv.store.Linked(r.Context())
