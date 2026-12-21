@@ -84,4 +84,27 @@ describe('withSpecs', () => {
       withSpecs([computed('power_draw_max_w', [null])], published).flatMap((s) => s.lines.map((l) => l.label)),
     ).toEqual(['power_draw_max_w', 'Max. Power Consumption', 'Dimensions']);
   });
+
+  it('folds the published mounting into the computed one, with the store’s words where it has them', () => {
+    const specs = buildSpecSections([
+      [entry('Mounting', 'Ceiling, Wall', { section: 'Overview' })],
+      [entry('Weight', '1 kg', { section: 'Overview' })],
+    ]);
+    const rack: CompareSection = {
+      title: 'Physical',
+      lines: [
+        { id: 'rack', label: 'Mounting', cells: [null, ['Not rack-mount']], best: [false, false], differs: true },
+      ],
+    };
+    const result = withSpecs([rack], specs);
+    expect(read(result)).toEqual([
+      ['Physical', '', 'Mounting', ['Ceiling, Wall', 'Not rack-mount']],
+      ['Overview', '', 'Weight', ['–', '1 kg']],
+    ]);
+  });
+
+  it('keeps the published mounting as it is when there is no computed one', () => {
+    const specs = buildSpecSections([[entry('Mounting', 'Ceiling, Wall', { section: 'Overview' })]]);
+    expect(read(withSpecs([], specs))).toEqual([['Overview', '', 'Mounting', ['Ceiling, Wall']]]);
+  });
 });
