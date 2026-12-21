@@ -323,8 +323,8 @@ function NoSpecsCard() {
       )}
       <p className="hint mt-2">
         {region !== null && `In ${regionName(region)}, `}
-        {nf.format(open.length)} of {nf.format(list.length)} {list.length === 1 ? 'product is' : 'products are'} not
-        marked as having none to expect. Plans holding an unmarked one are called unsure.
+        {nf.format(open.length)} of {nf.format(list.length)} {list.length === 1 ? 'product is' : 'products are'} still
+        expected to get specs. Plans holding one of those are called unsure.
       </p>
       {error && (
         <p role="alert" className="mt-1 text-sm text-bad">
