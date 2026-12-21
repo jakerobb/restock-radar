@@ -19,7 +19,11 @@ permissions:
   contents: read
 
 jobs:
+  # The job names are the check names branch protection requires. They must
+  # differ from every job in ci.yml: a required check matches any check run
+  # with that name, whatever its workflow.
   build:
+    name: preview-build
     # Not for forks (their token can't push images or label), nor the weekly
     # test fixture refresh, which changes nothing a preview would show.
     # Renovate's PRs do get one: dependency bumps are what most need the
@@ -115,9 +119,11 @@ jobs:
   # server: the PR's image, on last night's full database, in every region,
   # through the Gateway and Authelia, and its public site too. On the
   # in-cluster runners, since the previews' hostnames resolve to the LAN; the
-  # homelab repo's docs/restock-radar-previews.md says how they get in. Not a
-  # required check (yet): ci.yml's e2e is the one that gates.
+  # homelab repo's docs/restock-radar-previews.md says how they get in. A
+  # required check, like ci.yml's e2e; where build is skipped, so is this,
+  # and GitHub counts a skipped check as passed.
   e2e:
+    name: preview-e2e
     needs: build
     runs-on: arc-runner-restock-radar
     # The cluster picks the image up within a couple of minutes; a new pod
