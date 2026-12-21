@@ -666,6 +666,13 @@ describe('the speed of the internet connection', () => {
     expect(find(10000, ['ap', 1], ['one', 1])).toMatchObject({ tooSlow: true, options: [], all: [] });
   });
 
+  it('is not needed to replace a sold-out gateway that is all the plan has', () => {
+    const y = world([gateway('gone', 10000, 1000, { status: 'SoldOut' }), gateway('here', 20000, 1000)]);
+    const found = findRoles(y.plan(['gone', 1]), y.rows, y.map);
+    expect(slugs(found.options)).toEqual(['here']);
+    expect(found.options[0]?.replaces.map((l) => l.view.line.ref)).toEqual(['us/gone']);
+  });
+
   it('is left out of it when the plan has a gateway that is fast enough', () => {
     expect(find(5000, ['ap', 1], ['five', 1]).missing).toEqual([]);
   });
