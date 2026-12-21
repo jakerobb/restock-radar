@@ -41,7 +41,7 @@ describe('HomePage', () => {
     expect(
       within(list)
         .getAllByRole('option')
-        .map((o) => o.firstChild!.textContent),
+        .map((o) => o.firstChild!.firstChild!.textContent),
     ).toEqual(['Cloud Gateway Fiber']);
     await user.keyboard('{Enter}');
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/p/us/ucg-fiber'));

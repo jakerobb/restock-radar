@@ -6,8 +6,9 @@ import { suggestionClasses, useCombobox } from '../hooks/useCombobox';
 import { useRegion } from '../hooks/useRegion';
 import { cn } from '../lib/cn';
 import { productRef } from '../lib/compare';
-import { matchesQuery, nameHasPhrase, typeOf } from '../lib/filter';
+import { matchesQuery, nameHasPhrase } from '../lib/filter';
 import { inRegion } from '../lib/region';
+import { ProductSuggestion } from './ProductSuggestion';
 import { TextInput } from './ui/TextInput';
 
 /** The most results listed; a longer list is a cue to type more. */
@@ -122,8 +123,7 @@ export function ProductSearch({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={done}
                   >
-                    <span className="min-w-0">{p.title}</span>
-                    <span className="shrink-0 text-xs text-muted">{typeOf(p)}</span>
+                    <ProductSuggestion product={p} />
                   </Link>
                 </li>
               ))}
@@ -161,8 +161,8 @@ export function SearchIcon({ className }: { className?: string }) {
 export function NavSearchBox() {
   return (
     <ProductSearch
-      className="relative hidden max-w-64 min-w-0 flex-1 lg:block"
-      listClassName="absolute right-0 z-20 mt-1 w-80 overflow-hidden rounded-lg border border-line bg-surface shadow-lg"
+      className="relative hidden max-w-64 min-w-0 flex-1 xl:block"
+      listClassName="absolute right-0 z-20 mt-1 w-104 overflow-hidden rounded-lg border border-line bg-surface shadow-lg"
     />
   );
 }
@@ -209,7 +209,7 @@ export function NavSearchButton() {
   }, [open]);
 
   return (
-    <div ref={root} className="shrink-0 lg:hidden">
+    <div ref={root} className="shrink-0 xl:hidden">
       <button
         ref={button}
         type="button"
