@@ -30,6 +30,7 @@ import {
 } from '../lib/requirements';
 import { AddToPlan } from './AddToPlan';
 import { RequirementChips, RequirementForm, withRequirement } from './RequirementForm';
+import { SaleBadge } from './SaleBadge';
 import { TypeFilter } from './TypeFilter';
 import { Badge } from './ui/Badge';
 import { Card } from './ui/Card';
@@ -166,6 +167,11 @@ function ResultTable({
                     </span>
                   )}
                   {price.variants > 1 && price.cents !== null && <span className="text-muted"> +</span>}
+                  {price.variant && (
+                    <div>
+                      <SaleBadge variant={price.variant} />
+                    </div>
+                  )}
                 </td>
                 <td className="whitespace-nowrap">
                   <Badge tone={status.tone}>

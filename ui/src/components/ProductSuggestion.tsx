@@ -1,7 +1,8 @@
 import type { Product } from '../api/types';
 import { typeOf } from '../lib/filter';
-import { formatPrice, onSale, totalCents } from '../lib/format';
+import { formatPrice, totalCents } from '../lib/format';
 import { defaultVariant } from '../lib/plan';
+import { SaleBadge } from './SaleBadge';
 import { Badge } from './ui/Badge';
 
 /**
@@ -24,7 +25,7 @@ export function ProductSuggestion({ product, note }: { product: Product; note?: 
         {cents !== null && (
           <span className="flex flex-col items-end gap-0.5">
             <span className="tabular-nums">{formatPrice(cents, variant!.currency)}</span>
-            {onSale(variant!) && <Badge tone="warn">On sale</Badge>}
+            <SaleBadge variant={variant!} />
           </span>
         )}
         <Badge tone={inStock ? 'ok' : 'bad'}>{inStock ? 'In stock' : 'Not in stock'}</Badge>
