@@ -81,8 +81,6 @@ the answers into requirements:
 - Wi-Fi coverage: area in sq ft or m² against AP `coverage_m2`, as a labelled
   heuristic. The access point finder doesn't work coverage out. No floor-plan
   or RF modelling; Ubiquiti has its own design tools.
-- Camera retention: a number of days that the NVR's storage must hold. Today the
-  NVR check says how many days the chosen drives hold, but takes no target.
 - Budget tiers for the whole system (cheapest that meets the need, balanced
   with headroom, future-proof with 10G and 6 GHz), rather than per finder.
 - Curated rules the specs don't contain kept as data, not code. What a

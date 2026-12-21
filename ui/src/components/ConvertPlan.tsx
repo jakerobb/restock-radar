@@ -28,6 +28,8 @@ interface ConvertPlanProps {
   powering: Powering;
   /** The devices described in the plan, which go with it unchanged: they belong to no store. */
   devices?: readonly PlanDevice[];
+  /** How many days of footage the plan's NVRs are to keep, which it keeps. */
+  keepDays?: number;
   /** Every tracked product, in every region. */
   products: Product[];
   regions: string[];
@@ -44,6 +46,7 @@ export function ConvertPlan({
   hosting,
   powering,
   devices = [],
+  keepDays,
   products,
   regions,
   suggested,
@@ -60,7 +63,7 @@ export function ConvertPlan({
   }
   const slug =
     conversion && conversion.lines.length > 0
-      ? encodePlan(conversion.lines, products, hosting, conversion.powering, name, devices)
+      ? encodePlan(conversion.lines, products, hosting, conversion.powering, name, devices, keepDays)
       : '';
   const counterparts = conversion?.outcomes.filter((o) => o.result === 'counterpart') ?? [];
   const left = conversion?.outcomes.filter((o) => o.result === 'left') ?? [];

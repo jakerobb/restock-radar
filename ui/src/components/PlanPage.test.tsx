@@ -720,6 +720,53 @@ describe('PlanPage', () => {
     expect(stored('lines')).toEqual(['us/unvr:UNVR:2:29900']);
   });
 
+  it('takes a number of days of footage to keep, checks the storage against it, and carries it in the link', async () => {
+    const nvrs = [
+      product({
+        id: '1',
+        slug: 'unvr',
+        title: 'UNVR',
+        category: 'physical-security-nvr',
+        variants: [variant({ id: 'a', num: 1, sku: 'UNVR' })],
+      }),
+      product({
+        id: '2',
+        slug: 'cam',
+        title: 'Camera',
+        category: 'physical-security-bullet',
+        variants: [variant({ id: 'b', num: 2, sku: 'CAM' })],
+      }),
+    ];
+    const ds = [
+      derived({ slug: 'unvr', known, metrics: [metric('nvr_cameras_4k', 18), metric('nvr_drive_bays', 4)] }),
+      derived({ slug: 'cam', known, metrics: [metric('camera_megapixels', 8.3)] }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: nvrs }) }, 'GET /v1/derived': { body: ds } });
+    const lines = [line({ ref: 'us/unvr', sku: 'UNVR' }), line({ ref: 'us/cam', sku: 'CAM', qty: 4 })];
+    setPlan(lines);
+    const user = userEvent.setup();
+    const { unmount } = renderRoute('/plan');
+    const box = await screen.findByLabelText('Days of footage to keep');
+    const checks = screen.getByLabelText('Does it add up?');
+    expect(checks).not.toHaveTextContent('Days of footage:');
+
+    await user.type(box, '30');
+    expect(checks).toHaveTextContent('Days of footage: UNVR has no storage, short of the 30 days you want.');
+    expect(stored('keepDays')).toBe(30);
+    await user.type(box, '0'); // 300, then too many, which changes nothing
+    await user.type(box, '0');
+    expect(stored('keepDays')).toBe(300);
+    await user.clear(box);
+    expect(stored('keepDays')).toBeUndefined();
+    expect(checks).not.toHaveTextContent('Days of footage:');
+    unmount();
+
+    // Somebody else's plan says its target in the check, with no box to change it.
+    renderRoute(`/plan/${encodePlan(lines, nvrs, {}, {}, '', [], 30)}`);
+    expect(await screen.findByText(/short of the 30 days you want/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Days of footage to keep')).not.toBeInTheDocument();
+  });
+
   it("keeps the drives of two NVRs apart, so choosing one's leaves the other's", async () => {
     products = [
       product({

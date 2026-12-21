@@ -3,6 +3,8 @@ import {
   deletePlan,
   getDevices,
   setDevices,
+  getKeepDays,
+  setKeepDays,
   nameTaken,
   uniqueName,
   getActiveId,
@@ -25,6 +27,27 @@ describe('planStore', () => {
     setPlan([l]);
     resetPlanStore(); // as if the page were opened afresh
     expect(getPlan()).toEqual([l]);
+  });
+
+  it('keeps how many days of footage a plan wants, for that plan only', () => {
+    setPlan([l]);
+    setKeepDays(30);
+    resetPlanStore();
+    expect(getKeepDays()).toBe(30);
+    createPlan('Other');
+    expect(getKeepDays()).toBeUndefined();
+    deletePlan();
+    expect(getKeepDays()).toBe(30);
+    deletePlan(); // the last one is emptied
+    expect(getKeepDays()).toBeUndefined();
+  });
+
+  it('ignores a stored number of days that makes no sense', () => {
+    for (const keepDays of [0, 1.5, 9999, '30']) {
+      localStorage.setItem(KEY, JSON.stringify({ active: 'a', plans: [{ id: 'a', name: 'X', lines: [], keepDays }] }));
+      resetPlanStore();
+      expect(getKeepDays()).toBeUndefined();
+    }
   });
 
   it('hands out the same array until the plan changes', () => {

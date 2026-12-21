@@ -1,6 +1,7 @@
 import type { Derived } from '../api/types';
 import { cameraMbps } from './cameraBitrate';
 import {
+  DRIVE_SIZES_TB,
   driveBays,
   driveOf,
   fixedStorageTb,
@@ -94,9 +95,10 @@ interface Unit {
 /**
  * Whether the plan's NVRs can manage its cameras. Each camera takes 1/capacity of an NVR for its class
  * ("(60) HD, (30) 2K, (18) 4K": a 4K camera is 1/18 of a UNVR, a 2K one 1/30), which is a rough, linear
- * estimate. Cameras are placed biggest class first, filling the largest NVR before the next.
+ * estimate. Cameras are placed biggest class first, filling the largest NVR before the next. With `keepDays`, also whether the
+ * storage holds that many days of footage.
  */
-export function nvrCheck(lines: DerivedLine[]): PlanCheck[] {
+export function nvrCheck(lines: DerivedLine[], keepDays?: number): PlanCheck[] {
   const counts: Record<CameraClass, number> = { hd: 0, '2k': 0, '4k': 0 };
   const rates: Record<CameraClass, number[]> = { hd: [], '2k': [], '4k': [] };
   let unknown = 0;
@@ -192,7 +194,11 @@ export function nvrCheck(lines: DerivedLine[]): PlanCheck[] {
   const spillNote =
     ' Cameras are spread over several NVRs, which works, but they share no facial recognition data, alarm settings or the like.';
   dealDrives(lines, units);
-  const storage = [...storageCheck(units), ...workloadCheck(units)];
+  const storage = [
+    ...storageCheck(units),
+    ...(keepDays === undefined ? [] : retentionCheck(units, keepDays, unknown)),
+    ...workloadCheck(units),
+  ];
   const detail = units.map((u, i) => {
     const mix = CAMERA_CLASSES.filter((c) => u.counts[c] > 0).map((c) => `${u.counts[c]} × ${CLASS_LABEL[c]}`);
     return {
@@ -300,17 +306,17 @@ function dealDrives(lines: DerivedLine[], units: Unit[]): void {
   }
 }
 
+/** Whether an NVR has somewhere to put storage: drive bays, or the slot for an SSD sold with it. */
+const takesDrives = (u: Unit): boolean =>
+  driveBays(u.line.derived) > 0 || (u.line.view.product?.linked ?? []).some((x) => x.slug.startsWith('uacc-ssd'));
+
 /**
  * Warns of an NVR that cameras are on and that has somewhere to put storage but none there. It is a warning only: Protect
  * allows it. An NVR whose specs say nothing about storage isn't judged. When no camera could be placed (their
  * resolutions aren't known), it warns only if no NVR has any.
  */
 function storageCheck(units: Unit[]): PlanCheck[] {
-  const empty = (u: Unit) => {
-    const takes =
-      driveBays(u.line.derived) > 0 || (u.line.view.product?.linked ?? []).some((x) => x.slug.startsWith('uacc-ssd'));
-    return takes && u.drives.length === 0 && fixedStorageTb(u.line.derived) === 0;
-  };
+  const empty = (u: Unit) => takesDrives(u) && u.drives.length === 0 && fixedStorageTb(u.line.derived) === 0;
   const recording = units.filter((u) => u.used > 0);
   const lacking = recording.length > 0 ? recording.filter(empty) : units.every(empty) ? units : [];
   if (lacking.length === 0) {
@@ -329,6 +335,83 @@ function storageCheck(units: Unit[]): PlanCheck[] {
       verdict: 'warn',
       text: `No storage in the plan for ${names}, so nothing is recorded there.`,
     },
+  ];
+}
+
+/** What the storage in an NVR comes to, in TB, its drives protected as Protect does by default (the first of `raidOptions`). */
+function effectiveTb(u: Unit): number {
+  if (u.drives.length === 0) {
+    return fixedStorageTb(u.line.derived);
+  }
+  const bays = driveBays(u.line.derived);
+  return (bays > 0 ? (raidOptions(u.drives.length, bays)[0]?.usable ?? 1) : 1) * Math.min(...u.drives);
+}
+
+/** So many days as text, rounded down, so that a little short of the target never reads as the target. */
+function wholeDays(n: number): string {
+  const text = (n >= 10 ? Math.floor(n) : Math.floor(n * 10) / 10).toLocaleString('en-US');
+  return `${text} day${text === '1' ? '' : 's'}`;
+}
+
+/** What would hold so many TB in an NVR short of it: its bays filled with the smallest size of drive that does. Empty for one without bays. */
+function drivesFor(u: Unit, tb: number): string {
+  const bays = driveBays(u.line.derived);
+  const usable = raidOptions(bays, bays)[0]?.usable;
+  if (usable === undefined) {
+    return '';
+  }
+  const size = DRIVE_SIZES_TB.find((s) => s * usable >= tb);
+  if (size === undefined) {
+    return ` Even ${bays === 1 ? 'a' : `${bays} ×`} ${formatTb(Math.max(...DRIVE_SIZES_TB))} drive${bays === 1 ? '' : 's'} would hold less than that.`;
+  }
+  return ` ${bays === 1 ? 'A' : `${bays} ×`} ${formatTb(size)} drive${bays === 1 ? '' : 's'} would hold about ${wholeDays(retentionDays(size * usable, u.mbps))}.`;
+}
+
+/**
+ * Whether each NVR that cameras are on holds the days of footage the plan asks for. Falling short is a warning, not a
+ * failure, since the cameras' bitrates are estimates. Cameras of unknown resolution can't be counted, so with any in the
+ * plan, storage that is enough for the rest is "can't tell", as is an NVR whose specs say nothing about storage.
+ */
+function retentionCheck(units: Unit[], keepDays: number, unknown: number): PlanCheck[] {
+  const recording = units.filter((u) => u.mbps > 0);
+  if (recording.length === 0) {
+    return [];
+  }
+  const label = 'Days of footage';
+  const wanted = wholeDays(keepDays);
+  const name = (u: Unit) => u.line.label ?? u.line.view.product?.title ?? u.line.view.line.ref;
+  const known = recording.filter((u) => takesDrives(u) || effectiveTb(u) > 0);
+  const held = known.map((u) => ({ u, held: retentionDays(effectiveTb(u), u.mbps) }));
+  const short = held.filter((h) => h.held < keepDays);
+  if (short.length > 0) {
+    const text = short.map(({ u, held: n }) => {
+      const has = n > 0 ? `holds about ${wholeDays(n)}` : 'has no storage';
+      return `${name(u)} ${has}, short of the ${wanted} you want.${drivesFor(u, (keepDays * u.mbps * 86400) / 8e6)}`;
+    });
+    return [{ id: 'nvr-retention', label, verdict: 'warn', text: [...new Set(text)].join(' ') }];
+  }
+  if (known.length < recording.length) {
+    const names = [...new Set(recording.filter((u) => !known.includes(u)).map(name))].join(', ');
+    return [
+      {
+        id: 'nvr-retention',
+        label,
+        verdict: 'unknown',
+        text: `Can't tell whether ${names} would keep ${wanted}, as the specs don't say what storage it has.`,
+      },
+    ];
+  }
+  const least = Math.min(...held.map((h) => h.held));
+  const enough = `The storage holds about ${wholeDays(least)}, enough for the ${wanted} you want`;
+  return [
+    unknown > 0
+      ? {
+          id: 'nvr-retention',
+          label,
+          verdict: 'unknown',
+          text: `${enough}, not counting cameras of unknown resolution.`,
+        }
+      : { id: 'nvr-retention', label, verdict: 'ok', text: `${enough}.` },
   ];
 }
 

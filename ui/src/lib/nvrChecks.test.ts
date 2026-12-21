@@ -440,3 +440,74 @@ describe('the drive workload check', () => {
     ).toMatchObject({ verdict: 'warn' });
   });
 });
+
+describe('the days of footage check', () => {
+  const BAYS = nvr('unvr', 30000, [60, 30, 18], { metrics: [metric('nvr_drive_bays', 4)] });
+  const drive = (tb: number): Spec => ({ slug: `uacc-hdd-e-${tb}tb`, category: 'accessories', cents: 16500, d: {} });
+  const C4K = cam('c4k', 8.3);
+  const retention = (keepDays: number | undefined, specs: Spec[], ...items: [string, number][]) =>
+    planChecks(setup(specs).plan(...items), {}, {}, undefined, keepDays).find((c) => c.id === 'nvr-retention');
+
+  // Four 4K cameras at 12 Mbps write 0.5184 TB a day. Four 4 TB drives in RAID 5 hold 12 TB of it: 23 days.
+  const four = (tb: number): [string, number][] => [
+    ['unvr', 1],
+    ['c4k', 4],
+    [`uacc-hdd-e-${tb}tb`, 4],
+  ];
+
+  it('is there only when the plan has a target, and cameras on an NVR', () => {
+    expect(retention(undefined, [BAYS, C4K, drive(4)], ...four(4))).toBeUndefined();
+    expect(retention(30, [BAYS, drive(4)], ['unvr', 1], ['uacc-hdd-e-4tb', 4])).toBeUndefined();
+    expect(retention(30, [C4K], ['c4k', 4])).toBeUndefined();
+  });
+
+  it('passes when the storage holds that many days', () => {
+    expect(retention(23, [BAYS, C4K, drive(4)], ...four(4))).toMatchObject({
+      verdict: 'ok',
+      text: 'The storage holds about 23 days, enough for the 23 days you want.',
+    });
+  });
+
+  it('warns when it is short, and says which drives would do', () => {
+    expect(retention(30, [BAYS, C4K, drive(4)], ...four(4))).toMatchObject({
+      verdict: 'warn',
+      text: 'unvr holds about 23 days, short of the 30 days you want. 4 × 10 TB drives would hold about 57 days.',
+    });
+    expect(retention(30, [BAYS, C4K], ['unvr', 1], ['c4k', 4])).toMatchObject({
+      verdict: 'warn',
+      text: 'unvr has no storage, short of the 30 days you want. 4 × 10 TB drives would hold about 57 days.',
+    });
+  });
+
+  it('never rounds a shortfall up to the target', () => {
+    // 23.15 days, which a target of 24 is just out of reach of.
+    expect(retention(24, [BAYS, C4K, drive(4)], ...four(4))?.text).toContain(
+      'holds about 23 days, short of the 24 days',
+    );
+  });
+
+  it('says when no drives would do', () => {
+    expect(retention(365, [BAYS, C4K, drive(4)], ...four(4))?.text).toContain(
+      'Even 4 × 24 TB drives would hold less than that.',
+    );
+  });
+
+  it('suggests no drives for an NVR that has no bays', () => {
+    const builtIn = nvr('key', 20000, [60, 30, 18], { metrics: [metric('nvr_storage_tb', 1)] });
+    expect(retention(30, [builtIn, C4K], ['key', 1], ['c4k', 4])?.text).toBe(
+      'key holds about 1.9 days, short of the 30 days you want.',
+    );
+  });
+
+  it("can't tell with cameras of unknown resolution, or an NVR whose storage is unknown", () => {
+    expect(retention(23, [BAYS, C4K, cam('mystery', null), drive(4)], ...four(4), ['mystery', 1])).toMatchObject({
+      verdict: 'unknown',
+      text: expect.stringContaining('not counting cameras of unknown resolution'),
+    });
+    expect(retention(30, [UNVR, C4K], ['unvr', 1], ['c4k', 4])).toMatchObject({ verdict: 'unknown' });
+    // A shortfall is one whatever the others add.
+    expect(retention(30, [BAYS, C4K, cam('mystery', null), drive(4)], ...four(4), ['mystery', 1])).toMatchObject({
+      verdict: 'warn',
+    });
+  });
+});

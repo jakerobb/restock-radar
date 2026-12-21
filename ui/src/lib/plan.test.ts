@@ -105,6 +105,17 @@ describe('plan slugs', () => {
     });
   });
 
+  it('carries how many days of footage to keep, and refuses what no plan would ask for', () => {
+    const slug = (days?: number) => encodePlan(lines, catalog, { network: 'self' }, {}, 'Home', [], days);
+    expect(decodePlan(slug(30), catalog)).toMatchObject({ keepDays: 30, name: 'Home', hosting: { network: 'self' } });
+    expect(decodePlan(slug(365), catalog)?.keepDays).toBe(365);
+    expect(decodePlan(slug(), catalog)?.keepDays).toBeUndefined();
+    expect(decodePlan(slug(366), catalog)).toBeNull();
+    expect(decodePlan(slug(0), catalog)).toBeNull();
+    // On its own it isn't worth a link.
+    expect(encodePlan([], catalog, {}, {}, 'Home', [], 30)).toBe('');
+  });
+
   it('takes two bytes a line while numbers are small', () => {
     // 12 and 2: 2 bytes. 131 and 5: 3 (131 needs two). 20000 and 99: 4 (20000 needs three). 9 bytes = 12 characters.
     expect(encodePlan(lines, catalog)).toHaveLength(12);

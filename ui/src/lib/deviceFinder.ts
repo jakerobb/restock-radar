@@ -177,6 +177,8 @@ export interface DeviceSearch {
   accept: (row: CatalogRow) => boolean;
   hosting?: Hosting;
   powering?: Powering;
+  /** How many days of footage the plan's NVRs are to keep, if it says. */
+  keepDays?: number;
 }
 
 /**
@@ -190,7 +192,8 @@ export function findDevices(
   products: Map<string, Product>,
   s: DeviceSearch,
 ): DeviceSuggestions {
-  const before = planChecks(plan, s.hosting, s.powering);
+  const check = (lines: DerivedLine[]) => planChecks(lines, s.hosting, s.powering, undefined, s.keepDays);
+  const before = check(plan);
   const found: ListedDevice[] = [];
   for (const row of rows) {
     if (!s.accept(row)) {
@@ -204,7 +207,7 @@ export function findDevices(
       continue;
     }
     const view = viewLine(line, products);
-    const problems = newProblems(before, planChecks([...plan, { view, derived: row.derived }], s.hosting, s.powering));
+    const problems = newProblems(before, check([...plan, { view, derived: row.derived }]));
     found.push({
       row,
       qty: s.qty,
