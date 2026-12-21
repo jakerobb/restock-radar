@@ -268,3 +268,81 @@
   width: 1px;
   background: repeating-linear-gradient(to bottom, var(--dash) 0 4px, var(--surface) 4px 7px);
 }
+
+/*
+ * The home page's logo (RadarLogo): the beam sweeps round three times, starting and ending where the still logo has
+ * it, and each time it passes the blip, the blip lights, pulses and fades out before the beam is back. The beam meets
+ * the blip a quarter of the way round (1:30 to 4:30), so that's where each turn's blip starts.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .radar-logo {
+    --radar-turn: 1.6s;
+  }
+  .radar-logo-beam {
+    transform-origin: 16px 16px;
+    animation: radar-sweep var(--radar-turn) linear 3;
+  }
+  .radar-logo-dot,
+  .radar-logo-echo {
+    animation: var(--radar-turn) linear 3 both;
+  }
+  .radar-logo-dot {
+    animation-name: radar-blip;
+  }
+  .radar-logo-echo {
+    animation-name: radar-echo;
+  }
+}
+
+/* Out of motion, or once it's done, the blip isn't there. */
+.radar-logo-dot,
+.radar-logo-echo {
+  opacity: 0;
+}
+
+@keyframes radar-sweep {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes radar-blip {
+  0%,
+  24.9% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(0.6);
+  }
+  32% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  40% {
+    transform: scale(1);
+  }
+  90%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes radar-echo {
+  0%,
+  24.9% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  25% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  60%,
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
