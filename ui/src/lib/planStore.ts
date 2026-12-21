@@ -1,4 +1,4 @@
-import { cleanName, DEFAULT_PLAN_NAME, MAX_NAME, parsePlan, serializeLine, type PlanLine } from './plan';
+import { cleanKeepDays, cleanName, DEFAULT_PLAN_NAME, MAX_NAME, parsePlan, serializeLine, type PlanLine } from './plan';
 import { parseDevices, type PlanDevice } from './devices';
 import type { Powering } from './powering';
 import { HOSTED_ROLES, type Hosting } from './roles';
@@ -16,6 +16,8 @@ export interface NamedPlan {
   hosting: Hosting;
   powering: Powering;
   devices: PlanDevice[];
+  /** How many days of footage its NVRs are to keep; absent when there is no target. */
+  keepDays?: number;
 }
 
 interface State {
@@ -107,6 +109,7 @@ function parsePlans(raw: unknown): State | null {
       hosting: parseHosting(p.hosting),
       powering: parsePowering(p.powering),
       devices: parseDevices(p.devices),
+      keepDays: cleanKeepDays(p.keepDays),
     });
     if (out.length >= MAX_PLANS) {
       break;
@@ -152,6 +155,7 @@ function commit(next: State): void {
           hosting: p.hosting,
           powering: p.powering,
           ...(p.devices.length > 0 ? { devices: p.devices } : {}),
+          ...(p.keepDays !== undefined ? { keepDays: p.keepDays } : {}),
         })),
       }),
     );
@@ -161,7 +165,9 @@ function commit(next: State): void {
   listeners.forEach((l) => l());
 }
 
-function updateActive(change: Partial<Pick<NamedPlan, 'name' | 'lines' | 'hosting' | 'powering' | 'devices'>>): void {
+function updateActive(
+  change: Partial<Pick<NamedPlan, 'name' | 'lines' | 'hosting' | 'powering' | 'devices' | 'keepDays'>>,
+): void {
   const s = read();
   commit({ ...s, plans: s.plans.map((p) => (p.id === s.active ? { ...p, ...change } : p)) });
 }
@@ -185,6 +191,11 @@ export const setPowering = (next: Powering): void => updateActive({ powering: ne
 export const getDevices = (): PlanDevice[] => activePlan(read()).devices;
 
 export const setDevices = (next: PlanDevice[]): void => updateActive({ devices: next });
+
+/** How many days of footage the plan's NVRs are to keep; undefined when there is no target. */
+export const getKeepDays = (): number | undefined => activePlan(read()).keepDays;
+
+export const setKeepDays = (next: number | undefined): void => updateActive({ keepDays: next });
 
 /** The name of the plan being edited. */
 export const getPlanName = (): string => activePlan(read()).name;
@@ -219,13 +230,14 @@ export function createPlan(
   hosting: Hosting = {},
   powering: Powering = {},
   devices: PlanDevice[] = [],
+  keepDays?: number,
 ): string | null {
   const s = read();
   const clean = cleanName(name) || DEFAULT_PLAN_NAME;
   if (s.plans.length >= MAX_PLANS || nameTaken(s.plans, clean)) {
     return null;
   }
-  const plan: NamedPlan = { ...blank(clean), lines, hosting, powering, devices };
+  const plan: NamedPlan = { ...blank(clean), lines, hosting, powering, devices, keepDays };
   commit({ plans: [...s.plans, plan], active: plan.id });
   return plan.id;
 }
@@ -234,7 +246,7 @@ export function createPlan(
 export function deletePlan(): void {
   const s = read();
   if (s.plans.length <= 1) {
-    updateActive({ lines: [], hosting: {}, powering: {}, devices: [], name: DEFAULT_PLAN_NAME });
+    updateActive({ lines: [], hosting: {}, powering: {}, devices: [], keepDays: undefined, name: DEFAULT_PLAN_NAME });
     return;
   }
   const at = s.plans.findIndex((p) => p.id === s.active);

@@ -18,7 +18,7 @@ or click) that adds a product straight to the plan.
 - A short link, `/plan/{slug}`, carries a plan to someone else. The slug holds
   the plan's name, then each line's variant number and quantity, and the
   choices below that belong to the plan (how switches are powered, which
-  controllers you run yourself).
+  controllers you run yourself, how many days of footage to keep).
 - Whoever opens it sees the name and can save a copy, under that name or one
   they type. A name already taken is suggested as "name (2)".
 
@@ -172,6 +172,15 @@ NVR's choice follows. For each NVR the check then gives:
   each camera by resolution and number of sensors. This is a guess, to be tuned
   against UniFi's capacity calculator.
 
+"Keep footage for … days", under the check, sets how long the plan's footage
+should be kept (1 to 365 days, or empty for no target). An NVR whose storage
+holds fewer days than that is a warning, since the days are an estimate, and the
+warning names the smallest drives that would hold enough with every bay filled.
+The storage counted is what the default way of protecting the drives leaves (a
+mirror for two, RAID 5 for more). "Find a camera" then says when the cameras
+would leave too few days. The target is kept with the plan, carried in its share
+link, and stays when the plan is converted to another region.
+
 It also warns when an NVR's cameras would write more to each drive in a year
 than the drive is rated for (the store's "Workload Rating": 180 TB a year for
 the 1 and 4 TB Basic Capacity drives, 550 for the Enterprise ones). Each drive
@@ -318,4 +327,4 @@ The finders can be narrowed to:
   product as a fact, a flag labelled "PPPoE Hardware Acceleration" that is true.
 
 A product that doesn't state a property isn't taken to have it. The finders
-don't consider storage.
+don't pick storage: "Find an NVR" goes by the number of cameras alone.

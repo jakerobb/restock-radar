@@ -58,6 +58,7 @@ import { TopologyGraph } from './TopologyGraph';
 import { RoleFinder } from './RoleFinder';
 import { NvrFinder } from './NvrFinder';
 import { InjectorFinder } from './InjectorFinder';
+import { KeepDaysField } from './KeepDaysField';
 import { DeviceFinder, type DeviceKind } from './DeviceFinder';
 import { PlanSearch } from './PlanSearch';
 import { RegionBanner } from './RegionBanner';
@@ -797,7 +798,11 @@ export default function PlanPage() {
   const checkLines = useMemo(() => [...derivedLines, ...deviceLines(devices)], [derivedLines, devices]);
   const empty = lines.length === 0 && devices.length === 0;
   const [editingDevice, setEditingDevice] = useState<PlanDevice | 'new-device' | 'new-gear' | null>(null);
-  const checks = useMemo(() => planChecks(checkLines, hosting, powering), [checkLines, hosting, powering]);
+  const keepDays = shared ? decoded?.keepDays : mine.keepDays;
+  const checks = useMemo(
+    () => planChecks(checkLines, hosting, powering, undefined, keepDays),
+    [checkLines, hosting, powering, keepDays],
+  );
   const answer = useMemo(() => overall(checks), [checks]);
   const shareSlug = encodePlan(
     lines,
@@ -806,6 +811,7 @@ export default function PlanPage() {
     powering,
     shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name,
     devices,
+    keepDays,
   );
   const topology = useMemo(() => buildTopology(checkLines, hosting, powering), [checkLines, hosting, powering]);
   // Pointing at a check outlines the boxes it is about, and pointing at a box outlines its checks.
@@ -917,6 +923,7 @@ export default function PlanPage() {
       derived={derived ?? []}
       hosting={hosting}
       powering={powering}
+      keepDays={keepDays}
       onAdd={(added) => {
         for (const l of added) {
           mine.add(l);
@@ -973,6 +980,7 @@ export default function PlanPage() {
             hosting={hosting}
             powering={powering}
             devices={devices}
+            keepDays={keepDays}
             products={productData.products}
             regions={productData.regions}
             suggested={
@@ -1008,6 +1016,7 @@ export default function PlanPage() {
                 hosting={hosting}
                 powering={powering}
                 devices={devices}
+                keepDays={keepDays}
                 products={productData.products}
                 regions={productData.regions}
                 suggested={region}
@@ -1092,6 +1101,7 @@ export default function PlanPage() {
               decoded.hosting,
               decoded.powering,
               decoded.devices,
+              decoded.keepDays,
             );
             setSaving(false);
             leaveShared();
@@ -1384,6 +1394,9 @@ export default function PlanPage() {
                               <span className="font-medium">{c.label}: </span>
                               {c.text}
                             </>
+                          )}
+                          {!shared && c.id === 'nvr' && (
+                            <KeepDaysField keepDays={keepDays} onChange={mine.setKeepDays} />
                           )}
                         </div>
                       </li>

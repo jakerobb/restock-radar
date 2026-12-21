@@ -41,6 +41,12 @@ export interface PlanLine {
 }
 
 export const MAX_QTY = 99;
+/** The longest a plan can ask its NVRs to keep footage, in days. */
+export const MAX_KEEP_DAYS = 365;
+
+/** Days of footage as they are kept in a plan: a whole number from 1 to MAX_KEEP_DAYS, else undefined (no target). */
+export const cleanKeepDays = (raw: unknown): number | undefined =>
+  typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= MAX_KEEP_DAYS ? raw : undefined;
 
 /** How many of a line are to be bought: what isn't already owned. */
 export const buyQty = (l: Pick<PlanLine, 'qty' | 'owned'>): number => l.qty - Math.min(l.qty, l.owned ?? 0);
@@ -207,6 +213,7 @@ export function readVarint(bytes: number[], at: number): { value: number; next: 
  *   - POWER_BASE + a variant's number, followed by the code of how that switch is powered;
  *   - OWNED_BASE + a variant's number, followed by how many of the line are already owned;
  *   - HOSTING_BASE + a role's position in HOSTED_ROLES, followed by 1, for each controller run on your own machine;
+ *   - KEEP_DAYS, followed by how many days of footage the NVRs are to keep, when the plan says;
  *   - DEVICE_BASE + how many, for each device described in the plan, followed by its port's kind (its position in DEVICE_MEDIA),
  *     its speed in Mbps, its PoE class (0 for none, else its position in POE_CLASSES plus one), its draw in tenths of a watt
  *     (0 for the class's maximum), and the length in bytes of its name followed by those bytes of UTF-8;
@@ -219,6 +226,7 @@ export function readVarint(bytes: number[], at: number): { value: number; next: 
 const POWER_BASE = 2 ** 29;
 const OWNED_BASE = POWER_BASE + 2 ** 28;
 const HOSTING_BASE = 2 ** 30;
+const KEEP_DAYS = HOSTING_BASE + 2 ** 28;
 const DEVICE_BASE = HOSTING_BASE + 2 ** 29;
 const GEAR_BASE = DEVICE_BASE + 2 ** 16;
 const MAX_DEVICE_NAME_BYTES = MAX_DEVICE_NAME * 4;
@@ -254,6 +262,7 @@ export function encodePlan(
   powering: Powering = {},
   name = '',
   devices: readonly PlanDevice[] = [],
+  keepDays?: number,
 ): string {
   const numByKey = new Map<string, number>();
   for (const [num, { ref, sku }] of variantsByNum(products)) {
@@ -305,6 +314,10 @@ export function encodePlan(
   // A name with nothing to go with it isn't worth a link.
   if (bytes.length === namePart) {
     return '';
+  }
+  if (keepDays !== undefined) {
+    writeVarint(bytes, KEEP_DAYS);
+    writeVarint(bytes, keepDays);
   }
   return toBase64Url(packPlan(bytes));
 }
@@ -474,6 +487,8 @@ export interface DecodedPlan {
   powering: Powering;
   /** The devices described in it, which aren't store products. */
   devices: PlanDevice[];
+  /** How many days of footage its NVRs are to keep; absent when it doesn't say. */
+  keepDays?: number;
 }
 
 /** The inverse. Null when the slug isn't one we made. */
@@ -499,6 +514,7 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
   const devices: PlanDevice[] = [];
   let unknown = 0;
   let name = '';
+  let keepDays: number | undefined;
   for (let at = 0; at < bytes.length;) {
     const num = readVarint(bytes, at);
     if (num && num.value >= NAME_BASE) {
@@ -529,6 +545,14 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
       continue;
     }
     const qty = num && readVarint(bytes, num.next);
+    if (num && qty && num.value === KEEP_DAYS) {
+      keepDays = cleanKeepDays(qty.value);
+      if (keepDays === undefined) {
+        return null;
+      }
+      at = qty.next;
+      continue;
+    }
     if (num && qty && num.value >= OWNED_BASE && num.value < HOSTING_BASE) {
       // How many of a line are owned: the count stands where the quantity does, and the variant may come later, as with powering.
       if (qty.value < 1 || qty.value > MAX_QTY) {
@@ -586,7 +610,7 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
       lines[i] = { ...lines[i]!, owned: Math.min(count, lines[i]!.qty) };
     }
   }
-  return { name: name || DEFAULT_PLAN_NAME, lines, unknown, hosting, powering, devices };
+  return { name: name || DEFAULT_PLAN_NAME, lines, unknown, hosting, powering, devices, keepDays };
 }
 
 /** Adds a line, or raises the quantity of the one already there. */

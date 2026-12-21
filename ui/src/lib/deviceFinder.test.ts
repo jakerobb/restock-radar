@@ -211,6 +211,29 @@ describe('findDevices', () => {
     expect(stocked.all.map((o) => o.row.product.slug)).not.toContain('u6');
   });
 
+  it('says when cameras would leave less footage than the plan wants kept', () => {
+    const c = catalog([
+      ...base,
+      {
+        slug: 'nvr',
+        category: 'physical-security-nvr',
+        cents: 30000,
+        d: { metrics: [metric('nvr_cameras_4k', 18), metric('nvr_storage_tb', 8)] },
+      },
+    ]);
+    // One 4K camera fills 8 TB in 61 days; four in 15.
+    const bullets = (keepDays?: number) =>
+      findDevices(plan(c, ['gw', 1], ['nvr', 1]), c.rows, c.map, {
+        qty: 4,
+        inStock: false,
+        accept: (r) => r.product.slug === 'bullet',
+        keepDays,
+      }).all[0]!.problems.map((p) => p.id);
+    expect(bullets()).not.toContain('nvr-retention');
+    expect(bullets(14)).not.toContain('nvr-retention');
+    expect(bullets(30)).toContain('nvr-retention');
+  });
+
   it('counts room on the plan’s NVR for cameras, but not that it has none', () => {
     const c = catalog([
       ...base,

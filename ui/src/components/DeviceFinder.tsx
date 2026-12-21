@@ -152,6 +152,7 @@ export function DeviceFinder({
   derived,
   hosting,
   powering,
+  keepDays,
   onAdd,
   onClose,
 }: {
@@ -161,6 +162,8 @@ export function DeviceFinder({
   derived: Derived[];
   hosting: Hosting;
   powering: Powering;
+  /** How many days of footage the plan's NVRs are to keep, if it says. */
+  keepDays?: number;
   onAdd: (lines: PlanLine[]) => void;
   onClose: () => void;
 }) {
@@ -171,8 +174,15 @@ export function DeviceFinder({
   const found = useMemo(() => {
     const byRef = new Map(products.map((p) => [productRef(p), p]));
     const accept = kind === 'ap' ? (r: CatalogRow) => acceptsAp(r, ap) : (r: CatalogRow) => acceptsCamera(r, cam);
-    return findDevices(plan, buildCatalog(products, derived), byRef, { qty, inStock, accept, hosting, powering });
-  }, [kind, plan, products, derived, qty, inStock, ap, cam, hosting, powering]);
+    return findDevices(plan, buildCatalog(products, derived), byRef, {
+      qty,
+      inStock,
+      accept,
+      hosting,
+      powering,
+      keepDays,
+    });
+  }, [kind, plan, products, derived, qty, inStock, ap, cam, hosting, powering, keepDays]);
   const noun = NOUN[kind];
   const filtering =
     inStock ||
