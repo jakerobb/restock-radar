@@ -81,6 +81,30 @@ describe('NavBar in a PR preview', () => {
     expect(screen.queryByText('Restock Radar')).toBeNull();
   });
 
+  it('opens a menu from the badge on the home page, to the other site and the PR', async () => {
+    vi.stubEnv('VITE_PREVIEW_PR', '460');
+    const { user } = await setup('/');
+    const badge = screen.getByRole('button', { name: 'PR #460' });
+    const menu = () => screen.queryByRole('navigation', { name: 'Preview' });
+    expect(screen.queryByRole('link', { name: 'PR #460' })).toBeNull();
+    expect(menu()).toBeNull();
+
+    await user.click(badge);
+    expect(badge).toHaveAttribute('aria-expanded', 'true');
+    expect(within(menu()!).getByRole('link', { name: 'Switch to the public site' })).toHaveAttribute(
+      'href',
+      'https://pr460-restock-radar-dev.jakerobb.org/',
+    );
+    expect(within(menu()!).getByRole('link', { name: 'Back to PR #460 on GitHub' })).toHaveAttribute(
+      'href',
+      'https://github.com/jakerobb/restock-radar/pull/460',
+    );
+
+    await user.keyboard('{Escape}');
+    expect(menu()).toBeNull();
+    expect(badge).toHaveFocus();
+  });
+
   it('shows the name outside a preview', async () => {
     await setup('/about');
     expect(screen.getByRole('link', { name: 'Restock Radar' })).toBeInTheDocument();
