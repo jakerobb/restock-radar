@@ -1,4 +1,4 @@
-import type { Derived, HistoryResponse, Port, Product, ProductsResponse, Variant } from '../api/types';
+import type { Derived, HistoryResponse, Port, Product, ProductsResponse, StatusResponse, Variant } from '../api/types';
 
 export function variant(overrides: Partial<Variant> = {}): Variant {
   return {
@@ -99,3 +99,33 @@ export function stored(part: 'lines' | 'hosting' | 'powering' | 'name' | 'device
   };
   return raw.plans.find((p) => p.id === raw.active)![part];
 }
+
+/** What GET /v1/status says: a small US-only catalog with two categories, neither pinned. */
+export const statusResponse = (overrides: Partial<StatusResponse> = {}): StatusResponse => ({
+  now: '2026-11-15T12:00:00Z',
+  products: 42,
+  variants: 60,
+  last_sync: '2026-11-15T11:50:00Z',
+  oldest_check: '2026-11-15T09:00:00Z',
+  last_poll: null,
+  regions: { us: 42 },
+  by_region: [],
+  categories: [
+    { region: 'us', id: 'switching-enterprise', products: 30, pinned: false },
+    { region: 'us', id: 'cameras', products: 12, pinned: false },
+  ],
+  uncategorized: 0,
+  specs: { with: 10, without: 32, not_checked: 30 },
+  techspecs_url: { with: 40, without: 2, not_checked: 0 },
+  never_detailed: 5,
+  variants_by_status: { Available: 50, SoldOut: 10 },
+  watched_from_config: 3,
+  watched_from_ui: 1,
+  pending_items: 0,
+  events_24h: 4,
+  events_7d: 20,
+  pending_events: 0,
+  latest_event: null,
+  db_bytes: 2048,
+  ...overrides,
+});

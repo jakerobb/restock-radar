@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCan, useHistory, useProductSpecs, useProducts } from '../api/queries';
 import { PUBLIC } from '../api/site';
 import { AlertsButton } from './alerts/AlertsButton';
+import { CategoryPin } from './CategoryPin';
 import type { Derived, Port, Product, SpecEntry, SpecOverride } from '../api/types';
 import { MAX_COMPARE, productRef } from '../lib/compare';
 import { counterpart } from '../lib/convertPlan';
@@ -466,8 +467,9 @@ export default function ProductPage() {
               regionRestocks={productData?.region_restocks?.[region]}
               onPage
             />
-            <div className="mt-2">
+            <div className="mt-2 space-y-1">
               <SpecsExpectation region={region} slug={slug} />
+              <CategoryPin region={region} category={product.category} />
             </div>
           </div>
         )}
