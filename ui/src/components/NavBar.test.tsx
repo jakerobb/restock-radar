@@ -22,18 +22,19 @@ const marked = (nav: HTMLElement) =>
     .filter((a) => a.hasAttribute('aria-current'))
     .map((a) => a.textContent);
 
-const ALL = ['Products', 'Finder', 'Compare', 'Plan', 'Recommendations', 'Status', 'About'];
+const ALL = ['Home', 'Catalog', 'Finder', 'Compare', 'Plan', 'Recommendations', 'Status', 'About'];
 
 describe('NavBar', () => {
   it.each([
-    ['/', 'Products'],
+    ['/', 'Home'],
+    ['/catalog', 'Catalog'],
     ['/find', 'Finder'],
     ['/compare', 'Compare'],
     ['/plan', 'Plan'],
     ['/recommendations', 'Recommendations'],
     ['/status', 'Status'],
     ['/about', 'About'],
-    ['/p/us/widget', 'Products'],
+    ['/p/us/widget', 'Catalog'],
   ])('lists every page at %s and marks %s', async (path, label) => {
     const { bar } = await setup(path);
     expect(names(bar)).toEqual(ALL);
@@ -73,7 +74,7 @@ describe('NavBar in a PR preview', () => {
 
   it('names the PR in place of the logo and name', async () => {
     vi.stubEnv('VITE_PREVIEW_PR', '460');
-    await setup('/');
+    await setup('/about');
     const home = screen.getByRole('link', { name: 'PR #460' });
     expect(home).toHaveAttribute('href', '/');
     expect(within(home).queryByRole('img', { hidden: true })).toBeNull();
@@ -81,7 +82,7 @@ describe('NavBar in a PR preview', () => {
   });
 
   it('shows the name outside a preview', async () => {
-    await setup('/');
+    await setup('/about');
     expect(screen.getByRole('link', { name: 'Restock Radar' })).toBeInTheDocument();
   });
 });

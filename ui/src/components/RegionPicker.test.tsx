@@ -41,7 +41,7 @@ function serve(languages: string[] = ['en-US']) {
 describe('RegionPicker', () => {
   it('shows the products of one region, chosen by the browser language to begin with', async () => {
     serve(['de-DE']);
-    renderRoute('/');
+    renderRoute('/catalog');
     expect(await screen.findByRole('heading', { name: /Camera EU/ })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Camera US/ })).not.toBeInTheDocument();
     expect(screen.getByText('eu/waiting-eu')).toBeInTheDocument();
@@ -51,7 +51,7 @@ describe('RegionPicker', () => {
   it('changes region from the dropdown, with a flag for each, and remembers the choice', async () => {
     serve();
     const user = userEvent.setup();
-    renderRoute('/');
+    renderRoute('/catalog');
     expect(await screen.findByRole('heading', { name: /Camera US/ })).toBeInTheDocument();
     expect(screen.queryByText('eu/waiting-eu')).not.toBeInTheDocument();
 
@@ -71,7 +71,7 @@ describe('RegionPicker', () => {
   it('works from the keyboard', async () => {
     serve();
     const user = userEvent.setup();
-    renderRoute('/');
+    renderRoute('/catalog');
     await screen.findByRole('heading', { name: /Camera US/ });
     screen.getByRole('combobox', { name: 'Store region' }).focus();
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
@@ -86,7 +86,7 @@ describe('RegionPicker', () => {
       'GET /v1/history?days=90': { body: historyResponse() },
       'GET /v1/products': { body: productsResponse() },
     });
-    renderRoute('/');
+    renderRoute('/catalog');
     await screen.findByRole('heading', { name: /Widget/ });
     expect(screen.queryByRole('combobox', { name: 'Store region' })).not.toBeInTheDocument();
   });

@@ -15,14 +15,14 @@ function productHeadings(page: Page) {
 }
 
 test('the product list shows the products it counts', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/catalog');
   const all = await typeCount(page, 'All');
   expect(all).toBeGreaterThan(50);
   await expect(productHeadings(page)).toHaveCount(all);
 });
 
 test('a product type narrows the list to that type', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/catalog');
   const all = await typeCount(page, 'All');
   const switches = await typeCount(page, 'Switches');
   expect(switches).toBeGreaterThan(0);
@@ -33,7 +33,7 @@ test('a product type narrows the list to that type', async ({ page }) => {
 });
 
 test('the search box narrows the list', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/catalog');
   await page.getByRole('searchbox', { name: 'Search products and variants' }).fill('Cloud Gateway Fiber');
   await expect(page.getByRole('heading', { level: 2, name: /^Cloud Gateway Fiber/ })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: /^Alarm Control/ })).toHaveCount(0);
@@ -52,7 +52,7 @@ test('a product page shows its price and specs', async ({ page }) => {
 });
 
 test('searching from the navigation bar opens the product', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/catalog');
   await page.getByRole('combobox', { name: 'Search products' }).fill('cloud gateway fiber');
   await expect(page.getByRole('listbox', { name: 'Matching products' }).getByRole('option').first()).toContainText(
     'Cloud Gateway Fiber',
@@ -62,8 +62,21 @@ test('searching from the navigation bar opens the product', async ({ page }) => 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cloud Gateway Fiber');
 });
 
-test('every store region lists products', async ({ page }) => {
+test('the home page searches as soon as you type', async ({ page }) => {
   await page.goto('/');
+  const box = page.getByRole('combobox', { name: 'Search products' });
+  await expect(box).toBeFocused();
+  await page.keyboard.type('ucg-fiber');
+  await expect(page.getByRole('listbox', { name: 'Matching products' }).getByRole('option').first()).toContainText(
+    'Cloud Gateway Fiber',
+  );
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/p/us/ucg-fiber');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cloud Gateway Fiber');
+});
+
+test('every store region lists products', async ({ page }) => {
+  await page.goto('/catalog');
   const picker = page.getByRole('combobox', { name: 'Store region' });
   await picker.click();
   const regions = await page.getByRole('listbox', { name: 'Store region' }).getByRole('option').allInnerTexts();
@@ -80,7 +93,7 @@ test('every store region lists products', async ({ page }) => {
 });
 
 test('the region picker switches to another store region', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/catalog');
   await expect(
     page
       .getByRole('main')

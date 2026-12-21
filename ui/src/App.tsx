@@ -73,7 +73,7 @@ export default function App() {
 
   return (
     // On wide screens the page itself never scrolls: the filter column and the results each scroll on their own.
-    <Page title="Products" className="flex flex-col lg:h-[calc(100dvh-3.5rem)] lg:pb-4">
+    <Page title="Catalog" className="flex flex-col lg:h-[calc(100dvh-3.5rem)] lg:pb-4">
       {data && <TypeFilter types={types} selected={activeType} total={withoutType.length} onChange={setType} />}
 
       <div

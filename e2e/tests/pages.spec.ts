@@ -9,7 +9,8 @@ const pages = [
   { link: 'Recommendations', heading: 'Recommendations', path: '/recommendations' },
   { link: 'Status', heading: 'Status', path: '/status' },
   { link: 'About', heading: 'About', path: '/about' },
-  { link: 'Products', heading: 'Products', path: '/' },
+  { link: 'Catalog', heading: 'Catalog', path: '/catalog' },
+  { link: 'Home', heading: 'Restock Radar', path: '/' },
 ];
 
 test('every page opens from the navigation bar', async ({ page }) => {

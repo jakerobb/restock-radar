@@ -260,7 +260,7 @@ Built (step 6, and the installable app and subscribing in step 7):
   pinning categories;
   the status page's Spec overrides tab is left out by name, since it lists
   every override to anyone.
-- Freshness: the products page's "Last synced" already comes from
+- Freshness: the catalog's "Last synced" already comes from
   `products.json`'s `last_sync`, which says how old the data is, so the
   public build shows it as the LAN one does rather than reading `meta.json`.
 - The server publishes the build with every snapshot, at the bucket's root

@@ -16,6 +16,7 @@ import PrivacyTab from './components/about/PrivacyTab';
 import AlertsPage from './components/AlertsPage';
 import ComparePage, { validateCompareSearch } from './components/ComparePage';
 import FindPage, { validateFindSearch } from './components/FindPage';
+import HomePage from './components/HomePage';
 import { NavBar } from './components/NavBar';
 import { NewBuildNotice } from './components/NewBuildNotice';
 import PlanPage, { validatePlanSearch } from './components/PlanPage';
@@ -54,7 +55,8 @@ const aboutTabs = aboutRoute.addChildren([
 ]);
 
 const routeTree = rootRoute.addChildren([
-  createRoute({ getParentRoute: () => rootRoute, path: '/', component: App }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/catalog', component: App }),
   createRoute({ getParentRoute: () => rootRoute, path: '/status', component: StatusPage }),
   aboutTabs,
   createRoute({

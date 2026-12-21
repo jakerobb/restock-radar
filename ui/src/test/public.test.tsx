@@ -104,13 +104,13 @@ function expectOnlySnapshotReads() {
 
 describe('the public site', () => {
   it('lists the products from the published snapshot', async () => {
-    renderRoute('/');
+    renderRoute('/catalog');
     expect(await screen.findByText('Camera G6')).toBeInTheDocument();
     expectOnlySnapshotReads();
   });
 
   it('reads everything again from a newer snapshot', async () => {
-    renderRoute('/');
+    renderRoute('/catalog');
     await screen.findByText('Camera G6');
     bucket = { ...bucket, ...snapshot('B', 'Camera G6 Pro') };
     await checkForNewSnapshot();

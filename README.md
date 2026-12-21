@@ -87,7 +87,12 @@ The config is read from `CONFIG_PATH`, else `/etc/restock-radar/config.yaml`.
 
 ## Web UI
 
-The server's root (`/`) is a React app (source in [ui/](ui/)): every tracked
+The server's root (`/`) is a React app (source in [ui/](ui/)). Its home page is
+one search box, focused so you can start typing: matching products are listed
+as you type (by name, slug, SKU or store category); click one, or use the
+arrows and Enter, to open its page.
+
+The catalog (`/catalog`) lists every tracked
 product with its variants grouped underneath, each variant's stock status and
 price (struck-through regular price when discounted), and the time of the last
 sync. Under each product, a chart per variant shows the last 30 days: price as
@@ -96,7 +101,7 @@ coming soon, white where nothing was observed). A form at the top adds a product
 or by pasting its store URL. The product is checked against the live store
 first, so a typo is rejected with a message instead of being saved.
 
-A search box in the top bar (a magnifying glass on narrow screens) lists matching products as you type; click one, or use the arrows and Enter, to open its page.
+On every other page the same search is in the top bar (a magnifying glass on narrow screens).
 
 A dropdown at the top (with the store's flags) picks which region's products the site shows, and appears when more than one region is tracked. It starts at the region your browser's language points to (`en-GB` is the UK, `de-DE` Europe, `ja` Japan, ...) and remembers what you choose in the browser. Lists, the finder, compare and the plan's "add" searches follow it; a product page link or a plan keeps whatever regions it already names.
 
