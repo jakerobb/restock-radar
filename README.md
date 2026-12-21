@@ -90,7 +90,10 @@ The config is read from `CONFIG_PATH`, else `/etc/restock-radar/config.yaml`.
 The server's root (`/`) is a React app (source in [ui/](ui/)). Its home page is
 one search box, focused so you can start typing: matching products are listed
 as you type (by name, slug, SKU or store category); click one, or use the
-arrows and Enter, to open its page.
+arrows and Enter, to open its page. Under it, "Just restocked" lists up to
+eight products that came back into stock in the last week and still are, the
+latest first, with the price and when it came back (a store collection's
+colours and sizes count once).
 
 The catalog (`/catalog`) lists every tracked
 product with its variants grouped underneath, each variant's stock status and
