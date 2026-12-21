@@ -116,6 +116,18 @@
       "want": "Back in stock 4 times in the last 30 days. It usually stays in stock for about 5 hours."
     },
     {
+      "name": "a launch now isn't a restock",
+      "tracked": "100d",
+      "restocks": [{ "ago": "0m", "launch": true }],
+      "want": ""
+    },
+    {
+      "name": "a launch isn't counted among the times it came back",
+      "tracked": "100d",
+      "restocks": [{ "ago": "20d", "lasted": "2h", "launch": true }, { "ago": "10d", "lasted": "3h" }, { "ago": "5d", "lasted": "5h" }, { "ago": "2d" }],
+      "want": "Back in stock 3 times in the last 30 days. It usually stays in stock for about 3 hours."
+    },
+    {
       "name": "no restocks",
       "tracked": "100d",
       "restocks": [],

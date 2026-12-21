@@ -28,6 +28,9 @@ type Restock struct {
 	// Inferred marks a restock no read saw (see Event.Inferred): it came and
 	// went between two reads, so how long it lasted is a guess.
 	Inferred bool `json:"inferred,omitempty"`
+	// Launch marks the variant going on sale, from coming soon or pre-order,
+	// rather than coming back.
+	Launch bool `json:"launch,omitempty"`
 }
 
 func (r Restock) ended() bool { return !r.EndedAt.IsZero() }
@@ -44,7 +47,7 @@ func restocksOf(events []eventFacts) []Restock {
 		switch {
 		case f.isRestock():
 			open[k] = len(out)
-			out = append(out, Restock{At: f.at, Inferred: f.inferred})
+			out = append(out, Restock{At: f.at, Inferred: f.inferred, Launch: f.isLaunch()})
 		case f.isSellout():
 			if i, ok := open[k]; ok {
 				out[i].EndedAt, out[i].EndedStatus = f.at, f.newStatus
@@ -62,7 +65,7 @@ func restocksOf(events []eventFacts) []Restock {
 // is when the variant was first tracked.
 //
 // After a restock ends it says how long that one lasted. It says how often the
-// variant has come back lately. While it is in stock it says how soon it is
+// variant has come back lately, not counting its launch. While it is in stock it says how soon it is
 // likely to sell out, from its own recent restocks (or, with too few of those
 // to go on, the region's). Restock lengths split in two: a small batch is gone
 // in minutes, a real shipment lasts hours or days. A median lands between the
@@ -88,7 +91,7 @@ func StockSummary(now, firstSeen time.Time, restocks, region []Restock) string {
 	}
 	day, month := 0, 0
 	for _, r := range restocks {
-		if r.At.After(now.Add(-restockLookback)) {
+		if !r.Launch && r.At.After(now.Add(-restockLookback)) {
 			month++
 			if r.At.After(now.Add(-24 * time.Hour)) {
 				day++
@@ -100,7 +103,7 @@ func StockSummary(now, firstSeen time.Time, restocks, region []Restock) string {
 		parts = append(parts, fmt.Sprintf("Back in stock %d times in the last 24 hours.", day))
 	case month > 1:
 		parts = append(parts, fmt.Sprintf("Back in stock %d times in the last 30 days.", month))
-	case !last.ended() && last.At.Equal(now) && now.Sub(firstSeen) >= restockLookback:
+	case !last.ended() && !last.Launch && last.At.Equal(now) && now.Sub(firstSeen) >= restockLookback:
 		// Said only of a restock as it happens: later, it is no longer news.
 		parts = append(parts, "First restock in 30 days.")
 	}

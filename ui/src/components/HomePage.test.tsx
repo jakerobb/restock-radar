@@ -114,6 +114,15 @@ describe('HomePage', () => {
     expect(third).not.toHaveTextContent('New');
   });
 
+  it('says a product launched, not that it is back, when it first went on sale', async () => {
+    await setup('/', [
+      product({ variants: [variant({ status: 'Available', restocks: [{ at: hoursAgo(3), launch: true }] })] }),
+    ]);
+    const strip = await screen.findByRole('region', { name: "What's new" });
+    expect(strip).toHaveTextContent('Launched 3 hours ago');
+    expect(strip).not.toHaveTextContent('Back');
+  });
+
   it('has no such list when nothing happened lately', async () => {
     await setup();
     expect(screen.queryByRole('region', { name: "What's new" })).toBeNull();

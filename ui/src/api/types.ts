@@ -71,6 +71,8 @@ export interface Restock {
   ended_status?: string;
   /** It came and went between two reads, so how long it lasted is a guess. */
   inferred?: boolean;
+  /** It went on sale, from coming soon or pre-order, rather than coming back. */
+  launch?: boolean;
 }
 
 /** A price event that lowered what a variant costs out the door. */
