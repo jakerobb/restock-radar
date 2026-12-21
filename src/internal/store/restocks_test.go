@@ -19,7 +19,6 @@ type summaryRestock struct {
 
 type summaryCase struct {
 	Name     string           `json:"name"`
-	Tracked  string           `json:"tracked"`
 	Restocks []summaryRestock `json:"restocks"`
 	Region   []summaryRestock `json:"region"`
 	Want     string           `json:"want"`
@@ -67,7 +66,7 @@ func TestStockSummary(t *testing.T) {
 	for _, tc := range cases.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
 			now := cases.Now
-			got := StockSummary(now, now.Add(-span(t, tc.Tracked)), summaryRestocks(t, now, tc.Restocks), summaryRestocks(t, now, tc.Region))
+			got := StockSummary(now, summaryRestocks(t, now, tc.Restocks), summaryRestocks(t, now, tc.Region))
 			if got != tc.Want {
 				t.Errorf("got %q\nwant %q", got, tc.Want)
 			}

@@ -61,19 +61,18 @@ func restocksOf(events []eventFacts) []Restock {
 // StockSummary says, as of now, how a variant's restocks have gone: a sentence
 // or two, or nothing when there's nothing worth saying. restocks are the
 // variant's, oldest first and none beginning after now; region are those of
-// every variant in its region (at least those of the last 30 days); firstSeen
-// is when the variant was first tracked.
+// every variant in its region (at least those of the last 30 days).
 //
 // After a restock ends it says how long that one lasted. It says how often the
 // variant has come back lately, not counting its launch. While it is in stock it says how soon it is
 // likely to sell out, from its own recent restocks (or, with too few of those
-// to go on, the region's). Restock lengths split in two: a small batch is gone
+// to go on, the region's: "storewide", as each region has its own store). Restock lengths split in two: a small batch is gone
 // in minutes, a real shipment lasts hours or days. A median lands between the
 // two and describes neither, so when enough recent restocks sold out quickly
 // it says how many did; only otherwise does it give the median. In the 30 days
 // to December 3, 2026, 18% of restocks were gone within 30 minutes and 42%
 // within 2 hours.
-func StockSummary(now, firstSeen time.Time, restocks, region []Restock) string {
+func StockSummary(now time.Time, restocks, region []Restock) string {
 	if len(restocks) == 0 {
 		return ""
 	}
@@ -103,9 +102,6 @@ func StockSummary(now, firstSeen time.Time, restocks, region []Restock) string {
 		parts = append(parts, fmt.Sprintf("Back in stock %d times in the last 24 hours.", day))
 	case month > 1:
 		parts = append(parts, fmt.Sprintf("Back in stock %d times in the last 30 days.", month))
-	case !last.ended() && !last.Launch && last.At.Equal(now) && now.Sub(firstSeen) >= restockLookback:
-		// Said only of a restock as it happens: later, it is no longer news.
-		parts = append(parts, "First restock in 30 days.")
 	}
 	if last.ended() {
 		return strings.Join(parts, " ")
@@ -123,9 +119,9 @@ func StockSummary(now, firstSeen time.Time, restocks, region []Restock) string {
 	} else if d := restockDurations(region, now.Add(-regionRestockLookback)); len(d) >= minRestocks {
 		if quick := quickSellouts(d); oftenQuick(quick, len(d)) {
 			pct := int(math.Round(100 * float64(quick) / float64(len(d))))
-			parts = append(parts, fmt.Sprintf("In this region, %d%% of restocks in the last 30 days sold out within %s.", pct, within))
+			parts = append(parts, fmt.Sprintf("Storewide, %d%% of restocks in the last 30 days sold out within %s.", pct, within))
 		} else {
-			parts = append(parts, "Restocks in this region usually last "+about(median(d))+".")
+			parts = append(parts, "Restocks storewide usually last "+about(median(d))+".")
 		}
 	}
 	return strings.Join(parts, " ")

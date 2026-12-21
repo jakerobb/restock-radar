@@ -39,7 +39,7 @@ func TestFromEventsTitles(t *testing.T) {
 		{"one product's variants", []store.Event{priced("a", "Black", 100, 80), priced("a", "White", 100, 80)}, "Price dropped on 2 variants of A"},
 		{"one variant twice is one event", []store.Event{priced("a", "Black", 100, 90), priced("a", "Black", 90, 80)}, "A (Black) price decreased"},
 	} {
-		if got := FromEvents(tc.events, link); got.Title != tc.title {
+		if got := FromEvents(tc.events, link, false); got.Title != tc.title {
 			t.Errorf("%s: title %q, want %q", tc.name, got.Title, tc.title)
 		}
 	}
@@ -50,7 +50,7 @@ func TestFromEventsBodyListsTheFirstFew(t *testing.T) {
 	for _, p := range []string{"a", "b", "c", "d", "e", "f"} {
 		events = append(events, priced(p, "", 10000, 9000))
 	}
-	m := FromEvents(events, link)
+	m := FromEvents(events, link, false)
 	want := "A: $100.00 → $90.00\nB: $100.00 → $90.00\nC: $100.00 → $90.00\nD: $100.00 → $90.00\nAnd 2 more."
 	if m.Body != want || m.Click != link(events[0]) {
 		t.Errorf("body %q, click %q", m.Body, m.Click)

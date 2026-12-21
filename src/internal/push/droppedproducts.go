@@ -56,20 +56,15 @@ func droppedMessage(subs []store.DroppedSubscription, now time.Time) store.PushM
 	d := subs[0]
 	// Where it is gone from: one store, or every one, if any subscription was for any region.
 	where := "The " + strings.ToUpper(d.Region) + " store no longer sells it"
-	region := d.Region
 	for _, p := range subs {
 		if p.Region == "" {
-			where, region = "No store sells it any more", ""
+			where = "No store sells it any more"
 			break
 		}
 	}
 	alerts := "your alert for it has been removed"
 	if len(subs) > 1 {
 		alerts = "your alerts for it have been removed"
-	}
-	title := d.Title
-	if region != "" && region != "us" {
-		title = "[" + strings.ToUpper(region) + "] " + title
 	}
 	keys := make([]string, len(subs))
 	for i, p := range subs {
@@ -80,7 +75,7 @@ func droppedMessage(subs []store.DroppedSubscription, now time.Time) store.PushM
 	return store.PushMessage{
 		Subscriber: d.Subscriber,
 		Payload: encodePayload(Payload{
-			Kind: "dropped", Title: title + " is no longer sold", Body: where + ", so " + alerts + ".", Tag: t,
+			Kind: "dropped", Title: d.Title + " is no longer sold", Body: where + ", so " + alerts + ".", Tag: t,
 			Region: d.ProductRegion, Product: d.Product, Slug: d.Slug,
 			// The subscriptions are being deleted, so there's nothing to change from the alert.
 			Subscriptions: nil, At: now.UTC(),

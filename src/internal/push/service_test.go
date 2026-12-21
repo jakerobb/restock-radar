@@ -589,3 +589,44 @@ func TestDateChangeAlertsOnlyThoseWhoAskedForIt(t *testing.T) {
 		t.Errorf("a cleared date sent %d alerts", len(got))
 	}
 }
+
+// An alert says which region it is about only to a subscriber whose
+// subscription covers more than one.
+func TestOnlyMultiRegionSubscriptionsAreToldTheRegion(t *testing.T) {
+	h := newHarness(t)
+	for _, region := range []string{"us", "eu"} {
+		h.apply(region, product(widget, "widget", "SoldOut", 10000, "W-BLK"))
+		h.apply(region, product(gadget, "gadget", "SoldOut", 10000, "G-1"))
+	}
+	for _, s := range []string{"one", "any", "both", "plan1", "plan2"} {
+		h.target("t-"+s, s)
+	}
+	h.subscribe("a", "one", widget, "", "us")
+	h.subscribe("b", "any", widget, "", "")
+	h.subscribe("c", "both", widget, "", "us")
+	h.subscribe("d", "both", widget, "", "")
+	lines := []store.PushPlanLine{{Product: widget, SKU: "W-BLK", Region: "us", Qty: 1}, {Product: gadget, SKU: "G-1", Region: "us", Qty: 1}}
+	lineAlerts := func(p *store.PushPlan) { p.LineBack, p.LinePriceDrop = true, true }
+	h.watchPlan("p1", "plan1", lines, lineAlerts)
+	h.watchPlan("p2", "plan2", []store.PushPlanLine{lines[0], {Product: gadget, SKU: "G-1", Region: "eu", Qty: 1}}, lineAlerts)
+	h.tick()
+
+	check := func(suffix string) {
+		t.Helper()
+		got := map[string]string{}
+		for _, p := range h.tick() {
+			got[p.Target.Subscriber] = payloadOf(t, p).Title
+		}
+		for sub, tag := range map[string]string{"one": "", "any": "[US] ", "both": "[US] ", "plan1": "", "plan2": "[US] "} {
+			if want := tag + "WIDGET (W-BLK) " + suffix; got[sub] != want {
+				t.Errorf("%s: title %q, want %q", sub, got[sub], want)
+			}
+		}
+	}
+	h.apply("us", product(widget, "widget", "Available", 10000, "W-BLK"))
+	check("is in stock")
+	h.apply("us", product(widget, "widget", "Available", 9000, "W-BLK"))
+	h.tick()
+	h.now = h.now.Add(10 * time.Minute) // price alerts are held, then released
+	check("price decreased")
+}

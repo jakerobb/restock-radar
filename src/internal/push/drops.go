@@ -104,8 +104,8 @@ func (s *Service) drop(reason string, f dropFields) {
 
 // dropLate drops the alert a subscriber would have had for an event already
 // too old to send when it was matched.
-func (s *Service) dropLate(e store.Event, c class, link, subscriber string, subscriptions []string, now time.Time) {
-	m := notify.FromEvent(e, link)
+func (s *Service) dropLate(e store.Event, c class, link string, tagged bool, subscriber string, subscriptions []string, now time.Time) {
+	m := notify.FromEvent(e, link, tagged)
 	s.drop(metrics.PushDropLate, dropFields{
 		subscriber: subscriber,
 		payload: Payload{Kind: kindOf(c), Title: m.Title, URL: m.Click,

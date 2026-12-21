@@ -242,26 +242,29 @@ the design assumes failure is normal and loud (see Failure handling).
 - **Event context.** A restock, a sell-out or a price change gets a sentence
   or two saying whether it's notable, worked out from the history recorded
   before it and stored with the event (`events.context`), so a retried
-  notification says the same thing. Notifications add it to the body; it
-  doesn't change their priority. What is said of stock (`StockSummary`) is
+  notification says the same thing. Notifications add it to the body, before the
+  price for a change of stock; it doesn't change their priority. What is said of stock (`StockSummary`) is
   said as of a moment: for an event, the event's. A sell-out says how long the
   restock lasted ("Sold out after about 6 minutes", or "Back in stock and sold
   out again between checks" for an inferred one). Both say how often the
   variant came back lately ("Back in stock 3 times in the last 24 hours", "4
-  times in the last 30 days", or, of a restock as it happens, "First restock
-  in 30 days" for one tracked that long). Going on sale from coming soon or
+  times in the last 30 days"). If it hadn't, a restock says how long it was in
+  stock before it sold out, if that was in the last 30 days ("It had been in
+  stock for 45 days before that", or "at least" that long for one in stock
+  since it was first seen): a short gap in a long supply isn't a rare restock. Going on sale from coming soon or
   pre-order is a launch (`Restock.Launch`): it isn't counted as coming back,
   and the UI says "Launched" of it, but how long it lasted counts below. A restock, or a variant still in
   stock, also says how soon it's likely to sell out, from its last 10 restocks
   that ended in the last 90 days, given at least 3, or else the region's in
-  the last 30 days. Restock lengths split in two (a small batch is gone in
+  the last 30 days, called "storewide" as each region has its own store (left
+  out after saying how long it had been in stock, which tells more). Restock lengths split in two (a small batch is gone in
   minutes, a real shipment lasts hours or days), so a median lands between
   them and describes neither. When at least a third sold out within 30
   minutes, it says how many ("7 of its last 10 restocks sold out within 30
-  minutes", "Its last 3 restocks all sold out within 30 minutes", "In this
-  region, 40% of restocks in the last 30 days sold out within 30 minutes");
+  minutes", "Its last 3 restocks all sold out within 30 minutes", "Storewide,
+  40% of restocks in the last 30 days sold out within 30 minutes");
   otherwise it gives the median ("It usually stays in stock for about 5
-  hours", "Restocks in this region usually last about 2 hours"). In the 30
+  hours", "Restocks storewide usually last about 2 hours"). In the 30
   days to December 3, 2026, 18% of restocks were gone within 30 minutes and
   42% within 2 hours. A price change compares the base price, without surcharges,
   because totals were only recorded from November 2026 and a surcharge would
@@ -663,7 +666,10 @@ reasons. It is off unless the `push:` section enables it.
   held for the subscriber (`push_held`), and when their oldest held one is
   10 minutes old, everything held goes as one alert ("Price dropped on 14 of
   your products"), or as itself if it is alone. The first start begins after
-  the newest event there is, so turning it on sends no history.
+  the newest event there is, so turning it on sends no history. An alert's
+  title labels the product with its region ("[US] ", "[EU] ") only when a
+  subscription it is for covers more than one: any region, or a plan with
+  lines in several. No region is special, the US included.
 - **The outbox** (`push_outbox`) has one row per alert per device, with an
   expiry from the event: 5 minutes for a restock, since a late one is worse
   than none, and an hour for the rest (a grouped price alert, an hour from

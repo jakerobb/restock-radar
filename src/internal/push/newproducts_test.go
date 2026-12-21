@@ -88,7 +88,8 @@ func TestAnyRegionHearsOfAProductOnce(t *testing.T) {
 	for _, p := range got {
 		pl := payloadOf(t, p)
 		want := map[string]string{"t1": "us", "t2": "eu"}[p.Target.ID]
-		if pl.Kind != "new_product" || pl.Region != want {
+		title := map[string]string{"t1": "New product! [US] WIDGET", "t2": "New product! WIDGET"}[p.Target.ID]
+		if pl.Kind != "new_product" || pl.Region != want || pl.Title != title {
 			t.Errorf("%s got %+v", p.Target.ID, pl)
 		}
 	}

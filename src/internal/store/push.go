@@ -363,21 +363,28 @@ func (s *Store) Held(ctx context.Context, subscriber string) ([]PushHeld, error)
 }
 
 // ActivePushSubscriptions returns which of a subscriber's subscriptions exist
-// and aren't paused, with their plan watches that still want price drops.
-func (s *Store) ActivePushSubscriptions(ctx context.Context, subscriber string) (map[string]bool, error) {
+// and aren't paused, with their plan watches that still want price drops, and
+// whether each covers more than one region.
+func (s *Store) ActivePushSubscriptions(ctx context.Context, subscriber string) (multiRegion map[string]bool, err error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id FROM push_subscriptions WHERE subscriber = ?1 AND NOT paused
+		SELECT id, region = '' FROM push_subscriptions WHERE subscriber = ?1 AND NOT paused
 		UNION ALL
-		SELECT id FROM push_plans WHERE subscriber = ?1 AND NOT paused AND line_price_drop`, subscriber)
+		SELECT id, (SELECT COUNT(DISTINCT region) FROM push_plan_lines WHERE plan = push_plans.id) > 1
+		FROM push_plans WHERE subscriber = ?1 AND NOT paused AND line_price_drop`, subscriber)
 	if err != nil {
 		return nil, err
 	}
-	ids, err := scanStrings(rows)
-	out := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		out[id] = true
+	defer func() { _ = rows.Close() }()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		var multiRegion bool
+		if err := rows.Scan(&id, &multiRegion); err != nil {
+			return nil, err
+		}
+		out[id] = multiRegion
 	}
-	return out, err
+	return out, rows.Err()
 }
 
 // ReleaseHeld puts m in the outbox in place of a subscriber's held events, in

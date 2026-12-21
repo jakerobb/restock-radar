@@ -15,7 +15,6 @@ interface CaseRestock {
 }
 interface Case {
   name: string;
-  tracked: string;
   restocks: CaseRestock[];
   region?: CaseRestock[];
   want: string;
@@ -58,7 +57,7 @@ function restocks(list: CaseRestock[] = []): Restock[] {
 
 describe('stockSummary', () => {
   it.each(shared.cases)('$name', (c) => {
-    expect(stockSummary(now, now - span(c.tracked), restocks(c.restocks), restocks(c.region))).toBe(c.want);
+    expect(stockSummary(now, restocks(c.restocks), restocks(c.region))).toBe(c.want);
   });
 });
 

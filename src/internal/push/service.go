@@ -319,6 +319,8 @@ func (s *Service) match(ctx context.Context) error {
 			// One alert per subscriber, however many of their subscriptions match.
 			var order []string
 			bySub := map[string][]string{}
+			// Whether any of those covers more than one region, so the alert says which this is.
+			tagged := map[string]bool{}
 			for _, p := range subs {
 				if !wants(p, e, c) {
 					continue
@@ -327,6 +329,7 @@ func (s *Service) match(ctx context.Context) error {
 					order = append(order, p.Subscriber)
 				}
 				bySub[p.Subscriber] = append(bySub[p.Subscriber], p.ID)
+				tagged[p.Subscriber] = tagged[p.Subscriber] || p.Region == ""
 			}
 			// A plan's line alerts as a subscription to the variant would, and
 			// joins the subscriber's one alert for the event.
@@ -341,15 +344,16 @@ func (s *Service) match(ctx context.Context) error {
 					order = append(order, p.Subscriber)
 				}
 				bySub[p.Subscriber] = append(bySub[p.Subscriber], p.ID)
+				tagged[p.Subscriber] = tagged[p.Subscriber] || p.MultiRegion
 			}
 			for _, sub := range order {
 				switch {
 				case tooOld:
-					late = append(late, func() { s.dropLate(e, c, link, sub, bySub[sub], now) })
+					late = append(late, func() { s.dropLate(e, c, link, tagged[sub], sub, bySub[sub], now) })
 				case c.price():
 					held = append(held, store.PushHeld{Subscriber: sub, EventID: e.ID, Subscriptions: bySub[sub]})
 				default:
-					msgs = append(msgs, eventMessage(e, c, link, sub, bySub[sub]))
+					msgs = append(msgs, eventMessage(e, c, link, tagged[sub], sub, bySub[sub]))
 				}
 			}
 		}
@@ -392,13 +396,16 @@ func (s *Service) release(ctx context.Context) error {
 		ids := make([]int64, len(held))
 		wanted := map[int64]bool{}
 		var keys []string
+		tagged := false // as in match
 		seen := map[string]bool{}
 		for i, h := range held {
 			ids[i] = h.EventID
 			for _, k := range h.Subscriptions {
-				if !active[k] {
+				multiRegion, ok := active[k]
+				if !ok {
 					continue
 				}
+				tagged = tagged || multiRegion
 				wanted[h.EventID] = true
 				if !seen[k] {
 					seen[k] = true
@@ -420,7 +427,7 @@ func (s *Service) release(ctx context.Context) error {
 		}
 		var m *store.PushMessage
 		if len(kept) > 0 {
-			msg := groupMessage(kept, s.linkOrEmpty, sub, keys, now)
+			msg := groupMessage(kept, s.linkOrEmpty, tagged, sub, keys, now)
 			m = &msg
 		}
 		if err := s.store.ReleaseHeld(ctx, sub, ids, m, now); err != nil {

@@ -65,17 +65,18 @@ func money(cents *int64, currency string) string {
 	return fmt.Sprintf("%s%.*f", sym, digits, amount)
 }
 
-// regionTag labels a notification with its store, "[EU] ". The US store is the
-// default and goes unlabelled.
-func regionTag(e store.Event) string {
-	if e.Region == "" || e.Region == "us" {
+// regionTag labels what a notification is about with its store, "[EU] ", when
+// tagged: when whoever it is for hears of more than one region. Every region is
+// labelled alike, the US included.
+func regionTag(region string, tagged bool) string {
+	if region == "" || !tagged {
 		return ""
 	}
-	return "[" + strings.ToUpper(e.Region) + "] "
+	return "[" + strings.ToUpper(region) + "] "
 }
 
-func name(e store.Event) string {
-	n := regionTag(e) + e.ProductTitle
+func name(e store.Event, tagged bool) string {
+	n := regionTag(e.Region, tagged) + e.ProductTitle
 	if e.VariantTitle != "" && !strings.EqualFold(e.VariantTitle, "default") {
 		n += " (" + e.VariantTitle + ")"
 	}
@@ -158,8 +159,14 @@ func priceChange(e store.Event, always bool) string {
 	return ""
 }
 
+// statusBody says all there is to say of the stock, then the price.
 func statusBody(e store.Event, alwaysPrice bool) string {
-	return strings.TrimSpace(previousState(e) + " " + priceChange(e, alwaysPrice))
+	return joinSentences(previousState(e), e.Context, priceChange(e, alwaysPrice))
+}
+
+// joinSentences puts a space between those that aren't empty.
+func joinSentences(parts ...string) string {
+	return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), " ")
 }
 
 // newProductBody says whether the new product can be bought and what it costs,
@@ -195,12 +202,12 @@ func humanDate(s string) string {
 // dateEvent is the title and body for a restock or launch date set or moved
 // (one cleared isn't alerted on): "U7 Pro: restock pushed back to Jan 9, 2027",
 // "Was Dec 2, 2026."
-func dateEvent(e store.Event) (string, string) {
+func dateEvent(e store.Event, tagged bool) (string, string) {
 	what, oldD, newD := "restock", e.OldRestockETA, e.NewRestockETA
 	if e.Kind == store.KindPreOrderLaunch {
 		what, oldD, newD = "launch", e.OldLaunchDate, e.NewLaunchDate
 	}
-	title := name(e) + ": " + what
+	title := name(e, tagged) + ": " + what
 	if oldD == "" {
 		return title + " expected " + humanDate(newD), ""
 	}
@@ -229,12 +236,13 @@ func preOrderTitle(name string, e store.Event) (string, int, []string) {
 	return name + " is available for pre-order", 4, []string{"ticket"}
 }
 
-// FromEvent renders an event. storeURL is the product page for the event's region.
-func FromEvent(e store.Event, storeURL string) Message {
+// FromEvent renders an event. storeURL is the product page for the event's
+// region; tagged labels the product with that region (see regionTag).
+func FromEvent(e store.Event, storeURL string, tagged bool) Message {
 	m := Message{Click: storeURL}
 	switch e.Kind {
 	case store.KindStatus:
-		m.Title = name(e)
+		m.Title = name(e, tagged)
 		switch e.NewStatus {
 		case "Available":
 			m.Title += " is in stock"
@@ -258,26 +266,26 @@ func FromEvent(e store.Event, storeURL string) Message {
 			m.Tags = []string{"eyes"}
 		}
 	case store.KindPreOrderQueue:
-		m.Title, m.Priority, m.Tags = preOrderTitle(name(e), e)
+		m.Title, m.Priority, m.Tags = preOrderTitle(name(e, tagged), e)
 		if p := e.TotalNew(); p != nil {
 			m.Body = money(p, e.Currency) + "."
 		}
 	case store.KindNew:
-		m.Title = "New product! " + regionTag(e) + e.ProductTitle
+		m.Title = "New product! " + regionTag(e.Region, tagged) + e.ProductTitle
 		m.Body = newProductBody(e)
 		m.Tags = []string{"new"}
 	case store.KindRestockETA, store.KindPreOrderLaunch:
-		m.Title, m.Body = dateEvent(e)
+		m.Title, m.Body = dateEvent(e, tagged)
 		m.Tags = []string{"calendar"}
 	case store.KindPrice:
-		m.Title, m.Body = priceEvent(e)
+		m.Title, m.Body = priceEvent(e, tagged)
 		m.Tags = []string{"moneybag"}
 		if oldP, newP := e.TotalOld(), e.TotalNew(); oldP != nil && newP != nil && *newP < *oldP {
 			m.Tags = []string{"chart_with_downwards_trend"}
 		}
 	}
-	if e.Context != "" {
-		m.Body = strings.TrimSpace(m.Body + " " + e.Context)
+	if e.Kind != store.KindStatus { // whose body has it already, before the price
+		m.Body = joinSentences(m.Body, e.Context)
 	}
 	return m
 }
@@ -330,7 +338,7 @@ func direction(oldV, newV *int64) string {
 // priceEvent renders a price event: a title saying whether the price, the
 // surcharges, or both increased or decreased, and a body with the total
 // before and after and what moved.
-func priceEvent(e store.Event) (title, body string) {
+func priceEvent(e store.Event, tagged bool) (title, body string) {
 	baseChanged := !equalPtr(e.OldPriceCents, e.NewPriceCents) || !equalPtr(e.OldRegularPriceCents, e.NewRegularPriceCents)
 	added, removed := diffTypes(e.OldSurchargeTypes, e.NewSurchargeTypes), diffTypes(e.NewSurchargeTypes, e.OldSurchargeTypes)
 	oldSur, newSur := surchargeAmount(e.OldPriceCents, e.OldTotalCents), surchargeAmount(e.NewPriceCents, e.NewTotalCents)
@@ -340,7 +348,7 @@ func priceEvent(e store.Event) (title, body string) {
 	wasOnSale := onSale(e.OldPriceCents, e.OldRegularPriceCents)
 	isOnSale := onSale(e.NewPriceCents, e.NewRegularPriceCents)
 
-	title = name(e)
+	title = name(e, tagged)
 	switch {
 	case baseChanged && surchargeChanged:
 		title += " price and surcharges " + direction(e.TotalOld(), e.TotalNew())
