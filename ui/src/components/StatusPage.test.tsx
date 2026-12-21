@@ -406,6 +406,31 @@ describe('products with no tech specs', () => {
     ).toEqual(['Cable', 'Tie']);
   });
 
+  it('says nothing is left to see when every product is marked as having none to expect', async () => {
+    stubFetch({
+      'GET /v1/status': { body: status() },
+      'GET /v1/specs/gaps': {
+        body: {
+          products: [
+            gap({ not_expected: true }),
+            gap({ region: 'eu', id: 'p2', slug: 'cable-eu', not_expected: true }),
+          ],
+          not_expected: [{ slug: 'cable', reason: '', created_at: '2026-11-15T10:00:00Z' }],
+        },
+      },
+    });
+    renderRoute('/status');
+    await userEvent.click(await screen.findByRole('tab', { name: 'Products without tech specs' }));
+    const card = await screen.findByRole('region', { name: 'Products with no usable tech specs' });
+    expect(card).toHaveTextContent('All are marked as ‘none expected’; nothing to see here.');
+    expect(card).not.toHaveTextContent('0 of');
+
+    await userEvent.click(
+      within(within(card).getByRole('group', { name: 'Region' })).getByRole('button', { name: /Europe/ }),
+    );
+    expect(card).toHaveTextContent('In Europe, all are marked as ‘none expected’; nothing to see here.');
+  });
+
   it('lists the products whose specs the parsers had trouble with, and what the trouble was', async () => {
     stubFetch({
       'GET /v1/status': { body: status() },
