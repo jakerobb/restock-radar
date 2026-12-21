@@ -2,9 +2,9 @@
 
 Status: built, December 2026.
 
-Every pull request from this repository (not forks, not Renovate's) gets a
-preview on the homelab cluster, kept up to date on every push and taken down
-when the PR is merged or closed:
+Every pull request from this repository (not forks) gets a preview on the
+homelab cluster, kept up to date on every push and taken down when the PR is
+merged or closed:
 
 - `https://pr<N>-restock-radar.jakerobb.org`: the server's web UI and API, as
   at `restock-radar.jakerobb.org`.
