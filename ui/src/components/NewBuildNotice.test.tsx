@@ -45,7 +45,7 @@ describe('NewBuildNotice', () => {
     runBuild('/assets/index-old.js', '/assets/index-old.css');
     const fetch = serve(page('/assets/index-new.js', '/assets/index-old.css'));
     renderWithClient(<NewBuildNotice />);
-    expect(await screen.findByText('A newer version of Restock Radar is out.')).toBeInTheDocument();
+    expect(await screen.findByText('A newer version of Restock Radar is available.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/index.html', { cache: 'no-cache' });
   });

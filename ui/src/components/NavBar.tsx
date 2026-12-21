@@ -12,11 +12,11 @@ import { RegionPicker } from './RegionPicker';
 const ALL_PAGES = [
   { to: '/', label: 'Home' },
   { to: '/catalog', label: 'Catalog', under: '/p' },
-  { to: '/find', label: 'Finder' },
   { to: '/compare', label: 'Compare' },
+  { to: '/find', label: 'Finder' },
   { to: '/plan', label: 'Plan' },
-  { to: '/recommendations', label: 'Recommendations' },
   { to: '/alerts', label: 'Alerts' },
+  { to: '/recommendations', label: 'Recommendations' },
   { to: '/status', label: 'Status' },
   { to: '/about', label: 'About' },
 ] as const;
