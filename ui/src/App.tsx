@@ -1,3 +1,4 @@
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useProducts } from './api/queries';
 import { useHistoryDays } from './hooks/useHistoryDays';
@@ -19,16 +20,32 @@ import { inRegion } from './lib/region';
 import { Page } from './components/ui/Page';
 import { LoadState } from './components/ui/LoadState';
 
+export interface CatalogSearch {
+  /** What is in the search box, so a link (such as the home page's "Advanced search") can bring words with it. */
+  q?: string;
+}
+
+export function validateCatalogSearch(raw: Record<string, unknown>): CatalogSearch {
+  const q = typeof raw.q === 'string' || typeof raw.q === 'number' ? String(raw.q) : '';
+  return q.trim() === '' ? {} : { q };
+}
+
 export default function App() {
   const productsQuery = useProducts();
   const { data: allData } = productsQuery;
   const { region } = useRegion();
   const [historyDays, setHistoryDays] = useHistoryDays();
   const [sort, setSort] = useSort();
-  const [query, setQuery] = useState('');
+  const search = useSearch({ strict: false }) as CatalogSearch;
+  const navigate = useNavigate();
+  const query = search.q ?? '';
+  // Replace, not push: each word typed isn't a page to go "back" to.
+  const setQuery = (q: string) =>
+    void navigate({ to: '/catalog', search: q.trim() === '' ? {} : { q }, replace: true });
   const [type, setType] = useState('');
   const [chosenTags, setChosenTags] = useState<string[]>([]);
-  const [sidebarOpen, toggleSidebar] = useSidebarOpen();
+  // Words brought in from elsewhere are in the column's search box, so it shows.
+  const [sidebarOpen, toggleSidebar] = useSidebarOpen(query.trim() !== '');
   const [inStockOnly, setInStockOnly] = useState(false);
   const [onSaleOnly, setOnSaleOnly] = useState(false);
 

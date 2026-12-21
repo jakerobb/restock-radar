@@ -10,9 +10,12 @@ function read(): boolean {
   }
 }
 
-/** Whether the wide-screen filter column is shown, remembered in browser storage across visits. */
-export function useSidebarOpen(): [boolean, () => void] {
-  const [open, setOpen] = useState(read);
+/**
+ * Whether the wide-screen filter column is shown, remembered in browser storage across visits. `openNow` shows it on
+ * this visit whatever was remembered, without changing what is: for arriving with a search already in its box.
+ */
+export function useSidebarOpen(openNow = false): [boolean, () => void] {
+  const [open, setOpen] = useState(() => openNow || read());
   const toggle = useCallback(() => {
     setOpen((prev) => {
       try {

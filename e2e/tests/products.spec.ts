@@ -75,6 +75,20 @@ test('the home page searches as soon as you type', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cloud Gateway Fiber');
 });
 
+test("the home page's advanced search takes what was typed to the catalog", async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('combobox', { name: 'Search products' })).toBeFocused();
+  await page.keyboard.type('gateway fiber');
+  // Tab leaves the box, closing its list, for the link under it; the open list has a link of its own, clicked here.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Advanced search', exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.getByRole('link', { name: 'Advanced search for “gateway fiber”' }).click();
+  await expect(page).toHaveURL('/catalog?q=gateway+fiber');
+  await expect(page.getByRole('searchbox', { name: 'Search products and variants' })).toHaveValue('gateway fiber');
+  await expect(page.getByRole('heading', { name: /Cloud Gateway Fiber/ }).first()).toBeVisible();
+});
+
 test('every store region lists products', async ({ page }) => {
   await page.goto('/catalog');
   const picker = page.getByRole('combobox', { name: 'Store region' });

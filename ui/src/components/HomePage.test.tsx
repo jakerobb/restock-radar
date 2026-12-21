@@ -47,6 +47,20 @@ describe('HomePage', () => {
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/p/us/ucg-fiber'));
   });
 
+  it('links to the catalog under the box, taking what has been typed', async () => {
+    const { user, router } = await setup();
+    const link = screen.getByRole('link', { name: 'Advanced search' });
+    expect(link).toHaveAttribute('href', '/catalog');
+    await user.keyboard('  gateway fiber ');
+    expect(link).toHaveAttribute('href', '/catalog?q=gateway+fiber');
+    // The open list covers that link, so it has its own.
+    const inList = screen.getByRole('link', { name: 'Advanced search for “gateway fiber”' });
+    expect(inList).toHaveAttribute('href', '/catalog?q=gateway+fiber');
+    await user.click(inList);
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/catalog'));
+    expect(await screen.findByRole('searchbox', { name: 'Search products and variants' })).toHaveValue('gateway fiber');
+  });
+
   it('lists what came back into stock lately, each linking to its page', async () => {
     await setup('/', [
       ...catalog,

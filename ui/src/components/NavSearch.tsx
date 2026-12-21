@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useProducts } from '../api/queries';
 import type { Product } from '../api/types';
 import { suggestionClasses, useCombobox } from '../hooks/useCombobox';
@@ -38,6 +38,8 @@ export function ProductSearch({
   placeholder = 'Search products',
   autoFocus,
   onChosen,
+  onQueryChange,
+  listFooter,
 }: {
   className?: string;
   inputClassName?: string;
@@ -45,12 +47,20 @@ export function ProductSearch({
   placeholder?: string;
   autoFocus?: boolean;
   onChosen?: () => void;
+  /** Told what is in the box whenever it changes. */
+  onQueryChange?: (query: string) => void;
+  /** Goes at the foot of the open list, under the matches: somewhere else to look, given the words typed. */
+  listFooter?: (query: string) => ReactNode;
 }) {
   const { data } = useProducts();
   const { region } = useRegion();
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState('');
+  const [query, setQueryState] = useState('');
+  const setQuery = (q: string) => {
+    setQueryState(q);
+    onQueryChange?.(q);
+  };
   // The list goes away when the box is left or on Esc, and comes back on the way back in.
   const [open, setOpen] = useState(false);
   const products = useMemo(() => inRegion(data?.products ?? [], region), [data?.products, region]);
@@ -132,6 +142,10 @@ export function ProductSearch({
             <p role="status" className="hint px-3 py-2">
               Nothing matches.
             </p>
+          )}
+          {listFooter && (
+            // As with the matches, the box keeps the focus, so the list is still there when the click lands.
+            <div onMouseDown={(e) => e.preventDefault()}>{listFooter(query.trim())}</div>
           )}
         </div>
       )}

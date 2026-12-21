@@ -1,12 +1,25 @@
+import { Link } from '@tanstack/react-router';
+import { useState, type ReactNode } from 'react';
 import { JustRestocked } from './JustRestocked';
 import { ProductSearch, SearchIcon } from './NavSearch';
 
 /**
  * The front page: the name and one search box, which has the focus, so a first visit can start typing at once, and
  * under it what just came back into stock. The whole list of products is the catalog's, a click away in the
- * navigation bar. It has no Page frame: its title is the name over the box rather than a heading at the top.
+ * navigation bar or by "Advanced search" under the box, which takes what has been typed with it. It has no Page frame: its title is the name over the box rather than a heading at the top.
  */
+/** To the catalog, its search holding `words`. */
+function AdvancedSearch({ words, className, children }: { words: string; className: string; children: ReactNode }) {
+  return (
+    <Link to="/catalog" search={words ? { q: words } : {}} className={className}>
+      {children}
+    </Link>
+  );
+}
+
 export default function HomePage() {
+  const [query, setQuery] = useState('');
+  const words = query.trim();
   return (
     <main className="flex flex-col items-center px-4 pt-[16dvh] pb-12">
       <img src="/favicon.svg" alt="" className="size-14 sm:size-16" />
@@ -20,7 +33,22 @@ export default function HomePage() {
           inputClassName="rounded-full! py-3! pr-5! pl-12! text-base shadow-sm sm:text-lg"
           placeholder="Search by name, SKU or slug"
           listClassName="absolute inset-x-0 z-20 mt-2 max-h-[60dvh] overflow-y-auto rounded-2xl border border-line bg-surface shadow-lg"
+          onQueryChange={setQuery}
+          // The open list covers the link under the box, so it has one of its own.
+          listFooter={(q) => (
+            <AdvancedSearch
+              words={q}
+              className="block border-t border-line px-3 py-2 text-right text-sm text-muted hover:bg-accent/10 hover:text-ink"
+            >
+              Advanced search for “{q}”
+            </AdvancedSearch>
+          )}
         />
+      </div>
+      <div className="mt-2 flex w-full max-w-xl justify-end px-5 text-sm">
+        <AdvancedSearch words={words} className="text-muted underline-offset-2 hover:text-ink hover:underline">
+          Advanced search
+        </AdvancedSearch>
       </div>
       <JustRestocked />
     </main>
