@@ -4,6 +4,7 @@ import { useProducts } from '../api/queries';
 import type { Product } from '../api/types';
 import { suggestionClasses, useCombobox } from '../hooks/useCombobox';
 import { useRegion } from '../hooks/useRegion';
+import { cn } from '../lib/cn';
 import { productRef } from '../lib/compare';
 import { matchesQuery, nameHasPhrase, typeOf } from '../lib/filter';
 import { inRegion } from '../lib/region';
@@ -27,16 +28,20 @@ function suggest(products: Product[], query: string): Product[] {
 
 /**
  * A search box over the picked region's products, with the matches listed under it. Choosing one (click, or arrows and
- * Enter) goes to its page. `className` places the list.
+ * Enter) goes to its page. `className` places the box and `listClassName` the list; `inputClassName` sizes the box.
  */
-function ProductSearch({
+export function ProductSearch({
   className,
+  inputClassName = 'py-1! text-base lg:text-sm',
   listClassName,
+  placeholder = 'Search products',
   autoFocus,
   onChosen,
 }: {
   className?: string;
+  inputClassName?: string;
   listClassName: string;
+  placeholder?: string;
   autoFocus?: boolean;
   onChosen?: () => void;
 }) {
@@ -86,10 +91,10 @@ function ProductSearch({
       <TextInput
         ref={input}
         type="search"
-        className="w-full py-1! text-base lg:text-sm"
+        className={cn('w-full', inputClassName)}
         {...combo.inputProps}
         aria-label="Search products"
-        placeholder="Search products"
+        placeholder={placeholder}
         autoFocus={autoFocus}
         value={query}
         onChange={(e) => {
@@ -131,6 +136,24 @@ function ProductSearch({
         </div>
       )}
     </div>
+  );
+}
+
+/** A magnifying glass. */
+export function SearchIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      className={className}
+    >
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
+    </svg>
   );
 }
 
@@ -196,18 +219,7 @@ export function NavSearchButton() {
         onClick={() => setOpen(!open)}
         className="focus-ring-flush flex h-7.5 cursor-pointer items-center rounded-lg border border-line bg-surface px-2.5 text-ink"
       >
-        <svg
-          aria-hidden
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          className="size-4"
-        >
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-4-4" />
-        </svg>
+        <SearchIcon className="size-4" />
       </button>
       {open && (
         // Placed against the bar, so it is as wide as the window.

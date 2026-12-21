@@ -10,7 +10,8 @@ import { RegionPicker } from './RegionPicker';
 
 /** The site's top-level pages, in the order they are listed. A new page goes here. Alerts are the public site's only. */
 const ALL_PAGES = [
-  { to: '/', label: 'Products', under: '/p' },
+  { to: '/', label: 'Home' },
+  { to: '/catalog', label: 'Catalog', under: '/p' },
   { to: '/find', label: 'Finder' },
   { to: '/compare', label: 'Compare' },
   { to: '/plan', label: 'Plan' },
@@ -120,9 +121,10 @@ export function NavBar() {
       </nav>
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
         {signedIn && <span className="hint hidden truncate 2xl:inline">{signedIn}</span>}
-        <NavSearchBox />
+        {/* The home page is a search box of its own. */}
+        {pathname !== '/' && <NavSearchBox />}
         <RegionPicker />
-        <NavSearchButton />
+        {pathname !== '/' && <NavSearchButton />}
         <div ref={menu} className="relative shrink-0 md:hidden">
           <button
             ref={button}

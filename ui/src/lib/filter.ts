@@ -19,9 +19,9 @@ const ALIASES: Record<string, string[]> = {
   router: ['gateway'],
 };
 
-/** The text a search runs over: names, SKUs, and the words of the store category (physical-security-nvr). */
+/** The text a search runs over: names, slugs, SKUs, and the words of the store category (physical-security-nvr). */
 function searchText(p: Product): string {
-  return [p.title, p.category.replaceAll('-', ' '), ...p.variants.flatMap((v) => [v.title, v.sku])]
+  return [p.title, p.slug, p.category.replaceAll('-', ' '), ...p.variants.flatMap((v) => [v.title, v.sku])]
     .join('\n')
     .toLowerCase();
 }

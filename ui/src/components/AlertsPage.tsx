@@ -176,8 +176,8 @@ function Subscriptions({
       {subscriptions.length === 0 ? (
         <p className="mt-2 text-muted">
           None. Open a product and choose Get alerts.{' '}
-          <Link to="/" className="text-accent underline-offset-2 hover:underline">
-            Products
+          <Link to="/catalog" className="text-accent underline-offset-2 hover:underline">
+            Catalog
           </Link>
         </p>
       ) : (
@@ -622,8 +622,8 @@ export default function AlertsPage() {
         <Card title="You have no alerts yet" titleClassName="mb-2 text-lg">
           <p>
             Open a product and choose Get alerts to hear when it's back in stock or its price drops.{' '}
-            <Link to="/" className="text-accent underline-offset-2 hover:underline">
-              Products
+            <Link to="/catalog" className="text-accent underline-offset-2 hover:underline">
+              Catalog
             </Link>
           </p>
         </Card>

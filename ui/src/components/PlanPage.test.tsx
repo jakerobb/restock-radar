@@ -80,10 +80,10 @@ describe('adding to the plan', () => {
     expect(await screen.findByRole('link', { name: 'In plan (2)' })).toBeInTheDocument();
   });
 
-  it('adds from a product card on the main page', async () => {
+  it('adds from a product card in the catalog', async () => {
     catalog();
     const user = userEvent.setup();
-    renderRoute('/');
+    renderRoute('/catalog');
     await user.click(await screen.findByRole('button', { name: 'Add Access Point to the plan' }));
     expect(await screen.findByRole('link', { name: 'Plan (1)' })).toBeInTheDocument();
     expect(stored('lines')).toEqual(['us/ap:AP-1:1:15000']);

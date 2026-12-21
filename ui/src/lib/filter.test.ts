@@ -60,6 +60,10 @@ describe('matchesQuery extras', () => {
     expect(matchesQuery(aiKey, 'physical security')).toBe(true);
     expect(matchesQuery(gateway, 'nvr')).toBe(false);
   });
+  it('matches the slug', () => {
+    expect(matchesQuery(product({ title: 'Cloud Gateway Fiber', slug: 'ucg-fiber' }), 'ucg-fiber')).toBe(true);
+    expect(matchesQuery(product({ title: 'Cloud Gateway Fiber', slug: 'ucg-fiber' }), 'udm-pro')).toBe(false);
+  });
   it('expands aliases', () => {
     expect(
       matchesQuery(product({ title: 'Network Video Recorder Pro', variants: [variant({ sku: 'X' })] }), 'nvr'),
