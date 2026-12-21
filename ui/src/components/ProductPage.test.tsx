@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { resetRegionChoice } from '../hooks/useRegion';
-import type { ProductSpecsResponse, SpecEntry } from '../api/types';
-import { derived, historyResponse, port, product, productsResponse, statusResponse } from '../test/fixtures';
+import type { Product, ProductSpecsResponse, SpecEntry } from '../api/types';
+import { derived, historyResponse, port, product, productsResponse, statusResponse, variant } from '../test/fixtures';
 import { renderRoute, signedInMe, stubFetch } from '../test/render';
 import { getCompared, setCompared } from '../lib/compareStore';
 
@@ -119,6 +119,51 @@ describe('ProductPage', () => {
 
     await userEvent.click(await screen.findByRole('link', { name: 'Compare with…' }));
     await waitFor(() => expect(getCompared()).toEqual(['us/other', 'us/widget']));
+  });
+
+  describe('alternatives', () => {
+    const gateway = (slug: string, title: string, cents: number, status = 'Available') =>
+      product({ id: slug, slug, title, type: 'Gateways', variants: [variant({ status, price_cents: cents })] });
+    const specsOf = (slug: string, mbps: number) =>
+      derived({
+        slug,
+        metrics: [{ name: 'ids_ips_throughput_mbps', value: mbps, unit: 'Mbps', at_least: false, raw: '' }],
+      });
+    const stub = (own: Product, others: Product[]) =>
+      stubFetch({
+        'GET /v1/products': { body: productsResponse({ products: [own, ...others] }) },
+        'GET /v1/products/us/widget/specs': {
+          body: specsResponse({ specs: [], overrides: [], derived: specsOf('widget', 5000) }),
+        },
+        'GET /v1/history?days=90': { body: historyResponse() },
+        'GET /v1/derived': { body: [specsOf('widget', 5000), ...others.map((o) => specsOf(o.slug, 4000))] },
+      });
+
+    it('lists what is in stock with similar specs when the product is sold out, and how each differs', async () => {
+      stub(gateway('widget', 'Widget', 20000, 'SoldOut'), [gateway('gadget', 'Gadget', 25000)]);
+      renderRoute('/p/us/widget');
+
+      const card = await screen.findByRole('region', { name: 'Alternatives' });
+      expect(card).toHaveTextContent('In stock now, with similar specs.');
+      expect(within(card).getByRole('link', { name: 'Gadget' })).toHaveAttribute('href', '/p/us/gadget');
+      expect(card).toHaveTextContent('IDS/IPS throughput: 4000 Mbps, not 5000 Mbps');
+      expect(card).toHaveTextContent('$50 more');
+    });
+
+    it('lists only what costs less when the product is in stock, the first few until asked for the rest', async () => {
+      stub(gateway('widget', 'Widget', 20000), [
+        ...[1, 2, 3, 4, 5, 6].map((n) => gateway(`cheap-${n}`, `Cheap ${n}`, 15000 + n * 100)),
+        gateway('dear', 'Dear', 25000),
+      ]);
+      renderRoute('/p/us/widget');
+
+      const card = await screen.findByRole('region', { name: 'Alternatives' });
+      expect(card).toHaveTextContent('In stock for less, with similar specs.');
+      expect(within(card).getAllByRole('listitem')).toHaveLength(4);
+      await userEvent.click(within(card).getByRole('button', { name: 'Show 2 more' }));
+      expect(within(card).getAllByRole('listitem')).toHaveLength(6);
+      expect(within(card).queryByText('Dear')).not.toBeInTheDocument();
+    });
   });
 
   it('shows the product, what is derived from its specs, and the specification with overrides beside the published value', async () => {

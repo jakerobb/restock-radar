@@ -73,9 +73,11 @@ searches that is trivial; nothing needs an index.
   numbers. Each can be removed or loosened before saving, and the price limit
   starts at the product's current price. That asks for "this, or anything as
   good, under $X"; the product itself matches, so its own restock alerts too.
-- **Turning a product into requirements** is new code (a `requirementsFor`
-  beside `judge`). The planned alternatives on the product page
-  ([ui-roadmap.md](ui-roadmap.md#alternatives)) can use it too.
+- **Turning a product into requirements** can start from `requirementsFor` in
+  `ui/src/lib/alternatives.ts`, which the product page's alternatives use
+  ([DESIGN.md](../../DESIGN.md#alternatives)). Some of what it returns
+  (camera resolution, an NVR's cameras, the applications a console runs) has
+  no text form yet, since the Find page doesn't offer it.
 - **Editing:** the app's subscription list shows each saved search by its
   name and description; opening one loads it into the Find page, and saving
   there updates it.
@@ -83,7 +85,9 @@ searches that is trivial; nothing needs an index.
 ## What the plan must still answer
 
 - **Requirements from a product.** Which of a product's specs the product
-  page proposes as requirements, for each type of product.
+  page proposes as requirements, for each type of product. The alternatives'
+  choice is a first answer, but it leaves out kinds of product and suits
+  matching more than editing.
 
 ## Static publish
 
