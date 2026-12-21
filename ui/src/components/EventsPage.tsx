@@ -130,10 +130,10 @@ export default function EventsPage() {
         (days.length === 0 ? (
           <PageMessage>
             {shown.length === 0
-              ? 'Pick a kind of event to see.'
+              ? 'All event types are filtered out.'
               : all.length === 0
                 ? 'Nothing happened in the last week.'
-                : 'Nothing of the kinds picked happened in the last week.'}
+                : 'Nothing happened in the last week that matches your event filter.'}
           </PageMessage>
         ) : (
           days.map((day) => (
