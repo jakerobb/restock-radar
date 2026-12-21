@@ -14,6 +14,7 @@ type summaryRestock struct {
 	Lasted   string `json:"lasted"`
 	Ended    string `json:"ended"`
 	Inferred bool   `json:"inferred"`
+	Launch   bool   `json:"launch"`
 }
 
 type summaryCase struct {
@@ -38,7 +39,7 @@ func span(t *testing.T, s string) time.Duration {
 func summaryRestocks(t *testing.T, now time.Time, in []summaryRestock) []Restock {
 	var out []Restock
 	for _, r := range in {
-		x := Restock{At: now.Add(-span(t, r.Ago)), Inferred: r.Inferred}
+		x := Restock{At: now.Add(-span(t, r.Ago)), Inferred: r.Inferred, Launch: r.Launch}
 		if r.Lasted != "" {
 			x.EndedAt, x.EndedStatus = x.At.Add(span(t, r.Lasted)), "SoldOut"
 			if r.Ended != "" {
@@ -79,6 +80,15 @@ func TestSelloutContext(t *testing.T) {
 	got := eventContext(status(ctxNow, "v", "Available", "SoldOut"), variant, nil, ago(100*day))
 	if want := "Sold out after about 6 minutes. Back in stock 2 times in the last 30 days."; got != want {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestRestocksOfMarksLaunches(t *testing.T) {
+	for old, want := range map[string]bool{"ComingSoon": true, "PreOrderRegister": true, "SoldOut": false, "": false} {
+		got := restocksOf([]eventFacts{status(ago(time.Hour), "v", old, "Available")})
+		if len(got) != 1 || got[0].Launch != want {
+			t.Errorf("from %q: got %+v, want launch %v", old, got, want)
+		}
 	}
 }
 

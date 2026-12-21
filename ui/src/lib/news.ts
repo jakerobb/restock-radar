@@ -9,14 +9,14 @@ export const NEWS_WINDOW = 7 * DAY;
 /** The most the home page lists. */
 export const MAX_WHATS_NEW = 8;
 
-/** The kinds of news, in the order they are offered as filters. */
+/** The kinds of news ("back" is any arrival in stock, a launch included), in the order they are offered as filters. */
 export const NEWS_KINDS = ['new', 'back', 'sale', 'drop', 'preorder'] as const;
 export type NewsKind = (typeof NEWS_KINDS)[number];
 
 /** What each kind is called: as a filter, and as the badge on an item. */
 export const KIND_LABELS: Record<NewsKind, { filter: string; badge: string }> = {
   new: { filter: 'New products', badge: 'New' },
-  back: { filter: 'Restocks', badge: 'Back in stock' },
+  back: { filter: 'In stock', badge: 'Back in stock' },
   sale: { filter: 'Sales', badge: 'Sale' },
   drop: { filter: 'Price drops', badge: 'Price drop' },
   preorder: { filter: 'Pre-orders', badge: 'Pre-orders open' },
@@ -33,6 +33,8 @@ export interface NewsItem {
   drop?: PriceDrop;
   /** Whether it still holds: still in stock, the price no higher, still taking pre-orders. A new product always is. */
   current: boolean;
+  /** For an arrival in stock, whether the variant went on sale then rather than coming back. */
+  launched?: boolean;
   /** When it stopped holding, if that is known (a restock's end). */
   endedAt?: string;
   /** Whether the product was found new within the window, whatever this item is. */
@@ -76,6 +78,7 @@ export function news(products: readonly Product[], now: number): NewsItem[] {
           at: restock.at,
           current: !restock.ended_at && variant.status === 'Available',
           endedAt: restock.ended_at,
+          launched: restock.launch,
           productIsNew,
         });
       }

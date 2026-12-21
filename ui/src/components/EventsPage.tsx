@@ -161,7 +161,7 @@ function EventRow({ item }: { item: NewsItem }) {
       </time>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-center gap-2">
-          <NewsBadge kind={kind} />
+          <NewsBadge kind={kind} launched={item.launched} />
           {productIsNew && kind !== 'new' && <NewsBadge kind="new" />}
           <Link
             to="/p/$region/$slug"

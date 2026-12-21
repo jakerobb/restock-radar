@@ -52,7 +52,7 @@ export function stockSummary(
   let month = 0;
   for (const r of restocks) {
     const at = Date.parse(r.at);
-    if (at > now - RESTOCK_LOOKBACK) {
+    if (!r.launch && at > now - RESTOCK_LOOKBACK) {
       month++;
       if (at > now - DAY) {
         day++;
@@ -65,7 +65,7 @@ export function stockSummary(
     parts.push(`Back in stock ${month} times in the last 30 days.`);
   }
   // Said only of a restock as it happens: later, it is no longer news.
-  else if (!last.ended_at && lastAt === now && now - firstSeen >= RESTOCK_LOOKBACK) {
+  else if (!last.ended_at && !last.launch && lastAt === now && now - firstSeen >= RESTOCK_LOOKBACK) {
     parts.push('First restock in 30 days.');
   }
   if (last.ended_at) {

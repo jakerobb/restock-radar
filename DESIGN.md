@@ -249,7 +249,9 @@ the design assumes failure is normal and loud (see Failure handling).
   out again between checks" for an inferred one). Both say how often the
   variant came back lately ("Back in stock 3 times in the last 24 hours", "4
   times in the last 30 days", or, of a restock as it happens, "First restock
-  in 30 days" for one tracked that long). A restock, or a variant still in
+  in 30 days" for one tracked that long). Going on sale from coming soon or
+  pre-order is a launch (`Restock.Launch`): it isn't counted as coming back,
+  and the UI says "Launched" of it, but how long it lasted counts below. A restock, or a variant still in
   stock, also says how soon it's likely to sell out, from its last 10 restocks
   that ended in the last 90 days, given at least 3, or else the region's in
   the last 30 days. Restock lengths split in two (a small batch is gone in

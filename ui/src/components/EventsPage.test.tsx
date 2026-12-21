@@ -78,13 +78,22 @@ describe('EventsPage', () => {
   it('shows only the kinds of event picked, kept in the address', async () => {
     const { user, router } = await setup();
     const chip = (name: RegExp) => screen.getByRole('button', { name });
-    expect(chip(/^Restocks 1/)).toHaveAttribute('aria-pressed', 'true');
+    expect(chip(/^In stock 1/)).toHaveAttribute('aria-pressed', 'true');
     await user.click(chip(/^New products/));
-    await user.click(chip(/^Restocks/));
+    await user.click(chip(/^In stock/));
     expect(router.state.location.search).toEqual({ show: 'sale,drop,preorder' });
     expect(chip(/^New products/)).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByRole('region', { name: 'Today' })).toBeNull();
     expect(rows('Yesterday')).toHaveLength(1);
+  });
+
+  it('says a product launched, not that it is back, when it first went on sale', async () => {
+    const launched = product({ variants: [variant({ restocks: [{ at: hoursAgo(3), launch: true }] })] });
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: [launched] }) } });
+    renderRoute('/events');
+    const today = await screen.findByRole('region', { name: 'Today' });
+    expect(today).toHaveTextContent('Launched');
+    expect(today).not.toHaveTextContent('Back in stock');
   });
 
   it('starts with the kinds the address names', async () => {

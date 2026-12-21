@@ -11,6 +11,7 @@ interface CaseRestock {
   lasted?: string;
   ended?: string;
   inferred?: boolean;
+  launch?: boolean;
 }
 interface Case {
   name: string;
@@ -47,6 +48,9 @@ function restocks(list: CaseRestock[] = []): Restock[] {
     }
     if (r.inferred) {
       out.inferred = true;
+    }
+    if (r.launch) {
+      out.launch = true;
     }
     return out;
   });

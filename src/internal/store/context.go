@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/jakerobb/restock-radar/internal/unistore"
 )
 
 // An event's context is a sentence or two saying whether it is notable, worked
@@ -69,6 +71,13 @@ func factsOf(e Event) eventFacts {
 
 func (f eventFacts) isRestock() bool {
 	return f.kind == KindStatus && f.newStatus == available && f.oldStatus != available
+}
+
+// isLaunch reports whether f put a variant on sale for the first time: a
+// restock from coming soon or pre-order. We have not seen the store put a
+// variant that had sold out back to coming soon.
+func (f eventFacts) isLaunch() bool {
+	return f.isRestock() && (f.oldStatus == unistore.StatusComingSoon || f.oldStatus == unistore.StatusPreOrderRegister)
 }
 
 // isSellout reports whether f took a variant out of stock: sold out, or any other status.

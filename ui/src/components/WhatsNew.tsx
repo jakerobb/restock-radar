@@ -7,12 +7,12 @@ import { typeOf } from '../lib/filter';
 import { whatsNew } from '../lib/news';
 import { inRegion } from '../lib/region';
 import { statusInfo } from '../lib/status';
-import { NEWS_VERBS, NewsBadge, NewsPrice } from './NewsParts';
+import { NewsBadge, NewsPrice, newsVerb } from './NewsParts';
 import { RelativeTime } from './RelativeTime';
 
 /**
  * The picked region's latest news that still holds, each a link to its product's page: products found new to the
- * store, restocks, sales and price drops, and pre-orders opening, of the last week. A restock is plain; the rest say
+ * store, launches, restocks, sales and price drops, and pre-orders opening, of the last week. A launch or restock is plain; the rest say
  * what they are. A link goes to the Events page, which has all of the week's news. Nothing at all when there is none,
  * or before the products have loaded.
  */
@@ -65,7 +65,7 @@ export function WhatsNew() {
                 <span className="mt-auto flex items-baseline justify-between gap-2 pt-1">
                   <NewsPrice item={item} />
                   <span className={kind === 'back' ? 'shrink-0 text-xs text-ok' : 'shrink-0 text-xs text-muted'}>
-                    {NEWS_VERBS[kind]} <RelativeTime iso={at} />
+                    {newsVerb(item)} <RelativeTime iso={at} />
                   </span>
                 </span>
               </Link>
