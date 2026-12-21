@@ -332,7 +332,7 @@ describe('products with no tech specs', () => {
     const card = await screen.findByRole('region', { name: 'Products with no usable tech specs' });
     expect(within(card).getAllByRole('listitem')).toHaveLength(3); // the cable (both regions), the tie and the panels; not the one yet to be read
     expect(within(card).queryByText('Soon')).not.toBeInTheDocument();
-    expect(card).toHaveTextContent('2 of 3 products are not marked');
+    expect(card).toHaveTextContent('2 of 3 products are still expected to get specs');
     expect(
       within(card)
         .getByText(/Panels/)
@@ -396,7 +396,7 @@ describe('products with no tech specs', () => {
     ).toEqual(['Cable']);
     expect(within(card).getByText('Cable').closest('li')).toHaveTextContent(/^Cable specs published, nothing usable/); // that region's own, with no list of regions
     expect(within(card).getByRole('link', { name: 'Cable' })).toHaveAttribute('href', '/p/eu/cable-eu');
-    expect(card).toHaveTextContent('In Europe, 1 of 1 product is not marked');
+    expect(card).toHaveTextContent('In Europe, 1 of 1 product is still expected to get specs');
 
     await userEvent.click(within(filter).getByRole('button', { name: /All regions/ }));
     expect(
@@ -404,6 +404,31 @@ describe('products with no tech specs', () => {
         .getAllByRole('link')
         .map((a) => a.textContent),
     ).toEqual(['Cable', 'Tie']);
+  });
+
+  it('says nothing is left to see when every product is marked as having none to expect', async () => {
+    stubFetch({
+      'GET /v1/status': { body: status() },
+      'GET /v1/specs/gaps': {
+        body: {
+          products: [
+            gap({ not_expected: true }),
+            gap({ region: 'eu', id: 'p2', slug: 'cable-eu', not_expected: true }),
+          ],
+          not_expected: [{ slug: 'cable', reason: '', created_at: '2026-11-15T10:00:00Z' }],
+        },
+      },
+    });
+    renderRoute('/status');
+    await userEvent.click(await screen.findByRole('tab', { name: 'Products without tech specs' }));
+    const card = await screen.findByRole('region', { name: 'Products with no usable tech specs' });
+    expect(card).toHaveTextContent('All are marked as ‘none expected’; nothing to see here.');
+    expect(card).not.toHaveTextContent('0 of');
+
+    await userEvent.click(
+      within(within(card).getByRole('group', { name: 'Region' })).getByRole('button', { name: /Europe/ }),
+    );
+    expect(card).toHaveTextContent('In Europe, all are marked as ‘none expected’; nothing to see here.');
   });
 
   it('lists the products whose specs the parsers had trouble with, and what the trouble was', async () => {
