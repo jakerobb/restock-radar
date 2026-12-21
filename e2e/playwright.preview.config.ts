@@ -67,6 +67,7 @@ export default defineConfig<{ basicAuth: BasicAuth | undefined }>({
     {
       name: 'web',
       use: { baseURL: web, ...login(web) },
+      grepInvert: /@local|@site/,
     },
     // The public site: the same UI's public build, reading the snapshot the
     // preview made of its database. No server behind it (@server), nobody to

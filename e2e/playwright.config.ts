@@ -1,10 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // The end-to-end tests run the real server (serve.sh: the binary build-server.sh
-// built, on a database loaded from fixture.sql) and drive the web UI in Chromium.
-// See README.md. playwright.preview.config.ts runs them against a PR preview.
+// built, on a database loaded from fixture.sql) and drive the web UI in Chromium,
+// and the public site made from the same data (serve-site.sh). See README.md. playwright.preview.config.ts runs them against a PR preview.
 
 const port = 18080;
+const sitePort = 18081;
 const ci = !!process.env.CI;
 
 /** The headers Authelia would add for a user in these groups (config.yaml's roles). */
@@ -40,6 +41,7 @@ export default defineConfig({
       name: 'viewer',
       use: { ...devices['Desktop Chrome'], extraHTTPHeaders: as('e2e-viewer', []) },
       testIgnore: /\.admin\.spec\.ts$/,
+      grepInvert: /@site/,
     },
     // The owner: every permission.
     {
@@ -47,13 +49,31 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], extraHTTPHeaders: as('e2e-admin', ['admins']) },
       testMatch: /\.admin\.spec\.ts$/,
     },
+    // The public site: the same UI's public build, reading a snapshot of the same data. No
+    // server behind it (@server, @local), nobody to make changes (the admin tests).
+    {
+      name: 'site',
+      use: { ...devices['Desktop Chrome'], baseURL: `http://127.0.0.1:${sitePort}` },
+      testIgnore: /\.admin\.spec\.ts$/,
+      grepInvert: /@local|@server/,
+    },
   ],
-  webServer: {
-    command: './serve.sh',
-    url: `http://127.0.0.1:${port}/health`,
-    reuseExistingServer: !ci,
-    timeout: 30_000,
-    stdout: 'ignore',
-    stderr: 'pipe',
-  },
+  webServer: [
+    {
+      command: './serve.sh',
+      url: `http://127.0.0.1:${port}/health`,
+      reuseExistingServer: !ci,
+      timeout: 30_000,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    },
+    {
+      command: './serve-site.sh',
+      url: `http://127.0.0.1:${sitePort}/latest.json`,
+      reuseExistingServer: !ci,
+      timeout: 30_000,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    },
+  ],
 });

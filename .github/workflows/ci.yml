@@ -125,7 +125,8 @@ jobs:
         run: npx wrangler deploy --dry-run --outdir dist
 
   # The end-to-end tests (e2e/): the server, built as the image builds it, on a
-  # database loaded from e2e/fixture.sql, driven through its web UI in Chromium.
+  # database loaded from e2e/fixture.sql, driven through its web UI in Chromium,
+  # and the public site made from the same data.
   # On a GitHub-hosted runner: Chromium needs system libraries the ARC pods don't
   # have and can't install (no root).
   e2e:
@@ -166,7 +167,7 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
-      # The UI, then the Go binary with it embedded.
+      # The UI and the public site, then the Go binary with both embedded.
       - name: Build the server
         run: npm run build:server
 
