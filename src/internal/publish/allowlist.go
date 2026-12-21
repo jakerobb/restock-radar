@@ -95,7 +95,7 @@ func describeShape(s Shape) string {
 
 // GET /v1/products
 var (
-	restockShape = Object{"at": Time, "ended_at": Time, "ended_status": String, "inferred": Bool}
+	restockShape = Object{"at": Time, "ended_at": Time, "ended_status": String, "inferred": Bool, "launch": Bool}
 	variantShape = Object{
 		"id": String, "num": Number, "sku": String, "title": String, "status": String,
 		"price_cents": Number, "regular_price_cents": Number, "price_with_surcharges_cents": Number,

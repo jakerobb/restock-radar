@@ -715,3 +715,31 @@ func TestPublished(t *testing.T) {
 		t.Errorf("after a publish: %+v %v, want made at %v by this build", pub, err, f.clock)
 	}
 }
+
+// TestVariantDetailsArePublic holds the parts of a variant that are only
+// sometimes there to the allowlist by their types' fields.
+// TestEveryFieldIsPublicOrPrivate sees only the fields the fixture's data has,
+// so it doesn't notice one that is left out when empty.
+func TestVariantDetailsArePublic(t *testing.T) {
+	for key, v := range map[string]any{
+		"restocks":       store.Restock{},
+		"price_drops":    store.PriceDrop{},
+		"preorder":       unistore.PreOrder{},
+		"available_from": unistore.Availability{},
+	} {
+		shape := variantShape[key]
+		if l, ok := shape.(List); ok {
+			shape = l.Of
+		}
+		var got []string
+		for _, f := range reflect.VisibleFields(reflect.TypeOf(v)) {
+			if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); name != "" && name != "-" {
+				got = append(got, name)
+			}
+		}
+		slices.Sort(got)
+		if want := slices.Sorted(maps.Keys(shape.(Object))); !slices.Equal(got, want) {
+			t.Errorf("%s has the fields %q, the allowlist %q", key, got, want)
+		}
+	}
+}
