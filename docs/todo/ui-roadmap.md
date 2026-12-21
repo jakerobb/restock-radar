@@ -8,8 +8,8 @@ work is in [subscriptions](../subscriptions.md), and what is left of them in
 The goal is to turn the collected data into something people can use: find
 products by what they must do, plan a system from them, and be told when they
 are available. The finder, the build plan with its checks and finders, the
-recommended setups and alerts on specific products are built; what follows is
-what is left.
+recommended setups, a product's alternatives and alerts on specific products are
+built; what follows is what is left.
 
 ## Principles
 
@@ -52,12 +52,6 @@ subscriptions:
   "in stock") that alerts when a matching product becomes available or drops
   below the limit, which extends the radar's job from a watch list to needs.
   A draft design is in [saved-search alerts](saved-search-alerts.md).
-
-## Alternatives
-
-On the product page: cheaper or in-stock products with similar derived specs.
-The plan's finders already replace a sold-out switch, rack or controller in a
-plan, but a product page offers nothing like it.
 
 ## 10-inch racks
 

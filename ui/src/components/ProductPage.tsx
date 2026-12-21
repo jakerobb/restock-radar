@@ -3,8 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCan, useHistory, useProductSpecs, useProducts } from '../api/queries';
 import { PUBLIC } from '../api/site';
 import { AlertsButton } from './alerts/AlertsButton';
+import { Alternatives } from './Alternatives';
 import { CategoryPin } from './CategoryPin';
 import type { Derived, Port, Product, SpecEntry, SpecOverride } from '../api/types';
+import { isComparable } from '../lib/alternatives';
 import { MAX_COMPARE, productRef } from '../lib/compare';
 import { counterpart } from '../lib/convertPlan';
 import { formatRelative } from '../lib/format';
@@ -476,6 +478,9 @@ export default function ProductPage() {
         {/* The card above takes the width there is; what is read below it keeps to a reading width. */}
         <div className="max-w-4xl space-y-5">
           {specs.data?.derived && <DerivedSummary d={specs.data.derived} />}
+          {product && productData && isComparable(product, specs.data?.derived) && (
+            <Alternatives key={`${region}/${slug}`} product={product} products={productData.products} />
+          )}
           {specs.data && specs.data.overrides.length > 0 && (
             <Card title="Corrections to the published specification" titleClassName="mb-1 text-lg">
               <ul className="mt-1 space-y-2 text-sm">

@@ -456,6 +456,15 @@ cross-site form can't send, and refuses a foreign `Origin` or
 `Sec-Fetch-Site: cross-site`. Who may change things is decided in
 `internal/auth` (see Access control below).
 
+### Alternatives
+
+A product page lists what could be bought in its place (`ui/src/lib/alternatives.ts`): for a product in stock, what costs less; for one that isn't, whatever similar is in stock. It is worked out in the browser, from the same derived catalog the finder reads, which the page fetches only for a product it can compare.
+
+- **Kinds.** Switches, gateways, access points, cameras and NVRs. The specs of the rest (cables, mounts, sensors) give nothing to compare, so their pages have no such card. An alternative is of the same kind and region; an access point also goes in the same place (ceiling, wall, outdoors) and a camera has the same shape, by the store's category.
+- **Similar** means meeting requirements made from the product's own specs (`requirementsFor`), judged as the finder's are: at least three quarters of its numbers (ports, PoE budget, IDS/IPS throughput, coverage, resolution, camera capacity), and all of what can't be traded: its fastest port's speed, its PoE class, every Wi-Fi band and the generation, the applications it runs, and going in a rack. One whose specs leave any of these unsettled isn't offered.
+- **Price.** From half to twice the product's. The specs don't tell a $200 camera from a $1,800 one of the same resolution, but the price does.
+- **Explained.** Each says where its main numbers differ. Something the parsers don't derive (a router's 5G modem) can't be pointed out, so the card says that only the main specs are compared.
+
 ### API
 
 | Endpoint | Purpose |
