@@ -1028,6 +1028,23 @@ describe('PlanPage', () => {
     expect(await screen.findByText('was $250 when added')).toBeInTheDocument();
   });
 
+  it('marks a line on sale, unless all of it is already owned', async () => {
+    const sale = (slug: string, title: string, sku: string) =>
+      product({ id: slug, slug, title, variants: [variant({ sku, price_cents: 39900, regular_price_cents: 49900 })] });
+    products = [sale('gw', 'Sale Gateway', 'GW'), sale('cam', 'Owned Camera', 'CAM'), product({ slug: 'full' })];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } });
+    setPlan([
+      line({ ref: 'us/gw', sku: 'GW', qty: 2, owned: 1 }),
+      line({ ref: 'us/cam', sku: 'CAM', owned: 1 }),
+      line({ ref: 'us/full', sku: 'SKU-1' }),
+    ]);
+    renderRoute('/plan');
+    await screen.findByRole('link', { name: 'Sale Gateway' });
+    expect(within(rowFor('Sale Gateway')).getByText('On sale')).toBeInTheDocument();
+    expect(within(rowFor('Owned Camera')).queryByText('On sale')).toBeNull();
+    expect(within(rowFor('Widget')).queryByText('On sale')).toBeNull();
+  });
+
   it('keeps a line whose product is no longer tracked, uncounted, rather than dropping it', async () => {
     catalog();
     setPlan([line({}), line({ ref: 'us/vanished', sku: 'X' })]);

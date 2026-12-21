@@ -31,4 +31,16 @@ describe('ProductSuggestion', () => {
     expect(screen.getByText('Not in stock')).toBeInTheDocument();
     expect(screen.queryByText(/\$/)).toBeNull();
   });
+
+  it('marks a sale on the variant whose price it shows, and only that one', () => {
+    const sale = variant({ id: 'sale', price_cents: 39900, regular_price_cents: 49900 });
+    const { rerender } = render(<ProductSuggestion product={product({ variants: [sale] })} />);
+    expect(screen.getByText('$399')).toBeInTheDocument();
+    expect(screen.getByText('On sale')).toBeInTheDocument();
+
+    const cheaper = variant({ id: 'cheaper', price_cents: 10900 });
+    rerender(<ProductSuggestion product={product({ variants: [sale, cheaper] })} />);
+    expect(screen.getByText('$109')).toBeInTheDocument();
+    expect(screen.queryByText('On sale')).toBeNull();
+  });
 });

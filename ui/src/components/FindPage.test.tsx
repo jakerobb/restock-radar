@@ -74,6 +74,24 @@ describe('FindPage', () => {
     expect(within(rowFor('Switch 1G')).getByText('Sold out')).toBeInTheDocument();
   });
 
+  it('marks a price that is a sale price', async () => {
+    const products = [
+      product({
+        id: '1',
+        slug: 'sale',
+        title: 'Sale Switch',
+        type: 'Switches',
+        variants: [variant({ price_cents: 39900, regular_price_cents: 49900 })],
+      }),
+      product({ id: '2', slug: 'full', title: 'Full Switch', type: 'Switches' }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: [] } });
+    renderRoute('/find?type=Switches');
+    const row = await waitFor(() => rowFor('Sale Switch'));
+    expect(within(row).getByText('On sale')).toBeInTheDocument();
+    expect(within(rowFor('Full Switch')).queryByText('On sale')).toBeNull();
+  });
+
   it('splits results into matches, can’t-tell and ruled-out, and says why each matched', async () => {
     catalog();
     renderRoute('/find?type=Switches&r=port;speed=10000;poe=PoE%2B%2B%2B');

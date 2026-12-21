@@ -61,6 +61,7 @@ import { InjectorFinder } from './InjectorFinder';
 import { DeviceFinder, type DeviceKind } from './DeviceFinder';
 import { PlanSearch } from './PlanSearch';
 import { RegionBanner } from './RegionBanner';
+import { SaleBadge } from './SaleBadge';
 import { ShareLink } from './ShareLink';
 import { AddToStoreCart } from './AddToStoreCart';
 import { PlanWatchButton } from './alerts/PlanWatchDialog';
@@ -434,6 +435,12 @@ function LineRow({
             <span className="text-muted">n/a</span>
           ) : (
             formatPrice(view.unitCents, view.currency)
+          )}
+          {/* A sale matters only while there is some of the line left to buy. */}
+          {variant && view.buy > 0 && (
+            <div>
+              <SaleBadge variant={variant} />
+            </div>
           )}
           {view.wasCents !== null && (
             <div className="ml-auto max-w-24 text-xs whitespace-normal text-muted">
