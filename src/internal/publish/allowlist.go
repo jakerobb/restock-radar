@@ -113,6 +113,7 @@ var (
 		"retired":     listOf(Object{"num": Number, "sku": String}),
 		"linked":      listOf(Object{"slug": String, "label": String}),
 		"linked_none": String,
+		"new_at":      Time,
 	}
 	productsDoc = Object{
 		"last_sync": Time, "regions": listOf(String), "products": listOf(productShape),

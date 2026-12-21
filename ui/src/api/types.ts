@@ -96,6 +96,8 @@ export interface Product {
   linked?: { slug: string; label?: string }[];
   /** What the store's page calls having none of them ("No Storage"), when it says. */
   linked_none?: string;
+  /** When it was found new to the store (the "New product!" alert), if that was in the last 30 days; absent for a product tracked silently. */
+  new_at?: string;
 }
 
 export interface PendingItem {

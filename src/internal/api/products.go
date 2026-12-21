@@ -93,6 +93,9 @@ type productJSON struct {
 	Linked []linkedJSON `json:"linked,omitempty"`
 	// LinkedNone is what the store's page calls having none of them ("No Storage"); empty when unknown.
 	LinkedNone string `json:"linked_none,omitempty"`
+	// NewAt is when the product was found new to the store (the "New product!" alert), if that was lately
+	// (store.NewProducts); absent otherwise, as for a product tracked silently.
+	NewAt *time.Time `json:"new_at,omitempty"`
 }
 
 type pendingJSON struct {
@@ -130,6 +133,11 @@ func (srv *Server) handleProducts(w http.ResponseWriter, r *http.Request) {
 		serverError(w, "failed to list restocks", err)
 		return
 	}
+	found, err := srv.store.NewProducts(r.Context(), time.Now())
+	if err != nil {
+		serverError(w, "failed to list new products", err)
+		return
+	}
 
 	resp := productsResponse{Regions: []string{}, Products: []productJSON{}, Pending: []pendingJSON{}, RegionRestocks: regionRestocks}
 	for _, reg := range srv.cfg.Regions {
@@ -148,6 +156,9 @@ func (srv *Server) handleProducts(w http.ResponseWriter, r *http.Request) {
 			p := productJSON{Region: v.Region, ID: v.ProductID, Slug: v.ProductSlug, Title: v.ProductTitle, Type: productType(v.ProductCategory, v.ProductSlug), Category: v.ProductCategory, Tags: v.ProductTags, Collection: v.ProductCollection, ShortTitle: v.ProductShortTitle, Group: v.ProductGroup, TechSpecsURL: v.ProductTechSpecsURL, Variants: []variantJSON{}}
 			if reg, ok := srv.cfg.RegionByID(v.Region); ok {
 				p.URL = fmt.Sprintf("%s/%s/products/%s", reg.BaseURL, reg.Path, url.PathEscape(v.ProductSlug))
+			}
+			if at, ok := found[key]; ok {
+				p.NewAt = &at
 			}
 			resp.Products = append(resp.Products, p)
 			i = len(resp.Products) - 1
