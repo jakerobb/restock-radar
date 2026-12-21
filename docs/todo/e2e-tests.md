@@ -3,11 +3,11 @@
 The suite itself is built, and runs against PR previews too:
 [e2e/README.md](../../e2e/README.md). Left:
 
-## Make the e2e check required
+## Auto-merge
 
-After a few weeks of steady runs, add `e2e` to the branch protection's
-required checks. Then GitHub's auto-merge (`gh pr merge --auto`) can merge a
-pull request when it passes: Renovate's minor and patch updates first, and the
+Both end-to-end checks are required: `ci.yml`'s `e2e` and `preview.yml`'s
+`preview-e2e`. Left: let GitHub's auto-merge (`gh pr merge --auto`) merge a
+pull request when they pass: Renovate's minor and patch updates first, and the
 weekly fixture pull request.
 
 ## More tests

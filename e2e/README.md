@@ -46,11 +46,11 @@ Authelia itself isn't involved; what it does is outside what these test.
 [playwright.preview.config.ts](playwright.preview.config.ts) runs the same
 tests against a PR's [preview](../docs/pr-previews.md): the PR's Docker image,
 on last night's full production database, in every region, behind the
-homelab's Gateway and Authelia. CI does that in `preview.yml`'s `e2e` job,
-from the in-cluster runners (the previews' hostnames resolve to the LAN),
-once the preview's `/health` reports the PR's head commit. Previews skip
-forks, Renovate's PRs and the fixture refresh, so this job can't be a
-required check; `ci.yml`'s can.
+homelab's Gateway and Authelia. CI does that in `preview.yml`'s
+`preview-e2e` job, from the in-cluster runners (the previews' hostnames
+resolve to the LAN), once the preview's `/health` reports the PR's head
+commit. It's a required check, like `ci.yml`'s `e2e`. Previews skip forks and
+the fixture refresh; there the job is skipped, which GitHub counts as passed.
 
 | Project | Where | Runs |
 |---|---|---|

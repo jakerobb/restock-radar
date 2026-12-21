@@ -31,7 +31,7 @@ with it, so it can't be mistaken for the real site.
 3. The pod copies production's newest nightly backup, makes the public
    snapshot from it with `restock-radar snapshot`, then serves the web UI and
    API from the server and the snapshot from a static file server.
-4. `preview.yml`'s `e2e` job waits until the preview's `/health` reports the
+4. `preview.yml`'s `preview-e2e` job waits until the preview's `/health` reports the
    PR's head commit, then runs the end-to-end tests against both (see
    [e2e/README.md](../e2e/README.md#against-a-preview)).
 
