@@ -61,7 +61,7 @@ describe('HomePage', () => {
     expect(await screen.findByRole('searchbox', { name: 'Search products and variants' })).toHaveValue('gateway fiber');
   });
 
-  it('lists what came back into stock lately, each linking to its page', async () => {
+  it('lists what is new or came back into stock lately, the latest first, each linking to its page', async () => {
     await setup('/', [
       ...catalog,
       product({
@@ -70,17 +70,31 @@ describe('HomePage', () => {
         title: 'Switch Flex',
         variants: [variant({ status: 'Available', price_cents: 12900, restocks: [{ at: hoursAgo(3) }] })],
       }),
+      product({
+        id: 'p4',
+        slug: 'g6-pro',
+        title: 'G6 Pro',
+        type: 'Cameras & Security',
+        new_at: hoursAgo(1),
+        variants: [variant({ id: 'g6', status: 'ComingSoon', price_cents: 49900 })],
+      }),
     ]);
-    const strip = await screen.findByRole('region', { name: 'Just restocked' });
-    const link = within(strip).getByRole('link', { name: /Switch Flex/ });
-    expect(link).toHaveAttribute('href', '/p/us/switch-flex');
-    expect(link).toHaveTextContent('$129');
-    expect(link).toHaveTextContent('Back 3 hours ago');
+    const strip = await screen.findByRole('region', { name: 'New and Just Restocked' });
+    const [first, second] = within(strip).getAllByRole('link');
+    expect(first).toHaveAttribute('href', '/p/us/g6-pro');
+    expect(first).toHaveTextContent('New');
+    expect(first).toHaveTextContent('Cameras & Security · Coming soon');
+    expect(first).toHaveTextContent('$499');
+    expect(first).toHaveTextContent('Listed 1 hour ago');
+    expect(second).toHaveAttribute('href', '/p/us/switch-flex');
+    expect(second).toHaveTextContent('$129');
+    expect(second).toHaveTextContent('Back 3 hours ago');
+    expect(second).not.toHaveTextContent('New');
   });
 
-  it('has no restock list when nothing came back lately', async () => {
+  it('has no such list when nothing is new or came back lately', async () => {
     await setup();
-    expect(screen.queryByRole('region', { name: 'Just restocked' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'New and Just Restocked' })).toBeNull();
   });
 
   it('leaves the full list of products to the catalog, which has the nav bar’s search', async () => {

@@ -154,6 +154,29 @@ func TestProductsSendRestocks(t *testing.T) {
 	}
 }
 
+// A product found new to the store lately says when; one tracked silently doesn't.
+func TestProductsSayWhenNew(t *testing.T) {
+	srv, _ := newTestServer(t)
+	at := time.Now().Add(-time.Hour).Truncate(time.Second)
+	gadget := &unistore.Product{ID: "p3", Slug: "gadget", Title: "Gadget", Variants: []unistore.Variant{
+		{ID: "v5", SKU: "GADGET", Title: "Default", Status: "Available", Price: &unistore.Money{Amount: 500, Currency: "USD"}}}}
+	if _, err := srv.store.Discover(context.Background(), "us", gadget, true, at); err != nil {
+		t.Fatal(err)
+	}
+	var got productsResponse
+	if err := json.Unmarshal(request(srv, "GET", "/v1/products", "", nil).Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range got.Products {
+		switch {
+		case p.Slug == "gadget" && (p.NewAt == nil || !p.NewAt.Equal(at)):
+			t.Errorf("gadget's new_at = %v, want %v", p.NewAt, at)
+		case p.Slug != "gadget" && p.NewAt != nil:
+			t.Errorf("%s isn't new but has new_at %v", p.Slug, p.NewAt)
+		}
+	}
+}
+
 func TestProductsEmptyIsArraysNotNull(t *testing.T) {
 	st, _ := store.Open(filepath.Join(t.TempDir(), "e.db"))
 	t.Cleanup(func() { _ = st.Close() })
