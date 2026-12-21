@@ -22,14 +22,14 @@ const marked = (nav: HTMLElement) =>
     .filter((a) => a.hasAttribute('aria-current'))
     .map((a) => a.textContent);
 
-const ALL = ['Home', 'Catalog', 'Finder', 'Compare', 'Plan', 'Recommendations', 'Status', 'About'];
+const ALL = ['Home', 'Catalog', 'Compare', 'Finder', 'Plan', 'Recommendations', 'Status', 'About'];
 
 describe('NavBar', () => {
   it.each([
     ['/', 'Home'],
     ['/catalog', 'Catalog'],
-    ['/find', 'Finder'],
     ['/compare', 'Compare'],
+    ['/find', 'Finder'],
     ['/plan', 'Plan'],
     ['/recommendations', 'Recommendations'],
     ['/status', 'Status'],

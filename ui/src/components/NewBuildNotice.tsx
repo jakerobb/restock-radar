@@ -15,7 +15,7 @@ export function NewBuildNotice() {
       role="status"
       className="fixed inset-x-4 bottom-4 z-40 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm shadow-lg sm:left-auto sm:max-w-md"
     >
-      <span>A newer version of Restock Radar is out.</span>
+      <span>A newer version of Restock Radar is available.</span>
       <span className="flex gap-2">
         <Button variant="secondary" className="px-3 py-1" onClick={dismiss}>
           Not now
