@@ -7,6 +7,7 @@ import { CLASS_LABEL } from '../lib/nvrChecks';
 import { findNvrs, type ListedNvr } from '../lib/nvrFinder';
 import { lineFor, type PlanLine } from '../lib/plan';
 import type { DerivedLine } from '../lib/planChecks';
+import { shadowPair } from '../lib/roles';
 import { lineName, planWithout, rowsWithout, needsNvr } from '../lib/replace';
 import { FinderFilterBar } from './FinderFilterBar';
 import { FinderCard, FinderFact, FinderOption, MoreOptions, MountsFact, OptionList, ReplacesFact } from './Finder';
@@ -40,13 +41,13 @@ function NvrRow({
   return (
     <FinderOption
       label={label}
-      parts={[{ product: o.row.product }]}
+      parts={[{ product: o.row.product, qty: o.qty }]}
       cents={o.cents}
       currency={o.currency}
       inStock={o.inStock}
       replacing={replacing}
       onAdd={() => {
-        const line = lineFor(o.row.product, 1);
+        const line = lineFor(o.row.product, o.qty);
         if (line) {
           onAdd(
             [line, ...mountLines(o.mounts)],
@@ -56,6 +57,7 @@ function NvrRow({
       }}
     >
       <FinderFact>{facts(o)}</FinderFact>
+      {o.qty === 2 && <FinderFact>A shadow mode pair, like the one it replaces.</FinderFact>}
       <MountsFact mounts={o.mounts} />
       {o.alsoGateway && (
         <FinderFact>
@@ -92,6 +94,7 @@ export function NvrFinder({
       rowsWithout(buildCatalog(products, derived), replacing),
       byRef,
       filters,
+      shadowPair(plan) !== null,
     );
   }, [plan, replacing, products, derived, filters]);
   const oldName = replacing && lineName(replacing);

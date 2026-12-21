@@ -75,3 +75,31 @@ test('a camera is found for a plan, then an NVR to record it', async ({ page }) 
   await expect(check(page, 'Protect controller')).toContainText('capacity');
   await expect(page.getByRole('button', { name: 'Find an NVR' })).toHaveCount(0);
 });
+
+test('two gateways of a model become a shadow mode pair, and a WAN switch is found for it', async ({ page }) => {
+  await page.goto('/p/us/udm-se');
+  await page.getByRole('button', { name: /^Add Dream Machine .+ to the plan$/ }).click();
+  await page.getByRole('link', { name: 'In plan (1)' }).click();
+  await expect(check(page, 'Shadow mode:')).toHaveCount(0);
+  await quantities(page).fill('2');
+  await expect(check(page, 'Shadow mode:')).toContainText('back each other up');
+  await expect(check(page, 'WAN switch:')).toContainText('recommended');
+
+  await page.getByRole('button', { name: 'Find a WAN switch' }).click();
+  await takeFirst(page, 'WAN switches');
+  await expect(check(page, 'WAN switch:')).toContainText('splits your internet connection');
+  await expect(page.getByRole('button', { name: 'Find a WAN switch' })).toHaveCount(0);
+
+  // Replacing the pair offers other pairs.
+  await page.getByRole('button', { name: /^Replace Dream Machine/ }).click();
+  await expect(page.getByRole('checkbox', { name: 'Shadow Mode HA Pairs only' })).toBeChecked();
+  await page
+    .getByRole('button', { name: /^Replace Dream Machine .+ with 2 × / })
+    .first()
+    .click();
+  await expect(check(page, 'Shadow mode:')).toContainText('back each other up');
+
+  // One gateway leaves the WAN switch with nothing to do.
+  await quantities(page).first().fill('1');
+  await expect(check(page, 'WAN switch:')).toContainText('the plan has no such pair');
+});

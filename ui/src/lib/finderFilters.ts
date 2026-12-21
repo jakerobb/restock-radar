@@ -16,6 +16,8 @@ export interface FinderFilters {
   pppoe: boolean;
   /** Gateways only: shadow mode (a VRRP pair that fails over). */
   shadow: boolean;
+  /** Gateways only: two of a model that supports shadow mode, to be such a pair, instead of one gateway. */
+  pairs: boolean;
   /** Gateways only: at least this much IDS/IPS throughput, in Mbps; 0 for any. */
   minIdsMbps: number;
 }
@@ -26,12 +28,13 @@ export const NO_FILTERS: FinderFilters = {
   hotSwap: false,
   pppoe: false,
   shadow: false,
+  pairs: false,
   minIdsMbps: 0,
 };
 
 /** True when any filter narrows anything. */
 export const isFiltering = (f: FinderFilters): boolean =>
-  f.inStock || f.rack !== 'any' || f.hotSwap || f.pppoe || f.shadow || f.minIdsMbps > 0;
+  f.inStock || f.rack !== 'any' || f.hotSwap || f.pppoe || f.shadow || f.pairs || f.minIdsMbps > 0;
 
 const metric = (r: CatalogRow, name: string): number => {
   const v = r.derived?.metrics.find((m) => m.name === name)?.value;
@@ -86,7 +89,7 @@ export function acceptsRow(row: CatalogRow, f: FinderFilters, products: Map<stri
     if (f.pppoe && metric(row, 'pppoe_acceleration') < 1) {
       return false;
     }
-    if (f.shadow && metric(row, 'shadow_mode') < 1) {
+    if ((f.shadow || f.pairs) && metric(row, 'shadow_mode') < 1) {
       return false;
     }
     if (f.minIdsMbps > 0 && metric(row, 'ids_ips_throughput_mbps') < f.minIdsMbps) {

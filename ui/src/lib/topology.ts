@@ -2,7 +2,8 @@ import { lineKey, type LineState } from './plan';
 import { isDescribed } from './devices';
 import { planChecks, type DerivedLine, type Link, type Trace, type UnitRef } from './planChecks';
 import type { Hosting } from './roles';
-import { isGatewayLine, isSwitchLine } from './roles';
+import { isGatewayLine, isSwitchLine, isWanSwitchLine, shadowPair } from './roles';
+import { pairRole } from './shadow';
 import type { Powering } from './powering';
 
 /** The states of a line the store has but won't sell now, which the graph marks on its box. */
@@ -10,12 +11,12 @@ const UNBUYABLE = ['out', 'soon', 'preorder', 'distributors'] as const;
 const isUnbuyable = (state: LineState): state is (typeof UNBUYABLE)[number] =>
   (UNBUYABLE as readonly string[]).includes(state);
 
-/** A box in the plan drawn as a graph: a gateway, a switch, or devices of one product plugged into the same one. */
+/** A box in the plan drawn as a graph: a WAN switch, a gateway, a switch, or devices of one product plugged into the same one. */
 export interface TopoNode {
   key: string;
   /** The product's name; for a switch or gateway the line's own units are told apart by a number. */
   title: string;
-  kind: 'gateway' | 'switch' | 'device';
+  kind: 'wan' | 'gateway' | 'switch' | 'device';
   /** How many identical devices the box stands for. */
   qty: number;
   /** Set for a device or piece of equipment described in the plan rather than a store product: it has no price or stock. */
@@ -25,7 +26,10 @@ export interface TopoNode {
     label: string;
     /** Just the speed, "10GbE"; empty when unknown. */ speed: string;
     /** True when the link runs slower than the device could. */ slow: boolean;
+    /** The second uplink of a switch on a shadow mode pair, to the shadow, as "10GbE SFP+". */ mirror?: string;
   };
+  /** On the primary of a shadow mode pair: the gateway that takes over from it, drawn beside it. What hangs from the primary is on both. */
+  shadow?: TopoNode;
   /** Ports left free on a switch. */
   spare?: number;
   /** On a switch that gives PoE: the watts its devices can draw of its budget (null when unknown), and the PoE ports left. */
@@ -45,7 +49,10 @@ export interface TopoNode {
 }
 
 export interface Topology {
-  /** The gateways, or the root switch when there is none, each with what hangs from it. What has nothing to plug into hangs from the first, as a problem. */
+  /**
+   * The gateways, or the root switch when there is none, each with what hangs from it; under the WAN switch, when there is one.
+   * What has nothing to plug into hangs from the first gateway or switch, as a problem.
+   */
   roots: TopoNode[];
 }
 
@@ -61,7 +68,7 @@ const uplinkOf = (l: Link): NonNullable<TopoNode['uplink']> => ({
 const isSwitch = isSwitchLine;
 
 /**
- * The plan as a tree for drawing: the gateway at the top, the switches under what they uplink to, and the devices under
+ * The plan as a tree for drawing: the gateway (or the pair of them in shadow mode) at the top, under a WAN switch if there is one, the switches under what they uplink to, and the devices under
  * the switch or gateway they were given a port on (or, for PoE devices, a PoE port, which is the switch that powers them).
  * It is one arrangement the checks found, not the only one. Null when the plan has no gateway or switch to hang anything
  * from, or only one box to show.
@@ -77,11 +84,19 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
     return null;
   }
   const qty = (l: DerivedLine) => l.view.line.qty;
-  const title = (u: UnitRef) => `${name(u.line)}${qty(u.line) > 1 ? ` #${u.n + 1}` : ''}`;
-  const gateways = units.filter((u) => u.kind === 'gateway');
+  const pair = shadowPair(lines);
+  const title = (u: UnitRef) => `${name(u.line)}${qty(u.line) > 1 && !pairRole(u, pair) ? ` #${u.n + 1}` : ''}`;
+  const gateways = units.filter((u) => u.kind === 'gateway' && pairRole(u.ref, pair) !== 'shadow');
 
-  const parentOf = new Map<string, UnitRef | null>(trace.uplinks?.map((l) => [unitKey(l.unit), l.parent]));
-  const linkOf = new Map(trace.uplinks?.map((l) => [unitKey(l.unit), uplinkOf(l.link)]));
+  const uplinks = (trace.uplinks ?? []).filter((l) => !l.mirror);
+  const parentOf = new Map<string, UnitRef | null>(uplinks.map((l) => [unitKey(l.unit), l.parent]));
+  const linkOf = new Map(uplinks.map((l) => [unitKey(l.unit), uplinkOf(l.link)]));
+  for (const l of trace.uplinks ?? []) {
+    const first = linkOf.get(unitKey(l.unit));
+    if (l.mirror && first) {
+      first.mirror = uplinkOf(l.link).label;
+    }
+  }
   const spareOf = new Map(trace.spare?.map((s) => [unitKey(s.unit), s.spare]));
   const poeOf = new Map(
     trace.poe?.map((p) => [unitKey(p.unit), { usedW: p.usedW, budgetW: p.budgetW, sparePorts: p.sparePorts }]),
@@ -123,7 +138,7 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
   const hosted = [
     ...(trace.portHosts ?? []).map((h) => ({ ...h, poe: false })),
     ...(trace.poeHosts ?? []).map((h) => ({ ...h, poe: true })),
-  ];
+  ].filter((h) => !isWanSwitchLine(h.line)); // drawn above the gateway, not by its management port
   for (const h of hosted) {
     const uplink = uplinkOf(h.link);
     const key = `${unitKey(h.host)}|${lineKey(h.line.view.line)}|${uplink.label}|${uplink.slow}`;
@@ -168,11 +183,20 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
       ...(u.kind === 'switch' ? { uplink: linkOf.get(k), spare: spareOf.get(k) } : {}),
       ...(poe ? { poe } : {}),
       ...rest,
-      checks: ['net-ports', ...(poe ? POE_CHECKS : []), ...(sfpMissed.has(k) ? ['net-sfp'] : []), ...checks],
+      checks: [
+        'net-ports',
+        ...(pairRole(u.ref, pair) ? ['net-shadow'] : []),
+        ...(poe ? POE_CHECKS : []),
+        ...(sfpMissed.has(k) ? ['net-sfp'] : []),
+        ...checks,
+      ],
       children: [],
     };
   };
   const nodes = new Map(units.map((u) => [unitKey(u.ref), node(u)] as const));
+  if (pair) {
+    nodes.get(unitKey(pair.primary))!.shadow = nodes.get(unitKey(pair.shadow))!;
+  }
   const roots: TopoNode[] = gateways.map((g) => nodes.get(unitKey(g.ref))!);
   const orphans: TopoNode[] = [];
   for (const u of units.filter((u) => u.kind === 'switch')) {
@@ -241,11 +265,29 @@ export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, power
   lose(trace.portLost, 'No port left', ['net-ports']);
   lose(trace.poeLost, 'No PoE port or power left', POE_CHECKS);
 
-  const count = (n: TopoNode): number => 1 + n.children.reduce((a, c) => a + count(c), 0);
-  if (roots.length === 0 || roots.reduce((a, r) => a + count(r), 0) < 2) {
+  const wans = lines.filter(isWanSwitchLine).map((l): TopoNode => {
+    const { checks, ...rest } = extras(l, qty(l));
+    return {
+      key: `wan:${lineKey(l.view.line)}`,
+      title: name(l),
+      kind: 'wan',
+      qty: qty(l),
+      ...rest,
+      checks: ['net-wan', ...checks],
+      children: [],
+    };
+  });
+  const count = (n: TopoNode): number => 1 + (n.shadow ? 1 : 0) + n.children.reduce((a, c) => a + count(c), 0);
+  if (roots.length === 0 || [...wans, ...roots].reduce((a, r) => a + count(r), 0) < 2) {
     return null;
   }
   // What has nothing to plug into hangs from the first root, drawn as a problem.
   roots[0]!.children = [...roots[0]!.children, ...orphans, ...lost.values()];
-  return { roots };
+  // The internet connection comes in through the WAN switch, so the gateways hang from it. A second kind of WAN switch stands beside it.
+  const [wan, ...moreWans] = wans;
+  if (wan && gateways.length > 0) {
+    wan.children = roots.filter((r) => r.kind === 'gateway');
+    return { roots: [wan, ...moreWans, ...roots.filter((r) => r.kind !== 'gateway')] };
+  }
+  return { roots: [...wans, ...roots] };
 }

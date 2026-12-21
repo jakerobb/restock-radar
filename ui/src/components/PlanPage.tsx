@@ -50,7 +50,7 @@ import {
   type DerivedLine,
   type TreeNode,
 } from '../lib/planChecks';
-import { APP_NAME, HOSTED_ROLES, type HostedRole, type Hosting } from '../lib/roles';
+import { activeQty, APP_NAME, HOSTED_ROLES, shadowPair, type HostedRole, type Hosting } from '../lib/roles';
 import { availabilityNotes, statusInfo } from '../lib/status';
 import { MAX_PLANS, nameTaken, uniqueName } from '../lib/planStore';
 import { Dialog } from './Dialog';
@@ -71,6 +71,7 @@ import { ConvertPlan } from './ConvertPlan';
 import { ImportUnifi } from './ImportUnifi';
 import { NamePlanDialog } from './NamePlanDialog';
 import { SwitchFinder } from './SwitchFinder';
+import { WanSwitchFinder } from './WanSwitchFinder';
 import { RackFinder } from './RackFinder';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
@@ -188,6 +189,8 @@ interface DriveOption {
 /** The drive bays of an NVR line, and the drives the plan can fill them with. */
 interface DriveChoice {
   bays: number;
+  /** How many of the line's units take drives: all but the shadow of a shadow mode pair, whose drives go in the primary. */
+  units: number;
   /** Drives by size, smallest first. */
   options: DriveOption[];
 }
@@ -339,9 +342,9 @@ function LineRow({
               const firstRef = driveShare[0] ? ref(driveShare[0].key) : undefined;
               const chosen = drives.options.find((o) => productRef(o.product) === firstRef) ?? null;
               const total = driveShare.filter((s) => ref(s.key) === firstRef).reduce((n, s) => n + s.qty, 0);
-              const count = Math.min(drives.bays, Math.max(1, Math.ceil(total / line.qty)));
+              const count = Math.min(drives.bays, Math.max(1, Math.ceil(total / drives.units)));
               const set = (p: Product | null, n: number) =>
-                setDrives(driveNeeds, key, p ? lineFor(p, n * line.qty) : null);
+                setDrives(driveNeeds, key, p ? lineFor(p, n * drives.units) : null);
               return (
                 <div className="mt-1 flex max-w-64 items-center gap-1">
                   <Select
@@ -569,14 +572,15 @@ function drivesIn(region: string, products: Map<string, Product>): DriveOption[]
 function driveChoiceOf(
   d: Derived | null,
   product: Product | undefined,
+  units: number,
   products: Map<string, Product>,
 ): DriveChoice | null {
   const bays = driveBays(d);
-  if (!product || bays === 0) {
+  if (!product || bays === 0 || units === 0) {
     return null;
   }
   const options = drivesIn(product.region, products);
-  return options.length === 0 ? null : { bays, options };
+  return options.length === 0 ? null : { bays, units, options };
 }
 
 /** The other sizes a drive line can be, itself among them; null when the line isn't a drive or has no other size. */
@@ -828,6 +832,7 @@ export default function PlanPage() {
   const [findingRack, setFindingRack] = useState(false);
   const [findingInjector, setFindingInjector] = useState(false);
   const [findingRoles, setFindingRoles] = useState(false);
+  const [findingWan, setFindingWan] = useState(false);
   // Access points and cameras can be looked for whatever the plan holds: wanting one is no shortfall.
   const [findingDevice, setFindingDevice] = useState<DeviceKind | null>(null);
   const [searching, setSearching] = useState(false);
@@ -855,6 +860,7 @@ export default function PlanPage() {
   const shortfall = checks.some((c) => c.shortfall);
   const injectorShortfall = checks.some((c) => c.injectorShortfall);
   const nvrShortfall = checks.some((c) => c.nvrShortfall);
+  const wanShortfall = checks.some((c) => c.wanShortfall);
   // Something goes in a rack, or there is a rack: a rack can be looked for whether or not the plan's fits.
   const racking = checks.some((c) => c.id === 'rack' || c.id === 'rack-fit');
   const missingRoles = checks.flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []));
@@ -1162,8 +1168,10 @@ export default function PlanPage() {
                 </thead>
                 <tbody>
                   {(() => {
-                    const rows = derivedLines.map(({ view: v, derived: d }) => {
-                      const drives = driveChoiceOf(d, v.product, products);
+                    const pair = shadowPair(derivedLines);
+                    const rows = derivedLines.map((l) => {
+                      const { view: v, derived: d } = l;
+                      const drives = driveChoiceOf(d, v.product, activeQty(l, pair), products);
                       const power = powerChoiceOf({ view: v, derived: d }, powering, products, derived ?? []);
                       const linked = (v.product?.linked ?? []).flatMap((l) => {
                         const p = products.get(`${v.product!.region}/${l.slug}`);
@@ -1188,7 +1196,7 @@ export default function PlanPage() {
                         ? [
                             {
                               key: r.key,
-                              qty: r.v.line.qty,
+                              qty: r.drives.units,
                               bays: r.drives.bays,
                               refs: r.drives.options.map((o) => productRef(o.product)),
                             },
@@ -1236,6 +1244,7 @@ export default function PlanPage() {
                               setFindingNvr(false);
                               setFindingInjector(false);
                               setFindingRoles(false);
+                              setFindingWan(false);
                               setFindingDevice(null);
                               setReplacing({ plan: mine.activeId, key: lineKey(v.line) });
                             }
@@ -1424,6 +1433,7 @@ export default function PlanPage() {
                   {nvrShortfall && findButton('Find an NVR', findingNvr, setFindingNvr)}
                   {/* Offered even when nothing is short, to leave ports free for devices not in the plan yet. */}
                   {findButton('Find a switch', finding, setFinding)}
+                  {wanShortfall && findButton('Find a WAN switch', findingWan, setFindingWan)}
                   {injectorShortfall && findButton('Find a PoE injector', findingInjector, setFindingInjector)}
                   {racking && findButton('Find a rack', findingRack, setFindingRack)}
                 </div>
@@ -1455,6 +1465,17 @@ export default function PlanPage() {
                       products={offered}
                       derived={derived ?? []}
                       powering={powering}
+                      onAdd={takeItsPlace}
+                      onClose={stopReplacing}
+                    />
+                  )}
+                  {replacingKinds.includes('wan') && (
+                    <WanSwitchFinder
+                      plan={checkLines}
+                      replacing={replacingLine}
+                      products={offered}
+                      derived={derived ?? []}
+                      ispMbps={ispMbps}
                       onAdd={takeItsPlace}
                       onClose={stopReplacing}
                     />
@@ -1511,6 +1532,19 @@ export default function PlanPage() {
                     />
                   )}
                 </div>
+              )}
+              {wanShortfall && !shared && findingWan && (
+                <WanSwitchFinder
+                  plan={checkLines}
+                  products={offered}
+                  derived={derived ?? []}
+                  ispMbps={ispMbps}
+                  onAdd={(added, replacing) => {
+                    mine.substitute(replacing.map(lineKey), added);
+                    setFindingWan(false);
+                  }}
+                  onClose={() => setFindingWan(false)}
+                />
               )}
               {injectorShortfall && !shared && findingInjector && (
                 <InjectorFinder

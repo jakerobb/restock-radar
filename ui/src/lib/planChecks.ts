@@ -6,7 +6,18 @@ import { panelUnits, RACK_MOUNTS, RACK_PANELS, RACK_UNITS, NEEDS_RACK_MOUNT } fr
 import { isRack, rackFitCheck, type RackFitOptions, type RackFitStats, type RackItem } from './rackFit';
 import { acSocketsOf } from './acSockets';
 import { budgetOf, poeBudgetAt, powerOptions, type Powering } from './powering';
-import { isGatewayLine, isSwitchLine, roleCheck, type Hosting, type Role } from './roles';
+import {
+  activeQty,
+  isGatewayLine,
+  isSwitchLine,
+  isWanSwitchLine,
+  roleCheck,
+  shadowPair,
+  withoutShadow,
+  type Hosting,
+  type Role,
+} from './roles';
+import { pairRole, shadowChecks, unitLabel, withoutSlowestCopper } from './shadow';
 import { formatSpeed, POE_CLASSES } from './requirements';
 import { isInjector } from './injectors';
 
@@ -38,8 +49,8 @@ export interface Trace {
   poeHosts?: { line: DerivedLine; host: UnitRef; link: Link }[];
   /** PoE devices with no switch to be on. */
   poeLost?: DerivedLine[];
-  /** What each switch plugs into; null for the network outside the plan. */
-  uplinks?: { unit: UnitRef; parent: UnitRef | null; link: Link }[];
+  /** What each switch plugs into; null for the network outside the plan. A `mirror` is its second uplink, to the shadow of its gateway. */
+  uplinks?: { unit: UnitRef; parent: UnitRef | null; link: Link; mirror?: true }[];
   /** The other devices on a switch or gateway port. */
   portHosts?: { line: DerivedLine; host: UnitRef; link: Link }[];
   /** The ports each switch or gateway has left once everything is plugged in. */
@@ -79,6 +90,8 @@ export interface PlanCheck {
   injectorShortfall?: boolean;
   /** True when there are cameras and no NVR with room for them, which an NVR could fix. */
   nvrShortfall?: boolean;
+  /** True when the plan has a shadow mode pair and no WAN switch to split the internet connection between its gateways. */
+  wanShortfall?: boolean;
   /** On a role check: the role (a gateway, a Network controller...) nothing in the plan that can be had fills, which a product could fix. */
   roleShortfall?: Role;
   /** On a role check: the controller the owner has chosen to run elsewhere (cloud hosting, or self-hosted), which can be undone. */
@@ -407,11 +420,22 @@ function poeCheck(
   const budget = (l: DerivedLine) => budgetOf(l, powering);
   const needs = new Map(lines.map((l) => [l, needOf(l, powering)] as const));
   const consumers = lines.filter((l) => needs.get(l) !== null && needs.get(l) !== undefined);
-  const suppliers = lines.filter((l) => l.derived?.known.ports && poePortsOut(l.derived!).length > 0);
+  const pair = shadowPair(lines);
+  const suppliers = lines.filter(
+    (l) => l.derived?.known.ports && poePortsOut(l.derived!).length > 0 && activeQty(l, pair) > 0,
+  );
   if (consumers.length === 0 && suppliers.length === 0) {
     return [];
   }
   const qty = (l: DerivedLine) => l.view.line.qty;
+  // What gives PoE out, one by one. A pair's shadow powers nothing while it stands by, and the primary has a port less, the one that joins them.
+  const units: UnitRef[] = suppliers.flatMap((l) =>
+    Array.from({ length: qty(l) }, (_, n) => ({ line: l, n })).filter((u) => pairRole(u, pair) !== 'shadow'),
+  );
+  const portsOut = (u: UnitRef): Port[] => {
+    const d = u.line.derived!;
+    return poePortsOut(pairRole(u, pair) ? { ...d, ports: withoutSlowestCopper(d.ports) } : d);
+  };
 
   // A switch on a PoE input draws what it uses itself, and what it passes on, which is the devices on it.
   const poweredSwitches = new Set(consumers.filter((l) => powerOptions(l.derived) !== null));
@@ -421,16 +445,16 @@ function poeCheck(
   const noBudget = suppliers.filter((l) => budget(l).watts === null);
   const unchosen = noBudget.filter((l) => budget(l).choose);
   const demand = consumers.reduce((n, l) => n + qty(l) * (drawOf(l) ?? 0), 0);
-  const supply = suppliers.reduce((n, l) => n + qty(l) * (budget(l).watts ?? 0), 0);
+  const supply = units.reduce((n, u) => n + (budget(u.line).watts ?? 0), 0);
   const devices = consumers.reduce((n, l) => n + qty(l), 0);
   const need = new Map<string, number>();
   for (const l of consumers) {
     need.set(needs.get(l)!, (need.get(needs.get(l)!) ?? 0) + qty(l));
   }
   const have = new Map<string, number>();
-  for (const l of suppliers) {
-    for (const p of poePortsOut(l.derived!)) {
-      have.set(p.poe_class, (have.get(p.poe_class) ?? 0) + qty(l) * p.count);
+  for (const u of units) {
+    for (const p of portsOut(u)) {
+      have.set(p.poe_class, (have.get(p.poe_class) ?? 0) + p.count);
     }
   }
   const sockets = [...have.values()].reduce((a, b) => a + b, 0);
@@ -540,14 +564,11 @@ function poeCheck(
       });
     }
   }
-  const units: { line: DerivedLine; n: number }[] = suppliers.flatMap((l) =>
-    Array.from({ length: qty(l) }, (_, n) => ({ line: l, n })),
-  );
   const budgets = units.map((u) => budget(u.line).watts ?? Infinity);
   const groups: { unit: number; label: string; count: number; rank: number; speed: number; poeClass: string }[] = [];
   const depths = unitDepths(lines);
   const socketList: Socket[] = units.flatMap((u, unit) =>
-    poePortsOut(u.line.derived!).flatMap((p) => {
+    portsOut(u).flatMap((p) => {
       const group =
         groups.push({
           unit,
@@ -752,7 +773,7 @@ function poeCheck(
   }
 
   // Each device on a port group, spelled out: one valid arrangement, not the only one.
-  const label = (u: { line: DerivedLine; n: number }) => `${name(u.line)}${qty(u.line) > 1 ? ` #${u.n + 1}` : ''}`;
+  const label = (u: UnitRef) => unitLabel(u, pairRole(u, pair));
   const detail: NonNullable<PlanCheck['detail']> = units.map((u, k) => {
     const used = placing.reduce((n, d, i) => n + (placed[i]?.unit === k ? d.draw : 0), 0);
     const rows = groups.flatMap((g, gi) => {
@@ -1331,7 +1352,8 @@ export function planChecks(
     ...run.poe,
     ...powerInputCheck(lines, powering),
     ...run.net,
-    ...nvrCheck(lines, keepDays),
+    ...shadowChecks(lines, run.onPrimary, ispMbps),
+    ...nvrCheck(withoutShadow(lines), keepDays),
     ...roleCheck(lines, hosting, ispMbps),
     ...rackCheck(lines, trace),
     ...outletCheck(lines, powering, trace),
@@ -1441,6 +1463,12 @@ function layout(lines: DerivedLine[], powering: Powering, pins: Pins, trace?: Tr
   if (short) {
     short.injectorShortfall = true;
   }
+  // Devices on the primary of a shadow mode pair itself, with one cable to a gateway that can fail.
+  const primary = shadowPair(lines)?.primary;
+  const isPrimary = (u: UnitRef) => u.line === primary?.line && u.n === primary.n;
+  const onPrimary =
+    hosted.filter(isPrimary).length +
+    (scratch.portHosts ?? []).filter((h) => isPrimary(h.host) && !isWanSwitchLine(h.line)).length;
   const stats = net.find((c) => c.id === 'net-ports')?.net;
   const score = [
     outcome.stranded + (stats?.unplaced ?? 0),
@@ -1449,7 +1477,7 @@ function layout(lines: DerivedLine[], powering: Powering, pins: Pins, trace?: Tr
     stats?.onGateways ?? 0,
     [...pins.values()].reduce((a, b) => a + b, 0),
   ];
-  return { poe, net, score, pins };
+  return { poe, net, score, pins, onPrimary };
 }
 
 /** The sections the checks are shown in, in order. */

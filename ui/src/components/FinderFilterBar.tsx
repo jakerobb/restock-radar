@@ -48,6 +48,10 @@ export function FinderFilterBar({ filters, onChange, gatewayRows, hideHotSwap = 
             <input type="checkbox" checked={filters.shadow} onChange={(e) => set({ shadow: e.target.checked })} />
             Shadow mode
           </label>
+          <label className={check}>
+            <input type="checkbox" checked={filters.pairs} onChange={(e) => set({ pairs: e.target.checked })} />
+            Shadow Mode HA Pairs only
+          </label>
           <label className="inline-flex items-center gap-1.5">
             <span className="text-muted">IDS/IPS:</span>
             <Select

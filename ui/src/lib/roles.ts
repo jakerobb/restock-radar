@@ -1,5 +1,5 @@
 import type { Derived, Product } from '../api/types';
-import type { DerivedLine, PlanCheck } from './planChecks';
+import type { DerivedLine, PlanCheck, UnitRef } from './planChecks';
 import { isDescribed } from './devices';
 
 /**
@@ -75,9 +75,57 @@ export const isGatewayProduct = (p: ProductInfo | undefined, d: Derived | null):
 export const isGatewayLine = (l: DerivedLine): boolean =>
   l.stands === 'gateway' || (!l.stands && isGatewayProduct(l.view.product, l.derived));
 
-/** Whether a line of the plan is a switch: a switch product, or a third-party switch described in the plan. */
+/** Whether a product is a WAN switch: it goes between the internet connection and the gateways, so nothing on the network plugs into it. */
+export const isWanSwitch = (p: Pick<Product, 'category'> | undefined): boolean => p?.category === 'switching-wan';
+export const isWanSwitchLine = (l: DerivedLine): boolean => !l.stands && isWanSwitch(l.view.product);
+
+/** Whether a line of the plan is a switch devices plug into: a switch product (but not a WAN switch), or a third-party switch described in the plan. */
 export const isSwitchLine = (l: DerivedLine): boolean =>
-  l.stands === 'switch' || (!l.stands && l.view.product?.type === 'Switches');
+  l.stands === 'switch' || (!l.stands && l.view.product?.type === 'Switches' && !isWanSwitchLine(l));
+
+/** Whether a line is a gateway that can back up, or be backed up by, another of its model (shadow mode). */
+export const canShadow = (l: DerivedLine): boolean => isGatewayLine(l) && metric(l.derived, 'shadow_mode') > 0;
+
+/** Two gateways as a high-availability pair: the primary does the work, and the shadow stands by to take over from it. */
+export interface ShadowPair {
+  primary: UnitRef;
+  shadow: UnitRef;
+}
+
+/**
+ * The plan's shadow mode pair: the first two gateways of one model that support it (UniFi pairs only gateways of the same
+ * model), on one line or two. Null when there are none. A site has one pair, so any gateway beyond the two is on its own.
+ */
+export function shadowPair(lines: DerivedLine[]): ShadowPair | null {
+  const first = new Map<string, UnitRef>();
+  for (const line of lines.filter(canShadow)) {
+    const model = line.view.product?.slug ?? line.view.line.ref;
+    for (let n = 0; n < line.view.line.qty; n++) {
+      const primary = first.get(model);
+      if (primary) {
+        return { primary, shadow: { line, n } };
+      }
+      first.set(model, { line, n });
+    }
+  }
+  return null;
+}
+
+/** How many of a line's units do any work: all of them, less the shadow of the plan's pair. */
+export const activeQty = (l: DerivedLine, pair: ShadowPair | null): number =>
+  l.view.line.qty - (pair?.shadow.line === l ? 1 : 0);
+
+/** The plan without the shadow of its pair, for what a standby adds nothing to: controllers and recorders. */
+export function withoutShadow(lines: DerivedLine[]): DerivedLine[] {
+  const pair = shadowPair(lines);
+  return lines.flatMap((l) => {
+    const qty = activeQty(l, pair);
+    if (qty === l.view.line.qty) {
+      return [l];
+    }
+    return qty > 0 ? [{ ...l, view: { ...l.view, line: { ...l.view.line, qty } } }] : [];
+  });
+}
 
 /** Whether a line fills a role: a third-party gateway fills the gateway role only, and runs no UniFi application. */
 export const fillsLine = (l: DerivedLine, role: Role): boolean =>
@@ -156,8 +204,16 @@ const MISSING: Record<Role, (users: DerivedLine[]) => string> = {
     `${count(u)} ${count(u) === 1 ? 'phone needs' : 'phones need'} a Talk controller (a console that runs UniFi Talk), and nothing in the plan runs it.`,
 };
 const FILLED: Record<Role, (by: DerivedLine[]) => string> = {
-  gateway: (by) =>
-    `${by.map((l) => `${name(l)}${metric(l.derived, 'ids_ips_throughput_mbps') > 0 ? ` (${formatRate(metric(l.derived, 'ids_ips_throughput_mbps'))} IDS/IPS)` : ''}`).join(', ')} ${by.length === 1 ? 'is' : 'are'} the gateway.`,
+  gateway: (all) => {
+    const pair = shadowPair(all);
+    const by = all.filter((l) => activeQty(l, pair) > 0);
+    const names = by.map((l) => {
+      const ids = idsMbps(l.derived);
+      return `${l === pair?.primary.line ? 'a shadow mode pair of ' : ''}${name(l)}${ids > 0 ? ` (${formatRate(ids)} IDS/IPS)` : ''}`;
+    });
+    const text = `${names.join(', ')} ${by.length === 1 ? 'is' : 'are'} the gateway.`;
+    return text.startsWith('a shadow') ? `A${text.slice(1)}` : text;
+  },
   network: (by) => `${by.map(name).join(', ')} ${by.length === 1 ? 'runs' : 'run'} UniFi Network.`,
   access: (by) => `${by.map(name).join(', ')} ${by.length === 1 ? 'runs' : 'run'} UniFi Access.`,
   talk: (by) => `${by.map(name).join(', ')} ${by.length === 1 ? 'runs' : 'run'} UniFi Talk.`,
@@ -300,8 +356,8 @@ export function roleCheck(lines: DerivedLine[], hosting: Hosting = {}, ispMbps?:
   const out: PlanCheck[] = [];
   for (const role of ROLES) {
     if (role === 'network') {
-      // A site has one Network controller. Two probably means one belongs to another site (or a mistake).
-      const runners = lines.filter((l) => fillsLine(l, 'network'));
+      // A site has one Network controller. Two probably means one belongs to another site (or a mistake), unless one is the other's shadow.
+      const runners = withoutShadow(lines).filter((l) => fillsLine(l, 'network'));
       const count = qtyOf(runners) + (hosting.network ? 1 : 0);
       if (count > 1) {
         const names = [

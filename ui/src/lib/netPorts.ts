@@ -2,7 +2,8 @@ import type { Port } from '../api/types';
 import type { DerivedLine, Link, PlanCheck, Trace } from './planChecks';
 import { formatSpeed } from './requirements';
 import { isInjector } from './injectors';
-import { isGatewayLine, isSwitchLine } from './roles';
+import { isGatewayLine, isSwitchLine, isWanSwitchLine, shadowPair } from './roles';
+import { unitLabel, withoutSlowestCopper } from './shadow';
 
 export interface NetStats {
   /** Devices and switch uplinks that got no port. */
@@ -57,6 +58,8 @@ interface Unit {
   cages: number;
   /** How many hops from the gateway: 1 for the root switch. */
   depth: number;
+  /** Set on the gateways of a shadow mode pair. The shadow's ports mirror the primary's, so nothing but a switch's second uplink goes on them. */
+  pair?: 'primary' | 'shadow';
 }
 
 /** A device that needs a port: which kinds of port it has and how fast each is (null when it has none of that kind). */
@@ -74,7 +77,9 @@ const speedOf = (p: Port) => (p.max_speed_mbps > 0 ? p.max_speed_mbps : Infinity
 /** An unknown speed ranks below every known one when ports are compared. */
 const rankSpeed = (s: number) => (s === Infinity ? 1 : s);
 const name = (l: DerivedLine) => l.label ?? l.view.product?.title ?? l.view.line.ref;
-const unitName = (u: Unit) => `${name(u.line)}${u.line.view.line.qty > 1 ? ` #${u.n + 1}` : ''}`;
+const unitName = (u: Unit) => unitLabel(u, u.pair);
+/** What to call a device: a WAN switch is on the network only by its management port. */
+const deviceName = (d: Device) => `${name(d.line)}${isWanSwitchLine(d.line) ? ' (management)' : ''}`;
 const portsLabel = (n: number) => `${n} ${n === 1 ? 'port' : 'ports'}`;
 const mediaLabel = (m: string) => (m === 'rj45' ? 'RJ45' : m.toUpperCase());
 const speedLabel = (s: number) => (s === Infinity ? '' : `${formatSpeed(s)} `);
@@ -86,7 +91,9 @@ const isGateway = isGatewayLine;
 
 /** The ports of a switch (or gateway) that something can plug into, grouped, with combo pairs counted once; a switch's PoE-in port is kept apart as its own way of uplinking. */
 function groupsOf(unit: Unit): Group[] {
-  const ports = (unit.line.derived?.ports ?? []).filter(isNetwork);
+  const all = (unit.line.derived?.ports ?? []).filter(isNetwork);
+  // A pair's gateways are joined by a cable of their own, which takes a port on each.
+  const ports = unit.pair ? withoutSlowestCopper(all) : all;
   const mk = (p: Port, over: Partial<Group> = {}): Group => ({
     unit,
     media: p.media === 'rj45' ? 'rj45' : 'sfp',
@@ -139,6 +146,11 @@ function deviceOf(l: DerivedLine): Device | null {
     return null;
   }
   const ports = d.ports.filter((p) => isNetwork(p) && p.poe_direction !== 'out');
+  if (isWanSwitchLine(l)) {
+    // Its other ports are the internet connection's and the gateways'. The slowest copper one manages it.
+    const copper = ports.filter((p) => p.media === 'rj45').map(speedOf);
+    return copper.length === 0 ? null : { line: l, rj45: Math.min(...copper), sfp: null, fast: true };
+  }
   const best = (ps: Port[]) => (ps.length === 0 ? null : Math.max(...ps.map(speedOf)));
   const rj45 = best(ports.filter((p) => p.media === 'rj45'));
   const sfp = best(ports.filter((p) => isSfp(p.media)));
@@ -178,6 +190,8 @@ interface Uplink {
   speed: number;
   group: Group;
   parentGroup: Group | null;
+  /** True for a switch's second uplink, to the shadow of the gateway its first goes to. */
+  mirror?: true;
 }
 
 /** The best way for `child` to plug into one of `parents` (or, with none, into the network outside), consuming the ports; null when no port is free. */
@@ -227,12 +241,18 @@ function uplink(child: Unit, parents: Unit[] | null): Uplink | null {
 
 /** The network as wired: the units of every switch and gateway with known ports, and how the switches uplink. */
 function wire(lines: DerivedLine[]) {
+  const pair = shadowPair(lines);
   const units: Unit[] = lines
     .filter((l) => isSwitch(l) || isGateway(l))
     .flatMap((l) =>
       l.derived?.known.ports
         ? Array.from({ length: l.view.line.qty }, (_, n): Unit => {
             const u: Unit = { line: l, n, kind: isGateway(l) ? 'gateway' : 'switch', groups: [], cages: 0, depth: 0 };
+            for (const role of ['primary', 'shadow'] as const) {
+              if (pair?.[role].line === l && pair[role].n === n) {
+                u.pair = role;
+              }
+            }
             u.groups = groupsOf(u);
             u.cages = u.groups.filter((g) => g.media !== 'rj45' && !g.uplinkOnly).reduce((a, g) => a + g.free, 0);
             return u;
@@ -240,7 +260,8 @@ function wire(lines: DerivedLine[]) {
         : [],
     );
   const switches = units.filter((u) => u.kind === 'switch');
-  const gateways = units.filter((u) => u.kind === 'gateway');
+  const gateways = units.filter((u) => u.kind === 'gateway' && u.pair !== 'shadow');
+  const shadow = units.find((u) => u.pair === 'shadow');
 
   // The wiring: the switch with the most cages is the root; the rest attach to it, then to whatever is nearest, flattest first.
   const links: Uplink[] = [];
@@ -251,6 +272,11 @@ function wire(lines: DerivedLine[]) {
     } else {
       u.depth = (to.parent && to.parent.kind === 'switch' ? to.parent.depth : 0) + 1;
       links.push(to);
+      // What plugs into a pair's primary plugs into its shadow too, or it would be cut off when that takes over.
+      const second = to.parent?.pair === 'primary' && shadow ? uplink(u, [shadow]) : null;
+      if (second) {
+        links.push({ ...second, mirror: true });
+      }
     }
   };
   const ranked = [...switches].sort(
@@ -307,6 +333,9 @@ interface Placed {
  * a gateway's other ports are the last resort. SFP-style cages are preferred for uplinks and for devices that have
  * one, then copper, then a copper port in a cage through a module. Gateways need no port, and the internet connection isn't modelled.
  *
+ * The two gateways of a shadow mode pair count as one: a port of each joins them, a switch on the primary has a second uplink to
+ * the shadow, and the shadow's other ports are nobody's to use. A WAN switch is no switch here, only a device with a management port.
+ *
  * Devices that aren't PoE-powered then take the ports that are left, a spare PoE port included (PoE-powered
  * devices already take PoE ports, on the switch each was put on: `poeHosted`). A copper-only device may use a cage through a module,
  * but only when no copper port is left; one with only an SFP port needs a cage.
@@ -354,7 +383,7 @@ export function netPortCheck(
         label: 'Switch ports',
         verdict: 'info',
         shortfall: true,
-        text: `${devices.length} ${devices.length === 1 ? 'device needs' : 'devices need'} a switch port (${unique(devices.map((d) => name(d.line)))}); nothing in the plan provides switch ports.`,
+        text: `${devices.length} ${devices.length === 1 ? 'device needs' : 'devices need'} a switch port (${unique(devices.map((d) => deviceName(d)))}); nothing in the plan provides switch ports.`,
       },
     ];
   }
@@ -377,7 +406,8 @@ export function netPortCheck(
       poeShort++;
     }
   }
-  const total = units.flatMap((u) => u.groups).reduce((n, g) => n + (g.uplinkOnly ? 0 : g.free), 0);
+  const working = units.filter((u) => u.pair !== 'shadow');
+  const total = working.flatMap((u) => u.groups).reduce((n, g) => n + (g.uplinkOnly ? 0 : g.free), 0);
 
   // Devices take what is left: a cage for one that has an SFP port, then the fastest port; the gateway's ports last of all.
   const order = devices
@@ -390,7 +420,7 @@ export function netPortCheck(
         Math.max(devices[b]!.rj45 ?? 0, devices[b]!.sfp ?? 0) - Math.max(devices[a]!.rj45 ?? 0, devices[a]!.sfp ?? 0)
       );
     });
-  const sockets = units.flatMap((u) => u.groups.filter(downstream));
+  const sockets = working.flatMap((u) => u.groups.filter(downstream));
   const freeOn = (u: Unit) => u.groups.filter(downstream).reduce((n, g) => n + g.free, 0);
   const fit = (dev: Device, g: Group): { speed: number; module: boolean; cage: boolean } | null => {
     if (g.media === 'either') {
@@ -442,6 +472,7 @@ export function netPortCheck(
   // Switches with cages that are uplinked over copper because a cage wasn't free upstream. (No gateway cage to be had is not something a switch can fix.)
   const misses = links.filter(
     (l) =>
+      !l.mirror &&
       l.unit.cages > 0 &&
       l.kind !== 'sfp' &&
       l.kind !== 'external' &&
@@ -455,6 +486,7 @@ export function netPortCheck(
     trace.uplinks = links.map((l) => ({
       unit: ref(l.unit),
       parent: l.parent && ref(l.parent),
+      ...(l.mirror ? { mirror: l.mirror } : {}),
       link: {
         speed: l.speed,
         media:
@@ -480,19 +512,20 @@ export function netPortCheck(
       return [{ line: d.line, host: ref(at.group.unit), link }];
     });
     trace.sfpMisses = misses.map((l) => ref(l.unit));
-    trace.spare = units.map((u) => ({
+    trace.spare = working.map((u) => ({
       unit: ref(u),
       spare: u.groups.reduce((n, g) => n + (g.uplinkOnly ? 0 : g.free), 0),
     }));
-    trace.freePorts = units.map((u) => ({
+    trace.freePorts = working.map((u) => ({
       unit: ref(u),
       groups: u.groups.filter((g) => !g.uplinkOnly && g.free > 0).map((g) => ({ ports: g.ports, free: g.free })),
     }));
     trace.portLost = lostDevices.map((d) => d.line);
   }
   const lost = lostDevices.length + noUplink.length + poeShort;
-  const demands = devices.length + switches.length + poeShort;
-  const spare = units.flatMap((u) => u.groups).reduce((n, g) => n + (g.uplinkOnly ? 0 : g.free), 0);
+  const uplinks = switches.length + links.filter((l) => l.mirror).length;
+  const demands = devices.length + uplinks + poeShort;
+  const spare = working.flatMap((u) => u.groups).reduce((n, g) => n + (g.uplinkOnly ? 0 : g.free), 0);
   const modules = placed.filter((p) => p?.module).length + links.filter((l) => l.kind === 'module').length;
 
   const stats: NetStats = {
@@ -506,7 +539,7 @@ export function netPortCheck(
     `${speedLabel(l.speed)}${l.kind === 'sfp' ? l.group.cage || l.parentGroup?.cage || 'SFP' : l.kind === 'copper' ? 'copper' : 'copper through an SFP module'}`;
   const wiring = links.map(
     (l) =>
-      `${unitName(l.unit)} → ${l.parent ? unitName(l.parent) : 'the network outside the plan'}${l.unit === root ? ' (root)' : ''}: ${l.kind === 'external' ? `${l.group.label} port` : how(l)}`,
+      `${unitName(l.unit)} → ${l.parent ? unitName(l.parent) : 'the network outside the plan'}${l.unit === root && !l.mirror ? ' (root)' : ''}: ${l.kind === 'external' ? `${l.group.label} port` : how(l)}`,
   );
   const detail: NonNullable<PlanCheck['detail']> = [];
   if (wiring.length > 0) {
@@ -520,7 +553,7 @@ export function netPortCheck(
         return;
       }
       const best = Math.max(d.rj45 ?? 0, d.sfp ?? 0);
-      const what = `${name(d.line)}${at.module ? ' (needs an SFP module)' : ''}${at.speed < best ? ` (runs at ${formatSpeed(at.speed)})` : ''}`;
+      const what = `${deviceName(d)}${at.module ? ' (needs an SFP module)' : ''}${at.speed < best ? ` (runs at ${formatSpeed(at.speed)})` : ''}`;
       const key = `${at.group.label}|${what}`;
       on.set(key, { group: at.group.label, what, n: (on.get(key)?.n ?? 0) + 1 });
     });
@@ -531,7 +564,7 @@ export function netPortCheck(
   }
   if (lost > 0) {
     const counts = new Map<string, number>();
-    lostDevices.forEach((d) => counts.set(name(d.line), (counts.get(name(d.line)) ?? 0) + 1));
+    lostDevices.forEach((d) => counts.set(deviceName(d), (counts.get(deviceName(d)) ?? 0) + 1));
     noUplink.forEach((u) => counts.set(`${unitName(u)} (uplink)`, 1));
     detail.push({ title: 'No port left for', rows: [...counts].map(([nm, c]) => `${c} × ${nm}`) });
   }
@@ -540,14 +573,14 @@ export function netPortCheck(
   const out: PlanCheck[] = [];
   const what = [
     devices.length > 0 &&
-      `${devices.length} ${devices.length === 1 ? 'device' : 'devices'} (${unique(devices.map((d) => name(d.line)))})`,
-    switches.length > 0 && `${switches.length} switch ${switches.length === 1 ? 'uplink' : 'uplinks'}`,
+      `${devices.length} ${devices.length === 1 ? 'device' : 'devices'} (${unique(devices.map((d) => deviceName(d)))})`,
+    uplinks > 0 && `${uplinks} switch ${uplinks === 1 ? 'uplink' : 'uplinks'}`,
   ]
     .filter(Boolean)
     .join(' and ');
   if (lost > 0) {
     const missing = [
-      ...lostDevices.map((d) => name(d.line)),
+      ...lostDevices.map((d) => deviceName(d)),
       ...noUplink.map((u) => `${unitName(u)}'s uplink`),
       ...(poeShort > 0
         ? [`${poeShort} PoE-powered ${poeShort === 1 ? 'device' : 'devices'}, whose ports went to uplinks`]
@@ -556,7 +589,7 @@ export function netPortCheck(
     const sfpOnly = lostDevices.filter((d) => d.rj45 === null);
     const why =
       sfpOnly.length > 0
-        ? `; ${unique(sfpOnly.map((d) => name(d.line)))} ${sfpOnly.length === 1 ? 'needs' : 'need'} an SFP-style port`
+        ? `; ${unique(sfpOnly.map((d) => deviceName(d)))} ${sfpOnly.length === 1 ? 'needs' : 'need'} an SFP-style port`
         : '';
     if (unsure.length > 0) {
       out.push({
