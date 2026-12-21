@@ -10,9 +10,19 @@ import { RadarLogo } from './RadarLogo';
  * navigation bar or by "Advanced search" under the box, which takes what has been typed with it. It has no Page frame: its title is the name over the box rather than a heading at the top.
  */
 /** To the catalog, its search holding `words`. */
-function AdvancedSearch({ words, className, children }: { words: string; className: string; children: ReactNode }) {
+function AdvancedSearch({
+  words,
+  className,
+  tabIndex,
+  children,
+}: {
+  words: string;
+  className: string;
+  tabIndex?: number;
+  children: ReactNode;
+}) {
   return (
-    <Link to="/catalog" search={words ? { q: words } : {}} className={className}>
+    <Link to="/catalog" search={words ? { q: words } : {}} className={className} tabIndex={tabIndex}>
       {children}
     </Link>
   );
@@ -35,10 +45,12 @@ export default function HomePage() {
           placeholder="Search by name, SKU or slug"
           listClassName="absolute inset-x-0 z-20 mt-2 max-h-[60dvh] overflow-y-auto rounded-2xl border border-line bg-surface shadow-lg"
           onQueryChange={setQuery}
-          // The open list covers the link under the box, so it has one of its own.
+          // The open list covers the link under the box, so it has one of its own. Like the matches, it is for the
+          // mouse: Tab leaves the box, which closes the list, so landing on this would take the focus away with it.
           listFooter={(q) => (
             <AdvancedSearch
               words={q}
+              tabIndex={-1}
               className="block border-t border-line px-3 py-2 text-right text-sm text-muted hover:bg-accent/10 hover:text-ink"
             >
               Advanced search for “{q}”
