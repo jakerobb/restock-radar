@@ -700,6 +700,44 @@ func TestShadowModeAndHotSwappablePowerSupplies(t *testing.T) {
 	}
 }
 
+func TestFan(t *testing.T) {
+	for _, tc := range []struct {
+		name, label, kind, value string
+		want                     float64 // -1: nothing says
+	}{
+		{"a flag added by an override", "Fan", unistore.SpecFlag, "true", 1},
+		{"a flag that says no", "Fan", unistore.SpecFlag, "false", 0},
+		{"a switch's fans", "Fan Method", unistore.SpecText, "(4) Hot-swappable fan modules", 1},
+		{"only the redundancy line", "Redundancy", unistore.SpecText, "(2) Hot-Swappable PSUs\n(5) Hot-Swappable Fans", 1},
+		{"redundancy without fans", "Redundancy", unistore.SpecText, "(2) Hot-Swappable PSUs", -1},
+		{"a text", "Fan", unistore.SpecText, "Quiet", 1},
+		{"a text that says none", "Fan", unistore.SpecText, "None", 0},
+		{"fanless cooling", "Cooling", unistore.SpecText, "Passive (fanless)", 0},
+		{"cooling by a fan", "Cooling", unistore.SpecText, "Active, one fan", 1},
+		{"cooling that says neither", "Cooling", unistore.SpecText, "Yes", -1},
+		{"something else", "Fancy LED", unistore.SpecFlag, "true", -1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := &builder{}
+			b.add("Hardware", "", tc.label, tc.kind, tc.value, "")
+			got := -1.0
+			if m := metric(b.derive(), "fan"); m != nil {
+				got = m.Value
+			}
+			if got != tc.want {
+				t.Errorf("fan = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	// The light that shows the state of a fan is not one.
+	leds := &builder{}
+	g := leds.add("Hardware", "", "LEDs", unistore.SpecGroup, "", "")
+	leds.add("Hardware", g, "Fan", unistore.SpecFlag, "true", "")
+	if m := metric(leds.derive(), "fan"); m != nil {
+		t.Errorf("an LED labelled Fan was read as %+v", m)
+	}
+}
+
 func TestPPPoEAccelerationOnlyWhereSomethingSaysSo(t *testing.T) {
 	if hasMetric((&builder{}).derive(), "pppoe_acceleration") {
 		t.Error("nothing says it, so it is unknown")

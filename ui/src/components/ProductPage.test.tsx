@@ -4,6 +4,7 @@ import { resetRegionChoice } from '../hooks/useRegion';
 import type { Product, ProductSpecsResponse, SpecEntry } from '../api/types';
 import { derived, historyResponse, port, product, productsResponse, statusResponse, variant } from '../test/fixtures';
 import { renderRoute, signedInMe, stubFetch } from '../test/render';
+import { encodeComparison } from '../lib/compareShare';
 import { getCompared, setCompared } from '../lib/compareStore';
 
 const entry = (o: Partial<SpecEntry>): SpecEntry => ({
@@ -127,6 +128,8 @@ describe('ProductPage', () => {
     const specsOf = (slug: string, mbps: number) =>
       derived({
         slug,
+        known: { ports: false, poe: false, radios: false, rack: true, dims: false },
+        rack: { mountable: slug === 'widget', units: 0, full_depth: false },
         metrics: [{ name: 'ids_ips_throughput_mbps', value: mbps, unit: 'Mbps', at_least: false, raw: '' }],
       });
     const stub = (own: Product, others: Product[]) =>
@@ -144,10 +147,41 @@ describe('ProductPage', () => {
       renderRoute('/p/us/widget');
 
       const card = await screen.findByRole('region', { name: 'Alternatives' });
-      expect(card).toHaveTextContent('In stock now, with similar specs.');
+      expect(card).toHaveTextContent('In stock now.');
       expect(within(card).getByRole('link', { name: 'Gadget' })).toHaveAttribute('href', '/p/us/gadget');
       expect(card).toHaveTextContent('IDS/IPS throughput: 4000 Mbps, not 5000 Mbps');
+      expect(within(card).getByRole('listitem')).toHaveTextContent(/Rack-mount: no(?!, not)/);
       expect(card).toHaveTextContent('$50 more');
+    });
+
+    it('says what is the same when nothing compared differs, and links to all the specs of both', async () => {
+      const camera = (slug: string, title: string, num: number, cents: number) =>
+        product({
+          id: slug,
+          slug,
+          title,
+          type: 'Cameras & Security',
+          category: 'physical-security-bullet',
+          variants: [variant({ id: slug, num, price_cents: cents })],
+        });
+      const both = ['widget', 'gadget'].map((slug) =>
+        derived({ slug, metrics: [{ name: 'camera_megapixels', value: 8, unit: 'MP', at_least: false, raw: '' }] }),
+      );
+      const products = [camera('widget', 'Widget', 1, 20000), camera('gadget', 'Gadget', 2, 5000)];
+      stubFetch({
+        'GET /v1/products': { body: productsResponse({ products }) },
+        'GET /v1/products/us/widget/specs': { body: specsResponse({ specs: [], overrides: [], derived: both[0] }) },
+        'GET /v1/history?days=90': { body: historyResponse() },
+        'GET /v1/derived': { body: both },
+      });
+      renderRoute('/p/us/widget');
+
+      const card = await screen.findByRole('region', { name: 'Alternatives' });
+      expect(within(card).getByRole('listitem')).toHaveTextContent('Same resolution');
+      expect(within(card).getByRole('link', { name: 'Compare all specs with Gadget' })).toHaveAttribute(
+        'href',
+        `/compare/${encodeComparison(['us/widget', 'us/gadget'], products)}`,
+      );
     });
 
     it('lists only what costs less when the product is in stock, the first few until asked for the rest', async () => {
@@ -158,7 +192,7 @@ describe('ProductPage', () => {
       renderRoute('/p/us/widget');
 
       const card = await screen.findByRole('region', { name: 'Alternatives' });
-      expect(card).toHaveTextContent('In stock for less, with similar specs.');
+      expect(card).toHaveTextContent('In stock for less.');
       expect(within(card).getAllByRole('listitem')).toHaveLength(4);
       await userEvent.click(within(card).getByRole('button', { name: 'Show 2 more' }));
       expect(within(card).getAllByRole('listitem')).toHaveLength(6);

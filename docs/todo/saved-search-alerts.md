@@ -75,7 +75,8 @@ searches that is trivial; nothing needs an index.
   good, under $X"; the product itself matches, so its own restock alerts too.
 - **Turning a product into requirements** can start from `requirementsFor` in
   `ui/src/lib/alternatives.ts`, which the product page's alternatives use
-  ([DESIGN.md](../../DESIGN.md#alternatives)). Some of what it returns
+  ([DESIGN.md](../../DESIGN.md#alternatives)). It returns sets, any one of
+  which will do: a gateway has one for each of its jobs. Some of what they ask
   (camera resolution, an NVR's cameras, the applications a console runs) has
   no text form yet, since the Find page doesn't offer it.
 - **Editing:** the app's subscription list shows each saved search by its

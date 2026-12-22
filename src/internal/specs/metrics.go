@@ -678,7 +678,47 @@ var (
 	hotSwapRe = regexp.MustCompile(`(?i)hot[- ]?swappable`)
 	psuWordRe = regexp.MustCompile(`(?i)\b(psus?|power|crps)\b`)
 	acceleRe  = regexp.MustCompile(`(?i)hardware|accelerat|offload|^\s*(yes|true|supported)\s*$`)
+
+	fanWordRe = regexp.MustCompile(`(?i)\bfans?\b`)
+	fanlessRe = regexp.MustCompile(`(?i)\bfan-?less\b|\b(no|without( a)?|zero) fans?\b|\bpassive(ly)?\b|^\s*(no|none|false)\s*$`)
 )
+
+// deriveFan reads whether the device has a fan: fan is 1 when it does and 0 when it is fanless, and absent when nothing
+// says. The store says so only of its largest switches, so elsewhere it comes from an override: a flag or a text labelled
+// "Fan" (or "Cooling"). An entry under a group is no such thing: "LEDs > Fan" is a light.
+func deriveFan(ix *index, r *Result) {
+	for _, e := range ix.std {
+		if e.ParentID != "" || e.Kind == unistore.SpecGroup {
+			continue
+		}
+		text := strings.Join(Lines(e.Value), " | ")
+		value, found := 0.0, false
+		switch key(e.Label) {
+		case "fan", "fans", "fan method", "cooling", "cooling method":
+			switch {
+			case e.Kind == unistore.SpecFlag:
+				found = e.Value == "true" || e.Value == "false"
+				if e.Value == "true" {
+					value = 1
+				}
+			case text == "":
+			case fanlessRe.MatchString(text):
+				found = true
+			case fanWordRe.MatchString(text) || strings.HasPrefix(key(e.Label), "fan"):
+				value, found = 1, true
+			}
+		case "redundancy":
+			// "(2) Hot-Swappable PSUs | (5) Hot-Swappable Fans"
+			if fanWordRe.MatchString(text) {
+				value, found = 1, true
+			}
+		}
+		if found {
+			r.Metrics = append(r.Metrics, Metric{Name: "fan", Value: value, Raw: strings.TrimSpace(e.Label) + ": " + text})
+			return
+		}
+	}
+}
 
 // deriveFeatures reads three yes-or-no capabilities, each 1 when present: shadow_mode (a gateway that can
 // back another up as a VRRP pair), hot_swap_psu (power supplies that can be changed with the device running,

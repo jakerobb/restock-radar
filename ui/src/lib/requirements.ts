@@ -77,11 +77,12 @@ export const METRICS: readonly MetricInfo[] = [
   { name: 'range_m', label: 'Link range', unit: 'm' },
 ];
 
-/** Yes-or-no facts that the derived numbers carry as 1, by name, for showing: "Shadow mode: yes". */
+/** Yes-or-no facts that the derived numbers carry as 1 (or 0, for one known not to hold), by name, for showing: "Shadow mode: yes". */
 export const FLAG_METRICS: Record<string, string> = {
   shadow_mode: 'Shadow mode',
   hot_swap_psu: 'Hot-swappable power supplies (CRPS)',
   pppoe_acceleration: 'Hardware PPPoE acceleration',
+  fan: 'Fan',
   app_network: 'Runs UniFi Network',
   app_protect: 'Runs UniFi Protect',
   app_access: 'Runs UniFi Access',
