@@ -37,12 +37,30 @@ const STOCK_NOTE: Record<NonNullable<TopoNode['stock']>, { text: string; classNa
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const watts = (w: number) => Math.round(w * 10) / 10;
 
-function Box({ node, hot, onHot }: { node: TopoNode; hot: boolean; onHot: (n: TopoNode | null) => void }) {
+/** How a box is plugged in: "Uplink: 10GbE SFP+", and under a shadow mode pair the link to each gateway. */
+function uplinkText({ label, mirror }: NonNullable<TopoNode['uplink']>): string {
+  if (mirror === undefined) {
+    return `Uplink: ${label}`;
+  }
+  return mirror === label ? `Uplinks: 2 × ${label}` : `Uplinks: ${label}, ${mirror} to the shadow`;
+}
+
+function Box({
+  node,
+  part,
+  hot,
+  onHot,
+}: {
+  node: TopoNode;
+  /** What it is of a shadow mode pair. */ part?: string;
+  hot: boolean;
+  onHot: (n: TopoNode | null) => void;
+}) {
   const tone = node.problem
     ? 'border-dashed border-bad'
     : node.kind === 'gateway'
       ? 'border-accent'
-      : node.kind === 'switch'
+      : node.kind === 'switch' || node.kind === 'wan'
         ? 'border-ink/40'
         : 'border-line';
   const { poe } = node;
@@ -61,8 +79,9 @@ function Box({ node, hot, onHot }: { node: TopoNode; hot: boolean; onHot: (n: To
         node.title
       )}
       {node.qty > 1 && <span className="text-muted"> × {node.qty}</span>}
+      {part && <div className="text-xs text-muted">{part}</div>}
       <Row
-        left={node.uplink && `Uplink: ${node.uplink.label}`}
+        left={node.uplink && uplinkText(node.uplink)}
         leftClass={node.uplink?.slow ? 'text-warn' : 'text-muted'}
         right={node.spare !== undefined ? `${plural(node.spare, 'spare port', 'spare ports')}` : undefined}
       />
@@ -97,6 +116,7 @@ function Branch({
   onHot: (n: TopoNode | null) => void;
 }) {
   // The line from its parent says how fast the link runs; one that runs slower than it could, or that isn't there, is drawn dashed.
+  const isHot = (n: TopoNode) => hotCheck !== null && n.checks.includes(hotCheck);
   const link = node.problem ? 'bad' : node.uplink?.slow ? 'slow' : '';
   return (
     <li>
@@ -105,7 +125,18 @@ function Branch({
           {node.uplink?.speed}
         </span>
       ) : null}
-      <Box node={node} hot={hotCheck !== null && node.checks.includes(hotCheck)} onHot={onHot} />
+      {node.shadow ? (
+        // The lines to and from the pair meet its frame, as what is plugged into one gateway is plugged into both.
+        <div className="rounded-xl border border-accent/40 bg-accent/5 p-2" role="group" aria-label="Shadow mode pair">
+          <div className="flex items-stretch">
+            <Box node={node} part="Primary" hot={isHot(node)} onHot={onHot} />
+            <span className="w-6 self-center border-t border-accent" aria-hidden />
+            <Box node={node.shadow} part="Shadow" hot={isHot(node.shadow)} onHot={onHot} />
+          </div>
+        </div>
+      ) : (
+        <Box node={node} hot={isHot(node)} onHot={onHot} />
+      )}
       {node.children.length > 0 && (
         <ul>
           {node.children.map((c) => (
@@ -118,7 +149,8 @@ function Branch({
 }
 
 /**
- * The plan's devices as a family tree: the gateway at the top, what plugs into it below, and so on. Nothing is to scale.
+ * The plan's devices as a family tree: the gateway at the top (two side by side in shadow mode, under any WAN switch), what plugs
+ * into it below, and so on. Nothing is to scale.
  * Boxes say how they are plugged in and what they take; what has nothing to plug into hangs, dashed, from the first root.
  * Hovering a box tells `onHot`, and `hotCheck` (a check's id) outlines the boxes that check is about.
  * A section that opens and closes, open or not as the caller says.

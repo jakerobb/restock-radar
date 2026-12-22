@@ -2123,3 +2123,148 @@ describe('Third-party gear', () => {
     expect(stored('devices')).toEqual([expect.objectContaining({ kind: 'rack', units: 9, posts: 4, depthMm: 450 })]);
   });
 });
+
+describe('a shadow mode pair', () => {
+  const pairCatalog = () => {
+    products = [
+      product({
+        id: '1',
+        slug: 'udm',
+        title: 'Dream Machine',
+        type: 'Gateways',
+        variants: [variant({ id: 'a', num: 1, sku: 'UDM', price_cents: 50000 })],
+      }),
+      product({
+        id: '2',
+        slug: 'usw-wan',
+        title: 'WAN Switch',
+        type: 'Switches',
+        category: 'switching-wan',
+        variants: [variant({ id: 'b', num: 2, sku: 'USW-WAN', price_cents: 20000 })],
+      }),
+      product({
+        id: '3',
+        slug: 'uacc-hdd-s-4tb',
+        title: '4 TB drive',
+        variants: [variant({ id: 'c', num: 3, sku: 'UACC-HDD-S-4TB', price_cents: 16500 })],
+      }),
+      product({
+        id: '4',
+        slug: 'udm-max',
+        title: 'Dream Machine Max',
+        type: 'Gateways',
+        variants: [variant({ id: 'd', num: 4, sku: 'UDM-MAX', price_cents: 70000 })],
+      }),
+      product({
+        id: '5',
+        slug: 'small',
+        title: 'Small Gateway',
+        type: 'Gateways',
+        variants: [variant({ id: 'e', num: 5, sku: 'SMALL', price_cents: 10000 })],
+      }),
+      product({
+        id: '6',
+        slug: 'desk',
+        title: 'Desk Switch',
+        type: 'Switches',
+        variants: [variant({ id: 'f', num: 6, sku: 'DESK', price_cents: 3000 })],
+      }),
+    ];
+    const sfp = port({ count: 2, media: 'sfp+', max_speed_mbps: 10000 });
+    const ds = [
+      derived({
+        slug: 'udm',
+        known,
+        ports: [port({ count: 8 }), sfp],
+        metrics: [metric('shadow_mode', 1), metric('nvr_cameras_4k', 8), metric('nvr_drive_bays', 2)],
+      }),
+      derived({
+        slug: 'udm-max',
+        known,
+        ports: [port({ count: 8 }), sfp],
+        metrics: [metric('shadow_mode', 1), metric('app_network', 1)],
+      }),
+      derived({ slug: 'small', known, ports: [port({ count: 4 })], metrics: [metric('app_network', 1)] }),
+      derived({ slug: 'desk', known, ports: [port({ count: 5 })] }),
+      derived({ slug: 'usw-wan', known, ports: [port({ count: 1 }), { ...sfp, count: 3 }] }),
+    ];
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products }) }, 'GET /v1/derived': { body: ds } });
+  };
+  const udm = (qty: number) => line({ ref: 'us/udm', sku: 'UDM', qty, addedCents: 50000 });
+  // Something for the gateway to be there for, which a replacement is matched against.
+  const desk = line({ ref: 'us/desk', sku: 'DESK', addedCents: 3000 });
+
+  it('is drawn as a pair, and offers a WAN switch, which goes above it once added', async () => {
+    pairCatalog();
+    setPlan([udm(2)]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    const pair = await screen.findByRole('group', { name: 'Shadow mode pair' });
+    expect(pair).toHaveTextContent(/Primary.*Shadow/);
+    const checks = screen.getByLabelText('Does it add up?');
+    expect(checks).toHaveTextContent('A WAN switch is recommended');
+
+    await user.click(screen.getByRole('button', { name: 'Find a WAN switch' }));
+    const finder = screen.getByRole('region', { name: 'WAN switches' });
+    expect(finder).toHaveTextContent('Connects to the gateways at up to 10 GbE, over SFP+.');
+    await user.click(within(finder).getByRole('button', { name: 'Add WAN Switch to the plan' }));
+
+    expect(checks).toHaveTextContent('WAN Switch splits your internet connection between the two gateways.');
+    expect(screen.queryByRole('button', { name: 'Find a WAN switch' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'WAN switches' })).not.toBeInTheDocument();
+    const root = within(screen.getByRole('list', { name: 'Device topology' })).getAllByRole('listitem')[0]!;
+    expect(root).toHaveTextContent(/^WAN Switch/);
+    expect(within(root).getByRole('group', { name: 'Shadow mode pair' })).toBeInTheDocument();
+  });
+
+  const pairsBox = () => screen.getByRole('checkbox', { name: 'Shadow Mode HA Pairs only' });
+
+  it('is replaced by another, with the box for that checked until it is changed', async () => {
+    pairCatalog();
+    setPlan([udm(2), desk]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Replace Dream Machine' }));
+    expect(pairsBox()).toBeChecked();
+    expect(
+      screen.getByRole('button', { name: 'Replace Dream Machine with 2 × Dream Machine Max' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /with Small Gateway/ })).not.toBeInTheDocument();
+
+    await user.click(pairsBox());
+    expect(pairsBox()).not.toBeChecked();
+    expect(screen.getAllByRole('button', { name: 'Replace Dream Machine with Small Gateway' })).not.toHaveLength(0);
+    await user.click(pairsBox());
+    await user.click(screen.getByRole('button', { name: 'Replace Dream Machine with 2 × Dream Machine Max' }));
+    expect(stored('lines')).toEqual(['us/udm-max:UDM-MAX:2:70000', 'us/desk:DESK:1:3000']);
+  });
+
+  it('is what a gateway beside a WAN switch is replaced by, but not one without', async () => {
+    pairCatalog();
+    setPlan([udm(1), line({ ref: 'us/usw-wan', sku: 'USW-WAN', addedCents: 20000 })]);
+    const user = userEvent.setup();
+    const { unmount } = renderRoute('/plan');
+    expect(await screen.findByLabelText('Does it add up?')).toHaveTextContent('A second Dream Machine would make one.');
+    await user.click(screen.getByRole('button', { name: 'Replace Dream Machine' }));
+    expect(pairsBox()).toBeChecked();
+    // Clearing the filters clears this one too.
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(pairsBox()).not.toBeChecked();
+    unmount();
+
+    setPlan([udm(1), desk]);
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Replace Dream Machine' }));
+    expect(pairsBox()).not.toBeChecked();
+  });
+
+  it('takes drives for the primary only', async () => {
+    pairCatalog();
+    setPlan([udm(2)]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.selectOptions(await screen.findByLabelText('Drives for Dream Machine'), 'uacc-hdd-s-4tb');
+    expect(stored('lines')).toEqual(['us/udm:UDM:2:50000', 'us/uacc-hdd-s-4tb:UACC-HDD-S-4TB:2:16500']);
+    expect(screen.getByLabelText('Number of drives for Dream Machine')).toHaveValue('2');
+  });
+});

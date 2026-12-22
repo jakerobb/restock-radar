@@ -24,8 +24,10 @@ import {
 export interface RoleOption {
   /** Why this one is on the list. */
   label: string;
-  /** The products to add (one each); two when they are split by role (a gateway and a controller, say). */
+  /** The products to add; two when they are split by role (a gateway and a controller, say). */
   rows: CatalogRow[];
+  /** How many of each of `rows`: one, or two of the gateway when it is to be a shadow mode pair. */
+  qtys: number[];
   /** What they cost together, out the door; null when no price is shown. */
   cents: number | null;
   currency: string;
@@ -78,13 +80,15 @@ const refOf = (r: CatalogRow) => `${r.product.region}/${r.product.slug}`;
  *
  * With `ispMbps`, the speed of the internet connection, gateways whose IDS/IPS is at least that fast are preferred: the
  * picks are made among them when there are any. A gateway in the plan that is slower is replaced, and only by one that isn't.
+ *
+ * With the `pairs` filter, a gateway is offered two at a time, as a shadow mode pair. It means nothing when no gateway is missing.
  */
 export function findRoles(
   fullPlan: DerivedLine[],
   rows: CatalogRow[],
   products: Map<string, Product>,
   hosting: Hosting = {},
-  filters: FinderFilters = NO_FILTERS,
+  asked: FinderFilters = NO_FILTERS,
   ispMbps?: number,
 ): RoleSuggestions {
   const filling = (l: DerivedLine) => ROLES.some((r) => needers(fullPlan, r).length > 0 && fillsLine(l, r));
@@ -103,6 +107,7 @@ export function findRoles(
   if (missing.length === 0) {
     return { missing, hostable, tooSlow: false, options: [], all: [] };
   }
+  const filters = missing.includes('gateway') ? asked : { ...asked, pairs: false };
   const gone = new Set(replaces.map((l) => l.view.line.ref));
   const speedOf = (added: CatalogRow[]): ListedRole['speed'] => {
     if (ispMbps === undefined || !missing.includes('gateway')) {
@@ -120,7 +125,8 @@ export function findRoles(
         acceptsRow(r, filters, products),
     )
     .flatMap((row) => {
-      const line = lineFor(row.product, 1);
+      const qty = filters.pairs && isGatewayProduct(row.product, row.derived) ? 2 : 1;
+      const line = lineFor(row.product, qty);
       if (!line) {
         return [];
       }
@@ -131,7 +137,7 @@ export function findRoles(
       // A controller whose capacity the store doesn't state can't be shown to manage the plan's devices: offered, but after those that can.
       const unverified = after.some((c) => c.id.endsWith('-capacity') && c.verdict === 'unknown');
       const left = after.flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []));
-      return [{ row, added, unverified, covers: missing.filter((r) => !left.includes(r)) }];
+      return [{ row, qty, added, unverified, covers: missing.filter((r) => !left.includes(r)) }];
     })
     .filter((c) => c.covers.length > 0);
 
@@ -148,7 +154,7 @@ export function findRoles(
       (n, a) => (n === null || a.view.totalCents === null ? null : n + a.view.totalCents),
       0,
     );
-    const mounts = items.flatMap((i) => mountsFor(i.row, 1, filters, products));
+    const mounts = items.flatMap((i) => mountsFor(i.row, i.qty, filters, products));
     if (
       filters.inStock &&
       !withMounts(
@@ -161,6 +167,7 @@ export function findRoles(
     }
     return {
       rows: items.map((i) => i.row),
+      qtys: items.map((i) => i.qty),
       unverified: items.some((i) => i.unverified),
       speed: speedOf(items.map((i) => i.row)),
       split,

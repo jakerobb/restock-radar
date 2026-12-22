@@ -15,8 +15,10 @@ import {
   gatewayLabel,
   hostedNote,
   isGatewayProduct,
+  isWanSwitchLine,
   managedOf,
   ROLE_LABEL,
+  shadowPair,
   type HostedRole,
 } from '../lib/roles';
 import { FinderFilterBar } from './FinderFilterBar';
@@ -72,13 +74,13 @@ function RoleRow({
   return (
     <FinderOption
       label={label}
-      parts={o.rows.map((r) => ({ product: r.product }))}
+      parts={o.rows.map((r, i) => ({ product: r.product, qty: o.qtys[i] }))}
       cents={o.cents}
       currency={o.currency}
       inStock={o.inStock}
       replacing={replacing}
       onAdd={() => {
-        const lines = o.rows.flatMap((r) => lineFor(r.product, 1) ?? []);
+        const lines = o.rows.flatMap((r, i) => lineFor(r.product, o.qtys[i] ?? 1) ?? []);
         if (lines.length === o.rows.length) {
           onAdd(
             [...lines, ...mountLines(o.mounts)],
@@ -88,6 +90,7 @@ function RoleRow({
       }}
     >
       <FinderFact>{o.rows.map((r) => roles(r, o.rows.length > 1)).join(' · ')}</FinderFact>
+      {o.qtys.includes(2) && <FinderFact>A shadow mode pair: one takes over if the other fails.</FinderFact>}
       <MountsFact mounts={o.mounts} />
       {o.rows
         .map((r) => hostedNote(r.product))
@@ -138,12 +141,18 @@ export function RoleFinder({
   onHost: (role: HostedRole, only: boolean) => void;
   onClose: () => void;
 }) {
-  const [filters, setFilters] = useState(NO_FILTERS);
+  const [others, setFilters] = useState(NO_FILTERS);
+  // A pair is replaced by a pair, and a WAN switch is there for one, so then only pairs are offered, until the box is changed.
+  const [pairs, setPairs] = useState<boolean | null>(null);
+  const wantsPair = useMemo(() => shadowPair(plan) !== null || plan.some(isWanSwitchLine), [plan]);
+  const chosen = useMemo(() => ({ ...others, pairs: pairs ?? wantsPair }), [others, pairs, wantsPair]);
   const rows = useMemo(() => rowsWithout(buildCatalog(products, derived), replacing), [products, derived, replacing]);
   const found = useMemo(() => {
     const byRef = new Map(products.map((p) => [productRef(p), p]));
-    return findRoles(planWithout(plan, replacing), rows, byRef, hosting, filters, ispMbps);
-  }, [plan, replacing, products, rows, hosting, filters, ispMbps]);
+    return findRoles(planWithout(plan, replacing), rows, byRef, hosting, chosen, ispMbps);
+  }, [plan, replacing, products, rows, hosting, chosen, ispMbps]);
+  // The box is only there when a gateway is looked for.
+  const filters = found.missing.includes('gateway') ? chosen : others;
   const oldName = replacing && lineName(replacing);
   const unneeded = !!replacing && rolesLost(replacing, found.missing).length === 0;
   const extra = found.all.length - found.options.length;
@@ -171,7 +180,12 @@ export function RoleFinder({
         <>
           <FinderFilterBar
             filters={filters}
-            onChange={setFilters}
+            onChange={(next) => {
+              setFilters({ ...next, pairs: false });
+              if (next.pairs !== filters.pairs) {
+                setPairs(next.pairs);
+              }
+            }}
             gatewayRows={found.missing.includes('gateway') ? rows : undefined}
           />
           {found.hostable.length > 0 && (

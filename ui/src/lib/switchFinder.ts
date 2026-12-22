@@ -6,6 +6,7 @@ import { isInjector } from './injectors';
 import { assumeBest, type Powering } from './powering';
 import { isPoePowered, planChecks, type DerivedLine, type PoeStats, type Trace } from './planChecks';
 import { portMeets, type PortRequirement } from './requirements';
+import { isWanSwitch } from './roles';
 
 /** The most of one switch we'll suggest buying together. */
 export const MAX_SWITCHES = 4;
@@ -155,6 +156,7 @@ export function findFits(
   const cands = rows.filter(
     (row) =>
       row.product.type === 'Switches' &&
+      !isWanSwitch(row.product) &&
       !!row.derived?.known.ports &&
       (!needsPoe || sfpOnly || (hasPoeOut(row) && hasBudget(row))),
   );

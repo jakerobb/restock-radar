@@ -5,10 +5,10 @@ import { isNvr } from './nvrChecks';
 import { lineKey } from './plan';
 import { planChecks, type DerivedLine } from './planChecks';
 import { isRack } from './rackFit';
-import { fills, roleCheck, ROLES, type Hosting } from './roles';
+import { fills, isWanSwitch, roleCheck, ROLES, type Hosting } from './roles';
 
 /** The finder that can look for something to take a line's place. */
-export type FinderKind = 'switch' | 'injector' | 'role' | 'nvr' | 'rack';
+export type FinderKind = 'switch' | 'wan' | 'injector' | 'role' | 'nvr' | 'rack';
 
 export const lineName = (l: DerivedLine): string => l.label ?? l.view.product?.title ?? l.view.line.ref;
 
@@ -41,6 +41,9 @@ export function replaceFinders(old: DerivedLine, plan: DerivedLine[], hosting: H
   }
   if (isRack(old)) {
     return ['rack'];
+  }
+  if (isWanSwitch(product)) {
+    return ['wan'];
   }
   if (product.type === 'Switches') {
     return ['switch'];

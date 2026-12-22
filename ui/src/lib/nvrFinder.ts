@@ -4,12 +4,15 @@ import { acceptsRow, mountsFor, NO_FILTERS, withMounts, type FinderFilters, type
 import { isNvr, type CameraClass } from './nvrChecks';
 import { lineFor, viewLine } from './plan';
 import { planChecks, type DerivedLine } from './planChecks';
+import { isGatewayProduct, shadowPair } from './roles';
 
 /** An NVR with room for the plan's cameras. */
 export interface NvrOption {
   /** Why this one is on the list. */
   label: string;
   row: CatalogRow;
+  /** One, or two of a gateway that takes the place of a shadow mode pair. */
+  qty: number;
   /** What the qty cost together, out the door; null when no price is shown. */
   cents: number | null;
   currency: string;
@@ -42,26 +45,33 @@ export interface NvrSuggestions {
  * the plan's PoE checks like any switch). Offers the cheapest in stock and a cheaper one that isn't in stock (or,
  * when none in stock fits, the cheapest that would). A gateway or console that records too (a Dream Machine) is a
  * candidate. An NVR in the plan that can't be bought now is checked without and replaced. Storage isn't considered.
+ *
+ * `hadPair` says the plan has a shadow mode pair, counting one that `fullPlan` leaves out as it is being replaced. A gateway is then
+ * a candidate only as another pair in its place, and not at all beside it.
  */
 export function findNvrs(
   fullPlan: DerivedLine[],
   rows: CatalogRow[],
   products: Map<string, Product>,
   filters: FinderFilters = NO_FILTERS,
+  hadPair: boolean = shadowPair(fullPlan) !== null,
 ): NvrSuggestions {
   // An NVR that can't be bought now gives nothing to count on, so the plan is checked without it and stand-ins offered.
   const replaces = fullPlan.filter((l) => isNvr(l.derived) && l.view.state !== 'in');
   const plan = fullPlan.filter((l) => !replaces.includes(l));
+  const hasPair = shadowPair(plan) !== null;
   const fits: Fit[] = [];
   for (const row of rows) {
     if (!isNvr(row.derived) || replaces.some((l) => l.view.line.ref === `${row.product.region}/${row.product.slug}`)) {
       continue;
     }
     const alsoGateway = row.product.category !== 'physical-security-nvr';
-    if (!acceptsRow(row, filters, products)) {
+    const asPair = hadPair && isGatewayProduct(row.product, row.derived);
+    if ((asPair && hasPair) || !acceptsRow(row, { ...filters, pairs: asPair }, products)) {
       continue;
     }
-    const line = lineFor(row.product, 1);
+    const qty = asPair ? 2 : 1;
+    const line = lineFor(row.product, qty);
     if (!line) {
       continue;
     }
@@ -70,13 +80,14 @@ export function findNvrs(
     if (!check || check.nvrShortfall || !check.nvr) {
       continue;
     }
-    const mounts = mountsFor(row, 1, filters, products);
+    const mounts = mountsFor(row, qty, filters, products);
     const priced = withMounts(view.totalCents, view.state === 'in', mounts);
     if (filters.inStock && !priced.inStock) {
       continue;
     } // what can't be bought now isn't offered
     fits.push({
       row,
+      qty,
       mounts,
       ...priced,
       currency: view.currency,

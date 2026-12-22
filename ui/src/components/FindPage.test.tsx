@@ -106,6 +106,28 @@ describe('FindPage', () => {
     expect(screen.getByRole('link', { name: 'Switch Mystery' })).toBeInTheDocument();
   });
 
+  it('waits for the specifications before saying what meets a requirement', async () => {
+    catalog();
+    const stubbed = fetch;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/v1/derived') {
+        await held;
+      }
+      return stubbed(input, init);
+    });
+    renderRoute('/find?type=Switches&r=port;speed=10000');
+    await screen.findByRole('list', { name: 'Current requirements' }); // the products are in
+    expect(screen.queryByRole('heading', { name: /^Matches/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('No product is known to meet all of these.')).not.toBeInTheDocument();
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+
+    release();
+    expect(await screen.findByRole('heading', { name: 'Matches (1)' })).toBeInTheDocument();
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+  });
+
   it('ignores requirements in the URL that make no sense', async () => {
     catalog();
     renderRoute('/find?type=Switches&r=port;speed=fast&r=nonsense');

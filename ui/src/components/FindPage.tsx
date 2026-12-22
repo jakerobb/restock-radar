@@ -274,6 +274,8 @@ export default function FindPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [scored, sort, dir],
   );
+  // Until the specifications are in, every product is "can't tell", which would read as nothing meeting the requirements.
+  const judging = reqs.length > 0 && derivedQuery.isPending;
   const ruledOut = scored.length - matches.length - unknown.length;
 
   const onSort = (key: string) => {
@@ -379,51 +381,55 @@ export default function FindPage() {
             </div>
           )}
 
-          <section className="mt-5" aria-label="Results">
-            <h2 className="mb-2 text-lg font-semibold">
-              {reqs.length > 0 ? `Matches (${matches.length})` : `Products (${matches.length})`}
-            </h2>
-            {matches.length > 0 ? (
-              <ResultTable
-                rows={matches}
-                columns={columns}
-                sort={sort}
-                dir={dir}
-                onSort={onSort}
-                reqs={reqs}
-                titleOf={titleOf}
-                picked={picked}
-                onPick={pick}
-              />
-            ) : (
-              <p className="py-4 text-muted">
-                {scoped.length === 0 ? 'Nothing here yet.' : 'No product is known to meet all of these.'}
-              </p>
-            )}
+          {judging ? (
+            <LoadState queries={[derivedQuery]} what="the specifications" />
+          ) : (
+            <section className="mt-5" aria-label="Results">
+              <h2 className="mb-2 text-lg font-semibold">
+                {reqs.length > 0 ? `Matches (${matches.length})` : `Products (${matches.length})`}
+              </h2>
+              {matches.length > 0 ? (
+                <ResultTable
+                  rows={matches}
+                  columns={columns}
+                  sort={sort}
+                  dir={dir}
+                  onSort={onSort}
+                  reqs={reqs}
+                  titleOf={titleOf}
+                  picked={picked}
+                  onPick={pick}
+                />
+              ) : (
+                <p className="py-4 text-muted">
+                  {scoped.length === 0 ? 'Nothing here yet.' : 'No product is known to meet all of these.'}
+                </p>
+              )}
 
-            {unknown.length > 0 && (
-              <details className="mt-6">
-                <summary className="cursor-pointer font-semibold">
-                  Can't tell ({unknown.length}){' '}
-                  <span className="font-normal text-muted">— the specifications don't say enough to judge</span>
-                </summary>
-                <div className="mt-2">
-                  <ResultTable
-                    rows={unknown}
-                    columns={columns}
-                    sort={sort}
-                    dir={dir}
-                    onSort={onSort}
-                    reqs={reqs}
-                    titleOf={titleOf}
-                    picked={picked}
-                    onPick={pick}
-                  />
-                </div>
-              </details>
-            )}
-            {reqs.length > 0 && <p className="hint mt-4">{ruledOut} products ruled out.</p>}
-          </section>
+              {unknown.length > 0 && (
+                <details className="mt-6">
+                  <summary className="cursor-pointer font-semibold">
+                    Can't tell ({unknown.length}){' '}
+                    <span className="font-normal text-muted">— the specifications don't say enough to judge</span>
+                  </summary>
+                  <div className="mt-2">
+                    <ResultTable
+                      rows={unknown}
+                      columns={columns}
+                      sort={sort}
+                      dir={dir}
+                      onSort={onSort}
+                      reqs={reqs}
+                      titleOf={titleOf}
+                      picked={picked}
+                      onPick={pick}
+                    />
+                  </div>
+                </details>
+              )}
+              {reqs.length > 0 && <p className="hint mt-4">{ruledOut} products ruled out.</p>}
+            </section>
+          )}
         </>
       )}
     </Page>

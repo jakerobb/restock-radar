@@ -94,6 +94,39 @@ A switch with SFP cages that has to be uplinked over copper for want of a free
 cage upstream gets a warning recommending something with more SFP connections
 (usually an aggregation switch; a Pro HD with four SFP+ can act as a small one).
 
+### Shadow mode
+
+Some gateways support shadow mode: two of the same model, one working and one
+standing by to take over if it fails (a VRRP pair). The first two gateways of
+one model that support it are taken to be such a pair, whether on one line of
+the plan or two. Two different models that support it can't be paired, which is
+a warning, and they count as separate gateways. The pair follows
+[Ubiquiti's guide](https://help.ui.com/hc/en-us/articles/19581768432535):
+
+- **They count as one gateway.** The shadow adds no ports, PoE, camera capacity
+  or second Network controller. It does take its rack space and outlet.
+- **A cable joins them,** which takes a port on each. The store doesn't say
+  which, so it is counted as one of the slowest copper ports, as it is on every
+  model that supports shadow mode today. On a Dream Machine SE that is a PoE
+  port.
+- **A switch on the gateway has two uplinks,** one to each, so it needs two
+  ports for them.
+- **A device plugged into the gateway itself** has one cable, to the primary, and
+  would be cut off when the shadow takes over. That is a warning.
+- **Drives** go in the primary only, so the drive choice on the pair's row is for
+  one gateway.
+
+**WAN switch.** Both gateways need the internet connection. A plan with a pair
+and no WAN switch gets a warning recommending one, with "Find a WAN switch". It
+is only a warning, since each gateway may have a connection of its own, or
+another switch may split it. A WAN switch that passes on less than the plan's
+internet speed is a warning too, and so is a WAN switch in a plan with no pair,
+which says what would make one.
+
+A WAN switch isn't a switch to the other checks, with a pair or without: nothing
+is plugged into it, "Find a switch" never suggests one, and it takes one switch
+port, for its management port.
+
 ### PoE injectors
 
 A PoE device the switches can't power, because the port is below its class (or
@@ -242,6 +275,9 @@ arrangement the checks found, not to scale.
 - The gateway is at the top, the switches under what they uplink to, and the
   devices under the switch they were given a port or PoE power on. Identical
   devices share a box with a count unless they are plugged in differently.
+- The gateways of a [shadow mode](#shadow-mode) pair are side by side in one
+  frame, and what hangs from it is plugged into both. A WAN switch is above the
+  gateways.
 - Each box says how it is plugged in: the uplink's speed and port, in the
   warning colour (with the link drawn dashed) when slower than the device could
   do. A switch also shows its spare ports, PoE load and spare PoE ports. Every
@@ -285,8 +321,15 @@ cheapest in stock, a cheaper one that isn't, and, where no one model does or two
 kinds cost less (a PoE+ one for the cameras and a PoE++ one for the access
 point), a pair.
 
+**Find a WAN switch** is offered for a [shadow mode](#shadow-mode) pair without
+one. It lists every WAN switch we track, those in stock first, with the speed
+and kind of port it connects to the gateways by. It says when one is slower than
+the plan's internet connection, or the plan has no switch port left to manage it
+by.
+
 **Find an NVR** suggests an NVR for cameras that have none or more than it
-manages.
+manages. In a plan with a [shadow mode](#shadow-mode) pair, a gateway that also
+records is suggested only as another pair in place of that one.
 
 **Find a gateway or controller** suggests the cheapest product that fills every
 missing role (or a pair when none does), and the one running the most
@@ -299,6 +342,10 @@ With an internet speed in the plan, it suggests among the gateways whose IDS/IPS
 is at least that fast, if there are any. The others stay in the full list, after
 those and marked as slower. A gateway in the plan that is slower than the
 connection is replaced, and only one that isn't slower is offered for it.
+
+With "Shadow Mode HA Pairs only" checked, gateways are offered two at a time, as
+a [shadow mode](#shadow-mode) pair, at the price of both. It starts out checked
+when the plan has a pair (which is then what is being replaced) or a WAN switch.
 
 **Find a rack** is offered when anything in the plan goes in a rack, or the plan
 has a rack. It tries every rack we track, in each height it comes in (the
@@ -336,8 +383,8 @@ The finders can be narrowed to:
 - rackmount or not (a switch, gateway or NVR that needs an accessory to go in a
   rack comes with it, priced and added together);
 - hot-swappable power supplies (CRPS);
-- for gateways, hardware PPPoE acceleration, shadow mode, and a minimum IDS/IPS
-  throughput. The store doesn't publish PPPoE acceleration: add it to the
+- for gateways, hardware PPPoE acceleration, shadow mode, shadow mode pairs, and
+  a minimum IDS/IPS throughput. The store doesn't publish PPPoE acceleration: add it to the
   product as a fact, a flag labelled "PPPoE Hardware Acceleration" that is true.
 
 A product that doesn't state a property isn't taken to have it. The finders
