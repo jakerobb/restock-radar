@@ -148,7 +148,11 @@ function DerivedSummary({ d }: { d: Derived }) {
                 return (
                   <li key={m.name}>
                     {FLAG_METRICS[m.name] ?? metricInfo(m.name)?.label ?? m.name}:{' '}
-                    {FLAG_METRICS[m.name] ? 'yes' : `${m.at_least ? '≥ ' : ''}${m.value}${m.unit ? ` ${m.unit}` : ''}`}
+                    {FLAG_METRICS[m.name]
+                      ? m.value > 0
+                        ? 'yes'
+                        : 'no'
+                      : `${m.at_least ? '≥ ' : ''}${m.value}${m.unit ? ` ${m.unit}` : ''}`}
                     {over && (
                       <Badge tone="warn" className="ml-2">
                         overridden

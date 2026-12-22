@@ -101,6 +101,7 @@ func deriveWith(in Input, hook func()) (r Result) {
 	deriveRadios(ix, &r)
 	deriveMetrics(ix, &r)
 	deriveFeatures(ix, &r)
+	deriveFan(ix, &r)
 	derivePower(ix, &r)
 	deriveInjector(ix, in, &r)
 	deriveRack(ix, &r)

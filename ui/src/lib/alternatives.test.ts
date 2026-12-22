@@ -82,11 +82,13 @@ describe('alternativeKind', () => {
 describe('requirementsFor', () => {
   it('asks three quarters of the numbers, and the rest as it is', () => {
     expect(requirementsFor(poeSwitch('a', 1, 24, 400))).toEqual([
-      { kind: 'port', minSpeedMbps: 1000, minCount: 20 },
-      { kind: 'port', minSpeedMbps: 10000 },
-      { kind: 'port', poeClass: 'PoE+', poeDirection: 'out', minCount: 18 },
-      { kind: 'metric', name: 'poe_budget_w', min: 300 },
-      { kind: 'rack' },
+      [
+        { kind: 'port', minSpeedMbps: 1000, minCount: 20 },
+        { kind: 'port', minSpeedMbps: 10000 },
+        { kind: 'port', poeClass: 'PoE+', poeDirection: 'out', minCount: 18 },
+        { kind: 'metric', name: 'poe_budget_w', min: 300 },
+        { kind: 'rack' },
+      ],
     ]);
   });
 
@@ -123,16 +125,19 @@ describe('findAlternatives', () => {
     ).toEqual(['cheaper', 'dearer', 'twice']);
   });
 
-  it('leaves out what falls short, or costs too little to be the same class of product', () => {
+  it('leaves out what falls short', () => {
     const own = poeSwitch('own', 700, 24, 400);
     expect(
       slugs(own, [
         poeSwitch('few-ports', 600, 16, 400),
         poeSwitch('low-budget', 600, 24, 200),
         poeSwitch('slow-uplink', 600, 24, 400, undefined, 1000),
-        poeSwitch('suspiciously-cheap', 340, 24, 400),
       ]),
     ).toEqual([]);
+  });
+
+  it('offers what meets the requirements however little it costs', () => {
+    expect(slugs(poeSwitch('own', 700, 24, 400), [poeSwitch('bargain', 90, 24, 400)])).toEqual(['bargain']);
   });
 
   it("doesn't offer one whose specs don't settle a requirement", () => {
@@ -176,20 +181,77 @@ describe('findAlternatives', () => {
     ).toEqual(['four-sensors']);
   });
 
-  it('keeps a console to those running the same applications', () => {
-    const console_ = (slug: string, dollars: number, apps: string[]) =>
+  it("shows an access point's uplink and streams, and its cooling where that is known", () => {
+    const made = (slug: string, dollars: number, uplink: number, fan: number | null) => {
+      const r = ap(slug, dollars, 'wifi-flagship', ['5 GHz', '6 GHz'], 140);
+      r.derived!.radios.forEach((x) => (x.streams = 2));
+      r.derived!.ports = [port({ count: 1, max_speed_mbps: uplink })];
+      r.derived!.metrics.push(...(fan === null ? [] : [metric('fan', fan)]));
+      return r;
+    };
+    const own = made('xg', 219, 10000, 0);
+    expect(findAlternatives(own, [made('pro', 208, 2500, 1)])[0]).toMatchObject({
+      centsMore: -1100,
+      differences: [
+        { label: 'Uplink', value: '2.5 GbE', than: '10 GbE' },
+        { label: 'Cooling', value: 'fan', than: 'fanless' },
+      ],
+      same: ['Wi-Fi generation', 'Bands', 'Spatial streams'],
+    });
+    // Nothing is said of a fan nobody has said anything about.
+    expect(findAlternatives(own, [made('pro', 208, 10000, null)])[0]!.differences).toEqual([]);
+  });
+
+  describe('for a gateway', () => {
+    const gateway = (
+      slug: string,
+      dollars: number,
+      ids: number,
+      more: { wifi?: boolean; cameras?: number; apps?: string[] } = {},
+    ) =>
       row(
         slug,
         dollars,
         { type: 'Gateways' },
-        { metrics: [metric('ids_ips_throughput_mbps', 2000), ...apps.map((a) => metric(`app_${a}`, 1))] },
+        {
+          known,
+          ports: [port({ count: 4, max_speed_mbps: 2500 })],
+          radios: more.wifi ? [radio('5 GHz')] : [],
+          metrics: [
+            metric('ids_ips_throughput_mbps', ids),
+            ...(more.wifi ? [metric('wifi_generation', 7)] : []),
+            ...(more.cameras ? [metric('nvr_cameras_4k', more.cameras)] : []),
+            ...(more.apps ?? []).map((a) => metric(`app_${a}`, 1)),
+          ],
+        },
       );
-    expect(
-      slugs(console_('own', 300, ['network', 'protect']), [
-        console_('network-only', 200, ['network']),
-        console_('both', 250, ['network', 'protect', 'talk']),
-      ]),
-    ).toEqual(['both']);
+    const own = gateway('own', 579, 5000, { wifi: true, cameras: 5, apps: ['network', 'protect'] });
+
+    it('takes any one of its jobs for a reason to be looking at it, those that do most of them first', () => {
+      expect(
+        slugs(own, [
+          gateway('none-of-them', 100, 1000, { apps: ['network'] }),
+          gateway('wifi-only', 199, 2300, { wifi: true, apps: ['network'] }),
+          gateway('fast-only', 279, 5000),
+          gateway('fast-and-records', 300, 8000, { cameras: 5 }),
+        ]),
+      ).toEqual(['fast-and-records', 'wifi-only', 'fast-only']);
+    });
+
+    it('says what it does without', () => {
+      const [found] = findAlternatives(own, [gateway('fast-only', 279, 5000)]);
+      expect(found!.differences).toEqual([
+        { label: 'Wi-Fi', value: 'none', than: 'Wi-Fi 7' },
+        { label: '4K cameras', value: 'none', than: '5' },
+        { label: 'Runs', value: 'none', than: 'Network/Protect' },
+      ]);
+    });
+
+    it("doesn't say it does without what its specs don't settle", () => {
+      const vague = gateway('vague', 279, 5000);
+      vague.derived!.known = { ...known, ports: false };
+      expect(findAlternatives(own, [vague])[0]!.differences).toEqual([]);
+    });
   });
 
   it('counts ports faster than a gigabit, which leave the fastest port the same', () => {
