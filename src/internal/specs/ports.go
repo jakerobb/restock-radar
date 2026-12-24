@@ -361,22 +361,31 @@ func poeWattsByClass(ix *index) map[string]float64 {
 
 var (
 	ifaceItemRe = regexp.MustCompile(`\((\d+)\)\s*(?:(Data[ -]in|Data[ -]out):\s*)?([^()]*?)\s*(RJ45|SFP28|QSFP28|SFP\+|SFP)\s+(?:(uplink|downlink)\s+)?ports?\b(?:\s*\(([0-9./GM]+)\))?`)
-	ifaceClass  = regexp.MustCompile(`PoE\+{0,3}`)
-	ifaceSpd    = regexp.MustCompile(`(?i)^([0-9.]+(?:/[0-9.]+)*)?\s*(Gbps|Mbps|GbE|MbE|G|M|FE|GE)?$`)
-	ifaceSplit  = regexp.MustCompile(`\s*[,&]\s*`)
-	ifaceWords  = regexp.MustCompile(`(?i)\b(MGMT|management)\b`)
+	// ifaceNetRe is the port of a UPS, which the store lists with no media:
+	// "(1) 100/10 MbE port for network connection". It is copper.
+	ifaceNetRe = regexp.MustCompile(`\((\d+)\)\s*([^()]*?[MG]bE)\s+ports?\s+for\s+network\s+connection\b`)
+	ifaceClass = regexp.MustCompile(`PoE\+{0,3}`)
+	ifaceSpd   = regexp.MustCompile(`(?i)^([0-9.]+(?:/[0-9.]+)*)?\s*(Gbps|Mbps|GbE|MbE|G|M|FE|GE)?$`)
+	ifaceSplit = regexp.MustCompile(`\s*[,&]\s*`)
+	ifaceWords = regexp.MustCompile(`(?i)\b(MGMT|management)\b`)
 )
 
 // portsFromInterface reads "Networking Interface", the free-text list of ports
 // that devices without a "Port Layout" have: "(1) 1/2.5 GbE RJ45 port". Only
 // the ethernet and SFP ports are taken; radios, USB, DC inputs and the like are
-// not ports.
+// not ports. Neither is a UPS's "(2) GbE ports for surge in/out", a pair that
+// protects a cable run through it and puts nothing on the network.
 func portsFromInterface(ix *index, e Effective) []Port {
 	var out []Port
 	for _, line := range Lines(e.Value) {
 		for _, seg := range ifaceSplit.Split(line, -1) {
 			for _, m := range ifaceItemRe.FindAllStringSubmatch(seg, -1) {
 				if p, ok := interfacePort(ix, e, m); ok {
+					out = append(out, p)
+				}
+			}
+			for _, m := range ifaceNetRe.FindAllStringSubmatch(seg, -1) {
+				if p, ok := interfacePort(ix, e, []string{m[0], m[1], "", m[2], "RJ45", "", ""}); ok {
 					out = append(out, p)
 				}
 			}

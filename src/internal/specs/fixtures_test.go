@@ -360,3 +360,16 @@ func TestPoESupportFieldGivesPoEPort(t *testing.T) {
 		t.Fatalf("PoE+ out ports = %d, ports %+v", out, r.Ports)
 	}
 }
+
+func TestRealUPSHasOneNetworkPort(t *testing.T) {
+	r := derived(t, "ups-2u-us")
+	if len(r.Ports) != 1 || !r.Known.Ports {
+		t.Fatalf("ports = %+v, known %+v", r.Ports, r.Known)
+	}
+	if p := r.Ports[0]; p.Media != "rj45" || p.Role != "data" || p.Count != 1 || p.MaxSpeedMbps != 100 {
+		t.Errorf("port = %+v", p)
+	}
+	if len(r.Issues) != 0 {
+		t.Errorf("issues = %+v", r.Issues)
+	}
+}
