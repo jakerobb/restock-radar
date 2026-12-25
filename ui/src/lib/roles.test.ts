@@ -317,6 +317,9 @@ describe('what a controller manages', () => {
     { slug: 'ap', type: 'WiFi' },
     { slug: 'sw', type: 'Switches' },
     { slug: 'hub', type: 'Door Access', category: 'door-access-hub' },
+    { slug: 'ups-2u-us', type: 'Integrations', category: 'integrations-power-tech' },
+    { slug: 'usp-pdu-pro', type: 'Integrations', category: 'integrations-power-tech' },
+    { slug: 'battery', type: 'Accessories', category: 'accessories-poe-power' },
     {
       slug: 'small',
       type: 'Gateways',
@@ -374,6 +377,12 @@ describe('what a controller manages', () => {
       roleShortfall: 'network',
       text: 'The plan has 4 UniFi devices, over the 3 that exact manages.',
     });
+  });
+
+  it('counts UPSes and PDUs, but not their accessories', () => {
+    expect(
+      caps(['sw', 1], ['ups-2u-us', 1], ['usp-pdu-pro', 1], ['battery', 1], ['big', 1])['role-network-capacity'],
+    ).toMatchObject({ verdict: 'ok', text: '4 UniFi devices in the plan; big manages 100+.' });
   });
 
   it('only warns when the figure is a minimum ("3+"), since it may manage more', () => {

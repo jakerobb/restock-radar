@@ -220,6 +220,8 @@ const FILLED: Record<Role, (by: DerivedLine[]) => string> = {
 };
 
 const NETWORK_TYPES = new Set(['Switches', 'WiFi', 'Gateways']);
+/** Store categories UniFi Network manages that aren't of those types: internet backup, and UPSes, PDUs and redundant power. */
+const NETWORK_CATEGORIES = new Set(['internet-solutions', 'integrations-power-tech']);
 const HUB_CATEGORIES = new Set(['door-access-hub', 'door-access-intercoms', 'door-access-starter-kit']);
 const qtyOf = (ls: DerivedLine[]) => ls.reduce((n, l) => n + l.view.line.qty, 0);
 
@@ -227,7 +229,7 @@ const qtyOf = (ls: DerivedLine[]) => ls.reduce((n, l) => n + l.view.line.qty, 0)
 const CAPACITY: Partial<
   Record<Role, { metric: string; noun: string; counted: (lines: DerivedLine[]) => DerivedLine[] }>
 > = {
-  // The devices UniFi Network manages: gateways, switches, access points and the like (cameras and door hubs have their own applications).
+  // The devices UniFi Network manages: gateways, switches, access points, UPSes, PDUs and the like (cameras and door hubs have their own applications).
   network: {
     metric: 'managed_devices',
     noun: 'UniFi devices',
@@ -237,7 +239,7 @@ const CAPACITY: Partial<
           !isDescribed(l) &&
           (NETWORK_TYPES.has(l.view.product?.type ?? '') ||
             isGatewayProduct(l.view.product, l.derived) ||
-            l.view.product?.category === 'internet-solutions'),
+            NETWORK_CATEGORIES.has(l.view.product?.category ?? '')),
       ),
   },
   // A starter kit includes a hub, and an intercom is one.
