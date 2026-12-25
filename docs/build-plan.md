@@ -243,12 +243,13 @@ The plan needs something to fill each role it uses:
 A role filled only by something that can't be bought now counts as missing.
 
 - **Capacity.** The Network controller must manage at least as many UniFi
-  devices as the plan has (gateways, switches, access points and the like; a
-  published "100+" is a minimum, so exceeding it only warns). The Access
-  controller must manage as many hubs as the plan has door hubs, intercoms and
-  kits. The largest controller in the plan counts. Protect's limit is the camera
-  counts of the NVR check, and Talk states none. A controller whose capacity the
-  store doesn't state is offered after those that can be shown to fit.
+  devices as the plan has (gateways, switches, access points, UPSes, PDUs and
+  the like; a published "100+" is a minimum, so exceeding it only warns). The
+  Access controller must manage as many hubs as the plan has door hubs,
+  intercoms and kits. The largest controller in the plan counts. Protect's
+  limit is the camera counts of the NVR check, and Talk states none. A
+  controller whose capacity the store doesn't state is offered after those that
+  can be shown to fit.
 - **Gateways.** The UXG gateways, which the store files as accessories, count as
   gateways, as does any product stating an IDS/IPS throughput. A gateway is
   always a product. More than one thing running UniFi Network is a warning (a
