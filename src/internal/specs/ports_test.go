@@ -329,6 +329,8 @@ func TestNetworkingInterfacePorts(t *testing.T) {
 			{Media: "sfp28", Count: 2, MaxSpeedMbps: 25000, SpeedsMbps: []int{25000, 10000, 1000}},
 			{Media: "rj45", Count: 1, MaxSpeedMbps: 1000, SpeedsMbps: []int{1000, 100}}}},
 		{"a DC injection port is not a data port", "(1) DC RJ45 port DC injection\n(1) GbE RJ45 port", []Port{{Media: "rj45", Count: 1, MaxSpeedMbps: 1000, SpeedsMbps: []int{1000}}}},
+		{"a UPS's network port, not its surge protection", "(1) 100/10 MbE port for network connection\n(2) GbE ports for surge in/out", []Port{{Media: "rj45", Count: 1, MaxSpeedMbps: 100, SpeedsMbps: []int{100, 10}}}},
+		{"a network port with its media is read once", "(1) GbE RJ45 port for network connection", []Port{{Media: "rj45", Count: 1, MaxSpeedMbps: 1000, SpeedsMbps: []int{1000}}}},
 		{"no ports at all", "(1) USB-C", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
