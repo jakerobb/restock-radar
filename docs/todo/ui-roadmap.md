@@ -53,15 +53,6 @@ subscriptions:
   below the limit, which extends the radar's job from a watch list to needs.
   A draft design is in [saved-search alerts](saved-search-alerts.md).
 
-## 10-inch racks
-
-Rack space, depth, posts and rails are checked against the racks in a plan,
-"Find a rack" suggests one, and the finder takes "a rack that holds this
-equipment" as a requirement ([build plan](../build-plan.md#rack-fit)). Width
-isn't checked, so a 10-inch rack isn't told apart from a 19-inch one. Adding it
-means a usable-width rule for 10-inch racks, checked against each product's
-sorted dimensions.
-
 ## System builder
 
 Not a monolithic wizard. The builder is a **requirement generator**; the finder
@@ -101,7 +92,3 @@ with a "Recording Bitrate" fact added as an override uses that instead
 the estimates against the UniFi capacity calculator by hand and recording the
 findings as such overrides, with a `source_url`, so they are visible, editable
 and attributable.
-
-## Open questions
-
-- The usable-width rule for a 10-inch rack.

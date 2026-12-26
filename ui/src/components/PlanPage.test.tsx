@@ -2106,7 +2106,7 @@ describe('Third-party gear', () => {
     );
   });
 
-  it('adds a rack, which asks for its height, posts and depth instead of ports', async () => {
+  it('adds a rack, which asks for its height, width, posts and depth instead of ports', async () => {
     catalog();
     setPlan([line({})]);
     const user = userEvent.setup();
@@ -2117,10 +2117,13 @@ describe('Third-party gear', () => {
     expect(within(dialog).queryByRole('group', { name: 'Ports 1' })).not.toBeInTheDocument();
     await user.clear(within(dialog).getByLabelText('Height, U'));
     await user.type(within(dialog).getByLabelText('Height, U'), '9');
+    await user.selectOptions(within(dialog).getByLabelText('Rack width'), '10-inch');
     await user.type(within(dialog).getByLabelText('Mounting depth, mm'), '450');
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
-    expect(screen.getByLabelText('Plan')).toHaveTextContent('Third-party rack: 9U, 4-post, up to 450 mm deep');
-    expect(stored('devices')).toEqual([expect.objectContaining({ kind: 'rack', units: 9, posts: 4, depthMm: 450 })]);
+    expect(screen.getByLabelText('Plan')).toHaveTextContent('Third-party rack: 9U, 10-inch, 4-post, up to 450 mm deep');
+    expect(stored('devices')).toEqual([
+      expect.objectContaining({ kind: 'rack', units: 9, widthIn: 10, posts: 4, depthMm: 450 }),
+    ]);
   });
 });
 
