@@ -318,6 +318,41 @@ describe('third-party equipment', () => {
     );
   });
 
+  it('tells a 10-inch rack from a 19-inch one', () => {
+    const narrow = rack({ widthIn: 10, depthMm: 300 });
+    const small = sw({ widthIn: 10, depthMm: 200 });
+    const wide = sw({ id: 's2', name: 'Wide', depthMm: 200 });
+    const fit = (...ds: PlanDevice[]) => check(deviceLines(ds), 'rack-fit');
+    expect(fit(narrow, small)).toMatchObject({ verdict: 'ok', text: 'Everything fits: 1U of 6U.' });
+    expect(fit(narrow, small)?.groups?.at(-1)?.text).toBe(
+      'Wall rack: 1 of 6U used, 10-inch, 2-post, up to 300 mm deep',
+    );
+    expect(fit(narrow, small, wide)).toMatchObject({
+      verdict: 'bad',
+      text: 'Too wide for the rack, which is 10-inch: Wide.',
+    });
+    // Each goes in the rack made for it, even when both would fit in the 19-inch one.
+    const both = fit(rack({ id: 'r2', name: 'Big', units: 2, depthMm: 300 }), narrow, small, wide);
+    expect(both?.verdict).toBe('ok');
+    expect(both?.rackFit?.racks.map((r) => [r.name, [...r.holds.keys()]])).toEqual([
+      ['Big', ['Wide']],
+      ['Wall rack', ['MikroTik']],
+    ]);
+    // 10-inch equipment can go in a 19-inch rack, but not by its ears.
+    expect(fit(rack({ depthMm: 300 }), small)).toMatchObject({
+      verdict: 'ok',
+      text: expect.stringContaining('Fits, but needs an adapter or a shelf in a 19-inch rack: MikroTik.'),
+    });
+    // What only the 19-inch rack takes has first call on its room.
+    expect(
+      fit(rack({ id: 'r2', units: 1, depthMm: 300 }), rack({ widthIn: 10, units: 1, depthMm: 100 }), small, wide)?.text,
+    ).toContain('No room left for: MikroTik (1U).');
+    expect(deviceSummary(narrow)).toBe('6U, 10-inch, 2-post, up to 300 mm deep');
+    expect(deviceSummary(small)).toContain('1U 10-inch rack-mount');
+    expect(cleanDevice({ ...rack(), widthIn: 12 })).not.toHaveProperty('widthIn');
+    expect(cleanDevice(sw({ rackUnits: 0, widthIn: 10 }))).not.toHaveProperty('widthIn');
+  });
+
   it('is never named as a stock or specs problem', () => {
     const checks = planChecks(deviceLines([sw(), gw(), rack()]));
     expect(checks.find((c) => c.id === 'stock')?.verdict).toBe('info');
@@ -338,6 +373,8 @@ describe('third-party equipment', () => {
       }),
       gw({ name: 'Café 🙂' }),
       rack({ depthMm: 600, posts: 4, count: 2 }),
+      rack({ widthIn: 10, count: 99 }),
+      sw({ widthIn: 10 }),
     ];
     const strip = (ds: PlanDevice[]) => ds.map((d) => ({ ...d, id: undefined }));
     const slug = encodePlan([], [p], {}, {}, '', all);

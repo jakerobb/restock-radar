@@ -328,9 +328,22 @@ function GroupRow({
   );
 }
 
+/** The width of rack that a rack is, or that equipment goes in. */
+function WidthField({ widthIn, onChange }: { widthIn: 10 | undefined; onChange: (w: 10 | undefined) => void }) {
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      Rack width
+      <Select value={widthIn ?? 19} onChange={(e) => onChange(Number(e.target.value) === 10 ? 10 : undefined)}>
+        <option value={19}>19-inch</option>
+        <option value={10}>10-inch</option>
+      </Select>
+    </label>
+  );
+}
+
 /**
  * Adds a third-party switch, gateway or rack to the plan, or changes one, with only what the checks need: a switch's or gateway's
- * ports and PoE budget and its rack height and depth, or a rack's height, posts and depth. A gateway is described by its LAN
+ * ports and PoE budget and its rack height, width and depth, or a rack's height, width, posts and depth. A gateway is described by its LAN
  * ports; the internet side isn't modelled.
  */
 export function GearDialog({
@@ -359,6 +372,7 @@ export function GearDialog({
   );
   const [rackUnits, setRackUnits] = useState(kind === 'rack' ? 1 : net(kind).rackUnits);
   const [units, setUnits] = useState(String(kind === 'rack' ? rack(kind).units : 12));
+  const [widthIn, setWidthIn] = useState<10 | undefined>(initial?.widthIn);
   const [posts, setPosts] = useState<2 | 4>(kind === 'rack' ? rack(kind).posts : 4);
   const [depth, setDepth] = useState(initial?.depthMm !== undefined ? String(initial.depthMm) : '');
   const switchKind = (k: GearKind) => {
@@ -382,7 +396,7 @@ export function GearDialog({
     ? null
     : cleanDevice(
         kind === 'rack'
-          ? { kind, id, name, count: Number(count), units: Number(units), posts, depthMm: optionalNum(depth) }
+          ? { kind, id, name, count: Number(count), units: Number(units), widthIn, posts, depthMm: optionalNum(depth) }
           : {
               kind,
               id,
@@ -391,6 +405,7 @@ export function GearDialog({
               ports: groups.map((g) => ({ ...g, count: Number(g.count) })),
               budgetW: optionalNum(budget),
               rackUnits,
+              widthIn,
               depthMm: optionalNum(depth),
             },
       );
@@ -468,7 +483,7 @@ export function GearDialog({
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {poe && (
                 <label className="flex flex-col gap-1 text-sm">
                   PoE budget, watts
@@ -495,6 +510,7 @@ export function GearDialog({
                   ))}
                 </Select>
               </label>
+              {rackUnits > 0 && <WidthField widthIn={widthIn} onChange={setWidthIn} />}
               {rackUnits > 0 && (
                 <label className="flex flex-col gap-1 text-sm">
                   Depth, mm
@@ -514,7 +530,7 @@ export function GearDialog({
           </>
         )}
         {kind === 'rack' && (
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <label className="flex flex-col gap-1 text-sm">
               Height, U
               <TextInput
@@ -527,6 +543,7 @@ export function GearDialog({
                 aria-invalid={bad.units}
               />
             </label>
+            <WidthField widthIn={widthIn} onChange={setWidthIn} />
             <label className="flex flex-col gap-1 text-sm">
               Posts
               <Select value={posts} onChange={(e) => setPosts(Number(e.target.value) === 2 ? 2 : 4)}>

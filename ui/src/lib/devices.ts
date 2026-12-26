@@ -7,7 +7,7 @@ import { POE_CLASSES } from './requirements';
  * What a plan holds that isn't a store product, described by what the checks need to know of it:
  *   - devices and drops (a desktop, a TV, a NAS, wall drops to rooms): the port each needs;
  *   - third-party switches and gateways (a MikroTik switch, an OPNsense router): their ports and PoE;
- *   - third-party racks: their height, posts and depth.
+ *   - third-party racks: their height, width, posts and depth.
  * Each counts in every check, finder and the topology like a product would, but has no price or stock, is never bought,
  * and is never offered by a finder.
  */
@@ -86,6 +86,8 @@ export interface NetGear extends Described {
   budgetW?: number;
   /** Rack units one takes; 0 for one that sits on a shelf or desk. */
   rackUnits: number;
+  /** 10 for one made for a 10-inch rack; absent for a 19-inch one. Only what is rack-mount has one. */
+  widthIn?: 10;
   /** How deep one is, in mm; absent when not known. */
   depthMm?: number;
 }
@@ -95,6 +97,8 @@ export interface RackGear extends Described {
   kind: 'rack';
   /** Rack units it holds. */
   units: number;
+  /** 10 for a 10-inch rack; absent for a 19-inch one. */
+  widthIn?: 10;
   posts: 2 | 4;
   /** The farthest apart its posts can be set, in mm; absent when not known. */
   depthMm?: number;
@@ -192,6 +196,7 @@ export function cleanDevice(raw: unknown): PlanDevice | null {
   const base = { id: idOf(r.id), name: cleanText(r.name), count: intIn(r.count, 1, MAX_DEVICE_COUNT, 1) };
   const kind = r.kind === undefined ? 'device' : DEVICE_KINDS.find((k) => k === r.kind);
   const depthMm = positive(r.depthMm, MAX_DEPTH_MM);
+  const width = r.widthIn === 10 ? { widthIn: 10 as const } : {};
   switch (kind) {
     case 'device': {
       const media = mediaOf(r.media);
@@ -224,12 +229,14 @@ export function cleanDevice(raw: unknown): PlanDevice | null {
         return null;
       }
       const budgetW = ports.some((g) => g.poe) ? positive(r.budgetW, MAX_BUDGET_W) : undefined;
+      const rackUnits = intIn(r.rackUnits, 0, MAX_RACK_UNITS, 0);
       return {
         ...base,
         kind,
         ports,
         ...(budgetW !== undefined ? { budgetW } : {}),
-        rackUnits: intIn(r.rackUnits, 0, MAX_RACK_UNITS, 0),
+        rackUnits,
+        ...(rackUnits > 0 ? width : {}),
         ...(depthMm !== undefined ? { depthMm } : {}),
       };
     }
@@ -238,6 +245,7 @@ export function cleanDevice(raw: unknown): PlanDevice | null {
         ...base,
         kind,
         units: intIn(r.units, 1, MAX_RACK_UNITS, 12),
+        ...width,
         posts: r.posts === 2 ? 2 : 4,
         ...(depthMm !== undefined ? { depthMm } : {}),
       };
@@ -295,12 +303,12 @@ export function deviceSummary(d: PlanDevice): string {
       const parts = [
         `${d.kind === 'gateway' ? 'LAN ' : ''}${d.ports.map(groupSummary).join(', ')}`,
         d.ports.some((g) => g.poe) && (d.budgetW !== undefined ? `${d.budgetW} W PoE budget` : 'PoE budget not given'),
-        d.rackUnits > 0 ? `${d.rackUnits}U rack-mount` : 'desktop',
+        d.rackUnits > 0 ? `${d.rackUnits}U ${d.widthIn ? '10-inch ' : ''}rack-mount` : 'desktop',
       ];
       return parts.filter(Boolean).join('; ');
     }
     case 'rack':
-      return `${d.units}U, ${d.posts}-post${d.depthMm !== undefined ? `, up to ${d.depthMm} mm deep` : ''}`;
+      return `${d.units}U, ${d.widthIn ? '10-inch, ' : ''}${d.posts}-post${d.depthMm !== undefined ? `, up to ${d.depthMm} mm deep` : ''}`;
   }
 }
 
@@ -327,6 +335,8 @@ const refOf = (d: PlanDevice) => `/device-${d.id}`;
 export const isDescribed = (l: DerivedLine): boolean => l.view.line.ref.startsWith('/device-');
 
 const metric = (name: string, value: number, unit = ''): Metric => ({ name, value, unit, at_least: false, raw: '' });
+/** The width of rack that something described is, or goes in. */
+const widthMetric = (d: NetGear | RackGear): Metric => metric('rack_width_in', d.widthIn ?? 19, 'in');
 
 const portOf = (
   media: DeviceMedia,
@@ -386,7 +396,10 @@ function derivedOf(d: PlanDevice): Derived {
         ports: d.ports.map((g) => portOf(g.media, g.speedMbps, g.count, g.poe, 'out')),
         // It runs on mains, so takes an outlet like any switch or gateway.
         power: [{ kind: 'ac', poe_class: '', detail: '' }],
-        metrics: d.budgetW !== undefined ? [metric('poe_budget_w', d.budgetW, 'W')] : [],
+        metrics: [
+          ...(d.budgetW !== undefined ? [metric('poe_budget_w', d.budgetW, 'W')] : []),
+          ...(d.rackUnits > 0 ? [widthMetric(d)] : []),
+        ],
         rack: { mountable: d.rackUnits > 0, units: d.rackUnits, full_depth: false },
         ...(d.depthMm !== undefined ? { dims: { min_mm: 0, mid_mm: 0, max_mm: d.depthMm, depth_mm: d.depthMm } } : {}),
         known: { ...base.known, ports: true, poe: true, rack: true, dims: d.depthMm !== undefined },
@@ -396,6 +409,7 @@ function derivedOf(d: PlanDevice): Derived {
         ...base,
         metrics: [
           metric('rack_capacity_u', d.units, 'U'),
+          widthMetric(d),
           metric('rack_posts', d.posts),
           ...(d.depthMm !== undefined ? [metric('rack_mount_depth_max_mm', d.depthMm, 'mm')] : []),
         ],

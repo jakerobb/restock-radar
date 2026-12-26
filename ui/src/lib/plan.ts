@@ -19,8 +19,10 @@ import {
   POE_CLASS_WATTS,
   type DeviceMedia,
   type DevicePoe,
+  type NetGear,
   type PlanDevice,
   type PortGroup,
+  type RackGear,
 } from './devices';
 import { POE_CLASSES } from './requirements';
 
@@ -228,7 +230,8 @@ export function readVarint(bytes: number[], at: number): { value: number; next: 
  *   - GEAR_BASE + 128 × its kind's position in GEAR_KINDS + how many, for each third-party switch, gateway or rack, followed
  *     for a switch or gateway by its PoE budget in watts (0 for none given), its rack units, its depth in mm (0 for none given),
  *     how many runs of ports it has and, for each, how many ports, their kind, speed in Mbps and PoE class given out; for a rack
- *     by its rack units, its posts and its depth in mm (0 for none given); then its name as a device's is;
+ *     by its rack units, its posts and its depth in mm (0 for none given); then its name as a device's is. TEN_INCH more when
+ *     it is a 10-inch rack, or goes in one;
  *   - NAME_BASE + the length in bytes of the plan's name, first, followed by those bytes of UTF-8 (MAX_NAME characters of up to four bytes each at most).
  */
 const POWER_BASE = 2 ** 29;
@@ -238,6 +241,7 @@ const KEEP_DAYS = HOSTING_BASE + 2 ** 28;
 const ISP_MBPS = KEEP_DAYS + 1;
 const DEVICE_BASE = HOSTING_BASE + 2 ** 29;
 const GEAR_BASE = DEVICE_BASE + 2 ** 16;
+const TEN_INCH = 2 ** 10;
 const MAX_DEVICE_NAME_BYTES = MAX_DEVICE_NAME * 4;
 const NAME_BASE = 2 ** 31;
 const MAX_NAME_BYTES = MAX_NAME * 4;
@@ -342,6 +346,8 @@ const poeCode = (c: DevicePoe): number => (c ? POE_CLASSES.indexOf(c) + 1 : 0);
 function writeDescribed(out: number[], d: PlanDevice): void {
   const count = Math.min(MAX_DEVICE_COUNT, Math.max(1, d.count));
   const w = (n: number) => writeVarint(out, n);
+  const gearHead = (g: NetGear | RackGear) =>
+    GEAR_BASE + (g.widthIn ? TEN_INCH : 0) + 128 * GEAR_KINDS.indexOf(g.kind) + count;
   switch (d.kind) {
     case 'device':
       w(DEVICE_BASE + count);
@@ -352,7 +358,7 @@ function writeDescribed(out: number[], d: PlanDevice): void {
       break;
     case 'switch':
     case 'gateway':
-      w(GEAR_BASE + 128 * GEAR_KINDS.indexOf(d.kind) + count);
+      w(gearHead(d));
       w(d.budgetW ?? 0);
       w(d.rackUnits);
       w(d.depthMm ?? 0);
@@ -365,7 +371,7 @@ function writeDescribed(out: number[], d: PlanDevice): void {
       }
       break;
     case 'rack':
-      w(GEAR_BASE + 128 * GEAR_KINDS.indexOf(d.kind) + count);
+      w(gearHead(d));
       w(d.units);
       w(d.posts);
       w(d.depthMm ?? 0);
@@ -430,8 +436,11 @@ function readDescribed(bytes: number[], at: number): { device: PlanDevice; next:
         ...(deciwatts > 0 ? { watts: deciwatts / 10 } : {}),
       };
     } else {
-      const kind = GEAR_KINDS[Math.floor((head - GEAR_BASE) / 128)];
-      const count = within((head - GEAR_BASE) % 128, 1, MAX_DEVICE_COUNT);
+      const narrow = head - GEAR_BASE >= TEN_INCH;
+      const num = head - GEAR_BASE - (narrow ? TEN_INCH : 0);
+      const kind = GEAR_KINDS[Math.floor(num / 128)];
+      const count = within(num % 128, 1, MAX_DEVICE_COUNT);
+      const width = narrow ? { widthIn: 10 } : {};
       if (!kind) {
         return null;
       }
@@ -440,6 +449,7 @@ function readDescribed(bytes: number[], at: number): { device: PlanDevice; next:
           kind,
           count,
           units: within(r(), 1, MAX_RACK_UNITS),
+          ...width,
           posts: within(r(), 2, 4),
           depthMm: within(r(), 0, MAX_DEPTH_MM) || undefined,
         };
@@ -461,6 +471,7 @@ function readDescribed(bytes: number[], at: number): { device: PlanDevice; next:
           ports,
           ...(budgetW > 0 ? { budgetW } : {}),
           rackUnits,
+          ...width,
           ...(depthMm > 0 ? { depthMm } : {}),
         };
       }

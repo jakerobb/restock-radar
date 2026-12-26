@@ -170,6 +170,13 @@ checked for:
 
 - **Rack units.** More than the racks hold, or no one rack with room for a
   device, is a "No".
+- **Width.** Only a third-party rack can be 10-inch: every rack and all the rack
+  equipment the store sells today is 19-inch. Something in a 10-inch rack passes
+  if it is no wider than 222 mm, the opening between the posts, and is a "No" if
+  it is wider than 254 mm, a 10-inch panel with its ears. In between, or when the
+  store doesn't say which size is the width and they disagree, it is "can't
+  tell". Third-party equipment says which rack it is made for. 10-inch equipment
+  in a 19-inch rack fits, with a note that it needs an adapter or a shelf.
 - **Depth.** A device deeper than the farthest the posts can be set is a "No".
   An open frame takes any depth. A device that doesn't say which of its sizes is
   the depth passes if every candidate fits, and otherwise is "can't tell".
@@ -359,7 +366,8 @@ in the plan that can't be bought now is checked without, and replaced.
 - Equipment that isn't sold here (a server, a NAS of another make) can be given
   by its size: its rack units, its depth, and whether it needs four posts.
 - Rack units can be left free for equipment that isn't in the plan yet.
-- Width isn't checked, so a 10-inch rack isn't told apart.
+- That equipment is taken to be 19-inch, so it never goes in a 10-inch rack in
+  the plan. No 10-inch rack is suggested, since the store sells none.
 
 **Find an access point** and **Find a camera** are always offered, even for
 an empty plan, since wanting one is not a shortfall. Each tries as many of every
