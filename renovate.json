@@ -40,7 +40,9 @@
     }
   ],
   "vulnerabilityAlerts": {
-    "enabled": true
+    "description": "Fixes skip the 3-day wait, but the weekly lock file rebuild doesn't. Raising the minimum in package.json stops a rebuild from undoing a fresh fix.",
+    "enabled": true,
+    "rangeStrategy": "bump"
   },
   "osvVulnerabilityAlerts": true,
   "lockFileMaintenance": {
