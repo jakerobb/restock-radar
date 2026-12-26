@@ -5,6 +5,8 @@
   "gitAuthor": "Jake Robb <jakerobb@users.noreply.github.com>",
   "platformCommit": "disabled",
   "prHourlyLimit": 0,
+  "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
   "constraints": {
     "npm": "<12"
   },
@@ -43,6 +45,10 @@
   "osvVulnerabilityAlerts": true,
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["at any time"]
+    "schedule": ["before 5am on monday"],
+    "addLabels": ["automerge"],
+    "automerge": true,
+    "automergeStrategy": "squash",
+    "platformAutomerge": false
   }
 }
