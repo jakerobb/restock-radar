@@ -271,6 +271,14 @@ describe('third-party equipment', () => {
     expect(checks.find((c) => c.id === 'role-network')?.verdict).toBe('warn');
   });
 
+  it('a gateway is described by its LAN ports, so whether it can take the internet connection can’t be told', () => {
+    const checks = planChecks([deviceLine(gw()), ap()], {}, {}, undefined, undefined, 1000, 'rj45');
+    expect(checks.find((c) => c.id === 'role-gateway-port')).toMatchObject({
+      verdict: 'unknown',
+      text: expect.stringContaining('only the LAN ports of a third-party gateway are given'),
+    });
+  });
+
   it('a switch gives ports and, with a budget, PoE; without one the PoE check can’t tell', () => {
     const poe = { count: 8, media: 'rj45' as const, speedMbps: 1000, poe: 'PoE+' as const };
     expect(check([deviceLine(sw({ ports: [poe], budgetW: 60 })), ap(2)], 'poe-power')).toMatchObject({

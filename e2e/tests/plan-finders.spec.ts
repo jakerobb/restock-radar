@@ -62,6 +62,12 @@ test('a gateway slower than the internet connection is warned about', async ({ p
   await expect(page.getByRole('button', { name: 'Find a gateway' })).toBeVisible();
 });
 
+test('a gateway is checked for a port for the internet connection', async ({ page }) => {
+  await planWithGateway(page);
+  await page.getByRole('combobox', { name: 'Comes in on' }).selectOption('SFP (fiber)');
+  await expect(check(page, 'Internet port:')).toContainText('10 GbE SFP+ port for your SFP connection');
+});
+
 test('a camera is found for a plan, then an NVR to record it', async ({ page }) => {
   await planWithGateway(page);
   await page.getByRole('button', { name: 'Find a camera' }).click();

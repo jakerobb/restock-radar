@@ -68,9 +68,10 @@ its row, kept with the plan and in its share link.
 ### Ports and placement
 
 Every device with a network port needs a switch port, and so does every switch,
-for its uplink. The gateway needs none; of the internet connection only its
-speed is asked for, and only [the gateway](#controllers-and-gateways) is checked
-against it.
+for its uplink. The gateway needs none. Of the internet connection only its speed
+and the kind of port it comes in on are asked for, and only
+[the gateway](#controllers-and-gateways) (or a WAN switch) is checked against
+them. No port is set aside for it when the gateway's ports are counted.
 The plan is wired the way a network builder would:
 
 - **Switches.** The switch with the most SFP-style cages is the root and
@@ -120,8 +121,8 @@ a warning, and they count as separate gateways. The pair follows
 and no WAN switch gets a warning recommending one, with "Find a WAN switch". It
 is only a warning, since each gateway may have a connection of its own, or
 another switch may split it. A WAN switch that passes on less than the plan's
-internet speed is a warning too, and so is a WAN switch in a plan with no pair,
-which says what would make one.
+internet speed, or has no port for the connection, is a warning too, and so is a
+WAN switch in a plan with no pair, which says what would make one.
 
 A WAN switch isn't a switch to the other checks, with a pair or without: nothing
 is plugged into it, "Find a switch" never suggests one, and it takes one switch
@@ -260,6 +261,17 @@ A role filled only by something that can't be bought now counts as missing.
   IDS/IPS off, and one that doesn't state its throughput is "can't tell". With
   several gateways the fastest counts. The speed is kept with the plan, carried
   in its share link, and stays when the plan is converted to another region.
+- **Internet port.** Beside the speed you can say what the connection comes in on:
+  RJ45 (copper, as from most modems) or SFP (fiber). A gateway with no port of
+  that kind, or only slower ones than the connection, is a warning, and "Find a
+  gateway" replaces it. A copper connection can also go in an SFP-style port, up
+  to 10 Gbps, and the check then says that it needs an RJ45 module. The store
+  doesn't say which ports can be the internet port, so the fastest of the kind is
+  taken to be one.
+  With several gateways the one that takes it best counts. With a shadow mode
+  pair and a WAN switch, the WAN switch is checked instead. A third-party gateway
+  is described by its LAN ports, so it is "can't tell". It is kept and shared as
+  the speed is.
 - **Self-hosting.** The Network, Access and Talk controllers can be run on your
   own machine: an entry in the plan, not a product, so with no price or stock.
   It counts as filling the role (capacity isn't checked), is carried in the
@@ -325,8 +337,8 @@ point), a pair.
 **Find a WAN switch** is offered for a [shadow mode](#shadow-mode) pair without
 one. It lists every WAN switch we track, those in stock first, with the speed
 and kind of port it connects to the gateways by. It says when one is slower than
-the plan's internet connection, or the plan has no switch port left to manage it
-by.
+the plan's internet connection or has no port for it, or the plan has no switch
+port left to manage it by.
 
 **Find an NVR** suggests an NVR for cameras that have none or more than it
 manages. In a plan with a [shadow mode](#shadow-mode) pair, a gateway that also
@@ -342,7 +354,8 @@ Talk controllers. A controller that is too small is replaced.
 With an internet speed in the plan, it suggests among the gateways whose IDS/IPS
 is at least that fast, if there are any. The others stay in the full list, after
 those and marked as slower. A gateway in the plan that is slower than the
-connection is replaced, and only one that isn't slower is offered for it.
+connection is replaced, and only one that isn't slower is offered for it. The
+kind of port the connection comes in on works the same way.
 
 With "Shadow Mode HA Pairs only" checked, gateways are offered two at a time, as
 a [shadow mode](#shadow-mode) pair, at the price of both. It starts out checked

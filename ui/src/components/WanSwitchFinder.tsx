@@ -2,11 +2,12 @@ import { useMemo } from 'react';
 import type { Derived, Product } from '../api/types';
 import { buildCatalog } from '../lib/catalog';
 import { productRef } from '../lib/compare';
+import { fitText, type IspPort } from '../lib/ispPort';
 import { lineFor, type PlanLine } from '../lib/plan';
 import type { DerivedLine } from '../lib/planChecks';
 import { lineName, planWithout, rowsWithout } from '../lib/replace';
 import { formatSpeed } from '../lib/requirements';
-import { formatRate } from '../lib/roles';
+import { connectionName, formatRate } from '../lib/roles';
 import { findWanSwitches } from '../lib/wanSwitchFinder';
 import { FinderCard, FinderFact, FinderOption, OptionList } from './Finder';
 
@@ -19,6 +20,7 @@ export function WanSwitchFinder({
   products,
   derived,
   ispMbps,
+  ispPort,
   onAdd,
   onClose,
 }: {
@@ -28,6 +30,8 @@ export function WanSwitchFinder({
   derived: Derived[];
   /** The speed of the plan's internet connection, if given. */
   ispMbps?: number;
+  /** The kind of port it comes in on, if given. */
+  ispPort?: IspPort;
   onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void;
   onClose: () => void;
 }) {
@@ -38,8 +42,9 @@ export function WanSwitchFinder({
         rowsWithout(buildCatalog(products, derived), replacing),
         new Map(products.map((p) => [productRef(p), p])),
         ispMbps,
+        ispPort,
       ),
-    [plan, replacing, products, derived, ispMbps],
+    [plan, replacing, products, derived, ispMbps, ispPort],
   );
   const oldName = replacing && lineName(replacing);
   return (
@@ -74,6 +79,11 @@ export function WanSwitchFinder({
               )}
               {o.slow && ispMbps !== undefined && (
                 <FinderFact>Slower than your {formatRate(ispMbps)} connection.</FinderFact>
+              )}
+              {o.port && ispPort && o.port.fit !== 'ok' && !o.slow && (
+                <FinderFact>
+                  {fitText(o.row.product.title, o.port, ispPort, connectionName(ispPort, ispMbps))}
+                </FinderFact>
               )}
               {o.noPort && <FinderFact>The plan has no switch port left for its management port.</FinderFact>}
             </FinderOption>

@@ -1,5 +1,6 @@
 import type { Product } from '../api/types';
 import type { CatalogRow } from './catalog';
+import { bestFit, ispPortFit, takesConnection, type IspPort, type IspPortFit } from './ispPort';
 import { acceptsRow, mountsFor, NO_FILTERS, withMounts, type FinderFilters, type Mount } from './finderFilters';
 import { lineFor, viewLine } from './plan';
 import { planChecks, type DerivedLine } from './planChecks';
@@ -8,9 +9,12 @@ import {
   fills,
   fillsLine,
   isGatewayProduct,
+  hasWanSplit,
   HOSTED_ROLES,
   idsMbps,
+  isWanSwitchLine,
   needers,
+  portlessGateways,
   ROLES,
   roleCheck,
   slowGateways,
@@ -34,12 +38,14 @@ export interface RoleOption {
   inStock: boolean;
   /** Rack-mount accessories to buy with them (the rack filter's), already in `cents`. */
   mounts: Mount[];
-  /** Products in the plan that fill a role but can't be bought now, manage fewer devices than the plan has, or are slower than its internet connection, which these stand in for (the plan is checked without them). */
+  /** Products in the plan that fill a role but can't be bought now, manage fewer devices than the plan has, or are slower than its internet connection or have no port for it, which these stand in for (the plan is checked without them). */
   replaces: DerivedLine[];
   /** Of those, the ones that are too small. */
   undersized: DerivedLine[];
-  /** Of those, the gateways that are too slow. Those in neither can't be bought. */
+  /** Of those, the gateways that are too slow. */
   slow: DerivedLine[];
+  /** Of those, the gateways with no port for the internet connection. Those in none of these can't be bought. */
+  portless: DerivedLine[];
   /** The roles that were missing and now are filled. */
   covers: Role[];
   /** True when the store doesn't say how many devices a controller manages, so it can't be shown to manage the plan's. */
@@ -49,22 +55,27 @@ export interface RoleOption {
    * Null when it is fast enough, or there is nothing to compare (no speed given, or no gateway missing).
    */
   speed: 'slower' | 'unknown' | null;
+  /** How its gateway takes the plan's internet connection. Null when there is nothing to compare (no kind of port given, a WAN switch that takes it, or no gateway missing). */
+  port: IspPortFit | null;
   /** True for two products that each fill part of it, rather than one that fills it all. */
   split: boolean;
 }
 
 export type ListedRole = Omit<RoleOption, 'label'>;
-type Fit = Omit<ListedRole, 'replaces' | 'undersized' | 'slow'>;
+type Fit = Omit<ListedRole, 'replaces' | 'undersized' | 'slow' | 'portless'>;
+
+/** Whether its gateway can be shown to do for the plan's internet connection. */
+const suits = (f: Fit): boolean => f.speed === null && takesConnection(f.port);
 
 export interface RoleSuggestions {
   /** What was missing (after leaving out what can't be bought now). */
   missing: Role[];
   /** The missing roles that can be run on a machine of your own instead of on a product. */
   hostable: HostedRole[];
-  /** True when a gateway in the plan is too slow for its internet connection, so only faster ones were looked for. */
-  tooSlow: boolean;
+  /** True when a gateway in the plan is too slow for its internet connection, or has no port for it, so only those that do were looked for. */
+  onlySuited: boolean;
   options: RoleOption[];
-  /** Every product or pair that fills them, in stock or not, cheapest first; with an internet speed, those whose gateway keeps up with it before the rest. */
+  /** Every product or pair that fills them, in stock or not, cheapest first; with an internet connection described, those whose gateway does for it before the rest. */
   all: ListedRole[];
 }
 
@@ -80,6 +91,7 @@ const refOf = (r: CatalogRow) => `${r.product.region}/${r.product.slug}`;
  *
  * With `ispMbps`, the speed of the internet connection, gateways whose IDS/IPS is at least that fast are preferred: the
  * picks are made among them when there are any. A gateway in the plan that is slower is replaced, and only by one that isn't.
+ * `ispPort`, the kind of port the connection comes in on, is treated the same way.
  *
  * With the `pairs` filter, a gateway is offered two at a time, as a shadow mode pair. It means nothing when no gateway is missing.
  */
@@ -90,11 +102,15 @@ export function findRoles(
   hosting: Hosting = {},
   asked: FinderFilters = NO_FILTERS,
   ispMbps?: number,
+  ispPort?: IspPort,
 ): RoleSuggestions {
   const filling = (l: DerivedLine) => ROLES.some((r) => needers(fullPlan, r).length > 0 && fillsLine(l, r));
   const small = undersized(fullPlan, hosting);
   const slow = slowGateways(fullPlan, ispMbps);
-  const replaces = [...new Set([...fullPlan.filter((l) => l.view.state !== 'in' && filling(l)), ...small, ...slow])];
+  const portless = portlessGateways(fullPlan, ispPort, ispMbps);
+  const replaces = [
+    ...new Set([...fullPlan.filter((l) => l.view.state !== 'in' && filling(l)), ...small, ...slow, ...portless]),
+  ];
   const plan = fullPlan.filter((l) => !replaces.includes(l));
   const missingOf = (lines: DerivedLine[]) =>
     roleCheck(lines, hosting).flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []));
@@ -105,7 +121,7 @@ export function findRoles(
   const missing = ROLES.filter((r) => unfilled.includes(r) || lost(r));
   const hostable = missing.filter((r): r is HostedRole => (HOSTED_ROLES as readonly Role[]).includes(r));
   if (missing.length === 0) {
-    return { missing, hostable, tooSlow: false, options: [], all: [] };
+    return { missing, hostable, onlySuited: false, options: [], all: [] };
   }
   const filters = missing.includes('gateway') ? asked : { ...asked, pairs: false };
   const gone = new Set(replaces.map((l) => l.view.line.ref));
@@ -116,6 +132,16 @@ export function findRoles(
     const most = Math.max(...added.map((r) => idsMbps(r.derived)));
     return most >= ispMbps ? null : most > 0 ? 'slower' : 'unknown';
   };
+  // The connection goes into the plan's WAN switch, not the gateways, when they are to be a pair.
+  const split = hasWanSplit(fullPlan) || (filters.pairs && plan.some(isWanSwitchLine));
+  const portOf = (added: CatalogRow[]): ListedRole['port'] =>
+    ispPort === undefined || !missing.includes('gateway') || split
+      ? null
+      : (bestFit(
+          added
+            .filter((r) => isGatewayProduct(r.product, r.derived))
+            .map((r) => ({ fit: ispPortFit(r.derived, ispPort, ispMbps) })),
+        )?.fit ?? null);
 
   const cands = rows
     .filter(
@@ -170,6 +196,7 @@ export function findRoles(
       qtys: items.map((i) => i.qty),
       unverified: items.some((i) => i.unverified),
       speed: speedOf(items.map((i) => i.row)),
+      port: portOf(items.map((i) => i.row)),
       split,
       mounts,
       ...withMounts(
@@ -206,8 +233,9 @@ export function findRoles(
       }
     }
   });
-  // One slow gateway is no replacement for another.
-  const fits = slow.length > 0 ? found.filter((f) => f.speed === null) : found;
+  // One slow gateway is no replacement for another, nor one with no port for the connection.
+  const onlySuited = slow.length > 0 || portless.length > 0;
+  const fits = onlySuited ? found.filter(suits) : found;
 
   const price = (f: Fit) => f.cents ?? Infinity;
   const apps = (f: Fit) =>
@@ -217,13 +245,10 @@ export function findRoles(
     );
   const best = (xs: Fit[], by: (f: Fit) => number) =>
     xs.reduce<Fit | undefined>((a, b) => (a === undefined || by(b) < by(a) ? b : a), undefined);
-  // Those whose gateway keeps up with the internet connection come first, then those that can be shown to manage the plan's devices;
+  // Those whose gateway does for the internet connection come first, then those that can be shown to manage the plan's devices;
   // the rest only when there are none (they stay in the full list).
   const orAll = (xs: Fit[], of: (f: Fit) => boolean) => (xs.some(of) ? xs.filter(of) : xs);
-  const preferred = orAll(
-    orAll(fits, (f) => f.speed === null),
-    (f) => !f.unverified,
-  );
+  const preferred = orAll(orAll(fits, suits), (f) => !f.unverified);
   const ones = preferred.filter((f) => !f.split);
   const stocked = (ones.some((f) => f.inStock) ? ones : preferred).filter((f) => f.inStock);
   const cheapest = best(stocked, price);
@@ -256,16 +281,16 @@ export function findRoles(
   const options: RoleOption[] = [];
   for (const [label, fit] of picks) {
     if (fit && !options.some((o) => same(o, fit))) {
-      options.push({ ...fit, label, replaces, undersized: small, slow });
+      options.push({ ...fit, label, replaces, undersized: small, slow, portless });
     }
   }
   const all = fits
-    .map((f) => ({ ...f, replaces, undersized: small, slow }))
+    .map((f) => ({ ...f, replaces, undersized: small, slow, portless }))
     .sort(
       (a, b) =>
-        Number(a.speed !== null) - Number(b.speed !== null) ||
+        Number(!suits(a)) - Number(!suits(b)) ||
         price(a) - price(b) ||
         a.rows[0]!.product.title.localeCompare(b.rows[0]!.product.title),
     );
-  return { missing, hostable, tooSlow: slow.length > 0, options, all };
+  return { missing, hostable, onlySuited, options, all };
 }

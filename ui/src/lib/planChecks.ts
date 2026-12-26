@@ -1,5 +1,6 @@
 import type { Derived, Port } from '../api/types';
 import type { LineView } from './plan';
+import type { IspPort } from './ispPort';
 import { netPortCheck, unitDepths, type NetStats, type PoeHost } from './netPorts';
 import { nvrCheck, type NvrStats } from './nvrChecks';
 import { panelUnits, RACK_MOUNTS, RACK_PANELS, RACK_UNITS, NEEDS_RACK_MOUNT } from './rackMounts';
@@ -1299,7 +1300,8 @@ function specsCheck(lines: DerivedLine[]): PlanCheck[] {
  * What the plan adds up to, from the products' derived specifications: whether the PoE switches can
  * power the PoE devices, whether every other device has a switch port, and how much rack they take. A check appears only when the plan has something
  * for it, and says "can't tell" rather than guessing when a number is missing. `keepDays` is how long the plan's NVRs are to keep
- * footage, if there is a target, and `ispMbps` the speed of its internet connection, if it is given.
+ * footage, if there is a target, and `ispMbps` and `ispPort` the speed of its internet connection and the kind of port it comes in on,
+ * if they are given.
  */
 export function planChecks(
   lines: DerivedLine[],
@@ -1308,6 +1310,7 @@ export function planChecks(
   trace?: Trace,
   keepDays?: number,
   ispMbps?: number,
+  ispPort?: IspPort,
 ): PlanCheck[] {
   const first = layout(lines, powering, new Map());
   let best = first;
@@ -1352,9 +1355,9 @@ export function planChecks(
     ...run.poe,
     ...powerInputCheck(lines, powering),
     ...run.net,
-    ...shadowChecks(lines, run.onPrimary, ispMbps),
+    ...shadowChecks(lines, run.onPrimary, ispMbps, ispPort),
     ...nvrCheck(withoutShadow(lines), keepDays),
-    ...roleCheck(lines, hosting, ispMbps),
+    ...roleCheck(lines, hosting, ispMbps, ispPort),
     ...rackCheck(lines, trace),
     ...outletCheck(lines, powering, trace),
   ];
