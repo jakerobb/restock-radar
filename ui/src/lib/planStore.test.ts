@@ -4,8 +4,10 @@ import {
   getDevices,
   setDevices,
   getIspMbps,
+  getIspPort,
   getKeepDays,
   setIspMbps,
+  setIspPort,
   setKeepDays,
   nameTaken,
   uniqueName,
@@ -31,17 +33,22 @@ describe('planStore', () => {
     expect(getPlan()).toEqual([l]);
   });
 
-  it("keeps the speed of a plan's internet connection, for that plan only", () => {
+  it("keeps the speed and port of a plan's internet connection, for that plan only", () => {
     setPlan([l]);
     setIspMbps(2500);
+    setIspPort('sfp');
     resetPlanStore();
     expect(getIspMbps()).toBe(2500);
+    expect(getIspPort()).toBe('sfp');
     createPlan('Other');
     expect(getIspMbps()).toBeUndefined();
+    expect(getIspPort()).toBeUndefined();
     deletePlan();
     expect(getIspMbps()).toBe(2500);
+    expect(getIspPort()).toBe('sfp');
     deletePlan(); // the last one is emptied
     expect(getIspMbps()).toBeUndefined();
+    expect(getIspPort()).toBeUndefined();
   });
 
   it('keeps how many days of footage a plan wants, for that plan only', () => {

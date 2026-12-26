@@ -22,6 +22,7 @@ import {
   type PlanDevice,
   type PortGroup,
 } from './devices';
+import { ISP_PORTS, type IspPort } from './ispPort';
 import { POE_CLASSES } from './requirements';
 
 /** One line of the build plan: a variant of a product, and how many. */
@@ -54,6 +55,9 @@ export const MAX_ISP_MBPS = 100_000;
 /** An internet speed as it is kept in a plan: a whole number of Mbps from 1 to MAX_ISP_MBPS, else undefined (not said). */
 export const cleanIspMbps = (raw: unknown): number | undefined =>
   typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= MAX_ISP_MBPS ? raw : undefined;
+
+/** The kind of port the internet connection comes in on, as it is kept in a plan; undefined when it isn't said. */
+export const cleanIspPort = (raw: unknown): IspPort | undefined => ISP_PORTS.find((p) => p === raw);
 
 /** How many of a line are to be bought: what isn't already owned. */
 export const buyQty = (l: Pick<PlanLine, 'qty' | 'owned'>): number => l.qty - Math.min(l.qty, l.owned ?? 0);
@@ -222,6 +226,7 @@ export function readVarint(bytes: number[], at: number): { value: number; next: 
  *   - HOSTING_BASE + a role's position in HOSTED_ROLES, followed by 1, for each controller run on your own machine;
  *   - KEEP_DAYS, followed by how many days of footage the NVRs are to keep, when the plan says;
  *   - ISP_MBPS, followed by the speed of the internet connection in Mbps, when the plan says;
+ *   - ISP_PORT, followed by the kind of port it comes in on (its position in ISP_PORTS plus one), when the plan says;
  *   - DEVICE_BASE + how many, for each device described in the plan, followed by its port's kind (its position in DEVICE_MEDIA),
  *     its speed in Mbps, its PoE class (0 for none, else its position in POE_CLASSES plus one), its draw in tenths of a watt
  *     (0 for the class's maximum), and the length in bytes of its name followed by those bytes of UTF-8;
@@ -236,6 +241,7 @@ const OWNED_BASE = POWER_BASE + 2 ** 28;
 const HOSTING_BASE = 2 ** 30;
 const KEEP_DAYS = HOSTING_BASE + 2 ** 28;
 const ISP_MBPS = KEEP_DAYS + 1;
+const ISP_PORT = KEEP_DAYS + 2;
 const DEVICE_BASE = HOSTING_BASE + 2 ** 29;
 const GEAR_BASE = DEVICE_BASE + 2 ** 16;
 const MAX_DEVICE_NAME_BYTES = MAX_DEVICE_NAME * 4;
@@ -273,6 +279,7 @@ export function encodePlan(
   devices: readonly PlanDevice[] = [],
   keepDays?: number,
   ispMbps?: number,
+  ispPort?: IspPort,
 ): string {
   const numByKey = new Map<string, number>();
   for (const [num, { ref, sku }] of variantsByNum(products)) {
@@ -332,6 +339,10 @@ export function encodePlan(
   if (ispMbps !== undefined) {
     writeVarint(bytes, ISP_MBPS);
     writeVarint(bytes, ispMbps);
+  }
+  if (ispPort !== undefined) {
+    writeVarint(bytes, ISP_PORT);
+    writeVarint(bytes, ISP_PORTS.indexOf(ispPort) + 1);
   }
   return toBase64Url(packPlan(bytes));
 }
@@ -505,6 +516,8 @@ export interface DecodedPlan {
   keepDays?: number;
   /** The speed of its internet connection, in Mbps; absent when it doesn't say. */
   ispMbps?: number;
+  /** The kind of port its internet connection comes in on; absent when it doesn't say. */
+  ispPort?: IspPort;
 }
 
 /** The inverse. Null when the slug isn't one we made. */
@@ -532,6 +545,7 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
   let name = '';
   let keepDays: number | undefined;
   let ispMbps: number | undefined;
+  let ispPort: IspPort | undefined;
   for (let at = 0; at < bytes.length;) {
     const num = readVarint(bytes, at);
     if (num && num.value >= NAME_BASE) {
@@ -573,6 +587,14 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
     if (num && qty && num.value === ISP_MBPS) {
       ispMbps = cleanIspMbps(qty.value);
       if (ispMbps === undefined) {
+        return null;
+      }
+      at = qty.next;
+      continue;
+    }
+    if (num && qty && num.value === ISP_PORT) {
+      ispPort = ISP_PORTS[qty.value - 1];
+      if (ispPort === undefined) {
         return null;
       }
       at = qty.next;
@@ -635,7 +657,7 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
       lines[i] = { ...lines[i]!, owned: Math.min(count, lines[i]!.qty) };
     }
   }
-  return { name: name || DEFAULT_PLAN_NAME, lines, unknown, hosting, powering, devices, keepDays, ispMbps };
+  return { name: name || DEFAULT_PLAN_NAME, lines, unknown, hosting, powering, devices, keepDays, ispMbps, ispPort };
 }
 
 /** Adds a line, or raises the quantity of the one already there. */

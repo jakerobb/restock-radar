@@ -1,7 +1,8 @@
-import type { Derived } from '../api/types';
+import type { Derived, Port } from '../api/types';
 import { buildCatalog } from './catalog';
 import { viewLine, type PlanLine } from './plan';
 import { planChecks, type DerivedLine } from './planChecks';
+import type { IspPort } from './ispPort';
 import { NO_FILTERS, type FinderFilters } from './finderFilters';
 import { findRoles } from './roleFinder';
 import { formatRate, gatewayLabel } from './roles';
@@ -606,6 +607,94 @@ describe('gateways filed as accessories, and Official UniFi Hosting', () => {
   });
 });
 
+describe('the port the internet connection comes in on', () => {
+  const p = (media: string, mbps: number, count = 1): Port => ({
+    label: '',
+    media,
+    role: 'data',
+    count,
+    max_speed_mbps: mbps,
+    speeds_mbps: [mbps],
+    poe_class: '',
+    poe_direction: '',
+  });
+  const gateway = (slug: string, cents: number, ids: number, ports: Port[]): Spec => ({
+    slug,
+    type: 'Gateways',
+    cents,
+    d: {
+      ports,
+      known: { ...known, ports: ports.length > 0 },
+      metrics: [...app('network'), { name: 'ids_ips_throughput_mbps', value: ids, unit: '', at_least: false, raw: '' }],
+    },
+  });
+  // Like a Gateway Lite, a Cloud Gateway Max, a Dream Machine Pro and a Cloud Gateway Fiber.
+  const x = world([
+    { slug: 'ap', type: 'WiFi' },
+    gateway('lite', 10000, 1000, [p('rj45', 1000, 2)]),
+    gateway('max', 20000, 2300, [p('rj45', 2500, 5)]),
+    gateway('pro', 30000, 3500, [p('rj45', 1000, 9), p('sfp+', 10000, 2)]),
+    gateway('fiber', 40000, 8000, [p('rj45', 2500, 4), p('rj45', 10000), p('sfp+', 10000, 2)]),
+    gateway('mystery', 5000, 1000, []),
+  ]);
+  const check = (port: IspPort, mbps: number | undefined, ...items: [string, number][]) =>
+    planChecks(x.plan(['ap', 1], ...items), {}, {}, undefined, undefined, mbps, port).find(
+      (c) => c.id === 'role-gateway-port',
+    );
+  const find = (port: IspPort, mbps: number | undefined, ...items: [string, number][]) =>
+    findRoles(x.plan(['ap', 1], ...items), x.rows, x.map, {}, NO_FILTERS, mbps, port);
+  const slugs = (xs: { rows: { product: { slug: string } }[] }[]) =>
+    xs.map((o) => o.rows.map((r) => r.product.slug).join('+'));
+
+  it('is checked against the gateway, by kind and speed', () => {
+    expect(check('rj45', 1000, ['lite', 1])).toMatchObject({
+      verdict: 'ok',
+      text: 'lite has a 1 GbE RJ45 port for your 1 Gbps RJ45 connection.',
+    });
+    expect(check('rj45', 2000, ['lite', 1])).toMatchObject({
+      verdict: 'warn',
+      roleShortfall: 'gateway',
+      text: "lite's 1 GbE RJ45 port is slower than your 2 Gbps RJ45 connection.",
+    });
+    expect(check('sfp', undefined, ['max', 1])).toMatchObject({
+      verdict: 'warn',
+      text: expect.stringContaining('max has no SFP port for your SFP connection.'),
+    });
+    expect(check('sfp', undefined, ['pro', 1])?.text).toBe('pro has a 10 GbE SFP+ port for your SFP connection.');
+    // Copper can go in a cage with a module, up to 10 Gbps.
+    expect(check('rj45', 2000, ['pro', 1])).toMatchObject({
+      verdict: 'ok',
+      text: 'pro can take your 2 Gbps RJ45 connection on a 10 GbE SFP+ port, with an RJ45 module in it.',
+    });
+    expect(check('rj45', 20000, ['fiber', 1])?.verdict).toBe('warn');
+    expect(check('rj45', 1000, ['mystery', 1])?.verdict).toBe('unknown');
+    // The best of several counts.
+    expect(check('sfp', undefined, ['max', 1], ['pro', 1])?.verdict).toBe('ok');
+  });
+
+  it('is not checked without a gateway', () => {
+    expect(check('sfp', 1000)).toBeUndefined();
+  });
+
+  it('has the finder prefer the gateways with a port for it, and say what is wrong with the others', () => {
+    const found = find('sfp', undefined);
+    expect(slugs(found.options)).toEqual(['pro']);
+    expect(slugs(found.all)).toEqual(['pro', 'fiber', 'mystery', 'lite', 'max']);
+    expect(found.all.map((o) => o.port?.fit)).toEqual(['ok', 'ok', 'unknown', 'none', 'none']);
+    expect(found.onlySuited).toBe(false);
+  });
+
+  it('replaces a gateway with no port for it, only with one that has', () => {
+    const found = find('sfp', undefined, ['max', 1]);
+    expect(slugs(found.all)).toEqual(['pro', 'fiber']);
+    expect(found.options[0]?.portless).toHaveLength(1);
+    expect(found.options[0]?.replaces.map((l) => l.view.line.ref)).toEqual(['us/max']);
+    // Fast enough too, when there is a speed.
+    expect(slugs(find('sfp', 5000, ['max', 1]).all)).toEqual(['fiber']);
+    expect(find('sfp', 1000, ['pro', 1]).missing).toEqual([]);
+  });
+});
+
 describe('the speed of the internet connection', () => {
   const m = (name: string, value: number, at_least = false) => ({ name, value, unit: '', at_least, raw: '' });
   const gateway = (slug: string, cents: number, ids: number | null, over: Partial<Spec> = {}): Spec => ({
@@ -672,7 +761,7 @@ describe('the speed of the internet connection', () => {
     expect(found.options[0]?.slow).toHaveLength(1);
     // Even when nothing but the gateway needs one.
     expect(slugs(find(2500, ['one', 1]).all)).toEqual(['five', 'eight']);
-    expect(find(10000, ['ap', 1], ['one', 1])).toMatchObject({ tooSlow: true, options: [], all: [] });
+    expect(find(10000, ['ap', 1], ['one', 1])).toMatchObject({ onlySuited: true, options: [], all: [] });
   });
 
   it('is not needed to replace a sold-out gateway that is all the plan has', () => {

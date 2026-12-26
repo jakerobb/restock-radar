@@ -1,6 +1,7 @@
 import type { Derived, Product } from '../api/types';
 import type { DerivedLine, PlanCheck, UnitRef } from './planChecks';
 import { isDescribed } from './devices';
+import { bestFit, fitText, ISP_PORT_NAME, ispPortFit, type IspPort } from './ispPort';
 
 /**
  * The roles a plan needs filled by something that runs them, besides the NVR check's Protect: a gateway
@@ -297,6 +298,55 @@ function gatewaySpeedCheck(live: DerivedLine[], ispMbps: number): PlanCheck {
   };
 }
 
+/** "2 Gbps RJ45 connection": the plan's internet connection, as far as it is described. */
+export const connectionName = (port: IspPort, ispMbps?: number): string =>
+  `${ispMbps !== undefined ? `${formatRate(ispMbps)} ` : ''}${ISP_PORT_NAME[port]} connection`;
+
+/**
+ * Whether a gateway in the plan has a port for the internet connection. The one that takes it best counts. A third-party gateway is
+ * described by its LAN ports alone, so it can't be told.
+ */
+function gatewayPortCheck(live: DerivedLine[], port: IspPort, ispMbps: number | undefined): PlanCheck {
+  const base = { id: 'role-gateway-port', label: 'Internet port' };
+  const connection = connectionName(port, ispMbps);
+  const best = bestFit(live.map((l) => ({ l, fit: ispPortFit(l.stands ? null : l.derived, port, ispMbps) })))!;
+  if (best.fit.fit === 'unknown' && best.l.stands) {
+    return {
+      ...base,
+      verdict: 'unknown',
+      text: `Can't tell whether ${name(best.l)} has a port for your ${connection}: only the LAN ports of a third-party gateway are given.`,
+    };
+  }
+  const text = fitText(name(best.l), best.fit, port, connection);
+  switch (best.fit.fit) {
+    case 'ok':
+    case 'module':
+      return { ...base, verdict: 'ok', text };
+    case 'unknown':
+      return { ...base, verdict: 'unknown', text };
+    default:
+      return { ...base, verdict: 'warn', roleShortfall: 'gateway', text };
+  }
+}
+
+/** Whether the internet connection goes into a WAN switch, which passes it to a shadow mode pair, rather than into a gateway. */
+export const hasWanSplit = (lines: DerivedLine[]): boolean => shadowPair(lines) !== null && lines.some(isWanSwitchLine);
+
+/** Gateways in the plan with no port for its internet connection, which one that has would replace. None when any of them has. */
+export function portlessGateways(
+  lines: DerivedLine[],
+  ispPort: IspPort | undefined,
+  ispMbps: number | undefined,
+): DerivedLine[] {
+  const live = lines.filter((l) => l.view.state === 'in' && isGatewayLine(l));
+  return ispPort !== undefined &&
+    live.length > 0 &&
+    !hasWanSplit(lines) &&
+    gatewayPortCheck(live, ispPort, ispMbps).verdict === 'warn'
+    ? live
+    : [];
+}
+
 /** Controllers in the plan that manage fewer devices than the plan has, which a bigger one would replace. */
 export function undersized(lines: DerivedLine[], hosting: Hosting = {}): DerivedLine[] {
   return roleCheck(lines, hosting).flatMap((c) => {
@@ -352,9 +402,15 @@ function capacityCheck(
 /**
  * Whether the plan has something to fill each role it needs, and which role is missing when it hasn't. A role
  * only filled by something that can't be bought now counts as missing too (with a warning that says so). With
- * `ispMbps`, the speed of the internet connection, also whether the gateway keeps up with it.
+ * `ispMbps`, the speed of the internet connection, also whether the gateway keeps up with it, and with `ispPort`, the kind of port
+ * it comes in on, whether the gateway has one.
  */
-export function roleCheck(lines: DerivedLine[], hosting: Hosting = {}, ispMbps?: number): PlanCheck[] {
+export function roleCheck(
+  lines: DerivedLine[],
+  hosting: Hosting = {},
+  ispMbps?: number,
+  ispPort?: IspPort,
+): PlanCheck[] {
   const out: PlanCheck[] = [];
   for (const role of ROLES) {
     if (role === 'network') {
@@ -400,6 +456,9 @@ export function roleCheck(lines: DerivedLine[], hosting: Hosting = {}, ispMbps?:
       out.push({ ...base, verdict: 'ok', text: FILLED[role](live) });
       if (role === 'gateway' && ispMbps !== undefined) {
         out.push(gatewaySpeedCheck(live, ispMbps));
+      }
+      if (role === 'gateway' && ispPort !== undefined && !hasWanSplit(lines)) {
+        out.push(gatewayPortCheck(live, ispPort, ispMbps));
       }
       const cap = CAPACITY[role];
       const need = cap ? qtyOf(cap.counted(lines)) : 0;

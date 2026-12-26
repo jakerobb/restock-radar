@@ -58,6 +58,7 @@ import { TopologyGraph } from './TopologyGraph';
 import { RoleFinder } from './RoleFinder';
 import { NvrFinder } from './NvrFinder';
 import { InjectorFinder } from './InjectorFinder';
+import { InternetPortField } from './InternetPortField';
 import { InternetSpeedField } from './InternetSpeedField';
 import { KeepDaysField } from './KeepDaysField';
 import { DeviceFinder, type DeviceKind } from './DeviceFinder';
@@ -805,9 +806,10 @@ export default function PlanPage() {
   const [editingDevice, setEditingDevice] = useState<PlanDevice | 'new-device' | 'new-gear' | null>(null);
   const keepDays = shared ? decoded?.keepDays : mine.keepDays;
   const ispMbps = shared ? decoded?.ispMbps : mine.ispMbps;
+  const ispPort = shared ? decoded?.ispPort : mine.ispPort;
   const checks = useMemo(
-    () => planChecks(checkLines, hosting, powering, undefined, keepDays, ispMbps),
-    [checkLines, hosting, powering, keepDays, ispMbps],
+    () => planChecks(checkLines, hosting, powering, undefined, keepDays, ispMbps, ispPort),
+    [checkLines, hosting, powering, keepDays, ispMbps, ispPort],
   );
   const answer = useMemo(() => overall(checks), [checks]);
   const shareSlug = encodePlan(
@@ -819,6 +821,7 @@ export default function PlanPage() {
     devices,
     keepDays,
     ispMbps,
+    ispPort,
   );
   const topology = useMemo(() => buildTopology(checkLines, hosting, powering), [checkLines, hosting, powering]);
   // Pointing at a check outlines the boxes it is about, and pointing at a box outlines its checks.
@@ -991,6 +994,7 @@ export default function PlanPage() {
             devices={devices}
             keepDays={keepDays}
             ispMbps={ispMbps}
+            ispPort={ispPort}
             products={productData.products}
             regions={productData.regions}
             suggested={
@@ -1028,6 +1032,7 @@ export default function PlanPage() {
                 devices={devices}
                 keepDays={keepDays}
                 ispMbps={ispMbps}
+                ispPort={ispPort}
                 products={productData.products}
                 regions={productData.regions}
                 suggested={region}
@@ -1114,6 +1119,7 @@ export default function PlanPage() {
               decoded.devices,
               decoded.keepDays,
               decoded.ispMbps,
+              decoded.ispPort,
             );
             setSaving(false);
             leaveShared();
@@ -1414,7 +1420,10 @@ export default function PlanPage() {
                             <KeepDaysField keepDays={keepDays} onChange={mine.setKeepDays} />
                           )}
                           {!shared && c.id === 'role-gateway' && (
-                            <InternetSpeedField key={mine.activeId} ispMbps={ispMbps} onChange={mine.setIspMbps} />
+                            <div className="flex flex-wrap gap-x-6">
+                              <InternetSpeedField key={mine.activeId} ispMbps={ispMbps} onChange={mine.setIspMbps} />
+                              <InternetPortField ispPort={ispPort} onChange={mine.setIspPort} />
+                            </div>
                           )}
                         </div>
                       </li>
@@ -1476,6 +1485,7 @@ export default function PlanPage() {
                       products={offered}
                       derived={derived ?? []}
                       ispMbps={ispMbps}
+                      ispPort={ispPort}
                       onAdd={takeItsPlace}
                       onClose={stopReplacing}
                     />
@@ -1499,6 +1509,7 @@ export default function PlanPage() {
                       derived={derived ?? []}
                       hosting={hosting}
                       ispMbps={ispMbps}
+                      ispPort={ispPort}
                       onHost={(role, only) => {
                         mine.host(role, 'self');
                         // Running the one thing it was wanted for yourself leaves nothing to buy in its place.
@@ -1539,6 +1550,7 @@ export default function PlanPage() {
                   products={offered}
                   derived={derived ?? []}
                   ispMbps={ispMbps}
+                  ispPort={ispPort}
                   onAdd={(added, replacing) => {
                     mine.substitute(replacing.map(lineKey), added);
                     setFindingWan(false);
@@ -1565,6 +1577,7 @@ export default function PlanPage() {
                   derived={derived ?? []}
                   hosting={hosting}
                   ispMbps={ispMbps}
+                  ispPort={ispPort}
                   onHost={(role) => mine.host(role, 'self')}
                   onAdd={(added, replacing) => {
                     mine.substitute(replacing.map(lineKey), added);

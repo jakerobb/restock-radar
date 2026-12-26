@@ -9,6 +9,7 @@ import { findRoles } from './roleFinder';
 import { shadowPair, withoutShadow } from './roles';
 import { withoutSlowestCopper } from './shadow';
 import { buildTopology, type TopoNode } from './topology';
+import type { IspPort } from './ispPort';
 import { findWanSwitches } from './wanSwitchFinder';
 
 const known = { ports: true, poe: true, radios: true, rack: true, dims: true };
@@ -68,8 +69,8 @@ const cam = (qty: number) =>
       metrics: [metric('power_draw_max_w', 5), metric('camera_megapixels', 8)],
     },
   );
-const check = (lines: DerivedLine[], id: string, isp?: number) =>
-  planChecks(lines, {}, {}, undefined, undefined, isp).find((c) => c.id === id);
+const check = (lines: DerivedLine[], id: string, isp?: number, ispPort?: IspPort) =>
+  planChecks(lines, {}, {}, undefined, undefined, isp, ispPort).find((c) => c.id === id);
 
 describe('shadowPair', () => {
   it('pairs the first two of a model that supports it, on one line or two', () => {
@@ -200,6 +201,24 @@ describe('the WAN switch', () => {
     });
   });
 
+  it('is what takes the internet connection, so it needs the port for it, not the gateways', () => {
+    const lines = [udm(2), wanSwitch(), sw()];
+    expect(check(lines, 'net-wan', 10000, 'sfp')).toMatchObject({
+      verdict: 'ok',
+      text: expect.stringContaining('USW-WAN has a 10 GbE SFP+ port for your 10 Gbps SFP connection.') as string,
+    });
+    // Its copper port is the one it is managed by.
+    expect(check(lines, 'net-wan', undefined, 'rj45')?.text).toContain('with an RJ45 module in it');
+    const copperOnly = [udm(2), wanSwitch('usw-wan-rj45', copper(3, 10000)), sw()];
+    expect(check(copperOnly, 'net-wan', undefined, 'sfp')).toMatchObject({
+      verdict: 'warn',
+      text: expect.stringContaining('has no SFP port for your SFP connection') as string,
+    });
+    expect(check(copperOnly, 'role-gateway-port', undefined, 'sfp')).toBeUndefined();
+    // Without one, the connection goes into the gateways.
+    expect(check([udm(2), sw()], 'role-gateway-port', undefined, 'sfp')?.verdict).toBe('ok');
+  });
+
   it('is no switch to plug devices into: it only takes a port to be managed by', () => {
     const net = check([plainGateway(1), wanSwitch(), sw('sw', copper(4))], 'net-ports')!;
     expect(net.text).toContain('1 device (USW-WAN (management)) and 1 switch uplink need a port');
@@ -230,9 +249,9 @@ describe('the WAN switch', () => {
 describe('findWanSwitches', () => {
   const rowOf = (l: DerivedLine): CatalogRow =>
     ({ product: l.view.product!, derived: l.derived }) as unknown as CatalogRow;
-  const find = (plan: DerivedLine[], options: DerivedLine[], isp?: number) => {
+  const find = (plan: DerivedLine[], options: DerivedLine[], isp?: number, ispPort?: IspPort) => {
     const rows = [...options, sw()].map(rowOf);
-    return findWanSwitches(plan, rows, new Map(rows.map((r) => [`us/${r.product.slug}`, r.product])), isp);
+    return findWanSwitches(plan, rows, new Map(rows.map((r) => [`us/${r.product.slug}`, r.product])), isp, ispPort);
   };
 
   it('lists only WAN switches, the faster to the gateways first, and what is sold out last', () => {
@@ -244,6 +263,20 @@ describe('findWanSwitches', () => {
     ]);
     const gone = wanSwitch('usw-wan', sfp(3), { variants: [variant({ sku: 'SKU-1', status: 'SoldOut' })] });
     expect(find([udm(2), sw()], [gone, rj45]).map((o) => o.inStock)).toEqual([true, false]);
+  });
+
+  it('puts those with a port for the internet connection first', () => {
+    const rj45 = wanSwitch('usw-wan-rj45', copper(3, 10000));
+    const order = (port: IspPort) =>
+      find([udm(2), sw()], [rj45, wanSwitch()], undefined, port).map((o) => [o.row.product.slug, o.port?.fit]);
+    expect(order('sfp')).toEqual([
+      ['usw-wan', 'ok'],
+      ['usw-wan-rj45', 'none'],
+    ]);
+    expect(order('rj45')).toEqual([
+      ['usw-wan', 'module'],
+      ['usw-wan-rj45', 'ok'],
+    ]);
   });
 
   it('says when it is slower than the connection, or has no port to be managed by', () => {
