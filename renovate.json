@@ -7,6 +7,9 @@
   "prHourlyLimit": 0,
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "platformAutomerge": false,
+  "automergeStrategy": "squash",
+  "rebaseWhen": "conflicted",
   "constraints": {
     "npm": "<12"
   },
@@ -37,11 +40,20 @@
       "description": "Move the go directive in go.mod and the Dockerfile's golang builder image together: the image runs with GOTOOLCHAIN=local, so it must be at least the version go.mod requires.",
       "matchPackageNames": ["go", "golang"],
       "groupName": "Go"
+    },
+    {
+      "description": "AUTO-MERGE: minor and patch updates, once every check passes (both end-to-end suites among them). Not 0.x versions, whose minors can break things; those, majors and digest updates still get a review. Renovate merges them itself, on weekdays around midday, since a merge deploys and GitHub's auto-merge can't follow a schedule.",
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchCurrentVersion": "!/^[~^v]*0\\./",
+      "addLabels": ["automerge"],
+      "automerge": true,
+      "automergeSchedule": ["after 11am and before 2pm every weekday"]
     }
   ],
   "vulnerabilityAlerts": {
-    "description": "Fixes skip the 3-day wait, but the weekly lock file rebuild doesn't. Raising the minimum in package.json stops a rebuild from undoing a fresh fix.",
+    "description": "Fixes skip the 3-day wait, but the weekly lock file rebuild doesn't. Raising the minimum in package.json stops a rebuild from undoing a fresh fix. One that merges itself does so at any time, not only on weekdays.",
     "enabled": true,
+    "automergeSchedule": ["at any time"],
     "rangeStrategy": "bump"
   },
   "osvVulnerabilityAlerts": true,
@@ -49,8 +61,6 @@
     "enabled": true,
     "schedule": ["before 5am on monday"],
     "addLabels": ["automerge"],
-    "automerge": true,
-    "automergeStrategy": "squash",
-    "platformAutomerge": false
+    "automerge": true
   }
 }
