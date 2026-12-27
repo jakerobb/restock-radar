@@ -5,10 +5,9 @@ The suite itself is built, and runs against PR previews too:
 
 ## Auto-merge
 
-Both end-to-end checks are required: `ci.yml`'s `e2e` and `preview.yml`'s
-`preview-e2e`. Left: let GitHub's auto-merge (`gh pr merge --auto`) merge a
-pull request when they pass: Renovate's minor and patch updates first, and the
-weekly fixture pull request.
+Renovate merges its own minor and patch updates once every check passes, both
+end-to-end checks included ([renovate.json](../../renovate.json)). Left: the
+weekly fixture pull request, which the homelab repo opens.
 
 ## Screenshot comparisons
 

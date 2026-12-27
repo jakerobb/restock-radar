@@ -422,6 +422,30 @@ describe('planChecks', () => {
       expect(c?.text).toContain("Can't tell whether these are shallow enough: mystery.");
     });
 
+    it('judges a product in a 10-inch rack by its width, or by both sizes that could be the width', () => {
+      const sized = (slug: string, d: Partial<ReturnType<typeof dims>>) =>
+        item(slug, 1, {
+          rack: { mountable: true, units: 1, full_depth: false },
+          dims: { min_mm: 44, mid_mm: 100, max_mm: 200, ...d },
+        });
+      const narrowRack = item('mini', 1, {
+        metrics: rackMetrics({ rack_posts: 4, rack_capacity_u: 6, rack_mount_depth_max_mm: 500, rack_width_in: 10 }),
+      });
+      const verdict = (l: DerivedLine) => fit([narrowRack, l]);
+      expect(verdict(sized('tiny', {}))?.verdict).toBe('ok');
+      expect(verdict(sized('sw', { mid_mm: 285, max_mm: 442, width_mm: 442 }))?.text).toBe(
+        'Too wide for the rack, which is 10-inch: sw.',
+      );
+      expect(verdict(sized('deep', { mid_mm: 285, max_mm: 325 }))?.verdict).toBe('bad');
+      // 160 or 325 mm wide; and with ears or without.
+      expect(verdict(sized('either', { mid_mm: 160, max_mm: 325 }))?.text).toBe(
+        "Can't tell whether these are narrow enough: either.",
+      );
+      expect(verdict(sized('eared', { max_mm: 240, width_mm: 240 }))?.verdict).toBe('unknown');
+      // Made for a 19-inch rack, though the store gives no size.
+      expect(verdict(item('uacc-rack-panel-patch-blank-24', 1, {}))?.verdict).toBe('bad');
+    });
+
     it('counts a PDU once when its specs also say it is rack-mount', () => {
       const c = byId([cabinet(12, 508), device('usp-pdu-pro', 106, {}, 1, 2)]);
       expect(c.rack?.text).toContain('2U of rack space');
