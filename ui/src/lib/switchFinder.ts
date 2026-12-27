@@ -4,6 +4,7 @@ import { lineFor, viewLine } from './plan';
 import { acceptsRow, mountsFor, NO_FILTERS, withMounts, type FinderFilters, type Mount } from './finderFilters';
 import { isInjector } from './injectors';
 import { assumeBest, type Powering } from './powering';
+import type { Internet } from './ispPort';
 import { isPoePowered, planChecks, type DerivedLine, type PoeStats, type Trace } from './planChecks';
 import { portMeets, type PortRequirement } from './requirements';
 import { isWanSwitch } from './roles';
@@ -124,6 +125,7 @@ export function findFits(
   products: Map<string, Product>,
   powering: Powering = {},
   free: readonly PortRequirement[] = [],
+  internet: Internet = {},
 ): Fits {
   // A switch that can't be bought now gives nothing to count on, so it is checked without and its stand-ins offered.
   const replaces = fullPlan.filter(
@@ -137,7 +139,7 @@ export function findFits(
   // When the plan only falls short on speed, a switch has to speed devices up to be worth suggesting.
   // A switch whose power hasn't been chosen is taken to run on its best input, here: the finder is asked about ports and power, not that.
   const powered = (lines: DerivedLine[]): Powering => ({ ...assumeBest(lines), ...powering });
-  const before = planChecks(plan, {}, powered(plan));
+  const before = planChecks(plan, {}, powered(plan), undefined, undefined, internet.mbps, internet.port);
   const speedOnly =
     before.some((c) => c.id === 'poe-power' && c.verdict === 'ok') &&
     before.some((c) => c.id === 'poe-ports' && c.verdict === 'ok');
@@ -180,7 +182,15 @@ export function findFits(
     }
     // Only the ports asked for need the trace, which costs a second run of the layout.
     const trace: Trace | undefined = wantsPorts ? {} : undefined;
-    const checks = planChecks([...plan, ...added], {}, powered([...plan, ...added]), trace);
+    const checks = planChecks(
+      [...plan, ...added],
+      {},
+      powered([...plan, ...added]),
+      trace,
+      undefined,
+      internet.mbps,
+      internet.port,
+    );
     const power = checks.find((c) => c.id === 'poe-power');
     const ports = checks.find((c) => c.id === 'poe-ports');
     const poeStats = checks.find((c) => c.id === 'poe-layout')?.stats;

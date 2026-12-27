@@ -1,4 +1,5 @@
 import { planChecks, type DerivedLine } from './planChecks';
+import type { IspPort } from './ispPort';
 import { viewLine, type PlanLine } from './plan';
 import { derived, port, product } from '../test/fixtures';
 
@@ -118,7 +119,7 @@ describe('switch ports: devices that aren’t PoE-powered, and the switches’ u
     // The Pro HD has only 2.5G ports and the Flex, uplinked to it, has 1G ones: a gigabit device runs at full speed on either, so it goes on the nearer.
     const hd = sw([{ count: 8, max_speed_mbps: 2500 }, sfp(2)], 'hd');
     const flex = sw([{ count: 5, max_speed_mbps: 1000 }], 'flex');
-    const lines = [copperOnly(2), flex, hd, gw([sfp(1)])];
+    const lines = [copperOnly(2), flex, hd, gw([{ count: 1 }, sfp(1)])];
     expect(rows(lines, 'flex')).toBeUndefined();
     expect(rows(lines, 'hd')).toEqual(['2.5 GbE RJ45 ports: 2 × key']);
   });
@@ -174,27 +175,28 @@ describe('switch ports: devices that aren’t PoE-powered, and the switches’ u
   });
 
   it('uses a gateway’s ports for devices only when there is no switch (or the switches are full)', () => {
-    expect(net([copperOnly(4), gw([{ count: 4 }])])).toMatchObject({ verdict: 'ok', net: { spare: 0 } });
-    expect(net([copperOnly(5), gw([{ count: 4 }])])).toMatchObject({ verdict: 'bad' });
+    expect(net([copperOnly(3), gw([{ count: 4 }])])).toMatchObject({ verdict: 'ok', net: { spare: 0 } });
+    expect(net([copperOnly(4), gw([{ count: 4 }])])).toMatchObject({ verdict: 'bad' }); // the internet connection has one
     const lines = [copperOnly(2), gw([{ count: 4 }]), sw([{ count: 8 }])];
     expect(rows(lines, 'sw')).toEqual(['1 GbE RJ45 ports: 2 × key']);
-    expect(net(lines)).toMatchObject({ net: { spare: 8 } }); // 3 on the gateway, 5 on the switch
+    expect(net(lines)).toMatchObject({ net: { spare: 7 } }); // 2 on the gateway, 5 on the switch
     expect(net([copperOnly(8), gw([{ count: 4 }]), sw([{ count: 8 }])])).toMatchObject({ verdict: 'ok' }); // 7 on the switch, one on the gateway
   });
 
   it('puts a device on the gateway’s faster port when that is the only way it runs at full speed, but not for the same speed', () => {
     const fast = item('fast', 1, 'Storage', { ports: [port({ max_speed_mbps: 10000 })] });
     const lines = [fast, copperOnly(1), gw([{ count: 1, max_speed_mbps: 10000 }, { count: 4 }]), sw([{ count: 8 }])];
-    expect(rows(lines, 'gw')).toEqual(['10 GbE RJ45 ports: 1 × fast']);
+    expect(rows(lines, 'gw')).toEqual(['1 GbE RJ45 port: the internet connection', '10 GbE RJ45 ports: 1 × fast']);
     // The gigabit device stays on the switch; the gateway's gigabit ports are no better.
     expect(rows(lines, 'sw')).toEqual(['1 GbE RJ45 ports: 1 × key']);
   });
 
   it('has a switch uplink to the slowest gateway port that gives it its speed, leaving the fast one for a device', () => {
     const fast = item('fast', 1, 'Storage', { ports: [port({ max_speed_mbps: 10000 })] });
-    const checks = net([fast, gw([{ count: 1, max_speed_mbps: 10000 }, { count: 1 }]), sw([{ count: 8 }])]);
+    const checks = net([fast, gw([{ count: 1, max_speed_mbps: 10000 }, { count: 2 }]), sw([{ count: 8 }])]);
     expect(checks?.detail?.find((b) => b.title === 'Uplinks')?.rows).toEqual(['sw → gw (root): 1 GbE copper']);
-    expect(rows([fast, gw([{ count: 1, max_speed_mbps: 10000 }, { count: 1 }]), sw([{ count: 8 }])], 'gw')).toEqual([
+    expect(rows([fast, gw([{ count: 1, max_speed_mbps: 10000 }, { count: 2 }]), sw([{ count: 8 }])], 'gw')).toEqual([
+      '1 GbE RJ45 port: the internet connection',
       '10 GbE RJ45 ports: 1 × fast',
     ]);
   });
@@ -292,5 +294,71 @@ describe('switch ports: devices that aren’t PoE-powered, and the switches’ u
       expect(rows(lines, 'Uplinks')).toEqual(['pair #1 → gw (root): 10 GbE SFP+', 'pair #2 → pair #1: 1 GbE copper']);
       expect(sfpCheck(lines)?.text).toContain('pair #2 has SFP ports');
     });
+  });
+});
+
+describe('the port the internet connection takes', () => {
+  const at = (lines: DerivedLine[], mbps?: number, kind?: IspPort) =>
+    planChecks(lines, {}, {}, undefined, undefined, mbps, kind).find((c) => c.id === 'net-ports')!;
+  const wan = (lines: DerivedLine[], mbps?: number, kind?: IspPort) =>
+    at(lines, mbps, kind).detail?.find((b) => b.title === 'gw')?.rows[0];
+  const some = [sw([{ count: 8 }, sfp(2)]), copperOnly(1)];
+  // Like a Cloud Gateway Fiber.
+  const fiber = () =>
+    gw([
+      { count: 1, max_speed_mbps: 2500, poe_class: 'PoE+', poe_direction: 'out' },
+      { count: 3, max_speed_mbps: 2500 },
+      { count: 1, max_speed_mbps: 10000 },
+      sfp(2),
+    ]);
+
+  it('is one of the gateway’s, whether or not the plan describes the connection, and isn’t spare', () => {
+    expect(at([gw([{ count: 4 }]), ...some]).text).toContain(
+      'are spare after the PoE-powered devices and the internet connection.',
+    );
+    // 4 ports less the connection and the uplink; the switch's 10 less its uplink and the device.
+    expect(at([gw([{ count: 4 }]), ...some]).net!.spare).toBe(2 + 8);
+    expect(at([gw([{ count: 4 }]), ...some], 1000, 'rj45').net!.spare).toBe(2 + 8);
+    expect(at(some).text).not.toContain('internet');
+  });
+
+  it('is the slowest of the right kind that is fast enough, and a PoE one only for want of another', () => {
+    expect(wan([fiber(), ...some])).toBe('2.5 GbE RJ45 port: the internet connection');
+    expect(wan([fiber(), ...some], 1000)).toBe('2.5 GbE RJ45 port: the internet connection');
+    expect(wan([fiber(), ...some], 5000)).toBe('10 GbE RJ45 port: the internet connection');
+    expect(wan([fiber(), ...some], 1000, 'sfp')).toBe('10 GbE SFP+ port: the internet connection');
+    // Copper that is too slow, when a cage with a module isn't.
+    const pro = gw([{ count: 9 }, sfp(2)]);
+    expect(wan([pro, ...some], 2000)).toBe('10 GbE SFP+ port: the internet connection');
+    // None of the kind: a media converter goes on one of the others.
+    expect(wan([gw([{ count: 4 }]), ...some], 1000, 'sfp')).toBe('1 GbE RJ45 port: the internet connection');
+  });
+
+  it('leaves a switch to uplink over copper when it has the gateway’s only cage, which no switch could put right', () => {
+    const lines = [gw([{ count: 4 }, sfp(1)]), ...some];
+    const uplink = (kind?: IspPort) => at(lines, undefined, kind).detail!.find((b) => b.title === 'Uplinks')!.rows;
+    expect(uplink('rj45')).toEqual(['sw → gw (root): 10 GbE SFP+']);
+    expect(uplink('sfp')).toEqual(['sw → gw (root): 1 GbE copper']);
+    expect(
+      planChecks(lines, {}, {}, undefined, undefined, undefined, 'sfp').find((c) => c.id === 'net-sfp'),
+    ).toBeUndefined();
+  });
+
+  it('can be a PoE port, which then powers nothing', () => {
+    const poeGateway = item('gw', 1, 'Gateways', {
+      ports: [port(poeOut(2))],
+      metrics: [metric('poe_budget_w', 50)],
+    });
+    const short = (cams: number) => planChecks([poeGateway, camera(cams)]).some((c) => c.verdict === 'bad');
+    expect(short(1)).toBe(false);
+    expect(short(2)).toBe(true);
+  });
+
+  it('takes both halves of a combo position', () => {
+    const lines = [
+      gw([{ count: 1, combo: true }, sfp(1, { combo: true }), { count: 1, max_speed_mbps: 2500 }]),
+      ...some,
+    ];
+    expect(at(lines, 1000, 'sfp').net!.spare).toBe(0 + 8);
   });
 });

@@ -2,6 +2,7 @@ import type { Derived, Product } from '../api/types';
 import type { CatalogRow } from './catalog';
 import { CAMERA_CATEGORIES, cameraClass, type CameraClass } from './nvrChecks';
 import { lineFor, viewLine } from './plan';
+import type { Internet } from './ispPort';
 import { planChecks, type DerivedLine, type PlanCheck } from './planChecks';
 import type { Powering } from './powering';
 import type { Hosting } from './roles';
@@ -179,6 +180,8 @@ export interface DeviceSearch {
   powering?: Powering;
   /** How many days of footage the plan's NVRs are to keep, if it says. */
   keepDays?: number;
+  /** The plan's internet connection, which takes a port of its gateway. */
+  internet?: Internet;
 }
 
 /**
@@ -192,7 +195,8 @@ export function findDevices(
   products: Map<string, Product>,
   s: DeviceSearch,
 ): DeviceSuggestions {
-  const check = (lines: DerivedLine[]) => planChecks(lines, s.hosting, s.powering, undefined, s.keepDays);
+  const check = (lines: DerivedLine[]) =>
+    planChecks(lines, s.hosting, s.powering, undefined, s.keepDays, s.internet?.mbps, s.internet?.port);
   const before = check(plan);
   const found: ListedDevice[] = [];
   for (const row of rows) {

@@ -279,6 +279,17 @@ describe('third-party equipment', () => {
     });
   });
 
+  it('a gateway loses none of its LAN ports to the internet connection, as a store one with the same ports would', () => {
+    const spare = (l: DerivedLine) => check([l, ...deviceLines([dev({ count: 1 })])], 'net-ports')!.net!.spare;
+    const theirs = deviceLine(gw());
+    const ours: DerivedLine = {
+      view: { ...theirs.view, product: product({ type: 'Gateways' }) },
+      derived: theirs.derived,
+    };
+    expect(spare(theirs)).toBe(3);
+    expect(spare(ours)).toBe(2);
+  });
+
   it('a switch gives ports and, with a budget, PoE; without one the PoE check can’t tell', () => {
     const poe = { count: 8, media: 'rj45' as const, speedMbps: 1000, poe: 'PoE+' as const };
     expect(check([deviceLine(sw({ ports: [poe], budgetW: 60 })), ap(2)], 'poe-power')).toMatchObject({

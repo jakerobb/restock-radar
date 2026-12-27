@@ -1,6 +1,15 @@
 import type { Port } from '../api/types';
 import type { DerivedLine, PlanCheck, UnitRef } from './planChecks';
-import { bestFit, fitText, ispPortFit, type IspPort, type IspPortFit } from './ispPort';
+import {
+  bestFit,
+  fitText,
+  ispPortFit,
+  wanPort,
+  withoutPort,
+  type Internet,
+  type IspPort,
+  type IspPortFit,
+} from './ispPort';
 import {
   canShadow,
   connectionName,
@@ -37,7 +46,52 @@ export function withoutSlowestCopper(ports: Port[]): Port[] {
   const [port] = ports
     .filter((p) => p.role === 'data' && p.media === 'rj45' && p.poe_direction !== 'in' && !p.combo)
     .sort((a, b) => (speed(a) === speed(b) ? 0 : speed(a) - speed(b)) || Number(!!a.poe_class) - Number(!!b.poe_class));
-  return ports.flatMap((p) => (p !== port ? [p] : p.count > 1 ? [{ ...p, count: p.count - 1 }] : []));
+  return withoutPort(ports, port);
+}
+
+/** The fastest link between a gateway and a WAN switch by a port of the same kind on each, leaving out the port each has for something else. */
+export function wanLink(
+  gateway: Pick<DerivedLine, 'derived'>,
+  wan: Pick<DerivedLine, 'derived'>,
+): { mbps: number; media: string } | null {
+  const open = (l: Pick<DerivedLine, 'derived'>) =>
+    withoutSlowestCopper(l.derived?.ports ?? []).filter((p) => p.role === 'data' && p.max_speed_mbps > 0);
+  const kind = (media: string) => (media.startsWith('sfp') ? 'sfp' : media);
+  const theirs = open(gateway);
+  return open(wan)
+    .flatMap((p) =>
+      theirs
+        .filter((g) => kind(g.media) === kind(p.media))
+        .map((g) => ({ mbps: Math.min(g.max_speed_mbps, p.max_speed_mbps), media: p.media })),
+    )
+    .reduce<{ mbps: number; media: string } | null>((a, b) => (a === null || b.mbps > a.mbps ? b : a), null);
+}
+
+/** The internet connection as it reaches the gateways: as the plan describes it, or from the WAN switch that splits it between a pair. */
+export function internetAtGateways(lines: DerivedLine[], internet: Internet): Internet {
+  const pair = shadowPair(lines);
+  const wan = lines.find(isWanSwitchLine);
+  if (!pair || !wan) {
+    return internet;
+  }
+  const link = wanLink(pair.primary.line, wan);
+  return { mbps: internet.mbps, port: link ? (link.media === 'rj45' ? 'rj45' : 'sfp') : undefined };
+}
+
+/**
+ * The ports of a switch or gateway that the plan can plug things into. The gateways of a pair have one less, for the cable that joins them,
+ * and every gateway one less for the internet connection (`wan`), which on a UniFi gateway any port can take. A third-party gateway is
+ * described by its LAN ports, so all of those are left.
+ */
+export function openPorts(
+  l: DerivedLine,
+  role: 'primary' | 'shadow' | undefined,
+  internet: Internet,
+): { ports: Port[]; wan: Port | null } {
+  const all = l.derived?.ports ?? [];
+  const ports = role ? withoutSlowestCopper(all) : all;
+  const wan = isGatewayLine(l) && !l.stands ? (wanPort(ports, internet)?.port ?? null) : null;
+  return { ports: withoutPort(ports, wan), wan };
 }
 
 /** How fast a WAN switch passes the internet connection on, in Mbps: its fastest port. 0 when it isn't known. */

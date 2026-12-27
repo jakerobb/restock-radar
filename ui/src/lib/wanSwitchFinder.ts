@@ -4,7 +4,7 @@ import { lineFor, viewLine } from './plan';
 import { planChecks, type DerivedLine } from './planChecks';
 import { takesConnection, type IspPort, type IspPortFit } from './ispPort';
 import { isWanSwitch, shadowPair } from './roles';
-import { wanPortFit, wanSpeed, withoutSlowestCopper } from './shadow';
+import { wanLink, wanPortFit, wanSpeed } from './shadow';
 
 /** A WAN switch that would split the plan's internet connection between the two gateways of its shadow mode pair. */
 export interface WanSwitchOption {
@@ -23,21 +23,6 @@ export interface WanSwitchOption {
   noPort: boolean;
 }
 
-/** The fastest link between a gateway and a WAN switch by a port of the same kind on each, leaving out the port each has for something else. */
-function linkOf(gateway: DerivedLine | undefined, row: CatalogRow): WanSwitchOption['link'] {
-  const open = (l: Pick<DerivedLine, 'derived'>) =>
-    withoutSlowestCopper(l.derived?.ports ?? []).filter((p) => p.role === 'data' && p.max_speed_mbps > 0);
-  const kind = (media: string) => (media.startsWith('sfp') ? 'sfp' : media);
-  const theirs = gateway ? open(gateway) : [];
-  return open(row)
-    .flatMap((p) =>
-      theirs
-        .filter((g) => kind(g.media) === kind(p.media))
-        .map((g) => ({ mbps: Math.min(g.max_speed_mbps, p.max_speed_mbps), media: p.media })),
-    )
-    .reduce<WanSwitchOption['link']>((a, b) => (a === null || b.mbps > a.mbps ? b : a), null);
-}
-
 /**
  * The WAN switches the store has, best first: in stock, as fast as the internet connection and with a port for it, with a port to be managed by, then
  * the faster to the gateways and the cheaper. There are few, so all are listed and each says what is wrong with it.
@@ -50,7 +35,10 @@ export function findWanSwitches(
   ispPort?: IspPort,
 ): WanSwitchOption[] {
   const gateway = shadowPair(plan)?.primary.line;
-  const short = (lines: DerivedLine[]) => planChecks(lines).some((c) => c.id === 'net-ports' && c.verdict === 'bad');
+  const short = (lines: DerivedLine[]) =>
+    planChecks(lines, {}, {}, undefined, undefined, ispMbps, ispPort).some(
+      (c) => c.id === 'net-ports' && c.verdict === 'bad',
+    );
   const shortBefore = short(plan);
   return rows
     .filter((r) => isWanSwitch(r.product))
@@ -67,7 +55,7 @@ export function findWanSwitches(
           cents: view.totalCents,
           currency: view.currency,
           inStock: view.state === 'in',
-          link: linkOf(gateway, row),
+          link: gateway ? wanLink(gateway, row) : null,
           slow: ispMbps !== undefined && speed > 0 && speed < ispMbps,
           port: ispPort ? wanPortFit(row, ispPort, ispMbps) : null,
           noPort: !shortBefore && short([...plan, { view, derived: row.derived }]),

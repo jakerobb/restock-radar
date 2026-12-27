@@ -68,12 +68,16 @@ its row, kept with the plan and in its share link.
 ### Ports and placement
 
 Every device with a network port needs a switch port, and so does every switch,
-for its uplink. The gateway needs none. Of the internet connection only its speed
-and the kind of port it comes in on are asked for, and only
-[the gateway](#controllers-and-gateways) (or a WAN switch) is checked against
-them. No port is set aside for it when the gateway's ports are counted.
-The plan is wired the way a network builder would:
+for its uplink. The gateway needs none, but the internet connection takes one of
+its ports. The plan is wired the way a network builder would:
 
+- **The internet connection** takes a port of every gateway before anything else
+  does, whether or not the plan
+  [describes it](#controllers-and-gateways). Any port of a UniFi gateway can be
+  WAN or LAN, so it is the slowest that is fast enough, of the kind the
+  connection comes in on (copper, if the plan doesn't say), and not a PoE port if
+  there is another. The details of the check say which. A third-party gateway is
+  described by its LAN ports, so it loses none.
 - **Switches.** The switch with the most SFP-style cages is the root and
   uplinks to the gateway. Every other switch uplinks to the root while it has a
   port, and only then to another switch (flat before deep).
@@ -120,9 +124,11 @@ a warning, and they count as separate gateways. The pair follows
 **WAN switch.** Both gateways need the internet connection. A plan with a pair
 and no WAN switch gets a warning recommending one, with "Find a WAN switch". It
 is only a warning, since each gateway may have a connection of its own, or
-another switch may split it. A WAN switch that passes on less than the plan's
-internet speed, or has no port for the connection, is a warning too, and so is a
-WAN switch in a plan with no pair, which says what would make one.
+another switch may split it. Either way the connection takes a port on each
+gateway, of the kind the WAN switch connects by when there is one. A WAN switch
+that passes on less than the plan's internet speed, or has no port for the
+connection, is a warning too, and so is a WAN switch in a plan with no pair,
+which says what would make one.
 
 A WAN switch isn't a switch to the other checks, with a pair or without: nothing
 is plugged into it, "Find a switch" never suggests one, and it takes one switch
@@ -265,9 +271,8 @@ A role filled only by something that can't be bought now counts as missing.
   RJ45 (copper, as from most modems) or SFP (fiber). A gateway with no port of
   that kind, or only slower ones than the connection, is a warning, and "Find a
   gateway" replaces it. A copper connection can also go in an SFP-style port, up
-  to 10 Gbps, and the check then says that it needs an RJ45 module. The store
-  doesn't say which ports can be the internet port, so the fastest of the kind is
-  taken to be one.
+  to 10 Gbps, and the check then says that it needs an RJ45 module. The port it
+  takes [isn't there for anything else](#ports-and-placement).
   With several gateways the one that takes it best counts. With a shadow mode
   pair and a WAN switch, the WAN switch is checked instead. A third-party gateway
   is described by its LAN ports, so it is "can't tell". It is kept and shared as

@@ -222,11 +222,11 @@ describe('findRoles', () => {
   });
 
   it('does not suggest a console that would leave the switch ports short, unless they already were', () => {
-    // A gateway takes no switch port; a console does. Five access points fill the five-port switch with its uplink.
+    // A gateway takes no switch port; a console does. The gateway has one port left besides the internet connection and the switch, and the switch four.
     const x = world([
       { slug: 'ap', type: 'WiFi', d: { ports: [port({ count: 1 })] } },
       { slug: 'switch', type: 'Switches', d: { ports: [port({ count: 5 })] } },
-      { slug: 'uxg-lite', type: 'Gateways', cents: 8900, d: { ports: [port({ count: 2 })] } },
+      { slug: 'uxg-lite', type: 'Gateways', cents: 8900, d: { ports: [port({ count: 3 })] } },
       {
         slug: 'cloud-key',
         type: 'Accessories',

@@ -169,7 +169,9 @@ export function findRoles(
 
   // A console takes a switch port (a gateway needs no uplink), so adding one mustn't leave the ports short that weren't before.
   const short = (lines: DerivedLine[]) =>
-    planChecks(lines, hosting).some((c) => c.id === 'net-ports' && (c.verdict === 'bad' || c.shortfall));
+    planChecks(lines, hosting, {}, undefined, undefined, ispMbps, ispPort).some(
+      (c) => c.id === 'net-ports' && (c.verdict === 'bad' || c.shortfall),
+    );
   const shortBefore = short(plan);
   const fitOf = (items: typeof cands, split: boolean): Fit | null => {
     const added = items.map((i) => i.added);

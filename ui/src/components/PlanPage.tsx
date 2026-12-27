@@ -807,6 +807,7 @@ export default function PlanPage() {
   const keepDays = shared ? decoded?.keepDays : mine.keepDays;
   const ispMbps = shared ? decoded?.ispMbps : mine.ispMbps;
   const ispPort = shared ? decoded?.ispPort : mine.ispPort;
+  const internet = useMemo(() => ({ mbps: ispMbps, port: ispPort }), [ispMbps, ispPort]);
   const checks = useMemo(
     () => planChecks(checkLines, hosting, powering, undefined, keepDays, ispMbps, ispPort),
     [checkLines, hosting, powering, keepDays, ispMbps, ispPort],
@@ -823,7 +824,10 @@ export default function PlanPage() {
     ispMbps,
     ispPort,
   );
-  const topology = useMemo(() => buildTopology(checkLines, hosting, powering), [checkLines, hosting, powering]);
+  const topology = useMemo(
+    () => buildTopology(checkLines, hosting, powering, internet),
+    [checkLines, hosting, powering, internet],
+  );
   // Pointing at a check outlines the boxes it is about, and pointing at a box outlines its checks.
   const [hotCheck, setHotCheck] = useState<string | null>(null);
   const [hotNode, setHotNode] = useState<TopoNode | null>(null);
@@ -935,6 +939,7 @@ export default function PlanPage() {
       derived={derived ?? []}
       hosting={hosting}
       powering={powering}
+      internet={internet}
       keepDays={keepDays}
       onAdd={(added) => {
         for (const l of added) {
@@ -1458,6 +1463,7 @@ export default function PlanPage() {
                   products={offered}
                   derived={derived ?? []}
                   powering={powering}
+                  internet={internet}
                   onAdd={(added, replacing) => {
                     mine.substitute(replacing.map(lineKey), added);
                     setFinding(false);
@@ -1474,6 +1480,7 @@ export default function PlanPage() {
                       products={offered}
                       derived={derived ?? []}
                       powering={powering}
+                      internet={internet}
                       onAdd={takeItsPlace}
                       onClose={stopReplacing}
                     />
@@ -1497,6 +1504,7 @@ export default function PlanPage() {
                       products={offered}
                       derived={derived ?? []}
                       powering={powering}
+                      internet={internet}
                       onAdd={takeItsPlace}
                       onClose={stopReplacing}
                     />
@@ -1564,6 +1572,7 @@ export default function PlanPage() {
                   products={offered}
                   derived={derived ?? []}
                   powering={powering}
+                  internet={internet}
                   onAdd={(added, replacing) => {
                     mine.substitute(replacing.map(lineKey), added);
                   }}

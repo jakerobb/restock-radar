@@ -5,6 +5,7 @@ import { productRef } from '../lib/compare';
 import { lineFor, type PlanLine } from '../lib/plan';
 import type { DerivedLine } from '../lib/planChecks';
 import { powerSummary } from '../lib/power';
+import type { Internet } from '../lib/ispPort';
 import type { Powering } from '../lib/powering';
 import { lineName, planWithout, rowsWithout } from '../lib/replace';
 import { formatSpeed, type PortRequirement } from '../lib/requirements';
@@ -92,6 +93,7 @@ export function SwitchFinder({
   products,
   derived,
   powering,
+  internet,
   onAdd,
   onClose,
 }: {
@@ -101,6 +103,8 @@ export function SwitchFinder({
   products: Product[];
   derived: Derived[];
   powering?: Powering;
+  /** The plan's internet connection, which takes a port of its gateway. */
+  internet?: Internet;
   onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void;
   onClose: () => void;
 }) {
@@ -124,8 +128,9 @@ export function SwitchFinder({
             byRef,
             powering,
             ports,
+            internet,
           ),
-    [idle, plan, replacing, products, derived, byRef, powering, ports],
+    [idle, plan, replacing, products, derived, byRef, powering, ports, internet],
   );
   // Hot-swappable power supplies are a matter of mains power, so the box is there, and counts, only while AC is accepted.
   const applied = useMemo(() => ({ ...filters, hotSwap: filters.hotSwap && methods.has('ac') }), [filters, methods]);

@@ -1,6 +1,6 @@
 import type { Derived, Port } from '../api/types';
 import type { LineView } from './plan';
-import type { IspPort } from './ispPort';
+import type { Internet, IspPort } from './ispPort';
 import { netPortCheck, unitDepths, type NetStats, type PoeHost } from './netPorts';
 import { nvrCheck, type NvrStats } from './nvrChecks';
 import { panelUnits, RACK_MOUNTS, RACK_PANELS, RACK_UNITS, NEEDS_RACK_MOUNT } from './rackMounts';
@@ -18,7 +18,7 @@ import {
   type Hosting,
   type Role,
 } from './roles';
-import { pairRole, shadowChecks, unitLabel, withoutSlowestCopper } from './shadow';
+import { internetAtGateways, openPorts, pairRole, shadowChecks, unitLabel } from './shadow';
 import { formatSpeed, POE_CLASSES } from './requirements';
 import { isInjector } from './injectors';
 
@@ -417,6 +417,7 @@ function poeCheck(
   outcome?: PoeOutcome,
   pins: Pins = new Map(),
   links: InjectorLinks = new Map(),
+  internet: Internet = {},
 ): PlanCheck[] {
   const budget = (l: DerivedLine) => budgetOf(l, powering);
   const needs = new Map(lines.map((l) => [l, needOf(l, powering)] as const));
@@ -429,14 +430,13 @@ function poeCheck(
     return [];
   }
   const qty = (l: DerivedLine) => l.view.line.qty;
-  // What gives PoE out, one by one. A pair's shadow powers nothing while it stands by, and the primary has a port less, the one that joins them.
+  // What gives PoE out, one by one. A pair's shadow powers nothing while it stands by, and a gateway's ports are less those that the internet connection and the pair's own cable take.
   const units: UnitRef[] = suppliers.flatMap((l) =>
     Array.from({ length: qty(l) }, (_, n) => ({ line: l, n })).filter((u) => pairRole(u, pair) !== 'shadow'),
   );
-  const portsOut = (u: UnitRef): Port[] => {
-    const d = u.line.derived!;
-    return poePortsOut(pairRole(u, pair) ? { ...d, ports: withoutSlowestCopper(d.ports) } : d);
-  };
+  const incoming = internetAtGateways(lines, internet);
+  const portsOut = (u: UnitRef): Port[] =>
+    poePortsOut({ ...u.line.derived!, ports: openPorts(u.line, pairRole(u, pair), incoming).ports });
 
   // A switch on a PoE input draws what it uses itself, and what it passes on, which is the devices on it.
   const poweredSwitches = new Set(consumers.filter((l) => powerOptions(l.derived) !== null));
@@ -567,7 +567,7 @@ function poeCheck(
   }
   const budgets = units.map((u) => budget(u.line).watts ?? Infinity);
   const groups: { unit: number; label: string; count: number; rank: number; speed: number; poeClass: string }[] = [];
-  const depths = unitDepths(lines);
+  const depths = unitDepths(lines, internet);
   const socketList: Socket[] = units.flatMap((u, unit) =>
     portsOut(u).flatMap((p) => {
       const group =
@@ -1312,7 +1312,8 @@ export function planChecks(
   ispMbps?: number,
   ispPort?: IspPort,
 ): PlanCheck[] {
-  const first = layout(lines, powering, new Map());
+  const internet: Internet = { mbps: ispMbps, port: ispPort };
+  const first = layout(lines, powering, internet, new Map());
   let best = first;
   // The checks above put each device where its own port and power are best and use an injector only for what is left over. An injector
   // already in the plan is also a way to run a device at the speed of the port it is plugged into, so where the plan has devices stranded or
@@ -1332,7 +1333,7 @@ export function planChecks(
           return;
         }
         tried++;
-        const r = layout(lines, powering, pins);
+        const r = layout(lines, powering, internet, pins);
         if (lex(r.score, best.score) < 0) {
           best = r;
         }
@@ -1349,7 +1350,7 @@ export function planChecks(
     };
     walk(0, injectors, new Map());
   }
-  const run = best === first && !trace ? best : layout(lines, powering, best.pins, trace);
+  const run = best === first && !trace ? best : layout(lines, powering, internet, best.pins, trace);
   const all = [
     ...specsCheck(lines),
     ...run.poe,
@@ -1421,7 +1422,7 @@ const lex = (a: number[], b: number[]): number => a.reduce((d, x, i) => d || x -
  * injectors by choice. The score says how well it came out, lower being better: devices with no port or power, devices below 1 GbE,
  * Mbps lost to slow ports, devices on a gateway's ports, and devices put on injectors.
  */
-function layout(lines: DerivedLine[], powering: Powering, pins: Pins, trace?: Trace) {
+function layout(lines: DerivedLine[], powering: Powering, internet: Internet, pins: Pins, trace?: Trace) {
   const outcome: PoeOutcome = {
     onSwitches: null,
     hosted: [],
@@ -1432,11 +1433,11 @@ function layout(lines: DerivedLine[], powering: Powering, pins: Pins, trace?: Tr
     lostMbps: 0,
   };
   const hasInjector = lines.some((l) => isInjector(l.derived));
-  let poe = poeCheck(lines, powering, hasInjector ? undefined : trace, outcome, pins);
+  let poe = poeCheck(lines, powering, hasInjector ? undefined : trace, outcome, pins, undefined, internet);
   // Only the devices on a switch's PoE port take one of its ports: those on an injector take its (which is a device with a port of its own), and those with nothing take none.
   const hosted = outcome.hosted;
   const scratch: Trace = trace ?? {};
-  const net = netPortCheck(lines, hosted, (l) => isPoePowered(l, powering), scratch, false, outcome.carrying);
+  const net = netPortCheck(lines, hosted, (l) => isPoePowered(l, powering), scratch, false, outcome.carrying, internet);
   const stranded = outcome.stranded;
   if (hasInjector) {
     // What runs through an injector goes no faster than the port the injector is on, so the PoE check is run again knowing those.
@@ -1446,7 +1447,7 @@ function layout(lines: DerivedLine[], powering: Powering, pins: Pins, trace?: Tr
         links.set(h.line, [...(links.get(h.line) ?? []), h.link.speed]);
       }
     }
-    poe = poeCheck(lines, powering, trace, outcome, pins, links);
+    poe = poeCheck(lines, powering, trace, outcome, pins, links, internet);
   }
   // An injector for each device left without needs a switch port to plug into: say so when there is one to spare.
   // A gateway with only PoE devices on it has no ports check to show, but still has ports to spare.
@@ -1454,7 +1455,7 @@ function layout(lines: DerivedLine[], powering: Powering, pins: Pins, trace?: Tr
     (
       net.find((c) => c.id === 'net-ports') ??
       (stranded > 0
-        ? netPortCheck(lines, hosted, (l) => isPoePowered(l, powering), undefined, true).find(
+        ? netPortCheck(lines, hosted, (l) => isPoePowered(l, powering), undefined, true, undefined, internet).find(
             (c) => c.id === 'net-ports',
           )
         : undefined)

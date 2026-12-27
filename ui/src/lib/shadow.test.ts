@@ -126,8 +126,8 @@ describe('the checks with a shadow mode pair', () => {
       'SW → UDM-SE (shadow): 10 GbE SFP+',
     ]);
     expect(net.text).toContain('1 device (NAS) and 2 switch uplinks need a port');
-    // The switch: 28 ports less two uplinks and the NAS. The primary: 11 less the port that joins the pair and the uplink.
-    expect(net.net!.spare).toBe(25 + 9);
+    // The switch: 28 ports less two uplinks and the NAS. The primary: 11 less the port that joins the pair, the uplink and the internet connection.
+    expect(net.net!.spare).toBe(25 + 8);
     expect(trace.spare!.map((s) => s.unit.n)).toEqual([0, 0]);
   });
 
@@ -219,6 +219,13 @@ describe('the WAN switch', () => {
     expect(check([udm(2), sw()], 'role-gateway-port', undefined, 'sfp')?.verdict).toBe('ok');
   });
 
+  it('goes into a port of the gateways of its own kind', () => {
+    const first = (wan: DerivedLine) =>
+      check([udm(2), wan, sw()], 'net-ports')!.detail!.find((d) => d.title === 'UDM-SE (primary)')!.rows[0];
+    expect(first(wanSwitch())).toBe('10 GbE SFP+ port: the internet connection');
+    expect(first(wanSwitch('usw-wan-rj45', copper(3, 10000)))).toBe('2.5 GbE RJ45 port: the internet connection');
+  });
+
   it('is no switch to plug devices into: it only takes a port to be managed by', () => {
     const net = check([plainGateway(1), wanSwitch(), sw('sw', copper(4))], 'net-ports')!;
     expect(net.text).toContain('1 device (USW-WAN (management)) and 1 switch uplink need a port');
@@ -281,7 +288,7 @@ describe('findWanSwitches', () => {
 
   it('says when it is slower than the connection, or has no port to be managed by', () => {
     expect(find([udm(2), sw()], [wanSwitch()], 25000)[0]).toMatchObject({ slow: true, noPort: false });
-    expect(find([plainGateway(1), nas(4)], [wanSwitch()])[0]).toMatchObject({ slow: false, noPort: true });
+    expect(find([plainGateway(1), nas(3)], [wanSwitch()])[0]).toMatchObject({ slow: false, noPort: true });
   });
 });
 
