@@ -28,6 +28,7 @@ import {
   type PlanLine,
 } from './plan';
 import { deflateSync } from 'fflate';
+import type { IspPort } from './ispPort';
 import { product, variant } from '../test/fixtures';
 
 const line = (over: Partial<PlanLine> = {}): PlanLine => ({
@@ -110,6 +111,11 @@ describe('plan slugs', () => {
     expect(decodePlan(slug(2500, 30), catalog)).toMatchObject({ ispMbps: 2500, keepDays: 30, name: 'Home' });
     expect(decodePlan(slug(100_000), catalog)?.ispMbps).toBe(100_000);
     expect(decodePlan(slug(), catalog)?.ispMbps).toBeUndefined();
+    const ports = (ispPort?: IspPort) =>
+      decodePlan(encodePlan(lines, catalog, {}, {}, '', [], undefined, undefined, ispPort), catalog);
+    expect(ports('rj45')?.ispPort).toBe('rj45');
+    expect(ports('sfp')).toMatchObject({ ispPort: 'sfp', ispMbps: undefined, unknown: 0 });
+    expect(ports()?.ispPort).toBeUndefined();
     expect(decodePlan(slug(100_001), catalog)).toBeNull();
     expect(decodePlan(slug(0), catalog)).toBeNull();
   });

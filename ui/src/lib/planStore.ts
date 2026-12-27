@@ -1,5 +1,6 @@
 import {
   cleanIspMbps,
+  cleanIspPort,
   cleanKeepDays,
   cleanName,
   DEFAULT_PLAN_NAME,
@@ -9,6 +10,7 @@ import {
   type PlanLine,
 } from './plan';
 import { parseDevices, type PlanDevice } from './devices';
+import type { IspPort } from './ispPort';
 import type { Powering } from './powering';
 import { HOSTED_ROLES, type Hosting } from './roles';
 
@@ -29,6 +31,8 @@ export interface NamedPlan {
   keepDays?: number;
   /** The speed of its internet connection, in Mbps; absent when it isn't given. */
   ispMbps?: number;
+  /** The kind of port its internet connection comes in on; absent when it isn't given. */
+  ispPort?: IspPort;
 }
 
 interface State {
@@ -122,6 +126,7 @@ function parsePlans(raw: unknown): State | null {
       devices: parseDevices(p.devices),
       keepDays: cleanKeepDays(p.keepDays),
       ispMbps: cleanIspMbps(p.ispMbps),
+      ispPort: cleanIspPort(p.ispPort),
     });
     if (out.length >= MAX_PLANS) {
       break;
@@ -169,6 +174,7 @@ function commit(next: State): void {
           ...(p.devices.length > 0 ? { devices: p.devices } : {}),
           ...(p.keepDays !== undefined ? { keepDays: p.keepDays } : {}),
           ...(p.ispMbps !== undefined ? { ispMbps: p.ispMbps } : {}),
+          ...(p.ispPort !== undefined ? { ispPort: p.ispPort } : {}),
         })),
       }),
     );
@@ -179,7 +185,9 @@ function commit(next: State): void {
 }
 
 function updateActive(
-  change: Partial<Pick<NamedPlan, 'name' | 'lines' | 'hosting' | 'powering' | 'devices' | 'keepDays' | 'ispMbps'>>,
+  change: Partial<
+    Pick<NamedPlan, 'name' | 'lines' | 'hosting' | 'powering' | 'devices' | 'keepDays' | 'ispMbps' | 'ispPort'>
+  >,
 ): void {
   const s = read();
   commit({ ...s, plans: s.plans.map((p) => (p.id === s.active ? { ...p, ...change } : p)) });
@@ -214,6 +222,11 @@ export const setKeepDays = (next: number | undefined): void => updateActive({ ke
 export const getIspMbps = (): number | undefined => activePlan(read()).ispMbps;
 
 export const setIspMbps = (next: number | undefined): void => updateActive({ ispMbps: next });
+
+/** The kind of port the plan's internet connection comes in on; undefined when it isn't given. */
+export const getIspPort = (): IspPort | undefined => activePlan(read()).ispPort;
+
+export const setIspPort = (next: IspPort | undefined): void => updateActive({ ispPort: next });
 
 /** The name of the plan being edited. */
 export const getPlanName = (): string => activePlan(read()).name;
@@ -250,13 +263,14 @@ export function createPlan(
   devices: PlanDevice[] = [],
   keepDays?: number,
   ispMbps?: number,
+  ispPort?: IspPort,
 ): string | null {
   const s = read();
   const clean = cleanName(name) || DEFAULT_PLAN_NAME;
   if (s.plans.length >= MAX_PLANS || nameTaken(s.plans, clean)) {
     return null;
   }
-  const plan: NamedPlan = { ...blank(clean), lines, hosting, powering, devices, keepDays, ispMbps };
+  const plan: NamedPlan = { ...blank(clean), lines, hosting, powering, devices, keepDays, ispMbps, ispPort };
   commit({ plans: [...s.plans, plan], active: plan.id });
   return plan.id;
 }
@@ -272,6 +286,7 @@ export function deletePlan(): void {
       devices: [],
       keepDays: undefined,
       ispMbps: undefined,
+      ispPort: undefined,
       name: DEFAULT_PLAN_NAME,
     });
     return;

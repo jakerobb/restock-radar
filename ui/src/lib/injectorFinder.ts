@@ -2,6 +2,7 @@ import type { Product } from '../api/types';
 import type { CatalogRow } from './catalog';
 import { isInjector } from './injectors';
 import { lineFor, viewLine } from './plan';
+import type { Internet } from './ispPort';
 import { planChecks, type DerivedLine, type Trace } from './planChecks';
 import { assumeBest, type Powering } from './powering';
 
@@ -54,13 +55,14 @@ export function findInjectors(
   rows: CatalogRow[],
   products: Map<string, Product>,
   powering: Powering = {},
+  internet: Internet = {},
 ): InjectorSuggestions {
   const replaces = fullPlan.filter((l) => isInjector(l.derived) && l.view.state !== 'in');
   const plan = fullPlan.filter((l) => !replaces.includes(l));
   // A switch whose power hasn't been chosen is taken to run on its best input, here: the finder is asked about injectors, not that.
   const powered = (lines: DerivedLine[]): Powering => ({ ...assumeBest(lines), ...powering });
   const before: Trace = {};
-  planChecks(plan, {}, powered(plan), before);
+  planChecks(plan, {}, powered(plan), before, undefined, internet.mbps, internet.port);
   const devices = before.poeLost?.length ?? 0;
   if (devices === 0) {
     return { devices, options: [], all: [], slow: false, replaces };
@@ -85,7 +87,7 @@ export function findInjectors(
     }
     const all = [...plan, ...added];
     const trace: Trace = {};
-    const checks = planChecks(all, {}, powered(all), trace);
+    const checks = planChecks(all, {}, powered(all), trace, undefined, internet.mbps, internet.port);
     const power = checks.find((c) => c.id === 'poe-power');
     const ports = checks.find((c) => c.id === 'poe-ports');
     const stats = checks.find((c) => c.id === 'poe-layout')?.stats;

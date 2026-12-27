@@ -18,6 +18,7 @@ import {
 import { cameraClass, CLASS_LABEL } from '../lib/nvrChecks';
 import { lineFor, MAX_QTY, type PlanLine } from '../lib/plan';
 import type { DerivedLine } from '../lib/planChecks';
+import type { Internet } from '../lib/ispPort';
 import type { Powering } from '../lib/powering';
 import { formatSpeed } from '../lib/requirements';
 import type { Hosting } from '../lib/roles';
@@ -153,6 +154,7 @@ export function DeviceFinder({
   hosting,
   powering,
   keepDays,
+  internet,
   onAdd,
   onClose,
 }: {
@@ -164,6 +166,8 @@ export function DeviceFinder({
   powering: Powering;
   /** How many days of footage the plan's NVRs are to keep, if it says. */
   keepDays?: number;
+  /** The plan's internet connection, which takes a port of its gateway. */
+  internet?: Internet;
   onAdd: (lines: PlanLine[]) => void;
   onClose: () => void;
 }) {
@@ -181,8 +185,9 @@ export function DeviceFinder({
       hosting,
       powering,
       keepDays,
+      internet,
     });
-  }, [kind, plan, products, derived, qty, inStock, ap, cam, hosting, powering, keepDays]);
+  }, [kind, plan, products, derived, qty, inStock, ap, cam, hosting, powering, keepDays, internet]);
   const noun = NOUN[kind];
   const filtering =
     inStock ||

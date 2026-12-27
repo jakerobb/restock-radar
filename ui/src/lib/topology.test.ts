@@ -42,7 +42,7 @@ describe('buildTopology', () => {
 
   it('puts a switch that uplinks to another under it, switches before devices', () => {
     const t = buildTopology([
-      gw(1),
+      gw(2),
       sw('a', [
         { count: 1, max_speed_mbps: 10000, media: 'sfp+' },
         { count: 4, max_speed_mbps: 1000 },
@@ -68,7 +68,7 @@ describe('buildTopology', () => {
 
   it('hangs devices with no port from the first root, as problems', () => {
     const t = buildTopology(
-      [gw(1), nvr(), nvr()].slice(0, 2).concat(item('nvr2', 1, 'Storage', { ports: [port({ max_speed_mbps: 1000 })] })),
+      [gw(2), nvr(), nvr()].slice(0, 2).concat(item('nvr2', 1, 'Storage', { ports: [port({ max_speed_mbps: 1000 })] })),
     )!;
     const lost = t.roots[0]!.children.filter((n) => n.problem);
     expect(lost.map((n) => [n.title, n.problem])).toEqual([['NVR2', 'No port left']]);
@@ -180,7 +180,7 @@ describe('buildTopology placing PoE devices', () => {
     // HD is the root (more cages); XG hangs from it. Both have 10GbE PoE++ ports; HD has two, the rest of its PoE ports being 2.5GbE.
     const hd = switchWith('hd', [sfp(2), out(2, 'PoE++', 10000), out(8, 'PoE+', 2500)], 600);
     const xg = switchWith('xg', [sfp(1), out(8, 'PoE++', 10000)], 155);
-    const t = buildTopology([gateway([sfp(1)]), xg, hd, powered('xgs', 4, 'PoE++', 10000)])!;
+    const t = buildTopology([gateway([{ count: 1 }, sfp(1)]), xg, hd, powered('xgs', 4, 'PoE++', 10000)])!;
     expect(t.roots.map(show)).toEqual(['GW[HD[XG[XGS × 2], XGS × 2]]']);
     const [hdNode] = t.roots[0]!.children;
     const xgNode = hdNode!.children.find((c) => c.kind === 'switch')!;
@@ -194,7 +194,7 @@ describe('buildTopology placing PoE devices', () => {
     const hd = switchWith('hd', [sfp(2), out(1, 'PoE++', 10000)], 600);
     const xg = switchWith('xg', [sfp(1), out(2, 'PoE+', 2500)], 155);
     const t = buildTopology([
-      gateway([sfp(1)]),
+      gateway([{ count: 1 }, sfp(1)]),
       xg,
       hd,
       powered('cam2', 1, 'PoE+', 2500),

@@ -4,6 +4,7 @@ import { convertPlan } from '../lib/convertPlan';
 import { encodePlan, type PlanLine } from '../lib/plan';
 import { regionName } from '../lib/region';
 import type { PlanDevice } from '../lib/devices';
+import type { IspPort } from '../lib/ispPort';
 import type { Powering } from '../lib/powering';
 import type { Hosting } from '../lib/roles';
 import { Dialog } from './Dialog';
@@ -32,6 +33,8 @@ interface ConvertPlanProps {
   keepDays?: number;
   /** The speed of the plan's internet connection in Mbps, which it keeps. */
   ispMbps?: number;
+  /** The kind of port it comes in on, which it keeps too. */
+  ispPort?: IspPort;
   /** Every tracked product, in every region. */
   products: Product[];
   regions: string[];
@@ -50,6 +53,7 @@ export function ConvertPlan({
   devices = [],
   keepDays,
   ispMbps,
+  ispPort,
   products,
   regions,
   suggested,
@@ -66,7 +70,7 @@ export function ConvertPlan({
   }
   const slug =
     conversion && conversion.lines.length > 0
-      ? encodePlan(conversion.lines, products, hosting, conversion.powering, name, devices, keepDays, ispMbps)
+      ? encodePlan(conversion.lines, products, hosting, conversion.powering, name, devices, keepDays, ispMbps, ispPort)
       : '';
   const counterparts = conversion?.outcomes.filter((o) => o.result === 'counterpart') ?? [];
   const left = conversion?.outcomes.filter((o) => o.result === 'left') ?? [];

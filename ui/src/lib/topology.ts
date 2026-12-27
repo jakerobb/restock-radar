@@ -1,5 +1,6 @@
 import { lineKey, type LineState } from './plan';
 import { isDescribed } from './devices';
+import type { Internet } from './ispPort';
 import { planChecks, type DerivedLine, type Link, type Trace, type UnitRef } from './planChecks';
 import type { Hosting } from './roles';
 import { isGatewayLine, isSwitchLine, isWanSwitchLine, shadowPair } from './roles';
@@ -73,9 +74,14 @@ const isSwitch = isSwitchLine;
  * It is one arrangement the checks found, not the only one. Null when the plan has no gateway or switch to hang anything
  * from, or only one box to show.
  */
-export function buildTopology(lines: DerivedLine[], hosting: Hosting = {}, powering: Powering = {}): Topology | null {
+export function buildTopology(
+  lines: DerivedLine[],
+  hosting: Hosting = {},
+  powering: Powering = {},
+  internet: Internet = {},
+): Topology | null {
   const trace: Trace = {};
-  planChecks(lines, hosting, powering, trace);
+  planChecks(lines, hosting, powering, trace, undefined, internet.mbps, internet.port);
   const units: { ref: UnitRef; kind: 'gateway' | 'switch' }[] = lines.flatMap((l) => {
     const kind = isGatewayLine(l) ? 'gateway' : isSwitch(l) ? 'switch' : null;
     return kind ? Array.from({ length: l.view.line.qty }, (_, n) => ({ ref: { line: l, n }, kind })) : [];

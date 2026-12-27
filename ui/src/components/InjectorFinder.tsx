@@ -5,6 +5,7 @@ import { productRef } from '../lib/compare';
 import { findInjectors, type ListedInjector } from '../lib/injectorFinder';
 import { lineFor, type PlanLine } from '../lib/plan';
 import type { DerivedLine } from '../lib/planChecks';
+import type { Internet } from '../lib/ispPort';
 import type { Powering } from '../lib/powering';
 import { lineName, planWithout, rowsWithout } from '../lib/replace';
 import { formatSpeed } from '../lib/requirements';
@@ -71,6 +72,7 @@ export function InjectorFinder({
   products,
   derived,
   powering,
+  internet,
   onAdd,
   onClose,
 }: {
@@ -79,6 +81,8 @@ export function InjectorFinder({
   products: Product[];
   derived: Derived[];
   powering: Powering;
+  /** The plan's internet connection, which takes a port of its gateway. */
+  internet?: Internet;
   onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void;
   onClose: () => void;
 }) {
@@ -89,8 +93,9 @@ export function InjectorFinder({
       rowsWithout(buildCatalog(products, derived), replacing),
       byRef,
       powering,
+      internet,
     );
-  }, [plan, replacing, products, derived, powering]);
+  }, [plan, replacing, products, derived, powering, internet]);
   const oldName = replacing && lineName(replacing);
   const extra = found.all.length - found.options.length;
 

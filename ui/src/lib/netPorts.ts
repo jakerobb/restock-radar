@@ -3,7 +3,8 @@ import type { DerivedLine, Link, PlanCheck, Trace } from './planChecks';
 import { formatSpeed } from './requirements';
 import { isInjector } from './injectors';
 import { isGatewayLine, isSwitchLine, isWanSwitchLine, shadowPair } from './roles';
-import { unitLabel, withoutSlowestCopper } from './shadow';
+import type { Internet } from './ispPort';
+import { internetAtGateways, openPorts, unitLabel } from './shadow';
 
 export interface NetStats {
   /** Devices and switch uplinks that got no port. */
@@ -60,6 +61,8 @@ interface Unit {
   depth: number;
   /** Set on the gateways of a shadow mode pair. The shadow's ports mirror the primary's, so nothing but a switch's second uplink goes on them. */
   pair?: 'primary' | 'shadow';
+  /** The port of a gateway that the internet connection takes, which isn't among the groups. */
+  wan?: Port;
 }
 
 /** A device that needs a port: which kinds of port it has and how fast each is (null when it has none of that kind). */
@@ -90,10 +93,8 @@ const isSwitch = isSwitchLine;
 const isGateway = isGatewayLine;
 
 /** The ports of a switch (or gateway) that something can plug into, grouped, with combo pairs counted once; a switch's PoE-in port is kept apart as its own way of uplinking. */
-function groupsOf(unit: Unit): Group[] {
-  const all = (unit.line.derived?.ports ?? []).filter(isNetwork);
-  // A pair's gateways are joined by a cable of their own, which takes a port on each.
-  const ports = unit.pair ? withoutSlowestCopper(all) : all;
+function groupsOf(unit: Unit, open: Port[]): Group[] {
+  const ports = open.filter(isNetwork);
   const mk = (p: Port, over: Partial<Group> = {}): Group => ({
     unit,
     media: p.media === 'rj45' ? 'rj45' : 'sfp',
@@ -108,9 +109,9 @@ function groupsOf(unit: Unit): Group[] {
     ...over,
   });
   const poeIn = ports.filter((p) => p.poe_direction === 'in');
-  const open = ports.filter((p) => p.poe_direction !== 'in');
-  const groups = open.filter((p) => !p.combo).map((p) => mk(p));
-  const combo = open.filter((p) => p.combo);
+  const out = ports.filter((p) => p.poe_direction !== 'in');
+  const groups = out.filter((p) => !p.combo).map((p) => mk(p));
+  const combo = out.filter((p) => p.combo);
   // A combo RJ45/SFP+ pair is one position that takes either, so the two halves aren't both counted.
   if (combo.length > 0) {
     const copper = combo.filter((p) => p.media === 'rj45');
@@ -240,8 +241,9 @@ function uplink(child: Unit, parents: Unit[] | null): Uplink | null {
 }
 
 /** The network as wired: the units of every switch and gateway with known ports, and how the switches uplink. */
-function wire(lines: DerivedLine[]) {
+function wire(lines: DerivedLine[], internet: Internet) {
   const pair = shadowPair(lines);
+  const incoming = internetAtGateways(lines, internet);
   const units: Unit[] = lines
     .filter((l) => isSwitch(l) || isGateway(l))
     .flatMap((l) =>
@@ -253,7 +255,11 @@ function wire(lines: DerivedLine[]) {
                 u.pair = role;
               }
             }
-            u.groups = groupsOf(u);
+            const { ports, wan } = openPorts(l, u.pair, incoming);
+            if (wan) {
+              u.wan = wan;
+            }
+            u.groups = groupsOf(u, ports);
             u.cages = u.groups.filter((g) => g.media !== 'rj45' && !g.uplinkOnly).reduce((a, g) => a + g.free, 0);
             return u;
           })
@@ -307,9 +313,9 @@ function wire(lines: DerivedLine[]) {
  * How many hops from the gateway each switch is (1 for the root switch), by line and then unit number: what the
  * PoE check needs to prefer a switch nearer the top. A switch with no uplink is as deep as it gets; a gateway is 0.
  */
-export function unitDepths(lines: DerivedLine[]): Map<DerivedLine, number[]> {
+export function unitDepths(lines: DerivedLine[], internet: Internet = {}): Map<DerivedLine, number[]> {
   const depths = new Map<DerivedLine, number[]>();
-  for (const u of wire(lines).units) {
+  for (const u of wire(lines, internet).units) {
     const row = depths.get(u.line) ?? [];
     row[u.n] = u.kind === 'gateway' ? 0 : u.depth > 0 ? u.depth : Infinity;
     depths.set(u.line, row);
@@ -331,7 +337,7 @@ interface Placed {
  * root and uplinks to the gateway (or to the network outside the plan, when there is no gateway). Every other
  * switch uplinks to the root where it can, and only when the root is full to another switch, as flat as possible;
  * a gateway's other ports are the last resort. SFP-style cages are preferred for uplinks and for devices that have
- * one, then copper, then a copper port in a cage through a module. Gateways need no port, and the internet connection isn't modelled.
+ * one, then copper, then a copper port in a cage through a module. Gateways need no uplink, but the internet connection takes a port of each before anything else does (`openPorts`).
  *
  * The two gateways of a shadow mode pair count as one: a port of each joins them, a switch on the primary has a second uplink to
  * the shadow, and the shadow's other ports are nobody's to use. A WAN switch is no switch here, only a device with a management port.
@@ -357,6 +363,7 @@ export function netPortCheck(
   trace?: Trace,
   forSpare = false,
   carrying?: Map<DerivedLine, number>,
+  internet: Internet = {},
 ): PlanCheck[] {
   const devices: Device[] = lines.flatMap((l) => {
     if (isSwitch(l) || isGateway(l) || poePowered(l)) {
@@ -371,7 +378,7 @@ export function netPortCheck(
   });
   const suppliers = lines.filter((l) => isSwitch(l) || isGateway(l));
   const unsure = suppliers.filter((l) => !l.derived?.known.ports);
-  const { units, switches, gateways, links, noUplink, root } = wire(lines);
+  const { units, switches, gateways, links, noUplink, root } = wire(lines, internet);
   if (devices.length === 0 && switches.length === 0 && !(forSpare && gateways.length > 0)) {
     return [];
   }
@@ -407,6 +414,7 @@ export function netPortCheck(
     }
   }
   const working = units.filter((u) => u.pair !== 'shadow');
+  const taken = `the PoE-powered devices${working.some((u) => u.wan) ? ' and the internet connection' : ''}`;
   const total = working.flatMap((u) => u.groups).reduce((n, g) => n + (g.uplinkOnly ? 0 : g.free), 0);
 
   // Devices take what is left: a cage for one that has an SFP port, then the fastest port; the gateway's ports last of all.
@@ -557,7 +565,10 @@ export function netPortCheck(
       const key = `${at.group.label}|${what}`;
       on.set(key, { group: at.group.label, what, n: (on.get(key)?.n ?? 0) + 1 });
     });
-    const rows = [...on.values()].map((r) => `${r.group} ports: ${r.n} × ${r.what}`);
+    const rows = [
+      ...(u.wan ? [`${speedLabel(speedOf(u.wan))}${mediaLabel(u.wan.media)} port: the internet connection`] : []),
+      ...[...on.values()].map((r) => `${r.group} ports: ${r.n} × ${r.what}`),
+    ];
     if (rows.length > 0) {
       detail.push({ title: unitName(u), rows });
     }
@@ -596,7 +607,7 @@ export function netPortCheck(
         id: 'net-ports',
         label: 'Switch ports',
         verdict: 'unknown',
-        text: `Can't tell: no ports are known for ${unsure.map(name).join(', ')}. Without them, ${lost} of ${demands} ${demands === 1 ? 'port' : 'ports'} needed (${unique(missing)}) can't be had: ${portsLabel(total)} free after the PoE-powered devices.`,
+        text: `Can't tell: no ports are known for ${unsure.map(name).join(', ')}. Without them, ${lost} of ${demands} ${demands === 1 ? 'port' : 'ports'} needed (${unique(missing)}) can't be had: ${portsLabel(total)} free after ${taken}.`,
         net: stats,
         ...withDetail,
       });
@@ -606,14 +617,14 @@ export function netPortCheck(
         label: 'Switch ports',
         verdict: 'bad',
         shortfall: true,
-        text: `${lost} of ${demands} ${demands === 1 ? 'port' : 'ports'} needed can't be had (${unique(missing)}): ${portsLabel(total)} free after the PoE-powered devices${why}.`,
+        text: `${lost} of ${demands} ${demands === 1 ? 'port' : 'ports'} needed can't be had (${unique(missing)}): ${portsLabel(total)} free after ${taken}${why}.`,
         net: stats,
         ...withDetail,
       });
     }
   } else {
     const sentences = [
-      `${what} ${demands === 1 ? 'needs' : 'need'} a port; ${portsLabel(spare)} ${spare === 1 ? 'is' : 'are'} spare after the PoE-powered devices.`,
+      `${what} ${demands === 1 ? 'needs' : 'need'} a port; ${portsLabel(spare)} ${spare === 1 ? 'is' : 'are'} spare after ${taken}.`,
       modules > 0 && `${modules} ${modules === 1 ? 'link goes' : 'links go'} through an SFP module.`,
       unsure.length > 0 && `No ports are known for ${unsure.map(name).join(', ')}, so its ports aren't counted.`,
     ].filter(Boolean);

@@ -1,6 +1,24 @@
 import type { Port } from '../api/types';
 import type { DerivedLine, PlanCheck, UnitRef } from './planChecks';
-import { canShadow, formatRate, isGatewayLine, isWanSwitchLine, shadowPair, type ShadowPair } from './roles';
+import {
+  bestFit,
+  fitText,
+  ispPortFit,
+  wanPort,
+  withoutPort,
+  type Internet,
+  type IspPort,
+  type IspPortFit,
+} from './ispPort';
+import {
+  canShadow,
+  connectionName,
+  formatRate,
+  isGatewayLine,
+  isWanSwitchLine,
+  shadowPair,
+  type ShadowPair,
+} from './roles';
 
 /*
  * Shadow mode (help.ui.com, "Shadow Mode High Availability on UniFi Cloud Gateways"): two gateways of the same model as an
@@ -28,12 +46,61 @@ export function withoutSlowestCopper(ports: Port[]): Port[] {
   const [port] = ports
     .filter((p) => p.role === 'data' && p.media === 'rj45' && p.poe_direction !== 'in' && !p.combo)
     .sort((a, b) => (speed(a) === speed(b) ? 0 : speed(a) - speed(b)) || Number(!!a.poe_class) - Number(!!b.poe_class));
-  return ports.flatMap((p) => (p !== port ? [p] : p.count > 1 ? [{ ...p, count: p.count - 1 }] : []));
+  return withoutPort(ports, port);
+}
+
+/** The fastest link between a gateway and a WAN switch by a port of the same kind on each, leaving out the port each has for something else. */
+export function wanLink(
+  gateway: Pick<DerivedLine, 'derived'>,
+  wan: Pick<DerivedLine, 'derived'>,
+): { mbps: number; media: string } | null {
+  const open = (l: Pick<DerivedLine, 'derived'>) =>
+    withoutSlowestCopper(l.derived?.ports ?? []).filter((p) => p.role === 'data' && p.max_speed_mbps > 0);
+  const kind = (media: string) => (media.startsWith('sfp') ? 'sfp' : media);
+  const theirs = open(gateway);
+  return open(wan)
+    .flatMap((p) =>
+      theirs
+        .filter((g) => kind(g.media) === kind(p.media))
+        .map((g) => ({ mbps: Math.min(g.max_speed_mbps, p.max_speed_mbps), media: p.media })),
+    )
+    .reduce<{ mbps: number; media: string } | null>((a, b) => (a === null || b.mbps > a.mbps ? b : a), null);
+}
+
+/** The internet connection as it reaches the gateways: as the plan describes it, or from the WAN switch that splits it between a pair. */
+export function internetAtGateways(lines: DerivedLine[], internet: Internet): Internet {
+  const pair = shadowPair(lines);
+  const wan = lines.find(isWanSwitchLine);
+  if (!pair || !wan) {
+    return internet;
+  }
+  const link = wanLink(pair.primary.line, wan);
+  return { mbps: internet.mbps, port: link ? (link.media === 'rj45' ? 'rj45' : 'sfp') : undefined };
+}
+
+/**
+ * The ports of a switch or gateway that the plan can plug things into. The gateways of a pair have one less, for the cable that joins them,
+ * and every gateway one less for the internet connection (`wan`), which on a UniFi gateway any port can take. A third-party gateway is
+ * described by its LAN ports, so all of those are left.
+ */
+export function openPorts(
+  l: DerivedLine,
+  role: 'primary' | 'shadow' | undefined,
+  internet: Internet,
+): { ports: Port[]; wan: Port | null } {
+  const all = l.derived?.ports ?? [];
+  const ports = role ? withoutSlowestCopper(all) : all;
+  const wan = isGatewayLine(l) && !l.stands ? (wanPort(ports, internet)?.port ?? null) : null;
+  return { ports: withoutPort(ports, wan), wan };
 }
 
 /** How fast a WAN switch passes the internet connection on, in Mbps: its fastest port. 0 when it isn't known. */
 export const wanSpeed = (l: Pick<DerivedLine, 'derived'>): number =>
   Math.max(0, ...(l.derived?.ports ?? []).filter((p) => p.role === 'data').map((p) => p.max_speed_mbps));
+
+/** How a WAN switch takes the internet connection: on any port but the one it is managed by. */
+export const wanPortFit = (l: Pick<DerivedLine, 'derived'>, port: IspPort, ispMbps?: number): IspPortFit =>
+  ispPortFit(l.derived && { ...l.derived, ports: withoutSlowestCopper(l.derived.ports) }, port, ispMbps);
 
 /** How a plan with no shadow mode pair could have one: another of the gateway that supports it, or other gateways. */
 function pairAdvice(lines: DerivedLine[], able: DerivedLine[]): string {
@@ -50,7 +117,12 @@ function pairAdvice(lines: DerivedLine[], able: DerivedLine[]): string {
  * Whether the plan's gateways back each other up, and whether there is a WAN switch to split its internet connection between
  * them. `onPrimary` is how many devices are plugged into the pair's primary itself, which a failover cuts off.
  */
-export function shadowChecks(lines: DerivedLine[], onPrimary: number, ispMbps?: number): PlanCheck[] {
+export function shadowChecks(
+  lines: DerivedLine[],
+  onPrimary: number,
+  ispMbps?: number,
+  ispPort?: IspPort,
+): PlanCheck[] {
   const pair = shadowPair(lines);
   const wan = lines.filter(isWanSwitchLine);
   const wanBase = { id: 'net-wan', label: 'WAN switch' };
@@ -112,12 +184,17 @@ export function shadowChecks(lines: DerivedLine[], onPrimary: number, ispMbps?: 
       },
     ];
   }
+  const best = ispPort && bestFit(wan.map((l) => ({ l, fit: wanPortFit(l, ispPort, ispMbps) })));
+  const portText = best ? fitText(name(best.l), best.fit, ispPort, connectionName(ispPort, ispMbps)) : '';
+  if (best && best.fit.fit !== 'ok' && best.fit.fit !== 'module') {
+    return [shadow, { ...wanBase, verdict: best.fit.fit === 'unknown' ? 'unknown' : 'warn', text: portText }];
+  }
   return [
     shadow,
     {
       ...wanBase,
       verdict: 'ok',
-      text: `${wanNames} ${wan.length === 1 ? 'splits' : 'split'} your internet connection between the two gateways.`,
+      text: `${wanNames} ${wan.length === 1 ? 'splits' : 'split'} your internet connection between the two gateways.${portText && ` ${portText}`}`,
     },
   ];
 }

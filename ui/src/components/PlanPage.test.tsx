@@ -1,3 +1,4 @@
+import type { Port } from '../api/types';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
@@ -773,6 +774,60 @@ describe('PlanPage', () => {
     renderRoute(`/plan/${encodePlan(lines, ps, {}, {}, '', [], undefined, 2000)}`);
     expect(await screen.findByText(/slower than your 2 Gbps connection/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Internet speed')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Comes in on')).not.toBeInTheDocument();
+  });
+
+  it('takes the port the internet connection comes in on, and finds a gateway that has one', async () => {
+    const ps = [
+      ['copper', 'Copper Gateway'],
+      ['fiber', 'Fiber Gateway'],
+    ].map(([slug, title], i) =>
+      product({
+        id: slug,
+        slug: slug!,
+        title: title!,
+        type: 'Gateways',
+        variants: [variant({ id: slug, num: i + 1, sku: slug!.toUpperCase() })],
+      }),
+    );
+    const gateway = (slug: string, ports: Port[]) =>
+      derived({ slug, known, ports, metrics: [metric('app_network', 1), metric('ids_ips_throughput_mbps', 5000)] });
+    const copper = port({ count: 4 });
+    stubFetch({
+      'GET /v1/products': { body: productsResponse({ products: ps }) },
+      'GET /v1/derived': {
+        body: [
+          gateway('copper', [copper]),
+          gateway('fiber', [copper, port({ count: 1, media: 'sfp+', max_speed_mbps: 10000 })]),
+        ],
+      },
+    });
+    const lines = [line({ ref: 'us/copper', sku: 'COPPER' })];
+    setPlan(lines);
+    const user = userEvent.setup();
+    const { unmount } = renderRoute('/plan');
+    const field = await screen.findByLabelText('Comes in on');
+    const checks = screen.getByLabelText('Does it add up?');
+    expect(checks).not.toHaveTextContent('Internet port: ');
+    await user.selectOptions(field, 'SFP (fiber)');
+    expect(stored('ispPort')).toBe('sfp');
+    expect(checks).toHaveTextContent('Copper Gateway has no SFP port for your SFP connection.');
+
+    await user.click(screen.getByRole('button', { name: 'Find a gateway' }));
+    expect(screen.getByText(/Only gateways that have a port for your SFP connection are listed/)).toBeInTheDocument();
+    const add = screen.getByRole('button', { name: 'Add Fiber Gateway to the plan' });
+    expect(add.closest('li')).toHaveTextContent(
+      'Replaces Copper Gateway, which has no suitable port for your internet connection.',
+    );
+    await user.click(add);
+    expect(checks).toHaveTextContent('Fiber Gateway has a 10 GbE SFP+ port for your SFP connection.');
+    await user.selectOptions(screen.getByLabelText('Comes in on'), 'Not given');
+    expect(stored('ispPort')).toBeUndefined();
+    unmount();
+
+    renderRoute(`/plan/${encodePlan(lines, ps, {}, {}, '', [], undefined, undefined, 'sfp')}`);
+    expect(await screen.findByText(/Copper Gateway has no SFP port/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Comes in on')).not.toBeInTheDocument();
   });
 
   it('takes a number of days of footage to keep, checks the storage against it, and carries it in the link', async () => {
