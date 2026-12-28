@@ -29,3 +29,25 @@ test('the plan is kept in this browser', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('link', { name: 'In plan (1)' })).toBeVisible();
 });
+
+test('a third-party switch powered by PoE needs a PoE port in the plan, and takes no outlet', async ({ page }) => {
+  await page.goto('/plan');
+  const checks = page.getByRole('region', { name: 'Does it add up?' });
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Add third-party gear' }).click();
+  await dialog.getByRole('textbox', { name: /^Name/ }).fill('Desk switch');
+  await dialog.getByLabel('Powered by').selectOption('PoE');
+  await dialog.getByLabel('Own draw, watts').fill('4');
+  await dialog.getByLabel('Mounting').selectOption('Desktop or shelf');
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Plan' })).toContainText('powered by PoE (4 W)');
+  await expect(checks).toContainText('nothing in the plan supplies PoE');
+
+  await page.getByRole('button', { name: 'Add third-party gear' }).click();
+  await dialog.getByRole('textbox', { name: /^Name/ }).fill('Closet switch');
+  await dialog.getByRole('group', { name: 'Ports 1' }).getByLabel('PoE out').selectOption('PoE+');
+  await dialog.getByLabel('PoE budget, watts').fill('60');
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(checks).toContainText('Devices draw up to 4 W of the 60 W supplied.');
+  await expect(checks).toContainText('The rack requires 1 AC outlet:Closet switch');
+});

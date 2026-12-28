@@ -65,6 +65,11 @@ its row, kept with the plan and in its share link.
 - A product of the same range that comes with an adapter (the Ultra 60W, the
   210W) is also an option, and changes the product.
 
+**A third-party switch powered by PoE** is described with its class and, if
+known, its own draw. It needs a PoE port upstream and no outlet, one of its RJ45
+ports is taken by the power, and what it passes on to the devices on it counts
+as part of its draw. With no draw given it counts as the most its class allows.
+
 ### Ports and placement
 
 Every device with a network port needs a switch port, and so does every switch,

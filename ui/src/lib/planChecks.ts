@@ -175,6 +175,12 @@ function needOf(l: DerivedLine, powering: Powering): string | null {
   return poeNeed(l.derived);
 }
 
+/**
+ * Whether a PoE-powered line is a switch that passes power on: one with a choice of inputs, or a third-party one. It can't power
+ * itself, isn't drawn as a device, and draws what the devices on it do as well as its own.
+ */
+const isPoweredSwitch = (l: DerivedLine): boolean => powerOptions(l.derived) !== null || l.stands === 'switch';
+
 /** True when a product is a PoE-powered device. */
 export const isPoePowered = (l: DerivedLine, powering: Powering = {}): boolean => needOf(l, powering) !== null;
 
@@ -439,9 +445,13 @@ function poeCheck(
     poePortsOut({ ...u.line.derived!, ports: openPorts(u.line, pairRole(u, pair), incoming).ports });
 
   // A switch on a PoE input draws what it uses itself, and what it passes on, which is the devices on it.
-  const poweredSwitches = new Set(consumers.filter((l) => powerOptions(l.derived) !== null));
+  const poweredSwitches = new Set(consumers.filter(isPoweredSwitch));
+  // A third-party one whose own draw isn't given is taken to draw all its class allows, whatever is on it.
+  const drawsMost = (l: DerivedLine) => l.stands === 'switch' && metric(l.derived, 'power_draw_excl_poe_w') === null;
   const drawOf = (l: DerivedLine): number | null =>
-    poweredSwitches.has(l) ? (metric(l.derived, 'power_draw_excl_poe_w') ?? 0) : metric(l.derived, 'power_draw_max_w');
+    poweredSwitches.has(l) && !drawsMost(l)
+      ? (metric(l.derived, 'power_draw_excl_poe_w') ?? 0)
+      : metric(l.derived, 'power_draw_max_w');
   const noDraw = consumers.filter((l) => drawOf(l) === null);
   const noBudget = suppliers.filter((l) => budget(l).watts === null);
   const unchosen = noBudget.filter((l) => budget(l).choose);
@@ -463,7 +473,7 @@ function poeCheck(
 
   if (suppliers.length === 0) {
     // Nothing supplies PoE, so every device is left without; a PoE injector for each would do.
-    const bare = consumers.filter((l) => powerOptions(l.derived) === null);
+    const bare = consumers.filter((l) => !isPoweredSwitch(l));
     if (outcome) {
       outcome.stranded = bare.reduce((n, l) => n + qty(l), 0);
     }
@@ -663,7 +673,7 @@ function poeCheck(
         if (!poweredSwitches.has(d.line)) {
           return;
         }
-        const next = own[i]! + (load.get(d.line) ?? 0) / qty(d.line);
+        const next = own[i]! + (drawsMost(d.line) ? 0 : (load.get(d.line) ?? 0) / qty(d.line));
         if (Math.abs(next - d.draw) > 1e-9) {
           changed = true;
         }
@@ -1320,9 +1330,7 @@ export function planChecks(
   // slowed, try giving some of them to injectors and keep whichever way of dividing them leaves the plan best off.
   const injectors = lines.reduce((n, l) => n + (isInjector(l.derived) ? l.view.line.qty : 0), 0);
   if (injectors > 0 && first.score.slice(0, 3).some((x) => x > 0)) {
-    const movable = lines.filter(
-      (l) => isPoePowered(l, powering) && powerOptions(l.derived) === null && !isInjector(l.derived),
-    );
+    const movable = lines.filter((l) => isPoePowered(l, powering) && !isPoweredSwitch(l) && !isInjector(l.derived));
     let tried = 0;
     const walk = (i: number, left: number, pins: Pins) => {
       if (tried > MAX_LAYOUTS) {

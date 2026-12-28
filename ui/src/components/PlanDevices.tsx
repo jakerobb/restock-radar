@@ -13,6 +13,7 @@ import {
   MAX_GROUP_PORTS,
   MAX_PORT_GROUPS,
   MAX_RACK_UNITS,
+  maxPassedOn,
   MEDIA_LABEL,
   MEDIA_SPEEDS,
   newDeviceId,
@@ -343,7 +344,7 @@ function WidthField({ widthIn, onChange }: { widthIn: 10 | undefined; onChange: 
 
 /**
  * Adds a third-party switch, gateway or rack to the plan, or changes one, with only what the checks need: a switch's or gateway's
- * ports and PoE budget and its rack height, width and depth, or a rack's height, width, posts and depth. A gateway is described by its LAN
+ * ports and PoE budget, what powers a switch, and its rack height, width and depth, or a rack's height, width, posts and depth. A gateway is described by its LAN
  * ports; the internet side isn't modelled.
  */
 export function GearDialog({
@@ -370,6 +371,10 @@ export function GearDialog({
   const [budget, setBudget] = useState(
     initial?.kind !== 'rack' && initial?.budgetW !== undefined ? String(initial.budgetW) : '',
   );
+  const [poeIn, setPoeIn] = useState<DevicePoe>((initial?.kind === 'switch' && initial.poeIn) || '');
+  const [draw, setDraw] = useState(
+    initial?.kind === 'switch' && initial.drawW !== undefined ? String(initial.drawW) : '',
+  );
   const [rackUnits, setRackUnits] = useState(kind === 'rack' ? 1 : net(kind).rackUnits);
   const [units, setUnits] = useState(String(kind === 'rack' ? rack(kind).units : 12));
   const [widthIn, setWidthIn] = useState<10 | undefined>(initial?.widthIn);
@@ -383,10 +388,18 @@ export function GearDialog({
     }
   };
   const poe = groups.some((g) => g.poe);
+  // Only a switch is asked, and only one with a copper port to take the power on.
+  const canTakePoe = kind === 'switch' && groups.some((g) => g.media === 'rj45');
+  const input = canTakePoe ? poeIn : '';
+  const drawNum = optionalNum(draw);
+  const drawBad = input !== '' && drawNum !== undefined && !(drawNum > 0 && drawNum <= POE_CLASS_WATTS[input]);
+  // What it passes on comes out of what its class allows.
+  const maxBudget = input ? Math.max(0, maxPassedOn(input, drawBad ? 0 : drawNum)) : MAX_BUDGET_W;
   const bad = {
+    draw: drawBad,
     count: !isWhole(count, 1, MAX_DEVICE_COUNT),
     groups: kind !== 'rack' && groups.some((g) => !isWhole(g.count, 1, MAX_GROUP_PORTS)),
-    budget: kind !== 'rack' && poe && !isOptional(budget, 1, MAX_BUDGET_W),
+    budget: kind !== 'rack' && poe && !isOptional(budget, 1, maxBudget),
     units: kind === 'rack' && !isWhole(units, 1, MAX_RACK_UNITS),
     depth: !isOptional(depth, 1, MAX_DEPTH_MM),
   };
@@ -404,6 +417,7 @@ export function GearDialog({
               count: Number(count),
               ports: groups.map((g) => ({ ...g, count: Number(g.count) })),
               budgetW: optionalNum(budget),
+              ...(input ? { poeIn: input, drawW: drawNum } : {}),
               rackUnits,
               widthIn,
               depthMm: optionalNum(depth),
@@ -483,6 +497,56 @@ export function GearDialog({
                 </button>
               )}
             </div>
+            {canTakePoe && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <label className="flex flex-col gap-1 text-sm">
+                  Powered by
+                  <Select value={poeIn} onChange={(e) => setPoeIn(e.target.value as DevicePoe)}>
+                    <option value="">Mains</option>
+                    {POE_CLASSES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                {input && (
+                  <label className="flex flex-col gap-1 text-sm">
+                    Own draw, watts
+                    <TextInput
+                      type="number"
+                      inputMode="decimal"
+                      min={0.1}
+                      max={POE_CLASS_WATTS[input]}
+                      step={0.1}
+                      placeholder="not known"
+                      value={draw}
+                      onChange={(e) => setDraw(e.target.value)}
+                      aria-invalid={bad.draw}
+                      aria-describedby={bad.draw ? 'gear-draw-bad' : undefined}
+                    />
+                  </label>
+                )}
+              </div>
+            )}
+            {input && (
+              <p className="hint">
+                It takes its power on one of its RJ45 ports, which no device can then use. Leave its draw blank to count
+                the {POE_CLASS_WATTS[input]} W that {input} allows.
+              </p>
+            )}
+            {input && bad.draw && (
+              <p id="gear-draw-bad" role="alert" className="text-sm text-bad">
+                A {input} switch draws at most {POE_CLASS_WATTS[input]} W.
+              </p>
+            )}
+            {input && bad.budget && (
+              <p id="gear-budget-bad" role="alert" className="text-sm text-bad">
+                {maxBudget > 0
+                  ? `On ${input} it can pass on at most ${maxBudget} W.`
+                  : `On ${input}, its own draw leaves nothing to pass on.`}
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {poe && (
                 <label className="flex flex-col gap-1 text-sm">
@@ -491,11 +555,12 @@ export function GearDialog({
                     type="number"
                     inputMode="numeric"
                     min={1}
-                    max={MAX_BUDGET_W}
+                    max={maxBudget}
                     placeholder="not known"
                     value={budget}
                     onChange={(e) => setBudget(e.target.value)}
                     aria-invalid={bad.budget}
+                    aria-describedby={bad.budget && input ? 'gear-budget-bad' : undefined}
                   />
                 </label>
               )}
