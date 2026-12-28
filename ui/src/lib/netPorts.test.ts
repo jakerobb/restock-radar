@@ -288,6 +288,76 @@ describe('switch ports: devices that aren’t PoE-powered, and the switches’ u
       expect(net(lines)).toMatchObject({ net: { spare: 11 } }); // root: 8 copper left; flex: 4
     });
 
+    describe('one that another switch or a gateway powers', () => {
+      const small = (ports: P[] = [{ count: 4 }], qty = 1) =>
+        item('small', qty, 'Switches', {
+          ports: [port({ poe_class: 'PoE', poe_direction: 'in' }), ...ports.map((p) => port(p))],
+          metrics: [metric('power_draw_max_w', 5)],
+        });
+
+      it('takes one port upstream, its power and uplink being one cable', () => {
+        const lines = [poeSwitch([poeOut(8)]), small()];
+        expect(rows(lines, 'Uplinks')).toEqual([
+          'psw → the network outside the plan (root): 1 GbE RJ45 port',
+          'small → psw: 1 GbE copper, which also powers it',
+        ]);
+        expect(net(lines)).toMatchObject({ net: { unplaced: 0, spare: 10 } }); // psw: 8 less its own uplink and the cable; small: 4
+        // Eight ports are enough for its own uplink and seven switches.
+        expect(net([poeSwitch([poeOut(8)]), small([{ count: 4 }], 7)])).toMatchObject({
+          verdict: 'ok',
+          net: { unplaced: 0, spare: 28 },
+        });
+      });
+
+      it('leaves the ports that aren’t PoE for devices', () => {
+        const lines = [poeSwitch([poeOut(2), { count: 2 }]), small([{ count: 1 }]), copperOnly(2)];
+        expect(net(lines)).toMatchObject({ verdict: 'ok', net: { unplaced: 0, spare: 1 } });
+      });
+
+      it('hangs from what powers it, even with more SFP cages or ports than that has', () => {
+        const lines = [small([{ count: 16 }, sfp(1)]), poeSwitch([poeOut(4)]), gw([{ count: 4 }])];
+        expect(rows(lines, 'Uplinks')).toEqual([
+          'psw → gw (root): 1 GbE copper',
+          'small → psw: 1 GbE copper, which also powers it',
+        ]);
+        expect(rows([small(), item('gw', 1, 'Gateways', poeSwitch([poeOut(4)]).derived!)], 'Uplinks')).toEqual([
+          'small → gw (root): 1 GbE copper, which also powers it',
+        ]);
+      });
+
+      it('has an uplink of its own too when that is faster, and takes two ports', () => {
+        const lines = [poeSwitch([poeOut(8), sfp(2)]), small([{ count: 4 }, sfp(1)])];
+        expect(rows(lines, 'Uplinks')).toEqual([
+          'psw → the network outside the plan (root): 10 GbE SFP+ port',
+          'small → psw: 10 GbE SFP+',
+        ]);
+        expect(net(lines)).toMatchObject({ net: { spare: 11 } }); // psw: 7 PoE and no cage; small: 4
+        // With no cage free upstream it is told of the faster uplink it could have had, but not when its cage is no faster.
+        const full = (cage: P) => sfpCheck([poeSwitch([poeOut(8), sfp(1)]), small([{ count: 4 }, cage])]);
+        expect(full(sfp(1))?.text).toContain('small has SFP ports');
+        expect(full({ count: 1, media: 'sfp', max_speed_mbps: 1000 })).toBeUndefined();
+      });
+
+      it('can power another in turn', () => {
+        const chain = item('mid', 1, 'Switches', {
+          ports: [
+            port({ poe_class: 'PoE+', poe_direction: 'in' }),
+            port({ count: 2, poe_class: 'PoE', poe_direction: 'out' }),
+          ],
+          metrics: [metric('power_draw_max_w', 20), metric('poe_budget_w', 10)],
+        });
+        const top = item('top', 1, 'Switches', {
+          ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'out' }), port({ count: 1 })],
+          metrics: [metric('poe_budget_w', 30)],
+        });
+        expect(rows([small(), chain, top], 'Uplinks')).toEqual([
+          'top → the network outside the plan (root): 1 GbE RJ45 port',
+          'mid → top: 1 GbE copper, which also powers it',
+          'small → mid: 1 GbE copper, which also powers it',
+        ]);
+      });
+    });
+
     it('counts a switch quantity as separate switches, each with an uplink', () => {
       const lines = [sw([{ count: 8 }, sfp(1)], 'pair', 2), gw([{ count: 4 }, sfp(2)])];
       // The first one's only cage goes to the gateway, so the second goes over copper (and the plan is told).

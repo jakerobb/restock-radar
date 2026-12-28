@@ -99,6 +99,11 @@ its ports. The plan is wired the way a network builder would:
   needs a cage.
 - **Uplinks** keep to ports that aren't PoE where they can. A switch's PoE-in
   port is its own uplink, and a combo pair counts once.
+- **A switch powered by PoE** hangs from the switch or gateway that powers it: one
+  cable is both its power and its uplink, and takes one port upstream. When
+  another uplink would be faster (it has an SFP+ port, say, and there is a free
+  cage upstream), it has both, and takes two. It is never the root when another
+  switch powers it.
 
 A switch with SFP cages that has to be uplinked over copper for want of a free
 cage upstream gets a warning recommending something with more SFP connections
