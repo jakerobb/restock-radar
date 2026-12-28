@@ -6,7 +6,7 @@ import { useRegion } from '../hooks/useRegion';
 import { cn } from '../lib/cn';
 import { typeOf } from '../lib/filter';
 import { formatExact, formatPrice, totalCents } from '../lib/format';
-import { KIND_LABELS, news, NEWS_KINDS, type NewsItem, type NewsKind } from '../lib/news';
+import { EVENTS_WINDOW, KIND_LABELS, news, NEWS_KINDS, type NewsItem, type NewsKind } from '../lib/news';
 import { inRegion } from '../lib/region';
 import { statusInfo } from '../lib/status';
 import { about } from '../lib/stockSummary';
@@ -45,13 +45,15 @@ function since(item: NewsItem): string | null {
   switch (item.kind) {
     case 'back':
       return item.endedAt
-        ? `${statusInfo(variant.restocks?.at(-1)?.ended_status ?? variant.status).label} after ${about(Date.parse(item.endedAt) - Date.parse(item.at))}`
+        ? `${statusInfo(item.endedStatus ?? variant.status).label} after ${about(Date.parse(item.endedAt) - Date.parse(item.at))}`
         : 'No longer in stock';
     case 'sale':
     case 'drop':
       return `Price back up to ${formatPrice(totalCents(variant), variant.currency)}`;
     case 'preorder':
-      return `Now ${statusInfo(variant.status).label.toLowerCase()}`;
+      return variant.status === 'PreOrderRegister'
+        ? 'Closed and opened again since'
+        : `Now ${statusInfo(variant.status).label.toLowerCase()}`;
     default:
       return null;
   }
@@ -69,7 +71,7 @@ function dayLabel(at: number, now: number): string {
   return new Date(at).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 }
 
-/** The week's events in the picked region, newest first and by day, narrowed to the kinds chosen. */
+/** The last 30 days' events in the picked region, newest first and by day, narrowed to the kinds chosen. */
 export default function EventsPage() {
   const products = useProducts();
   const { region } = useRegion();
@@ -78,7 +80,10 @@ export default function EventsPage() {
   const navigate = useNavigate();
   const shown = shownKinds(search);
 
-  const all = useMemo(() => news(inRegion(products.data?.products ?? [], region), now), [products.data, region, now]);
+  const all = useMemo(
+    () => news(inRegion(products.data?.products ?? [], region), now, EVENTS_WINDOW),
+    [products.data, region, now],
+  );
   const items = all.filter((i) => shown.includes(i.kind));
   const counts = (kind: NewsKind) => all.filter((i) => i.kind === kind).length;
   const days: { label: string; items: NewsItem[] }[] = [];
@@ -103,7 +108,7 @@ export default function EventsPage() {
   return (
     <Page title="Events" width="4xl">
       <p className="mt-1 text-sm text-muted md:mt-0">
-        What happened in the last week, newest first. Something that no longer holds, such as a restock that sold out
+        What happened in the last 30 days, newest first. Something that no longer holds, such as a restock that sold out
         again, is dimmed and says so.
       </p>
       <div role="group" aria-label="Kinds of event" className="mt-4 flex flex-wrap gap-2">
@@ -132,8 +137,8 @@ export default function EventsPage() {
             {shown.length === 0
               ? 'All event types are filtered out.'
               : all.length === 0
-                ? 'Nothing happened in the last week.'
-                : 'Nothing happened in the last week that matches your event filter.'}
+                ? 'Nothing happened in the last 30 days.'
+                : 'Nothing happened in the last 30 days that matches your event filter.'}
           </PageMessage>
         ) : (
           days.map((day) => (
@@ -141,7 +146,10 @@ export default function EventsPage() {
               <h2 className="mb-2 text-sm font-semibold text-muted">{day.label}</h2>
               <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
                 {day.items.map((item) => (
-                  <EventRow key={`${item.product.region}/${item.product.slug}/${item.kind}`} item={item} />
+                  <EventRow
+                    key={`${item.product.region}/${item.product.slug}/${item.variant.id}/${item.kind}/${item.at}`}
+                    item={item}
+                  />
                 ))}
               </ul>
             </section>

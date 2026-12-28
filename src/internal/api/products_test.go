@@ -177,7 +177,7 @@ func TestProductsSayWhenNew(t *testing.T) {
 	}
 }
 
-// A variant carries its price drops and pre-order openings of the last week.
+// A variant carries its price drops and pre-order openings of the last 30 days.
 func TestProductsSendPriceDropsAndPreorders(t *testing.T) {
 	srv, _ := newTestServer(t)
 	alpha := func(status string, price int64) *unistore.Product {

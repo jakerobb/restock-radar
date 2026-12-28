@@ -4,8 +4,12 @@ import { defaultVariant } from './plan';
 
 const DAY = 24 * 60 * 60_000;
 
-/** How far back the news goes. */
-export const NEWS_WINDOW = 7 * DAY;
+/** How far back the Events page goes. The server sends price drops and pre-order openings for as long (newsLookback). */
+export const EVENTS_WINDOW = 30 * DAY;
+/** How far back the home page's "What's new" goes. */
+export const WHATS_NEW_WINDOW = 7 * DAY;
+/** How long a product is marked new after it was found. */
+const NEW_FOR = 7 * DAY;
 /** The most the home page lists. */
 export const MAX_WHATS_NEW = 8;
 
@@ -37,7 +41,9 @@ export interface NewsItem {
   launched?: boolean;
   /** When it stopped holding, if that is known (a restock's end). */
   endedAt?: string;
-  /** Whether the product was found new within the window, whatever this item is. */
+  /** What a restock ended in ("SoldOut", ...). */
+  endedStatus?: string;
+  /** Whether the product was found new within the last week, whatever this item is. */
   productIsNew: boolean;
 }
 
@@ -45,46 +51,45 @@ export interface NewsItem {
 const keyOf = (p: Product) => (p.collection ? `${p.region}/${p.collection}/${p.group}` : `${p.region}//${p.slug}`);
 
 /**
- * Everything that happened in the last week, the latest first: products found new to the store, restocks, sales and
- * price drops, and pre-orders opening. Each product (or store collection) has one item of each kind at most, its latest,
- * which says whether it still holds.
+ * Everything that happened in the last `window` ms, the latest first: products found new to the store, restocks, sales
+ * and price drops, and pre-orders opening, each saying whether it still holds. When several variants of a product (or
+ * products of a store collection) did the same thing at the same moment, as when one read of the store finds them all
+ * back, that is one item.
  */
-export function news(products: readonly Product[], now: number): NewsItem[] {
-  const recent = (iso: string | undefined): iso is string => {
+export function news(products: readonly Product[], now: number, window: number): NewsItem[] {
+  const within = (iso: string | undefined, ms: number): iso is string => {
     const at = iso ? Date.parse(iso) : NaN;
-    return at > now - NEWS_WINDOW && at <= now;
+    return at > now - ms && at <= now;
   };
-  const latest = new Map<string, NewsItem>();
+  const items = new Map<string, NewsItem>();
   const offer = (item: NewsItem) => {
-    const key = `${keyOf(item.product)}#${item.kind}`;
-    const seen = latest.get(key);
-    if (!seen || Date.parse(item.at) > Date.parse(seen.at)) {
-      latest.set(key, item);
+    const key = `${keyOf(item.product)}#${item.kind}#${Date.parse(item.at)}`;
+    if (within(item.at, window) && !items.has(key)) {
+      items.set(key, item);
     }
   };
   for (const product of products) {
-    const productIsNew = recent(product.new_at);
+    const productIsNew = within(product.new_at, NEW_FOR);
     const shown = defaultVariant(product);
-    if (productIsNew && shown) {
-      offer({ product, variant: shown, kind: 'new', at: product.new_at!, current: true, productIsNew });
+    if (product.new_at && shown) {
+      offer({ product, variant: shown, kind: 'new', at: product.new_at, current: true, productIsNew });
     }
     for (const variant of product.variants) {
-      const restock = variant.restocks?.at(-1);
-      if (restock && recent(restock.at)) {
+      for (const restock of variant.restocks ?? []) {
         offer({
           product,
           variant,
           kind: 'back',
           at: restock.at,
-          current: !restock.ended_at && variant.status === 'Available',
+          current: restock === variant.restocks?.at(-1) && !restock.ended_at && variant.status === 'Available',
           endedAt: restock.ended_at,
+          endedStatus: restock.ended_status,
           launched: restock.launch,
           productIsNew,
         });
       }
-      const drop = variant.price_drops?.at(-1);
-      if (drop && recent(drop.at)) {
-        const price = totalCents(variant);
+      const price = totalCents(variant);
+      for (const drop of variant.price_drops ?? []) {
         offer({
           product,
           variant,
@@ -95,30 +100,37 @@ export function news(products: readonly Product[], now: number): NewsItem[] {
           productIsNew,
         });
       }
-      const opened = variant.preorders_opened?.at(-1);
-      if (recent(opened)) {
+      for (const opened of variant.preorders_opened ?? []) {
         offer({
           product,
           variant,
           kind: 'preorder',
           at: opened,
-          current: variant.status === 'PreOrderRegister',
+          current: opened === variant.preorders_opened?.at(-1) && variant.status === 'PreOrderRegister',
           productIsNew,
         });
       }
     }
   }
-  return [...latest.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return [...items.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
 /**
- * For the home page: the latest news that still holds, one item per product (or store collection), its latest.
+ * For the home page: the week's news that still holds, the latest first, one item per product (or store collection).
+ * Only the latest of each kind counts: a price that has gone back up since its last drop is no news, though it may
+ * still be below what an earlier drop brought it to.
  */
 export function whatsNew(products: readonly Product[], now: number, max = MAX_WHATS_NEW): NewsItem[] {
+  const seenKinds = new Set<string>();
   const seen = new Set<string>();
   const out: NewsItem[] = [];
-  for (const item of news(products, now)) {
+  for (const item of news(products, now, WHATS_NEW_WINDOW)) {
     const key = keyOf(item.product);
+    const kindKey = `${key}#${item.kind}`;
+    if (seenKinds.has(kindKey)) {
+      continue;
+    }
+    seenKinds.add(kindKey);
     if (item.current && !seen.has(key)) {
       seen.add(key);
       out.push(item);

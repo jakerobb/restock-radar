@@ -61,7 +61,7 @@ const setup = async (path = '/events') => {
 const rows = (day: string) => within(screen.getByRole('region', { name: day })).getAllByRole('listitem');
 
 describe('EventsPage', () => {
-  it("lists the week's events by day, newest first, saying what no longer holds", async () => {
+  it("lists the last 30 days' events by day, newest first, saying what no longer holds", async () => {
     await setup();
     expect(screen.getByRole('heading', { level: 1, name: 'Events' })).toBeInTheDocument();
     const [g6, flex] = rows('Today');
@@ -87,6 +87,25 @@ describe('EventsPage', () => {
     expect(rows('Yesterday')).toHaveLength(1);
   });
 
+  it('lists each time a product came back, and how each time ended', async () => {
+    const often = product({
+      variants: [
+        variant({
+          status: 'Available',
+          restocks: [
+            { at: hoursAgo(20 * 24), ended_at: hoursAgo(20 * 24 - 5), ended_status: 'SoldOut' },
+            { at: hoursAgo(1) },
+          ],
+        }),
+      ],
+    });
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: [often] }) } });
+    renderRoute('/events');
+    expect(await screen.findByRole('region', { name: 'Today' })).not.toHaveTextContent('Sold out');
+    expect(rows('Monday, Nov 30')[0]).toHaveTextContent('Sold out after about 5 hours');
+    expect(screen.getByRole('button', { name: /^In stock 2/ })).toBeInTheDocument();
+  });
+
   it('says a product launched, not that it is back, when it first went on sale', async () => {
     const launched = product({ variants: [variant({ restocks: [{ at: hoursAgo(3), launch: true }] })] });
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products: [launched] }) } });
@@ -107,14 +126,14 @@ describe('EventsPage', () => {
   it('says so when nothing happened', async () => {
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products: [product()] }) } });
     renderRoute('/events');
-    expect(await screen.findByText('Nothing happened in the last week.')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing happened in the last 30 days.')).toBeInTheDocument();
   });
 
   it('says so when nothing matches the filter, or every kind is filtered out', async () => {
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products: products() }) } });
     renderRoute('/events?show=preorder');
     expect(
-      await screen.findByText('Nothing happened in the last week that matches your event filter.'),
+      await screen.findByText('Nothing happened in the last 30 days that matches your event filter.'),
     ).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: /^Pre-orders/ }));
     expect(screen.getByText('All event types are filtered out.')).toBeInTheDocument();

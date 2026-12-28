@@ -32,9 +32,9 @@ export interface Variant {
   first_seen: string;
   /** Its restocks of the last 90 days, oldest first, from which the row says how they've gone as of now (lib/stockSummary); absent when none. */
   restocks?: Restock[];
-  /** Its price drops of the last week, oldest first; absent when none. */
+  /** Its price drops of the last 30 days, oldest first; absent when none. */
   price_drops?: PriceDrop[];
-  /** When the store started taking pre-orders for it in the last week, oldest first; absent when it didn't. */
+  /** When the store started taking pre-orders for it in the last 30 days, oldest first; absent when it didn't. */
   preorders_opened?: string[];
   /** Client-side only: the tags of the member product this variant came from, set when products are grouped by collection. */
   tags?: string[];
