@@ -7,8 +7,6 @@ the first version leaves out:
 
 - **Other roles.** Access points, an NVR or a controller of another make. A
   self-hosted Network controller is already covered by Hosting.
-- **Power draw.** A third-party switch or gateway takes an outlet, but its own
-  draw isn't asked, and a switch powered over PoE isn't offered.
 - **Placing devices behind a third-party switch** on purpose: the topology
   places them where the checks find a port, as for any switch.
 

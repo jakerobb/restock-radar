@@ -11,6 +11,7 @@ import {
   type EndDevice,
   type NetGear,
   type PlanDevice,
+  type PortGroup,
   type RackGear,
 } from './devices';
 import { decodePlan, encodePlan, MAX_SLUG, viewLine, type PlanLine } from './plan';
@@ -302,6 +303,93 @@ describe('third-party equipment', () => {
     expect(check([deviceLine(sw()), ...deviceLines([dev({ count: 7 })])], 'net-ports')?.verdict).toBe('ok');
   });
 
+  describe('a switch powered by PoE', () => {
+    const copper = (count: number, poe: PortGroup['poe'] = '') => ({
+      count,
+      media: 'rj45' as const,
+      speedMbps: 1000,
+      poe,
+    });
+    const host = (budgetW: number, over: Partial<NetGear> = {}) =>
+      deviceLine(sw({ id: 'h1', name: 'Host', ports: [copper(8, 'PoE+')], budgetW, ...over }));
+    const small = (over: Partial<NetGear> = {}) =>
+      deviceLine(sw({ name: 'Small', ports: [copper(5)], poeIn: 'PoE', rackUnits: 0, ...over }));
+
+    it('is only a switch with a copper port, and draws and passes on no more than its class allows', () => {
+      expect(cleanDevice(sw({ poeIn: 'PoE', drawW: 4.04 }))).toMatchObject({ poeIn: 'PoE', drawW: 4 });
+      expect(cleanDevice(sw({ poeIn: 'PoE', drawW: 40 }))).toMatchObject({ drawW: 12.95 });
+      expect(cleanDevice(sw({ drawW: 4 }))).not.toHaveProperty('drawW');
+      expect(cleanDevice(gw({ poeIn: 'PoE' }))).not.toHaveProperty('poeIn');
+      expect(
+        cleanDevice(sw({ poeIn: 'PoE', ports: [{ count: 4, media: 'sfp', speedMbps: 1000, poe: '' }] })),
+      ).not.toHaveProperty('poeIn');
+      expect(cleanDevice(sw({ poeIn: 'PoE++', drawW: 6.5, ports: [copper(5, 'PoE')], budgetW: 100 }))).toMatchObject({
+        budgetW: 44,
+      });
+      expect(cleanDevice(sw({ poeIn: 'PoE', drawW: 12.95, ports: [copper(5, 'PoE')], budgetW: 5 }))).not.toHaveProperty(
+        'budgetW',
+      );
+      expect(deviceSummary(sw({ poeIn: 'PoE+', drawW: 8 }))).toContain('powered by PoE+ (8 W)');
+      expect(deviceSummary(sw({ poeIn: 'PoE+' }))).toContain('powered by PoE+ (up to 25.5 W)');
+    });
+
+    it('needs a PoE port and power upstream, and takes no outlet', () => {
+      expect(check([small(), deviceLine(gw())], 'poe-power')).toMatchObject({
+        verdict: 'bad',
+        text: expect.stringContaining('nothing in the plan supplies PoE'),
+      });
+      expect(check([small({ drawW: 5 }), host(60)], 'poe-power')).toMatchObject({
+        verdict: 'ok',
+        text: 'Devices draw up to 5 W of the 60 W supplied.',
+      });
+      // With no draw given it counts as its class's most.
+      expect(check([small(), host(10)], 'poe-power')?.verdict).toBe('bad');
+      expect(check([small({ poeIn: 'PoE++' }), host(60)], 'poe-ports')?.verdict).toBe('bad');
+      expect(check([small(), host(60)], 'outlets')?.text).toBe('1 AC outlet (Host).');
+      expect(check([small({ poeIn: undefined }), host(60)], 'outlets')?.text).toContain('2 AC outlets');
+    });
+
+    it('takes its power on a port that no device can use, one that gives no PoE if it has one', () => {
+      expect(small().derived!.ports.map((p) => [p.count, p.poe_direction])).toEqual([
+        [1, 'in'],
+        [4, ''],
+      ]);
+      const mixed = small({ ports: [copper(4, 'PoE'), copper(1)] }).derived!.ports;
+      expect(mixed.map((p) => [p.count, p.poe_direction])).toEqual([
+        [1, 'in'],
+        [4, 'out'],
+      ]);
+    });
+
+    it('draws what it passes on as well as its own, unless its class’s most is counted already', () => {
+      const cam = deviceLine(dev({ name: 'Camera', poe: 'PoE', watts: 10 }));
+      // The host has one port, so the camera goes on the small switch, whose draw is then 5 + 10 W.
+      const used = (over: Partial<NetGear>, budgetW: number) => {
+        const lines = [
+          host(budgetW, { ports: [copper(1, 'PoE+'), copper(4)] }),
+          small({ poeIn: 'PoE+', ports: [copper(1), copper(4, 'PoE')], budgetW: 12, ...over }),
+          cam,
+        ];
+        return {
+          title: check(lines, 'poe-layout')?.detail?.map((d) => d.title),
+          verdict: check(lines, 'poe-power')?.verdict,
+        };
+      };
+      expect(used({ drawW: 5 }, 40)).toEqual({ title: ['Host: 15 of 40 W', 'Small: 10 of 12 W'], verdict: 'ok' });
+      expect(used({}, 40).title).toEqual(['Host: 25.5 of 40 W', 'Small: 10 of 12 W']);
+      // 14 W is enough for the switch, but not for the camera on it too.
+      expect(used({ drawW: 5 }, 14).verdict).toBe('bad');
+    });
+
+    it('is drawn once in the topology, as a switch', () => {
+      const t = buildTopology([host(60), small(), deviceLine(dev({ name: 'NAS' }))])!;
+      expect(t.roots).toHaveLength(1);
+      expect(t.roots[0]!.children.filter((c) => c.title === 'Small')).toEqual([
+        expect.objectContaining({ kind: 'switch', described: true }),
+      ]);
+    });
+  });
+
   it('uplinks a switch to a gateway, and draws both in the topology, marked as described', () => {
     const t = buildTopology([deviceLine(gw()), deviceLine(sw()), deviceLine(dev({ name: 'NAS' }))])!;
     expect(t.roots).toHaveLength(1);
@@ -394,6 +482,8 @@ describe('third-party equipment', () => {
       rack({ depthMm: 600, posts: 4, count: 2 }),
       rack({ widthIn: 10, count: 99 }),
       sw({ widthIn: 10 }),
+      sw({ widthIn: 10, poeIn: 'PoE+', drawW: 7.5, count: 99 }),
+      sw({ poeIn: 'PoE+++', ports: [{ count: 5, media: 'rj45', speedMbps: 2500, poe: 'PoE' }], budgetW: 50 }),
     ];
     const strip = (ds: PlanDevice[]) => ds.map((d) => ({ ...d, id: undefined }));
     const slug = encodePlan([], [p], {}, {}, '', all);

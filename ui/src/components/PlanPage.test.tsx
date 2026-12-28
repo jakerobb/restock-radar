@@ -2161,6 +2161,48 @@ describe('Third-party gear', () => {
     );
   });
 
+  it('adds a switch powered by PoE, with its own draw and no more to pass on than its class allows', async () => {
+    catalog();
+    setPlan([line({})]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Add third-party gear' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add third-party gear' });
+    const add = within(dialog).getByRole('button', { name: 'Add' });
+    expect(within(dialog).queryByLabelText('Own draw, watts')).not.toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText('Powered by'), 'PoE+');
+    await user.type(within(dialog).getByLabelText('Own draw, watts'), '30');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('A PoE+ switch draws at most 25.5 W.');
+    expect(add).toBeDisabled();
+    await user.clear(within(dialog).getByLabelText('Own draw, watts'));
+    await user.type(within(dialog).getByLabelText('Own draw, watts'), '5.5');
+    await user.selectOptions(
+      within(within(dialog).getByRole('group', { name: 'Ports 1' })).getByLabelText('PoE out'),
+      'PoE',
+    );
+    await user.type(within(dialog).getByLabelText('PoE budget, watts'), '21');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('On PoE+ it can pass on at most 20 W.');
+    await user.clear(within(dialog).getByLabelText('PoE budget, watts'));
+    await user.type(within(dialog).getByLabelText('PoE budget, watts'), '20');
+    await user.click(add);
+    expect(screen.getByLabelText('Plan')).toHaveTextContent('20 W PoE budget; powered by PoE+ (5.5 W); 1U rack-mount');
+    expect(stored('devices')).toEqual([
+      expect.objectContaining({ kind: 'switch', poeIn: 'PoE+', drawW: 5.5, budgetW: 20 }),
+    ]);
+  });
+
+  it('asks only a switch what powers it', async () => {
+    catalog();
+    setPlan([line({})]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Add third-party gear' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add third-party gear' });
+    expect(within(dialog).getByLabelText('Powered by')).toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText('What it is'), 'gateway');
+    expect(within(dialog).queryByLabelText('Powered by')).not.toBeInTheDocument();
+  });
+
   it('adds a rack, which asks for its height, width, posts and depth instead of ports', async () => {
     catalog();
     setPlan([line({})]);

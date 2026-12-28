@@ -6,7 +6,8 @@ import { POE_CLASSES } from './requirements';
 /**
  * What a plan holds that isn't a store product, described by what the checks need to know of it:
  *   - devices and drops (a desktop, a TV, a NAS, wall drops to rooms): the port each needs;
- *   - third-party switches and gateways (a MikroTik switch, an OPNsense router): their ports and PoE;
+ *   - third-party switches and gateways (a MikroTik switch, an OPNsense router): their ports and PoE, and what a switch
+ *     that runs on PoE takes;
  *   - third-party racks: their height, width, posts and depth.
  * Each counts in every check, finder and the topology like a product would, but has no price or stock, is never bought,
  * and is never offered by a finder.
@@ -84,6 +85,10 @@ export interface NetGear extends Described {
   ports: PortGroup[];
   /** PoE budget of one, in watts; absent when not known (then the PoE checks can't tell). */
   budgetW?: number;
+  /** The PoE class a switch is powered by, on one of its copper ports; absent for one that runs on mains, as a gateway does. */
+  poeIn?: (typeof POE_CLASSES)[number];
+  /** What a switch powered by PoE draws itself, in watts, without what it passes on; absent for its class's maximum in all. */
+  drawW?: number;
   /** Rack units one takes; 0 for one that sits on a shelf or desk. */
   rackUnits: number;
   /** 10 for one made for a 10-inch rack; absent for a 19-inch one. Only what is rack-mount has one. */
@@ -165,6 +170,17 @@ const speedFor = (media: DeviceMedia, raw: unknown): number =>
       : MEDIA_SPEEDS[media][0]!;
 const poeFor = (media: DeviceMedia, raw: unknown): DevicePoe =>
   media === 'rj45' ? (POE_CLASSES.find((c) => c === raw) ?? '') : '';
+/** Watts drawn over PoE of a class: kept to one decimal (rounded so no float's tail is left), and no more than the class allows. */
+const drawFor = (cls: (typeof POE_CLASSES)[number], raw: unknown): number | undefined => {
+  const given = positive(raw, Infinity);
+  return given === undefined ? undefined : Math.min(POE_CLASS_WATTS[cls], Math.max(0.1, Math.round(given * 10) / 10));
+};
+/** The most a switch powered by PoE can pass on, in whole watts: what its class allows, less what it draws itself. */
+export const maxPassedOn = (cls: (typeof POE_CLASSES)[number], drawW = 0): number =>
+  Math.floor(POE_CLASS_WATTS[cls] - drawW);
+/** The run of ports a switch powered by PoE takes its power on: the first copper one that gives none out, else the first copper one. */
+const inputGroup = (ports: readonly PortGroup[]): PortGroup | undefined =>
+  ports.find((g) => g.media === 'rj45' && !g.poe) ?? ports.find((g) => g.media === 'rj45');
 const idOf = (raw: unknown): string => (typeof raw === 'string' && /^[a-z0-9]{1,16}$/.test(raw) ? raw : newDeviceId());
 
 function cleanGroup(raw: unknown): PortGroup | null {
@@ -204,12 +220,7 @@ export function cleanDevice(raw: unknown): PlanDevice | null {
         return null;
       }
       const poe = poeFor(media, r.poe);
-      // Kept to one decimal (rounded so no float's tail is left), and no more than the class allows.
-      const given = poe ? positive(r.watts, Infinity) : undefined;
-      const watts =
-        given === undefined || !poe
-          ? undefined
-          : Math.min(POE_CLASS_WATTS[poe], Math.max(0.1, Math.round(given * 10) / 10));
+      const watts = poe ? drawFor(poe, r.watts) : undefined;
       return {
         ...base,
         kind,
@@ -228,13 +239,18 @@ export function cleanDevice(raw: unknown): PlanDevice | null {
       if (ports.length === 0) {
         return null;
       }
-      const budgetW = ports.some((g) => g.poe) ? positive(r.budgetW, MAX_BUDGET_W) : undefined;
+      const poeIn = kind === 'switch' && inputGroup(ports) ? POE_CLASSES.find((c) => c === r.poeIn) : undefined;
+      const drawW = poeIn && drawFor(poeIn, r.drawW);
+      const most = poeIn ? maxPassedOn(poeIn, drawW) : MAX_BUDGET_W;
+      const budgetW = ports.some((g) => g.poe) && most > 0 ? positive(r.budgetW, most) : undefined;
       const rackUnits = intIn(r.rackUnits, 0, MAX_RACK_UNITS, 0);
       return {
         ...base,
         kind,
         ports,
         ...(budgetW !== undefined ? { budgetW } : {}),
+        ...(poeIn ? { poeIn } : {}),
+        ...(drawW !== undefined ? { drawW } : {}),
         rackUnits,
         ...(rackUnits > 0 ? width : {}),
         ...(depthMm !== undefined ? { depthMm } : {}),
@@ -281,11 +297,13 @@ export function parseDevices(list: unknown): PlanDevice[] {
 /** "1 GbE", "2.5 GbE", "100 Mbps". */
 export const speedLabel = (mbps: number): string => (mbps >= 1000 ? `${mbps / 1000} GbE` : `${mbps} Mbps`);
 
+/** A PoE class and what is drawn over it, as "PoE+ (8 W)" or "PoE+ (up to 25.5 W)". */
+const poeDraw = (cls: (typeof POE_CLASSES)[number], watts: number | undefined): string =>
+  `${cls} (${watts !== undefined ? `${watts} W` : `up to ${POE_CLASS_WATTS[cls]} W`})`;
+
 /** What a device's port is, as "RJ45 1 GbE, PoE+ (up to 25.5 W)". */
 export function portSummary(d: Pick<EndDevice, 'media' | 'speedMbps' | 'poe' | 'watts'>): string {
-  const poe = d.poe
-    ? `, ${d.poe} (${d.watts !== undefined ? `${d.watts} W` : `up to ${POE_CLASS_WATTS[d.poe]} W`})`
-    : '';
+  const poe = d.poe ? `, ${poeDraw(d.poe, d.watts)}` : '';
   return `${MEDIA_LABEL[d.media]} ${speedLabel(d.speedMbps)}${poe}`;
 }
 
@@ -303,6 +321,7 @@ export function deviceSummary(d: PlanDevice): string {
       const parts = [
         `${d.kind === 'gateway' ? 'LAN ' : ''}${d.ports.map(groupSummary).join(', ')}`,
         d.ports.some((g) => g.poe) && (d.budgetW !== undefined ? `${d.budgetW} W PoE budget` : 'PoE budget not given'),
+        d.poeIn && `powered by ${poeDraw(d.poeIn, d.drawW)}`,
         d.rackUnits > 0 ? `${d.rackUnits}U ${d.widthIn ? '10-inch ' : ''}rack-mount` : 'desktop',
       ];
       return parts.filter(Boolean).join('; ');
@@ -355,6 +374,17 @@ const portOf = (
   poe_direction: poe ? direction : '',
 });
 
+/** The ports of a described switch or gateway; on one powered by PoE, one of the copper ports takes the power in, and is its way up. */
+function gearPorts(d: NetGear): Port[] {
+  const input = d.poeIn && inputGroup(d.ports);
+  return [
+    ...(d.poeIn && input ? [portOf('rj45', input.speedMbps, 1, d.poeIn, 'in')] : []),
+    ...d.ports
+      .map((g) => portOf(g.media, g.speedMbps, g === input ? g.count - 1 : g.count, g.poe, 'out'))
+      .filter((p) => p.count > 0),
+  ];
+}
+
 /** The specification something described stands for: its ports, PoE and rack facts, and nothing else. */
 function derivedOf(d: PlanDevice): Derived {
   const base: Derived = {
@@ -393,11 +423,19 @@ function derivedOf(d: PlanDevice): Derived {
     case 'gateway':
       return {
         ...base,
-        ports: d.ports.map((g) => portOf(g.media, g.speedMbps, g.count, g.poe, 'out')),
-        // It runs on mains, so takes an outlet like any switch or gateway.
-        power: [{ kind: 'ac', poe_class: '', detail: '' }],
+        ports: gearPorts(d),
+        // Unless it runs on PoE, it takes an outlet like any switch or gateway.
+        power: [d.poeIn ? { kind: 'poe', poe_class: d.poeIn, detail: '' } : { kind: 'ac', poe_class: '', detail: '' }],
         metrics: [
           ...(d.budgetW !== undefined ? [metric('poe_budget_w', d.budgetW, 'W')] : []),
+          // With no draw given it is taken to draw all its class allows, what it passes on included.
+          ...(d.poeIn
+            ? [
+                d.drawW !== undefined
+                  ? metric('power_draw_excl_poe_w', d.drawW, 'W')
+                  : metric('power_draw_max_w', POE_CLASS_WATTS[d.poeIn], 'W'),
+              ]
+            : []),
           ...(d.rackUnits > 0 ? [widthMetric(d)] : []),
         ],
         rack: { mountable: d.rackUnits > 0, units: d.rackUnits, full_depth: false },
