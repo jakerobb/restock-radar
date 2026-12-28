@@ -8,9 +8,9 @@ import (
 	"github.com/jakerobb/restock-radar/internal/unistore"
 )
 
-// newsLookback is how far back RecentNews looks: the week that the home
-// page's "What's new" and the Events page cover.
-const newsLookback = 7 * 24 * time.Hour
+// newsLookback is how far back RecentNews looks: the 30 days that the Events
+// page covers (EVENTS_WINDOW in ui/src/lib/news.ts).
+const newsLookback = 30 * 24 * time.Hour
 
 // PriceDrop is a price event that lowered what a variant costs out the door.
 type PriceDrop struct {

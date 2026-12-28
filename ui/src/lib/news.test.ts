@@ -1,5 +1,5 @@
 import { product, variant } from '../test/fixtures';
-import { MAX_WHATS_NEW, news, whatsNew } from './news';
+import { EVENTS_WINDOW, MAX_WHATS_NEW, news, whatsNew } from './news';
 
 const now = Date.parse('2026-12-20T12:00:00Z');
 const hoursAgo = (h: number) => new Date(now - h * 3_600_000).toISOString();
@@ -111,18 +111,12 @@ describe('whatsNew', () => {
       ['preorder', 'preorder'],
     ]);
   });
-});
 
-describe('news', () => {
-  it('lists each kind of a product once, latest first, including what no longer holds', () => {
+  it("goes by a price's last drop, not an earlier one it is still below", () => {
     const p = product({
-      slug: 'flex',
-      new_at: hoursAgo(30),
       variants: [
         variant({
-          status: 'SoldOut',
-          price_cents: 9000,
-          restocks: [{ at: hoursAgo(10), ended_at: hoursAgo(9), ended_status: 'SoldOut' }],
+          price_cents: 9500,
           price_drops: [
             { at: hoursAgo(20), from_cents: 12000, to_cents: 10000 },
             { at: hoursAgo(5), from_cents: 10000, to_cents: 9000 },
@@ -130,10 +124,64 @@ describe('news', () => {
         }),
       ],
     });
-    expect(news([p], now).map((i) => [i.kind, i.at, i.current, i.endedAt])).toEqual([
-      ['drop', hoursAgo(5), true, undefined],
-      ['back', hoursAgo(10), false, hoursAgo(9)],
-      ['new', hoursAgo(30), true, undefined],
+    expect(whatsNew([p], now)).toEqual([]);
+  });
+});
+
+describe('news', () => {
+  const events = (...products: Parameters<typeof news>[0]) => news(products, now, EVENTS_WINDOW);
+
+  it('lists everything that happened to a product, latest first, including what no longer holds', () => {
+    const p = product({
+      slug: 'flex',
+      new_at: hoursAgo(30),
+      variants: [
+        variant({
+          status: 'Available',
+          price_cents: 9500,
+          restocks: [{ at: hoursAgo(10), ended_at: hoursAgo(9), ended_status: 'SoldOut' }, { at: hoursAgo(2) }],
+          price_drops: [
+            { at: hoursAgo(20), from_cents: 12000, to_cents: 10000 },
+            { at: hoursAgo(5), from_cents: 10000, to_cents: 9000 },
+          ],
+        }),
+      ],
+    });
+    expect(events(p).map((i) => [i.kind, i.at, i.current, i.endedAt, i.endedStatus])).toEqual([
+      ['back', hoursAgo(2), true, undefined, undefined],
+      ['drop', hoursAgo(5), false, undefined, undefined],
+      ['back', hoursAgo(10), false, hoursAgo(9), 'SoldOut'],
+      ['drop', hoursAgo(20), true, undefined, undefined],
+      ['new', hoursAgo(30), true, undefined, undefined],
+    ]);
+  });
+
+  it('goes back 30 days, but marks a product new for only a week', () => {
+    const p = product({ new_at: hoursAgo(29 * 24), variants: [inStockSince(31 * 24)] });
+    expect(events(p).map((i) => [i.kind, i.productIsNew])).toEqual([['new', false]]);
+  });
+
+  it("counts a collection's products, or a product's variants, coming back at the same moment once", () => {
+    const cable = (slug: string, ...hours: number[]) =>
+      product({
+        slug,
+        collection: 'patch-cables',
+        group: 'UniFi Patch Cable',
+        variants: hours.map((h, i) => inStockSince(h, { id: `${slug}-${i}` })),
+      });
+    expect(events(cable('blue', 5, 5), cable('red', 5, 1)).map((i) => [i.product.slug, i.at])).toEqual([
+      ['red', hoursAgo(1)],
+      ['blue', hoursAgo(5)],
+    ]);
+  });
+
+  it('says only the last pre-order opening still holds', () => {
+    const p = product({
+      variants: [variant({ status: 'PreOrderRegister', preorders_opened: [hoursAgo(50), hoursAgo(4)] })],
+    });
+    expect(events(p).map((i) => [i.at, i.current])).toEqual([
+      [hoursAgo(4), true],
+      [hoursAgo(50), false],
     ]);
   });
 });

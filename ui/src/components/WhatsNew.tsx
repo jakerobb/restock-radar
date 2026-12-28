@@ -13,7 +13,7 @@ import { RelativeTime } from './RelativeTime';
 /**
  * The picked region's latest news that still holds, each a link to its product's page: products found new to the
  * store, launches, restocks, sales and price drops, and pre-orders opening, of the last week. A launch or restock is plain; the rest say
- * what they are. A link goes to the Events page, which has all of the week's news. Nothing at all when there is none,
+ * what they are. A link goes to the Events page, which has all of the last 30 days' news. Nothing at all when there is none,
  * or before the products have loaded.
  */
 export function WhatsNew() {

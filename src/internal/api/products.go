@@ -52,9 +52,9 @@ type variantJSON struct {
 	// Restocks are those of the last 90 days, oldest first, from which the UI says how its restocks have gone
 	// as of when it is read (store.StockSummary).
 	Restocks []store.Restock `json:"restocks,omitempty"`
-	// PriceDrops are its price drops of the last week, oldest first (store.RecentNews).
+	// PriceDrops are its price drops of the last 30 days, oldest first (store.RecentNews).
 	PriceDrops []store.PriceDrop `json:"price_drops,omitempty"`
-	// PreordersOpened are when the store started taking pre-orders for it in the last week, oldest first.
+	// PreordersOpened are when the store started taking pre-orders for it in the last 30 days, oldest first.
 	PreordersOpened []time.Time `json:"preorders_opened,omitempty"`
 }
 
