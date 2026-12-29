@@ -41,7 +41,7 @@ export interface TopoNode {
   outlets?: number;
   /** Set when the product can't be had now. */
   stock?: (typeof UNBUYABLE)[number];
-  /** Set when the box has nothing to plug into: what is missing. It is drawn where it would have gone. */
+  /** Set when the box has nothing to plug into, or a switch nothing to power it: what is missing. It is drawn where it would have gone. */
   problem?: string;
   /** The checks (by id) that have something to say about the box, so that it and they can be shown together. */
   checks: string[];
@@ -107,6 +107,8 @@ export function buildTopology(
   const poeOf = new Map(
     trace.poe?.map((p) => [unitKey(p.unit), { usedW: p.usedW, budgetW: p.budgetW, sparePorts: p.sparePorts }]),
   );
+  /** The switches that run on PoE, and whether anything powers each. */
+  const poweredOf = new Map(trace.poeSwitches?.map((s) => [unitKey(s.unit), s.powered]));
   const sfpMissed = new Set(trace.sfpMisses?.map(unitKey));
   const rackOf = new Map(trace.rack?.map((r) => [lineKey(r.line.view.line), r.units]));
   const outletsOf = new Map(trace.outlets?.map((o) => [lineKey(o.line.view.line), o.n]));
@@ -115,6 +117,7 @@ export function buildTopology(
     children.set(unitKey(host), [...(children.get(unitKey(host)) ?? []), node]);
 
   const POE_CHECKS = ['poe-power', 'poe-ports', 'poe-layout'];
+  const NO_POE = 'No PoE port or power left';
   /** What a box of `count` units of a line says about stock, rack space and outlets, and which of those checks it belongs to. */
   const extras = (
     line: DerivedLine,
@@ -143,7 +146,7 @@ export function buildTopology(
   >();
   const hosted = [
     ...(trace.portHosts ?? []).map((h) => ({ ...h, poe: false })),
-    ...(trace.poeHosts ?? []).map((h) => ({ ...h, poe: true })),
+    ...(trace.poeHosts ?? []).filter((h) => !isSwitch(h.line)).map((h) => ({ ...h, poe: true })), // a switch has a box of its own
   ].filter((h) => !isWanSwitchLine(h.line)); // drawn above the gateway, not by its management port
   for (const h of hosted) {
     const uplink = uplinkOf(h.link);
@@ -189,10 +192,11 @@ export function buildTopology(
       ...(u.kind === 'switch' ? { uplink: linkOf.get(k), spare: spareOf.get(k) } : {}),
       ...(poe ? { poe } : {}),
       ...rest,
+      ...(poweredOf.get(k) === false ? { problem: NO_POE } : {}),
       checks: [
         'net-ports',
         ...(pairRole(u.ref, pair) ? ['net-shadow'] : []),
-        ...(poe ? POE_CHECKS : []),
+        ...(poe || poweredOf.has(k) ? POE_CHECKS : []),
         ...(sfpMissed.has(k) ? ['net-sfp'] : []),
         ...checks,
       ],
@@ -269,7 +273,11 @@ export function buildTopology(
     }
   };
   lose(trace.portLost, 'No port left', ['net-ports']);
-  lose(trace.poeLost, 'No PoE port or power left', POE_CHECKS);
+  lose(
+    trace.poeLost?.filter((l) => !isSwitch(l)),
+    NO_POE,
+    POE_CHECKS,
+  );
 
   const wans = lines.filter(isWanSwitchLine).map((l): TopoNode => {
     const { checks, ...rest } = extras(l, qty(l));

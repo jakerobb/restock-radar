@@ -46,10 +46,12 @@ export interface Link {
 
 /** Where the checks put things, for drawing the plan as a graph: filled in by the checks as they run. */
 export interface Trace {
-  /** The devices on a switch for their power (and so their port): a PoE one, but not a switch. */
+  /** The devices on a switch or injector for their power (and so their port). Of the switches among them, only some are here: see `poeSwitches`. */
   poeHosts?: { line: DerivedLine; host: UnitRef; link: Link }[];
   /** PoE devices with no switch to be on. */
   poeLost?: DerivedLine[];
+  /** Every switch that is to run on PoE, and whether anything powers it. */
+  poeSwitches?: { unit: UnitRef; powered: boolean }[];
   /** What each switch plugs into; null for the network outside the plan. A `mirror` is its second uplink, to the shadow of its gateway. */
   uplinks?: { unit: UnitRef; parent: UnitRef | null; link: Link; mirror?: true }[];
   /** The other devices on a switch or gateway port. */
@@ -479,6 +481,9 @@ function poeCheck(
     }
     if (trace) {
       trace.poeLost = bare.flatMap((l) => Array.from({ length: qty(l) }, () => l));
+      trace.poeSwitches = consumers
+        .filter(isSwitchLine)
+        .flatMap((line) => Array.from({ length: qty(line) }, (_, n) => ({ unit: { line, n }, powered: false })));
     }
     out.push({
       id: 'poe-power',
@@ -717,16 +722,16 @@ function poeCheck(
     });
   }
   const stranded = placing.filter((_, i) => placed[i] === null);
+  const nth = new Map<DerivedLine, number>();
+  const unitOf = placing.map((d): UnitRef => {
+    const n = nth.get(d.line) ?? 0;
+    nth.set(d.line, n + 1);
+    return { line: d.line, n };
+  });
   if (outcome) {
     // Cameras on an NVR's PoE ports take none of a switch's or gateway's, so only a switch or gateway counts as a host.
     const onNetwork = (k: number) => isSwitchLine(units[k]!.line) || isGatewayLine(units[k]!.line);
     outcome.onSwitches = placed.filter((at) => at !== null && !injectorUnit[at.unit] && onNetwork(at.unit)).length;
-    const nth = new Map<DerivedLine, number>();
-    const unitOf = placing.map((d) => {
-      const n = nth.get(d.line) ?? 0;
-      nth.set(d.line, n + 1);
-      return { line: d.line, n };
-    });
     outcome.hosted = placed.flatMap((at, i) =>
       at !== null && !injectorUnit[at.unit] && onNetwork(at.unit)
         ? [
@@ -778,6 +783,9 @@ function poeCheck(
         : [],
     );
     trace.poeLost = stranded.filter((d) => !poweredSwitches.has(d.line)).map((d) => d.line);
+    trace.poeSwitches = unitOf.flatMap((unit, i) =>
+      isSwitchLine(unit.line) ? [{ unit, powered: placed[i] !== null }] : [],
+    );
     trace.poe = units.map((u, k) => ({
       unit: u,
       usedW: placing.reduce((n, d, i) => n + (placed[i]?.unit === k ? d.draw : 0), 0),
