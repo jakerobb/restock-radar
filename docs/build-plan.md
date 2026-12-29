@@ -105,7 +105,8 @@ its ports. The plan is wired the way a network builder would:
   cage upstream), it has both, and takes two. It is never the root when another
   switch powers it. The same goes for one powered by an
   [injector](#poe-injectors): its uplink runs through the injector, which then
-  takes no port of its own.
+  takes no port of its own. When it has a faster uplink as well, the injector is
+  plugged in upstream of it, never into the switch it powers.
 
 A switch with SFP cages that has to be uplinked over copper for want of a free
 cage upstream gets a warning recommending something with more SFP connections

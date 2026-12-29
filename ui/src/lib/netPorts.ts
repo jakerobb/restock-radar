@@ -253,6 +253,14 @@ function consume(l: Uplink): Uplink {
   return l;
 }
 
+/** Gives back the ports an uplink took. */
+function release(l: Uplink): void {
+  l.group.free++;
+  if (l.parentGroup) {
+    l.parentGroup.free++;
+  }
+}
+
 /** The group of PoE ports with one free that a PoE-powered device took: the one the PoE check says, or failing that the slowest. */
 function poeGroup(unit: Unit | undefined, h: PoeHost): Group | undefined {
   const open = (unit?.groups ?? []).filter((g) => g.poe && g.free > 0);
@@ -349,6 +357,8 @@ function wire(lines: DerivedLine[], internet: Internet, poeHosted: PoeHost[] = [
     const host = cables.get(u)?.parent;
     return host?.kind === 'switch' ? host : undefined;
   };
+  /** The cables to injectors that power a switch whose uplink is another, faster one. */
+  const apart: Uplink[] = [];
   /** The uplink a switch gets, taking its ports: the cable that powers it, unless what `find` finds is faster. */
   const settle = (u: Unit, find: (how: (parents: Unit[] | null) => Uplink | null) => Uplink | null): Uplink | null => {
     const found = find((parents) => findUplink(u, parents));
@@ -357,7 +367,19 @@ function wire(lines: DerivedLine[], internet: Internet, poeHosted: PoeHost[] = [
     if (cable && !(found && cable.speed !== Infinity && rankSpeed(found.speed) > cable.speed)) {
       return cable.via ? consume(cable) : cable; // one from a switch has had its ports taken already
     }
-    return found && consume(found);
+    if (!found || !cable?.via) {
+      return found && consume(found);
+    }
+    // The injector then needs a port of its own, and gets it now: later it could be given one on this switch, or on one below it, which would
+    // be a loop. With none to be had for it, the one cable has to do.
+    consume(found);
+    const second = find((parents) => throughInjector(u, injector!, parents));
+    if (second?.parentGroup) {
+      apart.push(consume(second));
+      return found;
+    }
+    release(found);
+    return consume(cable);
   };
 
   // The wiring: the switch with the most cages is the root (not one that another switch powers); the rest attach to it, then to whatever is nearest, flattest first.
@@ -404,7 +426,7 @@ function wire(lines: DerivedLine[], internet: Internet, poeHosted: PoeHost[] = [
       attach(u, to);
     }
   }
-  return { units, switches, gateways, links, noUplink, root, cabled };
+  return { units, switches, gateways, links, noUplink, root, cabled, apart };
 }
 
 /**
@@ -466,7 +488,12 @@ export function netPortCheck(
   internet: Internet = {},
   injected: PoeHost[] = [],
 ): PlanCheck[] {
-  const { units, switches, gateways, links, noUplink, root, cabled } = wire(lines, internet, poeHosted, injected);
+  const { units, switches, gateways, links, noUplink, root, cabled, apart } = wire(
+    lines,
+    internet,
+    poeHosted,
+    injected,
+  );
   const inline = (line: DerivedLine, n: number) => links.some((l) => l.via?.line === line && l.via.n === n);
   const devices: Device[] = lines.flatMap((l) => {
     if (isSwitch(l) || isGateway(l) || poePowered(l)) {
@@ -517,7 +544,7 @@ export function netPortCheck(
   }
   const working = units.filter((u) => u.pair !== 'shadow');
   const taken = `the PoE-powered devices${working.some((u) => u.wan) ? ' and the internet connection' : ''}`;
-  const total = working.flatMap((u) => u.groups).reduce((n, g) => n + (g.uplinkOnly ? 0 : g.free), 0);
+  const total = working.flatMap((u) => u.groups).reduce((n, g) => n + (g.uplinkOnly ? 0 : g.free), 0) + apart.length;
 
   // Devices take what is left: a cage for one that has an SFP port, then the fastest port; the gateway's ports last of all.
   const order = devices
@@ -547,6 +574,11 @@ export function netPortCheck(
   const placed: (Placed | null)[] = devices.map(() => null);
   for (const i of order) {
     const dev = devices[i]!;
+    const own = apart.find((l) => l.via!.line === dev.line && l.via!.n === dev.n);
+    if (own) {
+      placed[i] = { group: own.parentGroup!, speed: own.speed, module: own.kind === 'module', cage: false };
+      continue;
+    }
     let best: { g: Group; key: number[]; f: NonNullable<ReturnType<typeof fit>> } | null = null;
     for (const g of sockets) {
       if (g.free <= 0) {

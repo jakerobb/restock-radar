@@ -220,7 +220,7 @@ export function TopologyGraph({
         </div>
         <p className="mt-2 text-xs text-muted">
           One possible arrangement that satisfies the checks. Devices are not to scale. A dashed line is a link slower
-          than the device could do, or something with nothing to plug into.
+          than the device could do, or something with nothing to plug into or to power it.
         </p>
       </details>
     </Card>

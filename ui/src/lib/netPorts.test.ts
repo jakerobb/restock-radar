@@ -367,6 +367,28 @@ describe('switch ports: devices that aren’t PoE-powered, and the switches’ u
           expect(rows(lines, 'Uplinks')).toContain('small → big: 10 GbE SFP+');
           expect(net(lines)).toMatchObject({ net: { spare: 11 } }); // big: 7 and no cage; small: 4
         });
+
+        it('never plugs the injector into the switch it powers, or one below that', () => {
+          const on = (lines: DerivedLine[]) =>
+            net(lines)!
+              .detail!.filter((d) => d.rows.some((r) => String(r).includes('× inj')))
+              .map((d) => d.title);
+          // Small has the faster ports for the injector.
+          const quick: P = { count: 4, max_speed_mbps: 2500 };
+          expect(on([plain([{ count: 8 }, sfp(2)]), small([quick, sfp(1)]), inj(2500)])).toEqual(['big']);
+          // Big hangs from small, which has the most cages.
+          const lines = [gw([{ count: 4 }, sfp(1)]), plain([{ count: 8 }, sfp(1)]), small([quick, sfp(2)]), inj(2500)];
+          expect(rows(lines, 'Uplinks')).toEqual(['small → gw (root): 10 GbE SFP+', 'big → small: 10 GbE SFP+']);
+          expect(on(lines)).toEqual(['gw']);
+        });
+
+        it('makes do with the cable through the injector when there is no second port', () => {
+          const lines = [gw([{ count: 1 }, sfp(1)]), small([{ count: 4 }, sfp(1)]), inj()];
+          expect(rows(lines, 'Uplinks')).toEqual([
+            'small → gw (root): 1 GbE copper through an SFP module, through inj, which powers it',
+          ]);
+          expect(net(lines)).toMatchObject({ verdict: 'ok', net: { unplaced: 0, spare: 5 } }); // small: 4, and the cage it can't use
+        });
       });
 
       it('can power another in turn', () => {
