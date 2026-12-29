@@ -291,7 +291,7 @@ describe('switch ports: devices that aren’t PoE-powered, and the switches’ u
     describe('one that another switch or a gateway powers', () => {
       const small = (ports: P[] = [{ count: 4 }], qty = 1) =>
         item('small', qty, 'Switches', {
-          ports: [port({ poe_class: 'PoE', poe_direction: 'in' }), ...ports.map((p) => port(p))],
+          ports: [port({ count: 1, poe_class: 'PoE', poe_direction: 'in' }), ...ports.map((p) => port(p))],
           metrics: [metric('power_draw_max_w', 5)],
         });
 
@@ -336,6 +336,37 @@ describe('switch ports: devices that aren’t PoE-powered, and the switches’ u
         const full = (cage: P) => sfpCheck([poeSwitch([poeOut(8), sfp(1)]), small([{ count: 4 }, cage])]);
         expect(full(sfp(1))?.text).toContain('small has SFP ports');
         expect(full({ count: 1, media: 'sfp', max_speed_mbps: 1000 })).toBeUndefined();
+      });
+
+      describe('through an injector', () => {
+        const inj = (speed = 1000, qty = 1) =>
+          item('inj', qty, 'Accessories', {
+            ports: [
+              port({ count: 1, max_speed_mbps: speed, source: 'injector' }),
+              port({ count: 1, max_speed_mbps: speed, poe_class: 'PoE', poe_direction: 'out', source: 'injector' }),
+            ],
+            metrics: [metric('poe_budget_w', 15)],
+          });
+        const plain = (ports: P[] = [{ count: 8 }]) => sw(ports, 'big');
+
+        it('takes one port upstream, its uplink running through the injector', () => {
+          const lines = [plain(), small(), inj()];
+          expect(rows(lines, 'Uplinks')).toEqual([
+            'big → the network outside the plan (root): 1 GbE RJ45 port',
+            'small → big: 1 GbE copper, through inj, which powers it',
+          ]);
+          expect(net(lines)).toMatchObject({ net: { unplaced: 0, spare: 10 } }); // big: 8 less its uplink and the injector; small: 4
+          expect(net([plain(), small([{ count: 4 }], 7), inj(1000, 7)])).toMatchObject({
+            verdict: 'ok',
+            net: { unplaced: 0, spare: 28 },
+          });
+        });
+
+        it('has a faster uplink of its own where there is one, and the injector takes a second port', () => {
+          const lines = [plain([{ count: 8 }, sfp(2)]), small([{ count: 4 }, sfp(1)]), inj()];
+          expect(rows(lines, 'Uplinks')).toContain('small → big: 10 GbE SFP+');
+          expect(net(lines)).toMatchObject({ net: { spare: 11 } }); // big: 7 and no cage; small: 4
+        });
       });
 
       it('can power another in turn', () => {

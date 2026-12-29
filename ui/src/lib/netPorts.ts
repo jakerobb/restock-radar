@@ -1,5 +1,5 @@
 import type { Port } from '../api/types';
-import type { DerivedLine, Link, PlanCheck, Trace } from './planChecks';
+import type { DerivedLine, Link, PlanCheck, Trace, UnitRef } from './planChecks';
 import { formatSpeed } from './requirements';
 import { isInjector } from './injectors';
 import { isGatewayLine, isSwitchLine, isWanSwitchLine, shadowPair } from './roles';
@@ -17,7 +17,7 @@ export interface NetStats {
   onGateways: number;
 }
 
-/** A PoE-powered device on a switch's or gateway's PoE port: which unit (by line and number) and the speed of the group of ports it took. */
+/** A PoE-powered device on a switch's or gateway's PoE port (or an injector's): which unit (by line and number) and the speed of the group of ports it took. */
 export interface PoeHost {
   line: DerivedLine;
   n: number;
@@ -70,6 +70,8 @@ interface Unit {
 /** A device that needs a port: which kinds of port it has and how fast each is (null when it has none of that kind). */
 interface Device {
   line: DerivedLine;
+  /** Which of the line's quantity it is. */
+  n: number;
   rj45: number | null;
   sfp: number | null;
   /** False for a device whose speed means nothing (an injector with no device on it): it takes a port by the other rules, not the fastest. */
@@ -84,7 +86,7 @@ const rankSpeed = (s: number) => (s === Infinity ? 1 : s);
 const name = (l: DerivedLine) => l.label ?? l.view.product?.title ?? l.view.line.ref;
 const unitName = (u: Unit) => unitLabel(u, u.pair);
 /** What to call a device: a WAN switch is on the network only by its management port. */
-const deviceName = (d: Device) => `${name(d.line)}${isWanSwitchLine(d.line) ? ' (management)' : ''}`;
+const deviceName = (d: Pick<Device, 'line'>) => `${name(d.line)}${isWanSwitchLine(d.line) ? ' (management)' : ''}`;
 const portsLabel = (n: number) => `${n} ${n === 1 ? 'port' : 'ports'}`;
 const mediaLabel = (m: string) => (m === 'rj45' ? 'RJ45' : m.toUpperCase());
 const speedLabel = (s: number) => (s === Infinity ? '' : `${formatSpeed(s)} `);
@@ -143,7 +145,7 @@ function groupsOf(unit: Unit, open: Port[]): Group[] {
 }
 
 /** What a device plugs in with, from its ports that don't give power out; null when it has no network port we know of. */
-function deviceOf(l: DerivedLine): Device | null {
+function deviceOf(l: DerivedLine): Omit<Device, 'n'> | null {
   const d = l.derived;
   if (!d?.known.ports) {
     return null;
@@ -197,6 +199,8 @@ interface Uplink {
   mirror?: true;
   /** True when the cable is also the one that powers the switch. */
   powers?: true;
+  /** The PoE injector the cable goes through on its way, which is what powers the switch. It takes no other port. */
+  via?: UnitRef;
 }
 
 /** The best way for `child` to plug into one of `parents` (or, with none, into the network outside); null when no port is free. */
@@ -259,10 +263,9 @@ function poeGroup(unit: Unit | undefined, h: PoeHost): Group | undefined {
   );
 }
 
-/** The cable that powers a switch from a PoE port of `host`, as an uplink: into its PoE-in port, or the best copper port when the store marks none. */
-function powerCable(child: Unit, host: Unit | undefined, h: PoeHost): Uplink | null {
-  const pg = poeGroup(host, h);
-  const cg = child.groups
+/** The port a switch takes its PoE on: its PoE-in port, or the best copper port when the store marks none. */
+const powerPort = (child: Unit): Group | undefined =>
+  child.groups
     .filter((g) => g.free > 0 && g.media !== 'sfp')
     .sort(
       (a, b) =>
@@ -270,6 +273,11 @@ function powerCable(child: Unit, host: Unit | undefined, h: PoeHost): Uplink | n
         Number(a.poe) - Number(b.poe) ||
         rankSpeed(b.speed) - rankSpeed(a.speed),
     )[0];
+
+/** The cable that powers a switch from a PoE port of `host`, as an uplink. */
+function powerCable(child: Unit, host: Unit | undefined, h: PoeHost): Uplink | null {
+  const pg = poeGroup(host, h);
+  const cg = powerPort(child);
   return host && pg && cg
     ? {
         unit: child,
@@ -283,11 +291,20 @@ function powerCable(child: Unit, host: Unit | undefined, h: PoeHost): Uplink | n
     : null;
 }
 
+/** The best way for a switch that the injector `h` powers to plug into one of `parents` through it, no faster than the injector; null when no port is free. */
+function throughInjector(child: Unit, h: PoeHost, parents: Unit[] | null): Uplink | null {
+  const group = powerPort(child);
+  const end = group && { ...group, speed: Math.min(group.speed, h.speed) };
+  const found = end && findUplink({ ...child, groups: [end] }, parents);
+  return found ? { ...found, unit: child, group, powers: true, via: { line: h.line, n: h.n } } : null;
+}
+
 /**
  * The network as wired: the units of every switch and gateway with known ports, and how the switches uplink. A switch in
  * `poeHosted` is powered by the switch or gateway it is on there, and that cable is its uplink too, unless another would be faster.
+ * So is the cable through the injector for one in `injected`, which can come from any switch or gateway.
  */
-function wire(lines: DerivedLine[], internet: Internet, poeHosted: PoeHost[] = []) {
+function wire(lines: DerivedLine[], internet: Internet, poeHosted: PoeHost[] = [], injected: PoeHost[] = []) {
   const pair = shadowPair(lines);
   const incoming = internetAtGateways(lines, internet);
   const units: Unit[] = lines
@@ -332,11 +349,13 @@ function wire(lines: DerivedLine[], internet: Internet, poeHosted: PoeHost[] = [
     const host = cables.get(u)?.parent;
     return host?.kind === 'switch' ? host : undefined;
   };
-  /** The uplink a switch gets, taking its ports: the cable that powers it, unless what was found is faster. */
-  const settle = (u: Unit, found: Uplink | null): Uplink | null => {
-    const cable = cables.get(u);
+  /** The uplink a switch gets, taking its ports: the cable that powers it, unless what `find` finds is faster. */
+  const settle = (u: Unit, find: (how: (parents: Unit[] | null) => Uplink | null) => Uplink | null): Uplink | null => {
+    const found = find((parents) => findUplink(u, parents));
+    const injector = injected.find((h) => h.feeds?.line === u.line && h.feeds.n === u.n);
+    const cable = cables.get(u) ?? (injector ? find((parents) => throughInjector(u, injector, parents)) : null);
     if (cable && !(found && cable.speed !== Infinity && rankSpeed(found.speed) > cable.speed)) {
-      return cable;
+      return cable.via ? consume(cable) : cable; // one from a switch has had its ports taken already
     }
     return found && consume(found);
   };
@@ -362,24 +381,27 @@ function wire(lines: DerivedLine[], internet: Internet, poeHosted: PoeHost[] = [
   );
   const root = ranked.find((u) => !feeder(u)) ?? ranked[0];
   if (root) {
-    attach(root, settle(root, findUplink(root, gateways.length > 0 ? gateways : null)));
+    attach(
+      root,
+      settle(root, (how) => how(gateways.length > 0 ? gateways : null)),
+    );
     const waiting = ranked.filter((u) => u !== root);
     while (waiting.length > 0) {
       // A switch that another powers comes after that one, which it may hang from.
       const next = waiting.findIndex((u) => !waiting.includes(feeder(u)!));
       const u = waiting.splice(Math.max(next, 0), 1)[0]!;
-      let to: Uplink | null = null;
       const attached = switches.filter((s) => s.depth > 0 && s !== u);
-      for (const d of [...new Set(attached.map((s) => s.depth))].sort((a, b) => a - b)) {
-        to = findUplink(
-          u,
-          attached.filter((s) => s.depth === d),
-        );
-        if (to) {
-          break;
+      const depths = [...new Set(attached.map((s) => s.depth))].sort((a, b) => a - b);
+      const to = settle(u, (how) => {
+        for (const d of depths) {
+          const up = how(attached.filter((s) => s.depth === d));
+          if (up) {
+            return up;
+          }
         }
-      }
-      attach(u, settle(u, to ?? (gateways.length > 0 ? findUplink(u, gateways) : null)));
+        return gateways.length > 0 ? how(gateways) : null;
+      });
+      attach(u, to);
     }
   }
   return { units, switches, gateways, links, noUplink, root, cabled };
@@ -413,7 +435,8 @@ interface Placed {
  * root and uplinks to the gateway (or to the network outside the plan, when there is no gateway). Every other
  * switch uplinks to the root where it can, and only when the root is full to another switch, as flat as possible;
  * a gateway's other ports are the last resort. A switch powered by PoE uplinks over the cable that powers it, so the two take one port
- * upstream, unless another uplink would be faster. SFP-style cages are preferred for uplinks and for devices that have
+ * upstream, unless another uplink would be faster; the same goes for one that a PoE injector powers (`injected`), whose uplink runs through
+ * the injector, which then needs no port of its own. SFP-style cages are preferred for uplinks and for devices that have
  * one, then copper, then a copper port in a cage through a module. Gateways need no uplink, but the internet connection takes a port of each before anything else does (`openPorts`).
  *
  * The two gateways of a shadow mode pair count as one: a port of each joins them, a switch on the primary has a second uplink to
@@ -441,7 +464,10 @@ export function netPortCheck(
   forSpare = false,
   carrying?: Map<DerivedLine, number>,
   internet: Internet = {},
+  injected: PoeHost[] = [],
 ): PlanCheck[] {
+  const { units, switches, gateways, links, noUplink, root, cabled } = wire(lines, internet, poeHosted, injected);
+  const inline = (line: DerivedLine, n: number) => links.some((l) => l.via?.line === line && l.via.n === n);
   const devices: Device[] = lines.flatMap((l) => {
     if (isSwitch(l) || isGateway(l) || poePowered(l)) {
       return [];
@@ -451,11 +477,13 @@ export function netPortCheck(
       return [];
     }
     const busy = carrying && isInjector(l.derived) ? (carrying.get(l) ?? 0) : Infinity;
-    return Array.from({ length: l.view.line.qty }, (_, n) => ({ ...d, fast: n < busy }));
+    // An injector on a switch's uplink has its port already.
+    return Array.from({ length: l.view.line.qty }, (_, n) => ({ ...d, n, fast: n < busy })).filter(
+      (x) => !inline(l, x.n),
+    );
   });
   const suppliers = lines.filter((l) => isSwitch(l) || isGateway(l));
   const unsure = suppliers.filter((l) => !l.derived?.known.ports);
-  const { units, switches, gateways, links, noUplink, root, cabled } = wire(lines, internet, poeHosted);
   if (devices.length === 0 && switches.length === 0 && !(forSpare && gateways.length > 0)) {
     return [];
   }
@@ -571,6 +599,7 @@ export function netPortCheck(
       unit: ref(l.unit),
       parent: l.parent && ref(l.parent),
       ...(l.mirror ? { mirror: l.mirror } : {}),
+      ...(l.via ? { via: { unit: l.via, capable: deviceOf(l.via.line)?.rj45 ?? Infinity } } : {}),
       link: {
         speed: l.speed,
         media:
@@ -593,7 +622,7 @@ export function netPortCheck(
         media: at.module ? 'RJ45 via SFP module' : media(at.group.cage, !at.cage),
         capable: Math.max(d.rj45 ?? 0, d.sfp ?? 0),
       };
-      return [{ line: d.line, host: ref(at.group.unit), link }];
+      return [{ line: d.line, n: d.n, host: ref(at.group.unit), link }];
     });
     trace.sfpMisses = misses.map((l) => ref(l.unit));
     trace.spare = working.map((u) => ({
@@ -623,7 +652,7 @@ export function netPortCheck(
     `${speedLabel(l.speed)}${l.kind === 'sfp' ? l.group.cage || l.parentGroup?.cage || 'SFP' : l.kind === 'copper' ? 'copper' : 'copper through an SFP module'}`;
   const wiring = links.map(
     (l) =>
-      `${unitName(l.unit)} → ${l.parent ? unitName(l.parent) : 'the network outside the plan'}${l.unit === root && !l.mirror ? ' (root)' : ''}: ${l.kind === 'external' ? `${l.group.label} port` : how(l)}${l.powers ? ', which also powers it' : ''}`,
+      `${unitName(l.unit)} → ${l.parent ? unitName(l.parent) : 'the network outside the plan'}${l.unit === root && !l.mirror ? ' (root)' : ''}: ${l.kind === 'external' ? `${l.group.label} port` : how(l)}${l.via ? `, through ${unitLabel(l.via)}, which powers it` : l.powers ? ', which also powers it' : ''}`,
   );
   const detail: NonNullable<PlanCheck['detail']> = [];
   if (wiring.length > 0) {

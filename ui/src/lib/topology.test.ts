@@ -157,16 +157,28 @@ describe('buildTopology with a switch that only runs on PoE', () => {
     expect(problems([gw(), sw('sw', [{ count: 8 }]), small()])).toEqual([['SMALL', 'switch', missing]]);
   });
 
-  it('is drawn once when an injector powers it', () => {
-    const injector = item('inj', 1, 'Accessories', {
+  it('is drawn under the injector that powers it', () => {
+    const injector = item('inj', 2, 'Accessories', {
       ports: [
         port({ count: 1, source: 'injector' }),
         port({ count: 1, poe_class: 'PoE', poe_direction: 'out', source: 'injector' }),
       ],
       metrics: [metric('poe_budget_w', 15.4)],
     });
-    const all = buildTopology([gw(), sw('sw', [{ count: 8 }]), injector, small()])!.roots.flatMap(boxes);
-    expect(all.filter((n) => n.title === 'SMALL').map((n) => [n.kind, n.problem])).toEqual([['switch', undefined]]);
+    const t = buildTopology([gw(), sw('sw', [{ count: 8 }]), injector, small(), cam(1)])!;
+    // The other injector, with the camera, is plugged into a switch like any device.
+    const all = t.roots.flatMap(boxes);
+    expect(
+      all
+        .filter((n) => n.title === 'INJ')
+        .map(show)
+        .sort(),
+    ).toEqual(['INJ[CAM]', 'INJ[SMALL]']);
+    expect(all.find((n) => n.title === 'SMALL')).toMatchObject({ kind: 'switch', uplink: { label: '1GbE RJ45' } });
+    expect(all.find((n) => show(n) === 'INJ[SMALL]')!.uplink).toMatchObject({ label: '1GbE RJ45', slow: false });
+    // Even when it is the only switch, with or without a gateway above.
+    expect(buildTopology([gw(), injector, small(2)])!.roots.map(show)).toEqual(['GW[INJ[SMALL #1[INJ[SMALL #2]]]]']);
+    expect(buildTopology([injector, small()])!.roots[0]!.children.map((n) => n.title)).toContain('SMALL');
   });
 });
 
