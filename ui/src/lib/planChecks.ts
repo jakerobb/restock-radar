@@ -398,7 +398,7 @@ function speedCheck(devices: { line: DerivedLine; speed: number }[], placed: (Pl
 interface PoeOutcome {
   /** PoE-powered devices that went on a switch's PoE port; null when the check didn't place any. */
   onSwitches: number | null;
-  /** Which switch or gateway (by line and unit) each of those went on, and the speed of the port group it took. */
+  /** Which switch or gateway (by line and unit) each of those went on, the speed of the port group it took, and which switch it is, if it is one. */
   hosted: PoeHost[];
   /** Devices left with no port or power, on a switch or an injector. */
   stranded: number;
@@ -721,7 +721,13 @@ function poeCheck(
     // Cameras on an NVR's PoE ports take none of a switch's or gateway's, so only a switch or gateway counts as a host.
     const onNetwork = (k: number) => isSwitchLine(units[k]!.line) || isGatewayLine(units[k]!.line);
     outcome.onSwitches = placed.filter((at) => at !== null && !injectorUnit[at.unit] && onNetwork(at.unit)).length;
-    outcome.hosted = placed.flatMap((at) =>
+    const nth = new Map<DerivedLine, number>();
+    const unitOf = placing.map((d) => {
+      const n = nth.get(d.line) ?? 0;
+      nth.set(d.line, n + 1);
+      return { line: d.line, n };
+    });
+    outcome.hosted = placed.flatMap((at, i) =>
       at !== null && !injectorUnit[at.unit] && onNetwork(at.unit)
         ? [
             {
@@ -729,6 +735,7 @@ function poeCheck(
               n: units[at.unit]!.n,
               speed: groups[at.group]!.speed,
               poeClass: groups[at.group]!.poeClass,
+              ...(isSwitchLine(unitOf[i]!.line) ? { feeds: unitOf[i]! } : {}),
             },
           ]
         : [],

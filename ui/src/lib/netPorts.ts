@@ -24,6 +24,8 @@ export interface PoeHost {
   speed: number;
   /** The PoE class of that group of ports, so the same group is taken here when two differ only by class. */
   poeClass?: string;
+  /** Set when the device is itself a switch: which one. The cable that powers it can be its uplink too. */
+  feeds?: { line: DerivedLine; n: number };
 }
 
 /** Which kind of device plugs in where: copper, an SFP-style cage (SFP, SFP+, SFP28), or a combo position that takes either. */
@@ -193,10 +195,12 @@ interface Uplink {
   parentGroup: Group | null;
   /** True for a switch's second uplink, to the shadow of the gateway its first goes to. */
   mirror?: true;
+  /** True when the cable is also the one that powers the switch. */
+  powers?: true;
 }
 
-/** The best way for `child` to plug into one of `parents` (or, with none, into the network outside), consuming the ports; null when no port is free. */
-function uplink(child: Unit, parents: Unit[] | null): Uplink | null {
+/** The best way for `child` to plug into one of `parents` (or, with none, into the network outside); null when no port is free. */
+function findUplink(child: Unit, parents: Unit[] | null): Uplink | null {
   type Cand = { cg: Group; pg: Group | null; kind: LinkKind | 'external'; speed: number };
   const cands: Cand[] = [];
   for (const cg of child.groups) {
@@ -233,15 +237,57 @@ function uplink(child: Unit, parents: Unit[] | null): Uplink | null {
   if (!c) {
     return null;
   }
-  c.cg.free--;
-  if (c.pg) {
-    c.pg.free--;
-  }
   return { unit: child, parent: c.pg?.unit ?? null, kind: c.kind, speed: c.speed, group: c.cg, parentGroup: c.pg };
 }
 
-/** The network as wired: the units of every switch and gateway with known ports, and how the switches uplink. */
-function wire(lines: DerivedLine[], internet: Internet) {
+/** Takes the ports an uplink uses. */
+function consume(l: Uplink): Uplink {
+  l.group.free--;
+  if (l.parentGroup) {
+    l.parentGroup.free--;
+  }
+  return l;
+}
+
+/** The group of PoE ports with one free that a PoE-powered device took: the one the PoE check says, or failing that the slowest. */
+function poeGroup(unit: Unit | undefined, h: PoeHost): Group | undefined {
+  const open = (unit?.groups ?? []).filter((g) => g.poe && g.free > 0);
+  return (
+    open.find((x) => x.speed === h.speed && (h.poeClass === undefined || x.poeClass === h.poeClass)) ??
+    open.find((x) => x.speed === h.speed) ??
+    [...open].sort((a, b) => a.speed - b.speed)[0]
+  );
+}
+
+/** The cable that powers a switch from a PoE port of `host`, as an uplink: into its PoE-in port, or the best copper port when the store marks none. */
+function powerCable(child: Unit, host: Unit | undefined, h: PoeHost): Uplink | null {
+  const pg = poeGroup(host, h);
+  const cg = child.groups
+    .filter((g) => g.free > 0 && g.media !== 'sfp')
+    .sort(
+      (a, b) =>
+        Number(b.uplinkOnly) - Number(a.uplinkOnly) ||
+        Number(a.poe) - Number(b.poe) ||
+        rankSpeed(b.speed) - rankSpeed(a.speed),
+    )[0];
+  return host && pg && cg
+    ? {
+        unit: child,
+        parent: host,
+        kind: 'copper',
+        speed: Math.min(cg.speed, pg.speed),
+        group: cg,
+        parentGroup: pg,
+        powers: true,
+      }
+    : null;
+}
+
+/**
+ * The network as wired: the units of every switch and gateway with known ports, and how the switches uplink. A switch in
+ * `poeHosted` is powered by the switch or gateway it is on there, and that cable is its uplink too, unless another would be faster.
+ */
+function wire(lines: DerivedLine[], internet: Internet, poeHosted: PoeHost[] = []) {
   const pair = shadowPair(lines);
   const incoming = internetAtGateways(lines, internet);
   const units: Unit[] = lines
@@ -269,7 +315,33 @@ function wire(lines: DerivedLine[], internet: Internet) {
   const gateways = units.filter((u) => u.kind === 'gateway' && u.pair !== 'shadow');
   const shadow = units.find((u) => u.pair === 'shadow');
 
-  // The wiring: the switch with the most cages is the root; the rest attach to it, then to whatever is nearest, flattest first.
+  // The cables that power switches come first: they are needed whatever the uplinks are, so no uplink can have their ports.
+  const cables = new Map<Unit, Uplink>();
+  const cabled = new Set<PoeHost>();
+  for (const h of poeHosted) {
+    const child = h.feeds && switches.find((u) => u.line === h.feeds!.line && u.n === h.feeds!.n);
+    const host = units.find((u) => u.line === h.line && u.n === h.n);
+    const cable = child && powerCable(child, host, h);
+    if (cable) {
+      cables.set(child, consume(cable));
+      cabled.add(h);
+    }
+  }
+  /** The switch that powers a switch; undefined for one that isn't powered by one. */
+  const feeder = (u: Unit): Unit | undefined => {
+    const host = cables.get(u)?.parent;
+    return host?.kind === 'switch' ? host : undefined;
+  };
+  /** The uplink a switch gets, taking its ports: the cable that powers it, unless what was found is faster. */
+  const settle = (u: Unit, found: Uplink | null): Uplink | null => {
+    const cable = cables.get(u);
+    if (cable && !(found && cable.speed !== Infinity && rankSpeed(found.speed) > cable.speed)) {
+      return cable;
+    }
+    return found && consume(found);
+  };
+
+  // The wiring: the switch with the most cages is the root (not one that another switch powers); the rest attach to it, then to whatever is nearest, flattest first.
   const links: Uplink[] = [];
   const noUplink: Unit[] = [];
   const attach = (u: Unit, to: Uplink | null) => {
@@ -279,23 +351,27 @@ function wire(lines: DerivedLine[], internet: Internet) {
       u.depth = (to.parent && to.parent.kind === 'switch' ? to.parent.depth : 0) + 1;
       links.push(to);
       // What plugs into a pair's primary plugs into its shadow too, or it would be cut off when that takes over.
-      const second = to.parent?.pair === 'primary' && shadow ? uplink(u, [shadow]) : null;
+      const second = to.parent?.pair === 'primary' && shadow ? findUplink(u, [shadow]) : null;
       if (second) {
-        links.push({ ...second, mirror: true });
+        links.push({ ...consume(second), mirror: true });
       }
     }
   };
   const ranked = [...switches].sort(
     (a, b) => b.cages - a.cages || b.groups.reduce((n, g) => n + g.free, 0) - a.groups.reduce((n, g) => n + g.free, 0),
   );
-  const [root, ...rest] = ranked;
+  const root = ranked.find((u) => !feeder(u)) ?? ranked[0];
   if (root) {
-    attach(root, uplink(root, gateways.length > 0 ? gateways : null));
-    for (const u of rest) {
+    attach(root, settle(root, findUplink(root, gateways.length > 0 ? gateways : null)));
+    const waiting = ranked.filter((u) => u !== root);
+    while (waiting.length > 0) {
+      // A switch that another powers comes after that one, which it may hang from.
+      const next = waiting.findIndex((u) => !waiting.includes(feeder(u)!));
+      const u = waiting.splice(Math.max(next, 0), 1)[0]!;
       let to: Uplink | null = null;
       const attached = switches.filter((s) => s.depth > 0 && s !== u);
       for (const d of [...new Set(attached.map((s) => s.depth))].sort((a, b) => a - b)) {
-        to = uplink(
+        to = findUplink(
           u,
           attached.filter((s) => s.depth === d),
         );
@@ -303,10 +379,10 @@ function wire(lines: DerivedLine[], internet: Internet) {
           break;
         }
       }
-      attach(u, to ?? (gateways.length > 0 ? uplink(u, gateways) : null));
+      attach(u, settle(u, to ?? (gateways.length > 0 ? findUplink(u, gateways) : null)));
     }
   }
-  return { units, switches, gateways, links, noUplink, root };
+  return { units, switches, gateways, links, noUplink, root, cabled };
 }
 
 /**
@@ -336,7 +412,8 @@ interface Placed {
  * Every switch needs an uplink, a port on it and a port upstream. The switch with the most SFP-style cages is the
  * root and uplinks to the gateway (or to the network outside the plan, when there is no gateway). Every other
  * switch uplinks to the root where it can, and only when the root is full to another switch, as flat as possible;
- * a gateway's other ports are the last resort. SFP-style cages are preferred for uplinks and for devices that have
+ * a gateway's other ports are the last resort. A switch powered by PoE uplinks over the cable that powers it, so the two take one port
+ * upstream, unless another uplink would be faster. SFP-style cages are preferred for uplinks and for devices that have
  * one, then copper, then a copper port in a cage through a module. Gateways need no uplink, but the internet connection takes a port of each before anything else does (`openPorts`).
  *
  * The two gateways of a shadow mode pair count as one: a port of each joins them, a switch on the primary has a second uplink to
@@ -378,7 +455,7 @@ export function netPortCheck(
   });
   const suppliers = lines.filter((l) => isSwitch(l) || isGateway(l));
   const unsure = suppliers.filter((l) => !l.derived?.known.ports);
-  const { units, switches, gateways, links, noUplink, root } = wire(lines, internet);
+  const { units, switches, gateways, links, noUplink, root, cabled } = wire(lines, internet, poeHosted);
   if (devices.length === 0 && switches.length === 0 && !(forSpare && gateways.length > 0)) {
     return [];
   }
@@ -399,17 +476,14 @@ export function netPortCheck(
 
   // PoE-powered devices are on the PoE ports of the switch the PoE check put each on, in the group of ports it took. The uplinks have
   // already taken theirs (from ports that aren't PoE where there are any); if that leaves a switch too few PoE ports, the PoE check,
-  // which doesn't know about uplinks, has missed it.
+  // which doesn't know about uplinks, has missed it. A switch powered this way has its port already, from the wiring.
   let poeShort = 0;
-  for (const h of poeHosted) {
-    const open = (units.find((u) => u.line === h.line && u.n === h.n)?.groups ?? []).filter((g) => g.poe && g.free > 0);
-    const g =
-      open.find((x) => x.speed === h.speed && (h.poeClass === undefined || x.poeClass === h.poeClass)) ??
-      open.find((x) => x.speed === h.speed) ??
-      [...open].sort((a, b) => a.speed - b.speed)[0];
+  for (const h of poeHosted.filter((x) => !cabled.has(x))) {
+    const unit = units.find((u) => u.line === h.line && u.n === h.n);
+    const g = poeGroup(unit, h);
     if (g) {
       g.free--;
-    } else if (units.some((u) => u.line === h.line && u.n === h.n)) {
+    } else if (unit) {
       poeShort++;
     }
   }
@@ -477,11 +551,13 @@ export function netPortCheck(
     }
   }
 
-  // Switches with cages that are uplinked over copper because a cage wasn't free upstream. (No gateway cage to be had is not something a switch can fix.)
+  // Switches with cages that are uplinked over copper because a cage wasn't free upstream. (No gateway cage to be had is not something a switch can fix,
+  // and one on the cable that powers it loses nothing unless it has a faster cage.)
   const misses = links.filter(
     (l) =>
       !l.mirror &&
       l.unit.cages > 0 &&
+      (!l.powers || l.unit.groups.some((g) => g.media !== 'rj45' && rankSpeed(g.speed) > rankSpeed(l.speed))) &&
       l.kind !== 'sfp' &&
       l.kind !== 'external' &&
       l.parent !== null &&
@@ -547,7 +623,7 @@ export function netPortCheck(
     `${speedLabel(l.speed)}${l.kind === 'sfp' ? l.group.cage || l.parentGroup?.cage || 'SFP' : l.kind === 'copper' ? 'copper' : 'copper through an SFP module'}`;
   const wiring = links.map(
     (l) =>
-      `${unitName(l.unit)} → ${l.parent ? unitName(l.parent) : 'the network outside the plan'}${l.unit === root && !l.mirror ? ' (root)' : ''}: ${l.kind === 'external' ? `${l.group.label} port` : how(l)}`,
+      `${unitName(l.unit)} → ${l.parent ? unitName(l.parent) : 'the network outside the plan'}${l.unit === root && !l.mirror ? ' (root)' : ''}: ${l.kind === 'external' ? `${l.group.label} port` : how(l)}${l.powers ? ', which also powers it' : ''}`,
   );
   const detail: NonNullable<PlanCheck['detail']> = [];
   if (wiring.length > 0) {
