@@ -420,7 +420,12 @@ that would once back.
 - Cameras are those of known resolution, not a lens that needs a hub or a
   chime. They can be narrowed by kind (bullet, dome or turret, compact, PTZ,
   doorbell) and resolution class (2K or more, 4K).
-- Coverage and placement aren't worked out.
+- Access points can be given an area to cover, in square feet in the US and
+  square metres elsewhere. Each is then tried in the number that takes, going by
+  the coverage the store gives for one, and never fewer than asked for, so the
+  cheapest is the cheapest for the whole area. This is a rough guide: walls,
+  floors, placement and the access points already in the plan aren't counted. One
+  whose coverage the store doesn't give is listed last, and not suggested.
 
 The finders can be narrowed to:
 

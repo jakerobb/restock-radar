@@ -8,6 +8,7 @@ import {
   newProblems,
   NO_AP_FILTERS,
   NO_CAMERA_FILTERS,
+  unitsToCover,
 } from './deviceFinder';
 import { viewLine, type PlanLine } from './plan';
 import type { DerivedLine, PlanCheck } from './planChecks';
@@ -209,6 +210,59 @@ describe('findDevices', () => {
     ]);
     const stocked = findDevices(plan(c, ['gw', 1]), c.rows, c.map, { qty: 4, inStock: true, accept });
     expect(stocked.all.map((o) => o.row.product.slug)).not.toContain('u6');
+  });
+
+  describe('with an area to cover', () => {
+    const covering = (sqft: Record<string, number>) =>
+      catalog(
+        base.map((s) =>
+          sqft[s.slug] === undefined
+            ? s
+            : { ...s, d: { ...s.d, metrics: [...(s.d.metrics ?? []), metric('coverage_sqft', sqft[s.slug]!)] } },
+        ),
+      );
+    const search = (c: ReturnType<typeof catalog>, size: number, qty = 1) =>
+      findDevices(plan(c, ['gw', 1]), c.rows, c.map, {
+        qty,
+        area: { size, metric: 'coverage_sqft' },
+        inStock: false,
+        accept,
+      });
+    const qtys = (found: ReturnType<typeof search>) =>
+      Object.fromEntries(found.all.map((o) => [o.row.product.slug, o.qty]));
+
+    it('tries each in the number that covers it, and picks the cheapest for them all', () => {
+      const c = covering({ u6: 1000, u7: 2000, outdoor: 5000, wall: 500 });
+      const found = search(c, 2000);
+      expect(qtys(found)).toEqual({ u6: 2, u7: 1, outdoor: 1, wall: 4 });
+      // One u7 at $190 undercuts two u6 at $100 each.
+      expect(found.options.map((o) => [o.label, o.row.product.slug])).toEqual([['Cheapest that fits the plan', 'u7']]);
+      expect(qtys(search(c, 2001))).toEqual({ u6: 3, u7: 2, outdoor: 1, wall: 5 });
+    });
+
+    it('never tries fewer than asked for', () => {
+      const c = covering({ u6: 1000, u7: 2000, outdoor: 5000, wall: 500 });
+      expect(qtys(search(c, 2000, 3))).toEqual({ u6: 3, u7: 3, outdoor: 3, wall: 4 });
+    });
+
+    it('lists one that does not say what it covers last, and does not suggest it', () => {
+      const found = search(covering({ u7: 2000, outdoor: 5000, wall: 500 }), 1000);
+      expect(found.options.map((o) => o.row.product.slug)).not.toContain('u6');
+      expect(found.all.map((o) => [o.row.product.slug, o.coverageUnknown]).at(-1)).toEqual(['u6', true]);
+      expect(found.all.filter((o) => o.coverageUnknown)).toHaveLength(1);
+    });
+
+    it('leaves out one that would take more than a line of the plan holds', () => {
+      const c = covering({ u6: 1000, u7: 2000, outdoor: 5000, wall: 500 });
+      expect(qtys(search(c, 99_000))).toEqual({ u6: 99, u7: 50, outdoor: 20 });
+    });
+
+    it('works in square metres too, and can not tell without a coverage', () => {
+      const d = derived({ metrics: [metric('coverage_m2', 140)] });
+      expect(unitsToCover(d, { size: 280, metric: 'coverage_m2' })).toBe(2);
+      expect(unitsToCover(d, { size: 1, metric: 'coverage_m2' })).toBe(1);
+      expect(unitsToCover(derived({}), { size: 280, metric: 'coverage_m2' })).toBeNull();
+    });
   });
 
   it('says when cameras would leave less footage than the plan wants kept', () => {

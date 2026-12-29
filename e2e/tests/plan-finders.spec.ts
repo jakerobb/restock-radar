@@ -37,6 +37,15 @@ test('an access point is found for a plan', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Access points to add' })).toHaveCount(0);
 });
 
+test('enough access points are found to cover an area', async ({ page }) => {
+  await planWithGateway(page);
+  await page.getByRole('button', { name: 'Find an access point' }).click();
+  // More than any one access point covers.
+  await page.getByRole('spinbutton', { name: 'Area to cover, in ft²' }).fill('20000');
+  await takeFirst(page, 'Access points to add');
+  await expect.poll(async () => Number(await quantities(page).last().inputValue())).toBeGreaterThan(1);
+});
+
 test('a switch is found that leaves the ports asked for free', async ({ page }) => {
   await planWithGateway(page);
   await page.getByRole('button', { name: 'Find a switch' }).click();

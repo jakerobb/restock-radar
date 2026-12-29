@@ -249,7 +249,7 @@ describe('Find an access point or a camera', () => {
         slug: 'ap',
         known,
         ports: [port({ count: 1, poe_class: 'PoE+', poe_direction: 'in' })],
-        metrics: [metric('power_draw_max_w', 20), metric('wifi_generation', 7)],
+        metrics: [metric('power_draw_max_w', 20), metric('wifi_generation', 7), metric('coverage_sqft', 1500)],
         power: [{ kind: 'poe', poe_class: 'PoE+', detail: 'PoE+' }],
       }),
       // Cheaper, but draws more than the switch has.
@@ -299,6 +299,27 @@ describe('Find an access point or a camera', () => {
     await user.click(within(finder).getAllByRole('button', { name: 'Add 3 × Access Point to the plan' })[0]!);
     await waitFor(() => expect(screen.queryByLabelText('Access points to add')).not.toBeInTheDocument());
     expect(stored('lines')).toEqual(['us/switch:SW-8:1:20000', 'us/ap:AP-1:3:15000']);
+  });
+
+  it('works out how many access points cover an area', async () => {
+    deviceCatalog();
+    const user = userEvent.setup();
+    setPlan([line({})]);
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Find an access point' }));
+    const finder = await screen.findByLabelText('Access points to add');
+    const area = within(finder).getByRole('spinbutton', { name: 'Area to cover, in ft²' });
+    await user.type(area, '4000');
+    expect(finder).toHaveTextContent('The store doesn’t say what one covers, so one may not be enough.');
+    await user.clear(area);
+    expect(within(finder).queryByRole('button', { name: /^Add 3 × / })).not.toBeInTheDocument();
+    await user.type(area, '4000');
+    expect(finder).toHaveTextContent('Outdoor access points are included');
+    await user.selectOptions(within(finder).getByLabelText('Where it goes'), 'Indoors');
+    expect(finder).not.toHaveTextContent('Outdoor access points are included');
+    expect(finder).toHaveTextContent('a rough guide');
+    await user.click(within(finder).getAllByRole('button', { name: 'Add 3 × Access Point to the plan' })[0]!);
+    await waitFor(() => expect(stored('lines')).toEqual(['us/switch:SW-8:1:20000', 'us/ap:AP-1:3:15000']));
   });
 
   it('finds a camera, and adding it leaves the plan to find an NVR', async () => {

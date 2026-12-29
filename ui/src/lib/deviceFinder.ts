@@ -1,7 +1,7 @@
 import type { Derived, Product } from '../api/types';
 import type { CatalogRow } from './catalog';
 import { CAMERA_CATEGORIES, cameraClass, type CameraClass } from './nvrChecks';
-import { lineFor, viewLine } from './plan';
+import { lineFor, MAX_QTY, viewLine } from './plan';
 import type { Internet } from './ispPort';
 import { planChecks, type DerivedLine, type PlanCheck } from './planChecks';
 import type { Powering } from './powering';
@@ -97,6 +97,25 @@ export function acceptsAp(row: CatalogRow, f: ApFilters): boolean {
   return true;
 }
 
+/** A floor area, in the unit of the metric that says how much of it one access point covers. */
+export interface Area {
+  size: number;
+  metric: 'coverage_sqft' | 'coverage_m2';
+}
+
+/** The metric a region's areas are given in: square feet in the US, square metres elsewhere. */
+export const coverageMetric = (region: string): Area['metric'] => (region === 'us' ? 'coverage_sqft' : 'coverage_m2');
+export const AREA_UNIT: Record<Area['metric'], string> = { coverage_sqft: 'ft²', coverage_m2: 'm²' };
+
+/**
+ * How many of an access point cover an area, going by the coverage the store gives for one; null when it gives none. A rough
+ * guide: it divides one by the other, and knows nothing of walls, floors or where they are put.
+ */
+export function unitsToCover(d: Derived | null, area: Area): number | null {
+  const each = metric(d, area.metric);
+  return each === null ? null : Math.max(1, Math.ceil(area.size / each));
+}
+
 const CLASS_RANK: Record<CameraClass, number> = { hd: 0, '2k': 1, '4k': 2 };
 
 /** Whether a camera passes the filters. */
@@ -157,6 +176,8 @@ export interface ListedDevice {
   inStock: boolean;
   /** The checks that would fall short with them added and don't now; none when the plan takes them as it is. */
   problems: PlanCheck[];
+  /** An area was asked for, and the store doesn't say what one covers, so the qty is only the number asked for. */
+  coverageUnknown: boolean;
 }
 
 export interface DeviceOption extends ListedDevice {
@@ -166,13 +187,15 @@ export interface DeviceOption extends ListedDevice {
 
 export interface DeviceSuggestions {
   options: DeviceOption[];
-  /** Every device that passes the filters, those the plan takes as it is first, then cheapest first. */
+  /** Every device that passes the filters, those the plan takes as it is first, then cheapest first; those that may not cover the area asked for come last. */
   all: ListedDevice[];
 }
 
 export interface DeviceSearch {
-  /** How many of the device are wanted. */
+  /** How many of the device are wanted; with an area, the fewest. */
   qty: number;
+  /** The area access points are to cover: each is tried in the number that takes, when that is more than `qty`. */
+  area?: Area;
   /** Only what can be bought now. */
   inStock: boolean;
   accept: (row: CatalogRow) => boolean;
@@ -187,7 +210,8 @@ export interface DeviceSearch {
 /**
  * Tries `qty` of each device that passes the filters added to the plan, and says which checks would then fall short that don't now (more
  * PoE power or ports, room on an NVR, a bigger Network controller). Suggests the cheapest in stock that the plan takes as it is and, when
- * cheaper, the cheapest in stock that would need more; when nothing in stock fits, the cheapest that would once it's back.
+ * cheaper, the cheapest in stock that would need more; when nothing in stock fits, the cheapest that would once it's back. With an area
+ * to cover, one that would take more than a plan line holds is left out, and one that doesn't say what it covers is listed but not suggested.
  */
 export function findDevices(
   plan: DerivedLine[],
@@ -206,7 +230,12 @@ export function findDevices(
     if (s.inStock && row.price.stock !== 'in') {
       continue;
     }
-    const line = lineFor(row.product, s.qty);
+    const toCover = s.area ? unitsToCover(row.derived, s.area) : null;
+    const qty = Math.max(s.qty, toCover ?? 1);
+    if (qty > MAX_QTY) {
+      continue;
+    }
+    const line = lineFor(row.product, qty);
     if (!line) {
       continue;
     }
@@ -214,11 +243,12 @@ export function findDevices(
     const problems = newProblems(before, check([...plan, { view, derived: row.derived }]));
     found.push({
       row,
-      qty: s.qty,
+      qty,
       cents: view.totalCents,
       currency: view.currency,
       inStock: view.state === 'in',
       problems,
+      coverageUnknown: s.area !== undefined && toCover === null,
     });
   }
 
@@ -226,7 +256,8 @@ export function findDevices(
   const best = (xs: ListedDevice[]) =>
     xs.reduce<ListedDevice | undefined>((a, b) => (a === undefined || price(b) < price(a) ? b : a), undefined);
   const fits = (d: ListedDevice) => d.problems.length === 0;
-  const stocked = found.filter((d) => d.inStock);
+  const suitable = found.filter((d) => !d.coverageUnknown);
+  const stocked = suitable.filter((d) => d.inStock);
   const fitting = best(stocked.filter(fits));
   const cheapest = best(stocked);
   const picks: [string, ListedDevice | undefined][] = [
@@ -235,7 +266,7 @@ export function findDevices(
       fitting ? 'Cheaper, but the plan would need more' : 'Cheapest, but the plan would need more',
       cheapest && (!fitting || price(cheapest) < price(fitting)) ? cheapest : undefined,
     ],
-    ['Fits the plan, but not in stock', fitting ? undefined : best(found.filter((d) => !d.inStock && fits(d)))],
+    ['Fits the plan, but not in stock', fitting ? undefined : best(suitable.filter((d) => !d.inStock && fits(d)))],
   ];
   const options: DeviceOption[] = [];
   for (const [label, d] of picks) {
@@ -245,6 +276,7 @@ export function findDevices(
   }
   const all = [...found].sort(
     (a, b) =>
+      Number(a.coverageUnknown) - Number(b.coverageUnknown) ||
       Number(fits(b)) - Number(fits(a)) ||
       price(a) - price(b) ||
       a.row.product.title.localeCompare(b.row.product.title),

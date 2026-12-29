@@ -5,12 +5,15 @@ import { productRef } from '../lib/compare';
 import {
   acceptsAp,
   acceptsCamera,
+  AREA_UNIT,
   CAMERA_FORM_CATEGORY,
   CAMERA_FORM_LABEL,
+  coverageMetric,
   findDevices,
   NO_AP_FILTERS,
   NO_CAMERA_FILTERS,
   type ApFilters,
+  type Area,
   type CameraFilters,
   type CameraForm,
   type ListedDevice,
@@ -52,12 +55,13 @@ function apFacts(row: CatalogRow): string {
   const d = row.derived;
   const gen = metric(d, 'wifi_generation');
   const bands = [...new Set((d?.radios ?? []).filter((r) => r.tech === 'wifi').map((r) => r.band.replace(' GHz', '')))];
-  const sqft = metric(d, 'coverage_sqft');
+  const areaMetric = coverageMetric(row.product.region);
+  const covers = metric(d, areaMetric);
   const fastest = Math.max(0, ...(d?.ports ?? []).filter((p) => p.role === 'data').map((p) => p.max_speed_mbps));
   return [
     gen !== null && `Wi-Fi ${gen}`,
     bands.length > 0 && `${bands.join('/')} GHz`,
-    sqft !== null && `${sqft.toLocaleString()} ft²`,
+    covers !== null && `${covers.toLocaleString()} ${AREA_UNIT[areaMetric]}`,
     fastest > 0 && `${formatSpeed(fastest)} uplink`,
     powerOf(d),
   ]
@@ -108,6 +112,11 @@ function DeviceRow({
       }}
     >
       <FinderFact>{kind === 'ap' ? apFacts(o.row) : cameraFacts(o.row)}</FinderFact>
+      {o.coverageUnknown && (
+        <FinderFact>
+          The store doesn’t say what one covers, so {o.qty === 1 ? 'one may' : `${o.qty} may`} not be enough.
+        </FinderFact>
+      )}
       <FinderFact className={o.problems.length === 0 ? 'text-ok' : 'text-warn'}>
         {o.problems.length === 0
           ? 'The plan takes it as it is.'
@@ -138,6 +147,12 @@ function CountInput({ value, label, onChange }: { value: number; label: string; 
       onBlur={() => setDraft(null)}
     />
   );
+}
+
+/** The area to cover, as typed; anything but a positive number is none. */
+function areaOf(text: string, metricName: Area['metric']): Area | undefined {
+  const size = Number(text);
+  return Number.isFinite(size) && size > 0 ? { size, metric: metricName } : undefined;
 }
 
 const check = 'inline-flex cursor-pointer items-center gap-1.5';
@@ -172,14 +187,18 @@ export function DeviceFinder({
   onClose: () => void;
 }) {
   const [qty, setQty] = useState(1);
+  const [areaText, setAreaText] = useState('');
   const [inStock, setInStock] = useState(false);
   const [ap, setAp] = useState<ApFilters>(NO_AP_FILTERS);
   const [cam, setCam] = useState<CameraFilters>(NO_CAMERA_FILTERS);
+  const areaMetric = coverageMetric(products[0]?.region ?? 'us');
+  const area = useMemo(() => (kind === 'ap' ? areaOf(areaText, areaMetric) : undefined), [kind, areaText, areaMetric]);
   const found = useMemo(() => {
     const byRef = new Map(products.map((p) => [productRef(p), p]));
     const accept = kind === 'ap' ? (r: CatalogRow) => acceptsAp(r, ap) : (r: CatalogRow) => acceptsCamera(r, cam);
     return findDevices(plan, buildCatalog(products, derived), byRef, {
       qty,
+      area,
       inStock,
       accept,
       hosting,
@@ -187,7 +206,7 @@ export function DeviceFinder({
       keepDays,
       internet,
     });
-  }, [kind, plan, products, derived, qty, inStock, ap, cam, hosting, powering, keepDays, internet]);
+  }, [kind, plan, products, derived, qty, area, inStock, ap, cam, hosting, powering, keepDays, internet]);
   const noun = NOUN[kind];
   const filtering =
     inStock ||
@@ -198,19 +217,38 @@ export function DeviceFinder({
   return (
     <FinderCard title={heading} plan={plan} onClose={onClose}>
       <p className="hint mt-1">
-        Each is tried in the plan, as many as you ask for, and says whether the plan takes {qty === 1 ? 'it' : 'them'}{' '}
-        as it is or what it would then fall short on
+        Each is tried in the plan, as many as you ask for, and says whether the plan takes{' '}
+        {qty === 1 && !area ? 'it' : 'them'} as it is or what it would then fall short on
         {kind === 'ap'
           ? ' (PoE power or ports, a switch port, the Network controller’s capacity)'
           : ' (PoE power or ports, room on an NVR)'}
-        . Coverage and placement aren’t worked out.
+        .{' '}
+        {kind === 'ap'
+          ? 'Give an area to see how many of each would cover it.'
+          : 'Coverage and placement aren’t worked out.'}
       </p>
       <fieldset className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <legend className="sr-only">Narrow the suggestions</legend>
         <label className="inline-flex items-center gap-1.5">
-          <span className="text-muted">How many:</span>
+          <span className="text-muted">{area ? 'At least:' : 'How many:'}</span>
           <CountInput value={qty} label={`How many ${noun.many}`} onChange={setQty} />
         </label>
+        {kind === 'ap' && (
+          <label className="inline-flex items-center gap-1.5">
+            <span className="text-muted">Area to cover:</span>
+            <input
+              type="number"
+              min={1}
+              step="any"
+              placeholder="Any"
+              className="w-24 rounded-lg border border-line bg-surface px-2 py-1 text-right text-ink"
+              aria-label={`Area to cover, in ${AREA_UNIT[areaMetric]}`}
+              value={areaText}
+              onChange={(e) => setAreaText(e.target.value)}
+            />
+            <span className="text-muted">{AREA_UNIT[areaMetric]}</span>
+          </label>
+        )}
         <label className={check}>
           <input type="checkbox" checked={inStock} onChange={(e) => setInStock(e.target.checked)} />
           In stock only
@@ -296,9 +334,18 @@ export function DeviceFinder({
           </button>
         )}
       </fieldset>
+      {area && (
+        <p className="hint mt-3">
+          How many it takes is a rough guide, from the coverage the store gives for one. Walls, floors, placement and
+          the access points already in the plan aren’t counted.
+          {ap.place === 'any' && ' Outdoor access points are included: for inside a building, choose “Indoors”.'}
+        </p>
+      )}
       {found.options.length === 0 ? (
         <p className="mt-3 text-sm">
-          No {noun.one} we track{filtering ? ' fits the filters' : ''}.
+          {found.all.length > 0
+            ? `The store doesn’t say what any ${noun.one}${filtering ? ' that fits the filters' : ''} covers.`
+            : `No ${noun.one} we track${filtering ? ' fits the filters' : ''}${area ? `${filtering ? ' and' : ''} covers that with ${MAX_QTY} or fewer` : ''}.`}
         </p>
       ) : (
         <OptionList>
