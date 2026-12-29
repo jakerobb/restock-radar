@@ -103,7 +103,9 @@ its ports. The plan is wired the way a network builder would:
   cable is both its power and its uplink, and takes one port upstream. When
   another uplink would be faster (it has an SFP+ port, say, and there is a free
   cage upstream), it has both, and takes two. It is never the root when another
-  switch powers it.
+  switch powers it. The same goes for one powered by an
+  [injector](#poe-injectors): its uplink runs through the injector, which then
+  takes no port of its own.
 
 A switch with SFP cages that has to be uplinked over copper for want of a free
 cage upstream gets a warning recommending something with more SFP connections
@@ -154,7 +156,8 @@ a device that a switch would power but slower than it could run.
 - An injector counts as a one-port PoE supplier of its own that takes a switch
   port and an AC outlet. What runs through it goes no faster than the port it is
   plugged into, which is why the plan may put an injector on a gateway's 10 GbE
-  port. It is drawn under the switch it plugs into, with the device under it.
+  port. It is drawn under the switch it plugs into, with the device, or the
+  switch, that it powers under it.
 - The plan is tried both ways, with some devices given to injectors, and the
   arrangement that leaves the fewest devices without a port wins; ties go to the
   fewest below 1 GbE, then the least speed lost, then the fewest on a gateway's

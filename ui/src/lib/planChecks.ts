@@ -47,15 +47,24 @@ export interface Link {
 /** Where the checks put things, for drawing the plan as a graph: filled in by the checks as they run. */
 export interface Trace {
   /** The devices on a switch or injector for their power (and so their port). Of the switches among them, only some are here: see `poeSwitches`. */
-  poeHosts?: { line: DerivedLine; host: UnitRef; link: Link }[];
+  poeHosts?: { line: DerivedLine; n: number; host: UnitRef; link: Link }[];
   /** PoE devices with no switch to be on. */
   poeLost?: DerivedLine[];
   /** Every switch that is to run on PoE, and whether anything powers it. */
   poeSwitches?: { unit: UnitRef; powered: boolean }[];
-  /** What each switch plugs into; null for the network outside the plan. A `mirror` is its second uplink, to the shadow of its gateway. */
-  uplinks?: { unit: UnitRef; parent: UnitRef | null; link: Link; mirror?: true }[];
+  /**
+   * What each switch plugs into; null for the network outside the plan. A `mirror` is its second uplink, to the shadow of its gateway.
+   * `via` is the PoE injector on the way, which powers the switch, and the fastest that injector goes; it isn't among `portHosts`.
+   */
+  uplinks?: {
+    unit: UnitRef;
+    parent: UnitRef | null;
+    link: Link;
+    mirror?: true;
+    via?: { unit: UnitRef; capable: number };
+  }[];
   /** The other devices on a switch or gateway port. */
-  portHosts?: { line: DerivedLine; host: UnitRef; link: Link }[];
+  portHosts?: { line: DerivedLine; n: number; host: UnitRef; link: Link }[];
   /** The ports each switch or gateway has left once everything is plugged in. */
   spare?: { unit: UnitRef; spare: number }[];
   /** The same, by group of alike ports: how many of each are free (a combo position lists both of its ports, and is one free port). */
@@ -402,6 +411,8 @@ interface PoeOutcome {
   onSwitches: number | null;
   /** Which switch or gateway (by line and unit) each of those went on, the speed of the port group it took, and which switch it is, if it is one. */
   hosted: PoeHost[];
+  /** The same, for the switches that went on an injector. */
+  injected: PoeHost[];
   /** Devices left with no port or power, on a switch or an injector. */
   stranded: number;
   /** How many units of each injector line have a device on them. */
@@ -732,19 +743,22 @@ function poeCheck(
     // Cameras on an NVR's PoE ports take none of a switch's or gateway's, so only a switch or gateway counts as a host.
     const onNetwork = (k: number) => isSwitchLine(units[k]!.line) || isGatewayLine(units[k]!.line);
     outcome.onSwitches = placed.filter((at) => at !== null && !injectorUnit[at.unit] && onNetwork(at.unit)).length;
-    outcome.hosted = placed.flatMap((at, i) =>
-      at !== null && !injectorUnit[at.unit] && onNetwork(at.unit)
-        ? [
+    const hosts = placed.flatMap((at, i): (PoeHost & { unit: number })[] =>
+      at === null
+        ? []
+        : [
             {
+              unit: at.unit,
               line: units[at.unit]!.line,
               n: units[at.unit]!.n,
               speed: groups[at.group]!.speed,
               poeClass: groups[at.group]!.poeClass,
               ...(isSwitchLine(unitOf[i]!.line) ? { feeds: unitOf[i]! } : {}),
             },
-          ]
-        : [],
+          ],
     );
+    outcome.hosted = hosts.filter((h) => !injectorUnit[h.unit] && onNetwork(h.unit));
+    outcome.injected = hosts.filter((h) => injectorUnit[h.unit] && h.feeds);
     outcome.stranded = stranded.length;
     outcome.carrying = new Map();
     placed.forEach((at) => {
@@ -768,6 +782,7 @@ function poeCheck(
         ? [
             {
               line: d.line,
+              n: unitOf[i]!.n,
               host: units[placed[i]!.unit]!,
               link: {
                 speed: Math.min(
@@ -1449,6 +1464,7 @@ function layout(lines: DerivedLine[], powering: Powering, internet: Internet, pi
   const outcome: PoeOutcome = {
     onSwitches: null,
     hosted: [],
+    injected: [],
     stranded: 0,
     carrying: new Map(),
     slowed: 0,
@@ -1458,19 +1474,54 @@ function layout(lines: DerivedLine[], powering: Powering, internet: Internet, pi
   const hasInjector = lines.some((l) => isInjector(l.derived));
   let poe = poeCheck(lines, powering, hasInjector ? undefined : trace, outcome, pins, undefined, internet);
   // Only the devices on a switch's PoE port take one of its ports: those on an injector take its (which is a device with a port of its own), and those with nothing take none.
-  const hosted = outcome.hosted;
+  let hosted = outcome.hosted;
   const scratch: Trace = trace ?? {};
-  const net = netPortCheck(lines, hosted, (l) => isPoePowered(l, powering), scratch, false, outcome.carrying, internet);
+  const wired = () =>
+    netPortCheck(
+      lines,
+      hosted,
+      (l) => isPoePowered(l, powering),
+      scratch,
+      false,
+      outcome.carrying,
+      internet,
+      outcome.injected,
+    );
+  let net = wired();
   const stranded = outcome.stranded;
   if (hasInjector) {
     // What runs through an injector goes no faster than the port the injector is on, so the PoE check is run again knowing those.
-    const links: InjectorLinks = new Map();
-    for (const h of scratch.portHosts ?? []) {
-      if (isInjector(h.line.derived)) {
-        links.set(h.line, [...(links.get(h.line) ?? []), h.link.speed]);
+    // That can put a switch on another injector, and then the wiring, which runs through it, is done again: a few rounds settle it.
+    const fed = () =>
+      outcome.injected
+        .map((h) => `${lines.indexOf(h.line)}#${h.n}>${lines.indexOf(h.feeds!.line)}#${h.feeds!.n}`)
+        .sort()
+        .join();
+    for (let round = 0; round < 3; round++) {
+      const links: InjectorLinks = new Map();
+      const add = (u: UnitRef, speed: number) => {
+        const row = links.get(u.line) ?? [];
+        row[u.n] = speed;
+        links.set(u.line, row);
+      };
+      for (const h of scratch.portHosts ?? []) {
+        if (isInjector(h.line.derived)) {
+          add(h, h.link.speed);
+        }
       }
+      for (const l of scratch.uplinks ?? []) {
+        if (l.via) {
+          add(l.via.unit, l.link.speed);
+        }
+      }
+      const before = fed();
+      poe = poeCheck(lines, powering, trace, outcome, pins, links, internet);
+      if (fed() === before) {
+        break;
+      }
+      hosted = outcome.hosted;
+      net = wired();
     }
-    poe = poeCheck(lines, powering, trace, outcome, pins, links, internet);
   }
   // An injector for each device left without needs a switch port to plug into: say so when there is one to spare.
   // A gateway with only PoE devices on it has no ports check to show, but still has ports to spare.

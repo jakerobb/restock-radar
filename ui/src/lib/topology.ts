@@ -142,7 +142,7 @@ export function buildTopology(
   // Devices on the same switch that are the same product share a box, unless they are plugged in differently, which would otherwise be hidden.
   const groups = new Map<
     string,
-    { host: UnitRef; line: DerivedLine; n: number; uplink: TopoNode['uplink']; poe: boolean }
+    { host: UnitRef; line: DerivedLine; units: number[]; uplink: TopoNode['uplink']; poe: boolean }
   >();
   const hosted = [
     ...(trace.portHosts ?? []).map((h) => ({ ...h, poe: false })),
@@ -153,21 +153,25 @@ export function buildTopology(
     const key = `${unitKey(h.host)}|${lineKey(h.line.view.line)}|${uplink.label}|${uplink.slow}`;
     const g = groups.get(key);
     if (g) {
-      g.n++;
+      g.units.push(h.n);
     } else {
-      groups.set(key, { host: h.host, line: h.line, n: 1, uplink, poe: h.poe });
+      groups.set(key, { host: h.host, line: h.line, units: [h.n], uplink, poe: h.poe });
     }
   }
   const devices = [...groups.entries()].sort((a, b) => name(a[1].line).localeCompare(name(b[1].line)));
-  /** The boxes of a line's units that other devices can be plugged into (an NVR with PoE ports), in unit order, with how many units each holds. */
-  const deviceBoxes = new Map<string, { node: TopoNode; n: number }[]>();
+  /** The boxes of a line's units that other devices can be plugged into (an NVR with PoE ports), and which units each holds. */
+  const deviceBoxes = new Map<string, { node: TopoNode; units: number[] }[]>();
+  const addBox = (line: DerivedLine, node: TopoNode, units: number[]) => {
+    const lk = lineKey(line.view.line);
+    deviceBoxes.set(lk, [...(deviceBoxes.get(lk) ?? []), { node, units }]);
+  };
   for (const [key, g] of devices) {
-    const { checks, ...rest } = extras(g.line, g.n);
+    const { checks, ...rest } = extras(g.line, g.units.length);
     const node: TopoNode = {
       key,
       title: name(g.line),
       kind: 'device',
-      qty: g.n,
+      qty: g.units.length,
       uplink: g.uplink,
       ...(isDescribed(g.line) ? { described: true as const } : {}),
       ...rest,
@@ -175,8 +179,7 @@ export function buildTopology(
       children: [],
     };
     add(g.host, node);
-    const lk = lineKey(g.line.view.line);
-    deviceBoxes.set(lk, [...(deviceBoxes.get(lk) ?? []), { node, n: g.n }]);
+    addBox(g.line, node, g.units);
   }
 
   const node = (u: { ref: UnitRef; kind: 'gateway' | 'switch' }): TopoNode => {
@@ -209,9 +212,31 @@ export function buildTopology(
   }
   const roots: TopoNode[] = gateways.map((g) => nodes.get(unitKey(g.ref))!);
   const orphans: TopoNode[] = [];
+  /** A switch's box, under that of the injector its uplink goes through when there is one. */
+  const throughInjector = (n: TopoNode, key: string): TopoNode => {
+    const up = uplinks.find((l) => l.via && unitKey(l.unit) === key);
+    if (!up?.via) {
+      return n;
+    }
+    const { line, n: at } = up.via.unit;
+    n.uplink = uplinkOf({ ...up.link, media: 'RJ45' });
+    const { checks, ...rest } = extras(line, 1);
+    const box: TopoNode = {
+      key: `via:${unitKey(up.via.unit)}`,
+      title: name(line),
+      kind: 'device',
+      qty: 1,
+      uplink: uplinkOf({ ...up.link, capable: up.via.capable }),
+      ...rest,
+      checks: ['net-ports', ...POE_CHECKS, ...checks],
+      children: [n],
+    };
+    addBox(line, box, [at]);
+    return box;
+  };
   for (const u of units.filter((u) => u.kind === 'switch')) {
-    const n = nodes.get(unitKey(u.ref))!;
     const key = unitKey(u.ref);
+    const n = throughInjector(nodes.get(key)!, key);
     if (!parentOf.has(key)) {
       orphans.push({ ...n, problem: 'No uplink port' });
     } // no uplink was found for it
@@ -235,8 +260,8 @@ export function buildTopology(
       continue;
     }
     const cut = k.lastIndexOf('#');
-    let at = Number(k.slice(cut + 1));
-    const box = deviceBoxes.get(k.slice(0, cut))?.find((b) => (at -= b.n) < 0);
+    const at = Number(k.slice(cut + 1));
+    const box = deviceBoxes.get(k.slice(0, cut))?.find((b) => b.units.includes(at));
     if (box) {
       box.node.children = [...box.node.children, ...kids];
     }
