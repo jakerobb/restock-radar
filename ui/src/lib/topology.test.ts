@@ -125,6 +125,68 @@ describe('buildTopology', () => {
   });
 });
 
+describe('buildTopology with a switch that only runs on PoE', () => {
+  const small = (qty = 1) =>
+    item('small', qty, 'Switches', {
+      ports: [port({ count: 1, poe_class: 'PoE', poe_direction: 'in' }), port({ count: 4 })],
+      metrics: [metric('power_draw_max_w', 5)],
+    });
+  const boxes = (n: TopoNode): TopoNode[] => [n, ...n.children.flatMap(boxes)];
+
+  it('draws it once, as a switch, under the one that powers it', () => {
+    const t = buildTopology([gw(), sw('sw', [{ count: 1 }, poeOut(4)]), small(2)])!;
+    expect(t.roots.map(show)).toEqual(['GW[SW[SMALL #1, SMALL #2]]']);
+    const node = t.roots[0]!.children[0]!.children[0]!;
+    expect(node).toMatchObject({ kind: 'switch', uplink: { label: '1GbE RJ45' }, spare: 4 });
+    expect(node.problem).toBeUndefined();
+    expect(node.checks).toEqual(expect.arrayContaining(['net-ports', 'poe-power', 'poe-ports', 'poe-layout']));
+  });
+
+  it('says on its own box when nothing can power it', () => {
+    const problems = (lines: DerivedLine[]) =>
+      buildTopology(lines)!
+        .roots.flatMap(boxes)
+        .filter((n) => n.title.startsWith('SMALL'))
+        .map((n) => [n.title, n.kind, n.problem]);
+    const missing = 'No PoE port or power left';
+    // One PoE port for two of them, and then none at all.
+    expect(problems([gw(), sw('sw', [{ count: 8 }, poeOut(1)]), small(2)])).toEqual([
+      ['SMALL #1', 'switch', undefined],
+      ['SMALL #2', 'switch', missing],
+    ]);
+    expect(problems([gw(), sw('sw', [{ count: 8 }]), small()])).toEqual([['SMALL', 'switch', missing]]);
+  });
+
+  it('is drawn once when an injector powers it', () => {
+    const injector = item('inj', 1, 'Accessories', {
+      ports: [
+        port({ count: 1, source: 'injector' }),
+        port({ count: 1, poe_class: 'PoE', poe_direction: 'out', source: 'injector' }),
+      ],
+      metrics: [metric('poe_budget_w', 15.4)],
+    });
+    const all = buildTopology([gw(), sw('sw', [{ count: 8 }]), injector, small()])!.roots.flatMap(boxes);
+    expect(all.filter((n) => n.title === 'SMALL').map((n) => [n.kind, n.problem])).toEqual([['switch', undefined]]);
+  });
+});
+
+describe('buildTopology with a switch that has several PoE inputs', () => {
+  it('says on its box when nothing can power it', () => {
+    const flex = item('flex', 1, 'Switches', {
+      ports: [port({ count: 1, poe_class: 'PoE++', poe_direction: 'in' }), port(poeOut(4))],
+      poe_budget: [
+        { name: 'PoE++ input', watts: 46, selected: false },
+        { name: 'PoE+ input', watts: 20, selected: false },
+      ],
+    });
+    const box = (lines: DerivedLine[]) => buildTopology(lines)!.roots[0]!.children[0]!;
+    expect(box([gw(), flex])).toMatchObject({ title: 'FLEX', problem: 'No PoE port or power left' });
+    const host = box([gw(), sw('sw', [{ count: 8 }, { ...poeOut(1), poe_class: 'PoE++' }]), flex]);
+    expect(show(host)).toBe('SW[FLEX]');
+    expect(host.children[0]!.problem).toBeUndefined();
+  });
+});
+
 describe('buildTopology with a PoE injector', () => {
   it('hangs the device an injector powers from the injector, which is plugged into the switch', () => {
     const injector = item('inj', 1, 'Accessories', {

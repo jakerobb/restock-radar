@@ -310,6 +310,7 @@ arrangement the checks found, not to scale.
 - The gateway is at the top, the switches under what they uplink to, and the
   devices under the switch they were given a port or PoE power on. Identical
   devices share a box with a count unless they are plugged in differently.
+  A switch powered by PoE is drawn once, as a switch.
 - The gateways of a [shadow mode](#shadow-mode) pair are side by side in one
   frame, and what hangs from it is plugged into both. A WAN switch is above the
   gateways.
@@ -319,6 +320,8 @@ arrangement the checks found, not to scale.
   box shows its rack height, wall outlets and, when it can't be had now, its
   stock.
 - What has nothing to plug into hangs from the first root as a dashed red box.
+  A switch that is to run on PoE and has nothing to power it is dashed red
+  too, under what it uplinks to.
 - Hovering a check outlines the boxes it is about, and the reverse.
 - It sits below the plan, shut on a narrow screen, or across the full width
   above the plan and the checks, open, in the two-column layout. A zoom control
