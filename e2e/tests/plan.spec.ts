@@ -51,3 +51,15 @@ test('a third-party switch powered by PoE needs a PoE port in the plan, and take
   await expect(checks).toContainText('Devices draw up to 4 W of the 60 W supplied.');
   await expect(checks).toContainText('The rack requires 1 AC outlet:Closet switch');
 });
+
+test('the third-party gear form fits on a phone', async ({ page }) => {
+  await page.goto('/plan');
+  await page.getByRole('button', { name: 'Add third-party gear' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('group', { name: 'Ports 1' })).toBeVisible();
+  // An ordinary phone, and about the narrowest there is.
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth), `at ${width} px`).toBe(0);
+  }
+});

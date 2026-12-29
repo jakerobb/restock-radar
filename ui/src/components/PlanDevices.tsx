@@ -97,7 +97,7 @@ export function DeviceDialog({
           }
         }}
       >
-        <div className="grid grid-cols-[1fr_6rem] gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
           <label className="flex flex-col gap-1 text-sm">
             Name <span className="sr-only">(optional)</span>
             <TextInput
@@ -246,7 +246,11 @@ function GroupRow({
 }) {
   const speeds = MEDIA_SPEEDS[group.media];
   return (
-    <fieldset className="grid grid-cols-[4.5rem_1fr_1fr_1fr_auto] items-end gap-2" aria-label={`Ports ${n}`}>
+    // Two fields to a row on a phone, where a line keeps one run of ports apart from the next; all in one row when there is room.
+    <fieldset
+      className="grid grid-cols-2 items-end gap-2 border-b border-line pb-3 sm:grid-cols-[4.5rem_1fr_1fr_1fr_auto] sm:border-0 sm:pb-0"
+      aria-label={`Ports ${n}`}
+    >
       <label className="flex flex-col gap-1 text-xs">
         Ports
         <TextInput
@@ -313,17 +317,15 @@ function GroupRow({
           ))}
         </Select>
       </label>
-      {onRemove ? (
+      {onRemove && (
         <button
           type="button"
-          className="mb-2 cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink"
+          className="col-span-2 cursor-pointer justify-self-end sm:col-span-1 sm:mb-2 text-sm text-muted underline underline-offset-2 hover:text-ink"
           aria-label={`Remove ports ${n}`}
           onClick={onRemove}
         >
           Remove
         </button>
-      ) : (
-        <span />
       )}
     </fieldset>
   );
@@ -449,7 +451,7 @@ export function GearDialog({
             </Select>
           </label>
         )}
-        <div className="grid grid-cols-[1fr_6rem] gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
           <label className="flex flex-col gap-1 text-sm">
             Name <span className="sr-only">(optional)</span>
             <TextInput
