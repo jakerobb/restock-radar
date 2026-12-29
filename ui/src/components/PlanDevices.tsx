@@ -566,7 +566,8 @@ export function GearDialog({
                   />
                 </label>
               )}
-              <label className="flex flex-col gap-1 text-sm">
+              {/* Its options are the longest here, and don't fit in one column until the dialog is at its full width. */}
+              <label className="col-span-2 flex flex-col gap-1 text-sm md:col-span-1">
                 Mounting
                 <Select value={rackUnits} onChange={(e) => setRackUnits(Number(e.target.value))}>
                   <option value={0}>Desktop or shelf</option>
