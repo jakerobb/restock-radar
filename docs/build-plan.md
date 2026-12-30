@@ -423,7 +423,10 @@ that would once back.
 - Access points can be given an area to cover, in square feet in the US and
   square metres elsewhere. Each is then tried in the number that takes, going by
   the coverage the store gives for one, and never fewer than asked for, so the
-  cheapest is the cheapest for the whole area. This is a rough guide: walls,
+  cheapest is the cheapest for the whole area. One that covers it all is enough.
+  When it takes more, each counts for 75% of its coverage, since neighbours have
+  to overlap: circles leave no gaps at 83% at best, and roaming needs more
+  overlap than that. This is a rough guide: walls,
   floors, placement and the access points already in the plan aren't counted. One
   whose coverage the store doesn't give is listed last, and not suggested.
 

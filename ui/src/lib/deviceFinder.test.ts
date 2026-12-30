@@ -234,15 +234,15 @@ describe('findDevices', () => {
     it('tries each in the number that covers it, and picks the cheapest for them all', () => {
       const c = covering({ u6: 1000, u7: 2000, outdoor: 5000, wall: 500 });
       const found = search(c, 2000);
-      expect(qtys(found)).toEqual({ u6: 2, u7: 1, outdoor: 1, wall: 4 });
-      // One u7 at $190 undercuts two u6 at $100 each.
+      expect(qtys(found)).toEqual({ u6: 3, u7: 1, outdoor: 1, wall: 6 });
+      // One u7 at $190 undercuts three u6 at $100 each.
       expect(found.options.map((o) => [o.label, o.row.product.slug])).toEqual([['Cheapest that fits the plan', 'u7']]);
-      expect(qtys(search(c, 2001))).toEqual({ u6: 3, u7: 2, outdoor: 1, wall: 5 });
+      expect(qtys(search(c, 2001))).toEqual({ u6: 3, u7: 2, outdoor: 1, wall: 6 });
     });
 
     it('never tries fewer than asked for', () => {
       const c = covering({ u6: 1000, u7: 2000, outdoor: 5000, wall: 500 });
-      expect(qtys(search(c, 2000, 3))).toEqual({ u6: 3, u7: 3, outdoor: 3, wall: 4 });
+      expect(qtys(search(c, 2000, 3))).toEqual({ u6: 3, u7: 3, outdoor: 3, wall: 6 });
     });
 
     it('lists one that does not say what it covers last, and does not suggest it', () => {
@@ -254,12 +254,23 @@ describe('findDevices', () => {
 
     it('leaves out one that would take more than a line of the plan holds', () => {
       const c = covering({ u6: 1000, u7: 2000, outdoor: 5000, wall: 500 });
-      expect(qtys(search(c, 99_000))).toEqual({ u6: 99, u7: 50, outdoor: 20 });
+      expect(qtys(search(c, 74_250))).toEqual({ u6: 99, u7: 50, outdoor: 20 });
+    });
+
+    it('counts overlap only when it takes more than one', () => {
+      const d = derived({ metrics: [metric('coverage_sqft', 1500)] });
+      const units = (size: number) => unitsToCover(d, { size, metric: 'coverage_sqft' });
+      expect(units(1500)).toBe(1);
+      expect(units(1501)).toBe(2);
+      // Each counts for 1,125 ft².
+      expect(units(2250)).toBe(2);
+      expect(units(2251)).toBe(3);
+      expect(units(4000)).toBe(4);
     });
 
     it('works in square metres too, and can not tell without a coverage', () => {
       const d = derived({ metrics: [metric('coverage_m2', 140)] });
-      expect(unitsToCover(d, { size: 280, metric: 'coverage_m2' })).toBe(2);
+      expect(unitsToCover(d, { size: 280, metric: 'coverage_m2' })).toBe(3);
       expect(unitsToCover(d, { size: 1, metric: 'coverage_m2' })).toBe(1);
       expect(unitsToCover(derived({}), { size: 280, metric: 'coverage_m2' })).toBeNull();
     });

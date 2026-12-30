@@ -12,6 +12,7 @@ import {
   findDevices,
   NO_AP_FILTERS,
   NO_CAMERA_FILTERS,
+  OVERLAP_FACTOR,
   type ApFilters,
   type Area,
   type CameraFilters,
@@ -336,8 +337,9 @@ export function DeviceFinder({
       </fieldset>
       {area && (
         <p className="hint mt-3">
-          How many it takes is a rough guide, from the coverage the store gives for one. Walls, floors, placement and
-          the access points already in the plan aren’t counted.
+          How many it takes is a rough guide, from the coverage the store gives for one, less{' '}
+          {Math.round((1 - OVERLAP_FACTOR) * 100)}% for overlap when it takes more than one. Walls, floors, placement
+          and the access points already in the plan aren’t counted.
           {ap.place === 'any' && ' Outdoor access points are included: for inside a building, choose “Indoors”.'}
         </p>
       )}

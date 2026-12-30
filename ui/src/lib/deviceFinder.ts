@@ -108,12 +108,21 @@ export const coverageMetric = (region: string): Area['metric'] => (region === 'u
 export const AREA_UNIT: Record<Area['metric'], string> = { coverage_sqft: 'ft²', coverage_m2: 'm²' };
 
 /**
- * How many of an access point cover an area, going by the coverage the store gives for one; null when it gives none. A rough
- * guide: it divides one by the other, and knows nothing of walls, floors or where they are put.
+ * How much of its stated coverage each access point is counted for when it takes more than one: the rest overlaps its neighbours'.
+ * Circles laid out as well as they can be, with no gaps, come to 83%; the rest of the allowance is for roaming between them.
+ */
+export const OVERLAP_FACTOR = 0.75;
+
+/**
+ * How many of an access point cover an area, going by the coverage the store gives for one; null when it gives none. One that covers
+ * it all is enough; any more overlap (OVERLAP_FACTOR). A rough guide, which knows nothing of walls, floors or where they are put.
  */
 export function unitsToCover(d: Derived | null, area: Area): number | null {
   const each = metric(d, area.metric);
-  return each === null ? null : Math.max(1, Math.ceil(area.size / each));
+  if (each === null) {
+    return null;
+  }
+  return area.size <= each ? 1 : Math.ceil(area.size / (each * OVERLAP_FACTOR));
 }
 
 const CLASS_RANK: Record<CameraClass, number> = { hd: 0, '2k': 1, '4k': 2 };
