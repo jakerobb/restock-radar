@@ -421,14 +421,22 @@ that would once back.
   chime. They can be narrowed by kind (bullet, dome or turret, compact, PTZ,
   doorbell) and resolution class (2K or more, 4K).
 - Access points can be given an area to cover, in square feet in the US and
-  square metres elsewhere. Each is then tried in the number that takes, going by
-  the coverage the store gives for one, and never fewer than asked for, so the
-  cheapest is the cheapest for the whole area. One that covers it all is enough.
-  When it takes more, each counts for 75% of its coverage, since neighbours have
-  to overlap: circles leave no gaps at 83% at best, and roaming needs more
-  overlap than that. This is a rough guide: walls,
-  floors, placement and the access points already in the plan aren't counted. One
-  whose coverage the store doesn't give is listed last, and not suggested.
+  square metres elsewhere, and the floors it is spread over. Each is then tried in
+  the number that takes, going by the coverage the store gives for one, and never
+  fewer than asked for, so the cheapest is the cheapest for the whole area.
+  - **Overlap.** One that covers a floor by itself is enough for it. When a floor
+    takes more, each counts for 75% of its coverage, since neighbours have to
+    overlap: circles leave no gaps at 83% at best, and roaming needs more overlap
+    than that.
+  - **Floors.** The area is split evenly between them, and each has access points
+    of its own.
+  - **What the plan has** counts first: its access points, and gateways with Wi-Fi
+    built in. Nothing says which floor they are on, so they are taken to be where
+    they help most. Outdoor ones don't count toward an indoor area, nor indoor
+    ones toward an outdoor one.
+  - **Unknown coverage.** An access point the store gives no coverage for is
+    listed last and not suggested, and one in the plan is named as not counted.
+  - This is a rough guide: walls and placement aren't counted.
 
 The finders can be narrowed to:
 

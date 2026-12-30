@@ -3,12 +3,16 @@ import { buildCatalog } from './catalog';
 import {
   acceptsAp,
   acceptsCamera,
+  areaLeft,
   findDevices,
   isCamera,
   newProblems,
   NO_AP_FILTERS,
   NO_CAMERA_FILTERS,
+  sizeLeft,
   unitsToCover,
+  type Area,
+  type ApPlace,
 } from './deviceFinder';
 import { viewLine, type PlanLine } from './plan';
 import type { DerivedLine, PlanCheck } from './planChecks';
@@ -224,7 +228,7 @@ describe('findDevices', () => {
     const search = (c: ReturnType<typeof catalog>, size: number, qty = 1) =>
       findDevices(plan(c, ['gw', 1]), c.rows, c.map, {
         qty,
-        area: { size, metric: 'coverage_sqft' },
+        area: areaLeft([], { size, metric: 'coverage_sqft' }, 1, 'any'),
         inStock: false,
         accept,
       });
@@ -259,7 +263,7 @@ describe('findDevices', () => {
 
     it('counts overlap only when it takes more than one', () => {
       const d = derived({ metrics: [metric('coverage_sqft', 1500)] });
-      const units = (size: number) => unitsToCover(d, { size, metric: 'coverage_sqft' });
+      const units = (size: number) => unitsToCover(d, areaLeft([], { size, metric: 'coverage_sqft' }, 1, 'any'));
       expect(units(1500)).toBe(1);
       expect(units(1501)).toBe(2);
       // Each counts for 1,125 ft².
@@ -270,9 +274,92 @@ describe('findDevices', () => {
 
     it('works in square metres too, and can not tell without a coverage', () => {
       const d = derived({ metrics: [metric('coverage_m2', 140)] });
-      expect(unitsToCover(d, { size: 280, metric: 'coverage_m2' })).toBe(3);
-      expect(unitsToCover(d, { size: 1, metric: 'coverage_m2' })).toBe(1);
-      expect(unitsToCover(derived({}), { size: 280, metric: 'coverage_m2' })).toBeNull();
+      const m2 = (size: number) => areaLeft([], { size, metric: 'coverage_m2' }, 1, 'any');
+      expect(unitsToCover(d, m2(280))).toBe(3);
+      expect(unitsToCover(d, m2(1))).toBe(1);
+      expect(unitsToCover(derived({}), m2(280))).toBeNull();
+    });
+
+    describe('and what the plan has', () => {
+      const c = covering({ u6: 1000, u7: 2000, outdoor: 5000 });
+      const sqft = (size: number): Area => ({ size, metric: 'coverage_sqft' });
+      const u6 = c.ds.find((d) => d.slug === 'u6')!;
+      const left = (items: [string, number][], size: number, floors = 1, place: ApPlace = 'indoor') =>
+        areaLeft(plan(c, ...items), sqft(size), floors, place);
+
+      it('counts the access points in the plan, and overlaps more with them', () => {
+        const a = left([['u6', 2]], 4000);
+        expect(sizeLeft(a)).toBe(2500);
+        expect(unitsToCover(u6, a)).toBe(4);
+        // The 900 ft² left is less than one covers, but has to overlap the one that is there.
+        expect(unitsToCover(u6, left([['u6', 1]], 1650))).toBe(2);
+      });
+
+      it('needs no more when the plan covers it, and then goes by the number asked for', () => {
+        const a = left([['u7', 1]], 2000);
+        expect(sizeLeft(a)).toBe(0);
+        expect(unitsToCover(derived({}), a)).toBe(0);
+        const found = findDevices(plan(c, ['gw', 1], ['u7', 1]), c.rows, c.map, {
+          qty: 1,
+          area: a,
+          inStock: false,
+          accept,
+        });
+        expect(found.all.every((o) => o.qty === 1 && !o.coverageUnknown)).toBe(true);
+      });
+
+      it('leaves outdoor ones out indoors, and the rest out outdoors', () => {
+        const both: [string, number][] = [
+          ['u6', 1],
+          ['outdoor', 1],
+        ];
+        const slugs = (place: ApPlace) => left(both, 9000, 1, place).counted.map((l) => l.view.product!.slug);
+        expect(slugs('indoor')).toEqual(['u6']);
+        expect(slugs('wall')).toEqual(['u6']);
+        expect(slugs('outdoor')).toEqual(['outdoor']);
+        expect(slugs('any')).toEqual(['u6', 'outdoor']);
+      });
+
+      it('says which access points have no coverage to count, and ignores what is not one', () => {
+        const a = left(
+          [
+            ['gw', 1],
+            ['wall', 1],
+            ['bridge', 1],
+          ],
+          1000,
+        );
+        expect(a.counted).toEqual([]);
+        expect(a.unknown.map((l) => l.view.product!.slug)).toEqual(['wall']);
+        expect(sizeLeft(a)).toBe(1000);
+      });
+
+      it('counts a gateway with Wi-Fi built in', () => {
+        const router = catalog([
+          {
+            slug: 'router',
+            category: 'cloud-gateways-wifi-integrated',
+            type: 'Gateways',
+            cents: 20000,
+            d: { metrics: [metric('coverage_sqft', 1750)] },
+          },
+        ]);
+        expect(sizeLeft(areaLeft(plan(router, ['router', 1]), sqft(1750), 1, 'indoor'))).toBe(0);
+      });
+
+      it('covers each floor by itself', () => {
+        const u7 = c.ds.find((d) => d.slug === 'u7')!;
+        expect(unitsToCover(u7, left([], 2400))).toBe(2);
+        expect(unitsToCover(u7, left([], 2400, 3))).toBe(3);
+        expect(unitsToCover(u6, left([], 4000, 2))).toBe(6);
+      });
+
+      it('puts what the plan has on the floors with the most left', () => {
+        const u7 = c.ds.find((d) => d.slug === 'u7')!;
+        expect(unitsToCover(u7, left([['u7', 2]], 2400, 3))).toBe(1);
+        // 750 of each 2,000 ft² floor, not 1,500 of one.
+        expect(left([['u6', 2]], 4000, 2).floors.map((f) => f.left)).toEqual([1250, 1250]);
+      });
     });
   });
 

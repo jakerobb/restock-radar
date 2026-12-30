@@ -5,16 +5,20 @@ import { productRef } from '../lib/compare';
 import {
   acceptsAp,
   acceptsCamera,
+  areaLeft,
   AREA_UNIT,
   CAMERA_FORM_CATEGORY,
   CAMERA_FORM_LABEL,
   coverageMetric,
   findDevices,
+  MAX_FLOORS,
   NO_AP_FILTERS,
   NO_CAMERA_FILTERS,
   OVERLAP_FACTOR,
+  sizeLeft,
   type ApFilters,
   type Area,
+  type AreaLeft,
   type CameraFilters,
   type CameraForm,
   type ListedDevice,
@@ -127,21 +131,31 @@ function DeviceRow({
   );
 }
 
-/** A whole number of devices from 1 to MAX_QTY; the box can be cleared and retyped in, and shows the real number once left. */
-function CountInput({ value, label, onChange }: { value: number; label: string; onChange: (n: number) => void }) {
+/** A whole number from 1 to `max` (MAX_QTY for devices); the box can be cleared and retyped in, and shows the real number once left. */
+function CountInput({
+  value,
+  label,
+  max = MAX_QTY,
+  onChange,
+}: {
+  value: number;
+  label: string;
+  max?: number;
+  onChange: (n: number) => void;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <input
       type="number"
       min={1}
-      max={MAX_QTY}
+      max={max}
       className="w-16 rounded-lg border border-line bg-surface px-2 py-1 text-right text-ink"
       aria-label={label}
       value={draft ?? value}
       onChange={(e) => {
         setDraft(e.target.value);
         const n = Number(e.target.value);
-        if (e.target.value !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_QTY) {
+        if (e.target.value !== '' && Number.isInteger(n) && n >= 1 && n <= max) {
           onChange(n);
         }
       }}
@@ -154,6 +168,33 @@ function CountInput({ value, label, onChange }: { value: number; label: string; 
 function areaOf(text: string, metricName: Area['metric']): Area | undefined {
   const size = Number(text);
   return Number.isFinite(size) && size > 0 ? { size, metric: metricName } : undefined;
+}
+
+const lineNames = (ls: DerivedLine[]): string =>
+  ls
+    .map((l) => `${l.view.line.qty > 1 ? `${l.view.line.qty} × ` : ''}${l.view.product?.title ?? l.view.line.ref}`)
+    .join(', ');
+
+/** What the plan already has toward the area, and what that leaves. */
+function PlanCoverage({ area }: { area: AreaLeft }) {
+  const left = sizeLeft(area);
+  return (
+    <>
+      {area.counted.length > 0 && (
+        <p className="mt-3 text-sm">
+          Counted from the plan: {lineNames(area.counted)}.{' '}
+          {left === 0
+            ? 'That covers the area already.'
+            : `That leaves about ${Math.ceil(left).toLocaleString()} ${AREA_UNIT[area.metric]} to cover.`}
+        </p>
+      )}
+      {area.unknown.length > 0 && (
+        <p className="mt-3 text-sm">
+          Not counted from the plan, as the store doesn’t say what one covers: {lineNames(area.unknown)}.
+        </p>
+      )}
+    </>
+  );
 }
 
 const check = 'inline-flex cursor-pointer items-center gap-1.5';
@@ -189,11 +230,15 @@ export function DeviceFinder({
 }) {
   const [qty, setQty] = useState(1);
   const [areaText, setAreaText] = useState('');
+  const [floors, setFloors] = useState(1);
   const [inStock, setInStock] = useState(false);
   const [ap, setAp] = useState<ApFilters>(NO_AP_FILTERS);
   const [cam, setCam] = useState<CameraFilters>(NO_CAMERA_FILTERS);
   const areaMetric = coverageMetric(products[0]?.region ?? 'us');
-  const area = useMemo(() => (kind === 'ap' ? areaOf(areaText, areaMetric) : undefined), [kind, areaText, areaMetric]);
+  const area = useMemo(() => {
+    const whole = kind === 'ap' ? areaOf(areaText, areaMetric) : undefined;
+    return whole && areaLeft(plan, whole, floors, ap.place);
+  }, [kind, plan, areaText, areaMetric, floors, ap.place]);
   const found = useMemo(() => {
     const byRef = new Map(products.map((p) => [productRef(p), p]));
     const accept = kind === 'ap' ? (r: CatalogRow) => acceptsAp(r, ap) : (r: CatalogRow) => acceptsCamera(r, cam);
@@ -225,7 +270,7 @@ export function DeviceFinder({
           : ' (PoE power or ports, room on an NVR)'}
         .{' '}
         {kind === 'ap'
-          ? 'Give an area to see how many of each would cover it.'
+          ? 'Give an area to see how many of each it takes to cover it, with what the plan has.'
           : 'Coverage and placement aren’t worked out.'}
       </p>
       <fieldset className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
@@ -248,6 +293,12 @@ export function DeviceFinder({
               onChange={(e) => setAreaText(e.target.value)}
             />
             <span className="text-muted">{AREA_UNIT[areaMetric]}</span>
+          </label>
+        )}
+        {area && (
+          <label className="inline-flex items-center gap-1.5">
+            <span className="text-muted">Floors:</span>
+            <CountInput value={floors} label="Floors the area is spread over" max={MAX_FLOORS} onChange={setFloors} />
           </label>
         )}
         <label className={check}>
@@ -335,11 +386,13 @@ export function DeviceFinder({
           </button>
         )}
       </fieldset>
+      {area && <PlanCoverage area={area} />}
       {area && (
         <p className="hint mt-3">
           How many it takes is a rough guide, from the coverage the store gives for one, less{' '}
-          {Math.round((1 - OVERLAP_FACTOR) * 100)}% for overlap when it takes more than one. Walls, floors, placement
-          and the access points already in the plan aren’t counted.
+          {Math.round((1 - OVERLAP_FACTOR) * 100)}% for overlap when a floor takes more than one. Walls and placement
+          aren’t counted.
+          {floors > 1 && ' The area is split evenly between the floors, each with access points of its own.'}
           {ap.place === 'any' && ' Outdoor access points are included: for inside a building, choose “Indoors”.'}
         </p>
       )}

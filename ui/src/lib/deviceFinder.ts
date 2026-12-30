@@ -113,16 +113,79 @@ export const AREA_UNIT: Record<Area['metric'], string> = { coverage_sqft: 'ft²'
  */
 export const OVERLAP_FACTOR = 0.75;
 
+/** Floors an area can be spread over. */
+export const MAX_FLOORS = 20;
+
+/** What is left of one floor to cover, and whether something is on it already, which more would have to overlap. */
+interface FloorLeft {
+  left: number;
+  shared: boolean;
+}
+
+/** What is left of an area once what the plan has is counted. */
+export interface AreaLeft {
+  metric: Area['metric'];
+  floors: FloorLeft[];
+  /** The plan's lines that were counted toward it. */
+  counted: DerivedLine[];
+  /** The plan's access points the store gives no coverage for, which weren't. */
+  unknown: DerivedLine[];
+}
+
+/** The store's category for gateways with Wi-Fi built in, which cover an area as an access point does. */
+const WIFI_GATEWAYS = 'cloud-gateways-wifi-integrated';
+
+/** Whether a line of the plan gives Wi-Fi where the area is: outdoor access points don't count indoors, nor the rest outdoors. */
+function coversPlace(l: DerivedLine, place: ApPlace): boolean {
+  const cat = l.view.product?.category ?? '';
+  if (!AP_CATEGORIES.has(cat) && cat !== WIFI_GATEWAYS) {
+    return false;
+  }
+  return place === 'any' || (place === 'outdoor') === (cat === 'wifi-outdoor');
+}
+
 /**
- * How many of an access point cover an area, going by the coverage the store gives for one; null when it gives none. One that covers
- * it all is enough; any more overlap (OVERLAP_FACTOR). A rough guide, which knows nothing of walls, floors or where they are put.
+ * What is left of an area to cover with what the plan has. The area is spread evenly over its floors, and an access point covers only
+ * the floor it is on. Nothing says which floor the plan's are on, so they are taken to be where they help most: the widest first,
+ * each on the floor with the most left.
  */
-export function unitsToCover(d: Derived | null, area: Area): number | null {
+export function areaLeft(plan: DerivedLine[], area: Area, floors: number, place: ApPlace): AreaLeft {
+  const there = plan.filter((l) => coversPlace(l, place));
+  const each = (l: DerivedLine) => metric(l.derived, area.metric);
+  const counted = there.filter((l) => each(l) !== null);
+  const size = area.size / floors;
+  const spread: FloorLeft[] = Array.from({ length: floors }, () => ({ left: size, shared: false }));
+  const units = counted.flatMap((l) => Array.from({ length: l.view.line.qty }, () => each(l)!)).sort((a, b) => b - a);
+  for (const covers of units) {
+    const floor = spread.reduce((a, b) => (b.left > a.left ? b : a));
+    floor.left = covers >= size ? 0 : Math.max(0, floor.left - covers * OVERLAP_FACTOR);
+    floor.shared = true;
+  }
+  return { metric: area.metric, floors: spread, counted, unknown: there.filter((l) => each(l) === null) };
+}
+
+/** How much of an area is left to cover, over all its floors. */
+export const sizeLeft = (a: AreaLeft): number => a.floors.reduce((n, f) => n + f.left, 0);
+
+/**
+ * How many of an access point cover what is left of an area, going by the coverage the store gives for one; null when it gives none
+ * and something is left. One that covers a floor by itself is enough for it; any more overlap (OVERLAP_FACTOR). A rough guide, which
+ * knows nothing of walls or where they are put.
+ */
+export function unitsToCover(d: Derived | null, area: AreaLeft): number | null {
+  if (sizeLeft(area) === 0) {
+    return 0;
+  }
   const each = metric(d, area.metric);
   if (each === null) {
     return null;
   }
-  return area.size <= each ? 1 : Math.ceil(area.size / (each * OVERLAP_FACTOR));
+  return area.floors.reduce((n, { left, shared }) => {
+    if (left === 0) {
+      return n;
+    }
+    return n + (!shared && left <= each ? 1 : Math.ceil(left / (each * OVERLAP_FACTOR)));
+  }, 0);
 }
 
 const CLASS_RANK: Record<CameraClass, number> = { hd: 0, '2k': 1, '4k': 2 };
@@ -203,8 +266,8 @@ export interface DeviceSuggestions {
 export interface DeviceSearch {
   /** How many of the device are wanted; with an area, the fewest. */
   qty: number;
-  /** The area access points are to cover: each is tried in the number that takes, when that is more than `qty`. */
-  area?: Area;
+  /** What is left of the area access points are to cover: each is tried in the number that takes, when that is more than `qty`. */
+  area?: AreaLeft;
   /** Only what can be bought now. */
   inStock: boolean;
   accept: (row: CatalogRow) => boolean;

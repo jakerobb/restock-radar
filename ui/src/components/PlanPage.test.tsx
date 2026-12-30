@@ -320,6 +320,16 @@ describe('Find an access point or a camera', () => {
     expect(finder).toHaveTextContent('less 25% for overlap');
     await user.click(within(finder).getAllByRole('button', { name: 'Add 4 × Access Point to the plan' })[0]!);
     await waitFor(() => expect(stored('lines')).toEqual(['us/switch:SW-8:1:20000', 'us/ap:AP-1:4:15000']));
+
+    // Those four count toward it now, and a second floor takes some of its own.
+    await user.click(await screen.findByRole('button', { name: 'Find an access point' }));
+    const again = await screen.findByLabelText('Access points to add');
+    await user.type(within(again).getByRole('spinbutton', { name: 'Area to cover, in ft²' }), '4000');
+    expect(again).toHaveTextContent('Counted from the plan: 4 × Access Point. That covers the area already.');
+    const floors = within(again).getByRole('spinbutton', { name: 'Floors the area is spread over' });
+    await user.clear(floors);
+    await user.type(floors, '5');
+    expect(again).toHaveTextContent('That leaves about 800 ft² to cover.');
   });
 
   it('finds a camera, and adding it leaves the plan to find an NVR', async () => {
