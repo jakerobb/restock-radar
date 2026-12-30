@@ -1,6 +1,6 @@
 import type { Derived, Port, Product } from '../api/types';
 import { columnById, summarizePrice, type CatalogRow } from './catalog';
-import { AP_CATEGORIES, isCamera } from './deviceFinder';
+import { AP_CATEGORIES, coverageMetric, isCamera } from './deviceFinder';
 import { isNvr } from './nvrChecks';
 import { judge, POE_CLASSES, type Requirement } from './requirements';
 import { isGatewayProduct } from './roles';
@@ -259,7 +259,7 @@ const STREAMS: Fact = {
 };
 
 function factsOf(kind: AlternativeKind, region: string): Fact[] {
-  const coverage = column(region === 'us' ? 'coverage_sqft' : 'coverage_m2', 'Coverage area');
+  const coverage = column(coverageMetric(region), 'Coverage area');
   switch (kind) {
     case 'switch':
       return [

@@ -1,7 +1,7 @@
 import type { Derived, Product } from '../api/types';
 import type { CatalogRow } from './catalog';
 import { CAMERA_CATEGORIES, cameraClass, type CameraClass } from './nvrChecks';
-import { lineFor, viewLine } from './plan';
+import { lineFor, MAX_QTY, viewLine } from './plan';
 import type { Internet } from './ispPort';
 import { planChecks, type DerivedLine, type PlanCheck } from './planChecks';
 import type { Powering } from './powering';
@@ -97,6 +97,97 @@ export function acceptsAp(row: CatalogRow, f: ApFilters): boolean {
   return true;
 }
 
+/** A floor area, in the unit of the metric that says how much of it one access point covers. */
+export interface Area {
+  size: number;
+  metric: 'coverage_sqft' | 'coverage_m2';
+}
+
+/** The metric a region's areas are given in: square feet in the US, square metres elsewhere. */
+export const coverageMetric = (region: string): Area['metric'] => (region === 'us' ? 'coverage_sqft' : 'coverage_m2');
+export const AREA_UNIT: Record<Area['metric'], string> = { coverage_sqft: 'ft²', coverage_m2: 'm²' };
+
+/**
+ * How much of its stated coverage each access point is counted for when it takes more than one: the rest overlaps its neighbours'.
+ * Circles laid out as well as they can be, with no gaps, come to 83%; the rest of the allowance is for roaming between them.
+ */
+export const OVERLAP_FACTOR = 0.75;
+
+/** Floors an area can be spread over. */
+export const MAX_FLOORS = 20;
+
+/** What is left of one floor to cover, and whether something is on it already, which more would have to overlap. */
+interface FloorLeft {
+  left: number;
+  shared: boolean;
+}
+
+/** What is left of an area once what the plan has is counted. */
+export interface AreaLeft {
+  metric: Area['metric'];
+  floors: FloorLeft[];
+  /** The plan's lines that were counted toward it. */
+  counted: DerivedLine[];
+  /** The plan's access points the store gives no coverage for, which weren't. */
+  unknown: DerivedLine[];
+}
+
+/** The store's category for gateways with Wi-Fi built in, which cover an area as an access point does. */
+const WIFI_GATEWAYS = 'cloud-gateways-wifi-integrated';
+
+/** Whether a line of the plan gives Wi-Fi where the area is: outdoor access points don't count indoors, nor the rest outdoors. */
+function coversPlace(l: DerivedLine, place: ApPlace): boolean {
+  const cat = l.view.product?.category ?? '';
+  if (!AP_CATEGORIES.has(cat) && cat !== WIFI_GATEWAYS) {
+    return false;
+  }
+  return place === 'any' || (place === 'outdoor') === (cat === 'wifi-outdoor');
+}
+
+/**
+ * What is left of an area to cover with what the plan has. The area is spread evenly over its floors, and an access point covers only
+ * the floor it is on. Nothing says which floor the plan's are on, so they are taken to be where they help most: the widest first,
+ * each on the floor with the most left.
+ */
+export function areaLeft(plan: DerivedLine[], area: Area, floors: number, place: ApPlace): AreaLeft {
+  const there = plan.filter((l) => coversPlace(l, place));
+  const each = (l: DerivedLine) => metric(l.derived, area.metric);
+  const counted = there.filter((l) => each(l) !== null);
+  const size = area.size / floors;
+  const spread: FloorLeft[] = Array.from({ length: floors }, () => ({ left: size, shared: false }));
+  const units = counted.flatMap((l) => Array.from({ length: l.view.line.qty }, () => each(l)!)).sort((a, b) => b - a);
+  for (const covers of units) {
+    const floor = spread.reduce((a, b) => (b.left > a.left ? b : a));
+    floor.left = covers >= size ? 0 : Math.max(0, floor.left - covers * OVERLAP_FACTOR);
+    floor.shared = true;
+  }
+  return { metric: area.metric, floors: spread, counted, unknown: there.filter((l) => each(l) === null) };
+}
+
+/** How much of an area is left to cover, over all its floors. */
+export const sizeLeft = (a: AreaLeft): number => a.floors.reduce((n, f) => n + f.left, 0);
+
+/**
+ * How many of an access point cover what is left of an area, going by the coverage the store gives for one; null when it gives none
+ * and something is left. One that covers a floor by itself is enough for it; any more overlap (OVERLAP_FACTOR). A rough guide, which
+ * knows nothing of walls or where they are put.
+ */
+export function unitsToCover(d: Derived | null, area: AreaLeft): number | null {
+  if (sizeLeft(area) === 0) {
+    return 0;
+  }
+  const each = metric(d, area.metric);
+  if (each === null) {
+    return null;
+  }
+  return area.floors.reduce((n, { left, shared }) => {
+    if (left === 0) {
+      return n;
+    }
+    return n + (!shared && left <= each ? 1 : Math.ceil(left / (each * OVERLAP_FACTOR)));
+  }, 0);
+}
+
 const CLASS_RANK: Record<CameraClass, number> = { hd: 0, '2k': 1, '4k': 2 };
 
 /** Whether a camera passes the filters. */
@@ -157,6 +248,8 @@ export interface ListedDevice {
   inStock: boolean;
   /** The checks that would fall short with them added and don't now; none when the plan takes them as it is. */
   problems: PlanCheck[];
+  /** An area was asked for, and the store doesn't say what one covers, so the qty is only the number asked for. */
+  coverageUnknown: boolean;
 }
 
 export interface DeviceOption extends ListedDevice {
@@ -166,13 +259,15 @@ export interface DeviceOption extends ListedDevice {
 
 export interface DeviceSuggestions {
   options: DeviceOption[];
-  /** Every device that passes the filters, those the plan takes as it is first, then cheapest first. */
+  /** Every device that passes the filters, those the plan takes as it is first, then cheapest first; those that may not cover the area asked for come last. */
   all: ListedDevice[];
 }
 
 export interface DeviceSearch {
-  /** How many of the device are wanted. */
+  /** How many of the device are wanted; with an area, the fewest. */
   qty: number;
+  /** What is left of the area access points are to cover: each is tried in the number that takes, when that is more than `qty`. */
+  area?: AreaLeft;
   /** Only what can be bought now. */
   inStock: boolean;
   accept: (row: CatalogRow) => boolean;
@@ -187,7 +282,8 @@ export interface DeviceSearch {
 /**
  * Tries `qty` of each device that passes the filters added to the plan, and says which checks would then fall short that don't now (more
  * PoE power or ports, room on an NVR, a bigger Network controller). Suggests the cheapest in stock that the plan takes as it is and, when
- * cheaper, the cheapest in stock that would need more; when nothing in stock fits, the cheapest that would once it's back.
+ * cheaper, the cheapest in stock that would need more; when nothing in stock fits, the cheapest that would once it's back. With an area
+ * to cover, one that would take more than a plan line holds is left out, and one that doesn't say what it covers is listed but not suggested.
  */
 export function findDevices(
   plan: DerivedLine[],
@@ -206,7 +302,12 @@ export function findDevices(
     if (s.inStock && row.price.stock !== 'in') {
       continue;
     }
-    const line = lineFor(row.product, s.qty);
+    const toCover = s.area ? unitsToCover(row.derived, s.area) : null;
+    const qty = Math.max(s.qty, toCover ?? 1);
+    if (qty > MAX_QTY) {
+      continue;
+    }
+    const line = lineFor(row.product, qty);
     if (!line) {
       continue;
     }
@@ -214,11 +315,12 @@ export function findDevices(
     const problems = newProblems(before, check([...plan, { view, derived: row.derived }]));
     found.push({
       row,
-      qty: s.qty,
+      qty,
       cents: view.totalCents,
       currency: view.currency,
       inStock: view.state === 'in',
       problems,
+      coverageUnknown: s.area !== undefined && toCover === null,
     });
   }
 
@@ -226,7 +328,8 @@ export function findDevices(
   const best = (xs: ListedDevice[]) =>
     xs.reduce<ListedDevice | undefined>((a, b) => (a === undefined || price(b) < price(a) ? b : a), undefined);
   const fits = (d: ListedDevice) => d.problems.length === 0;
-  const stocked = found.filter((d) => d.inStock);
+  const suitable = found.filter((d) => !d.coverageUnknown);
+  const stocked = suitable.filter((d) => d.inStock);
   const fitting = best(stocked.filter(fits));
   const cheapest = best(stocked);
   const picks: [string, ListedDevice | undefined][] = [
@@ -235,7 +338,7 @@ export function findDevices(
       fitting ? 'Cheaper, but the plan would need more' : 'Cheapest, but the plan would need more',
       cheapest && (!fitting || price(cheapest) < price(fitting)) ? cheapest : undefined,
     ],
-    ['Fits the plan, but not in stock', fitting ? undefined : best(found.filter((d) => !d.inStock && fits(d)))],
+    ['Fits the plan, but not in stock', fitting ? undefined : best(suitable.filter((d) => !d.inStock && fits(d)))],
   ];
   const options: DeviceOption[] = [];
   for (const [label, d] of picks) {
@@ -245,6 +348,7 @@ export function findDevices(
   }
   const all = [...found].sort(
     (a, b) =>
+      Number(a.coverageUnknown) - Number(b.coverageUnknown) ||
       Number(fits(b)) - Number(fits(a)) ||
       price(a) - price(b) ||
       a.row.product.title.localeCompare(b.row.product.title),
