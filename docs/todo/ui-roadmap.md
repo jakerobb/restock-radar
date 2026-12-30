@@ -52,6 +52,8 @@ subscriptions:
   "in stock") that alerts when a matching product becomes available or drops
   below the limit, which extends the radar's job from a watch list to needs.
   A draft design is in [saved-search alerts](saved-search-alerts.md).
+  **Deferred:** Jake hasn't decided whether to build it. The daily to-do skill
+  should ignore it.
 
 ## System builder
 
@@ -68,6 +70,8 @@ the answers into requirements:
 
 - Budget tiers for the whole system (cheapest that meets the need, balanced
   with headroom, future-proof with 10G and 6 GHz), rather than per finder.
+  **Deferred:** Jake hasn't decided what each tier should promise. The daily
+  to-do skill should ignore it.
 - Curated rules the specs don't contain kept as data, not code. What a
   rack-mount accessory holds, an open frame's posts and the hosted controller's
   applications are stated in the code today, and SFP modules and cables aren't
@@ -76,13 +80,3 @@ the answers into requirements:
 Roles (gateway, switches, APs, NVR) are mostly independent, so a greedy or
 brute-force pick per role is enough; no solver. Every pick explains itself and
 lists its assumptions.
-
-## Camera bitrate
-
-The store publishes no camera bitrate, so the NVR check estimates one by
-resolution class (H.264: HD 3, 2K 6, 4K 12 Mbps, times the sensors). A camera
-with a "Recording Bitrate" fact added as an override uses that instead
-([DESIGN.md](../../DESIGN.md#nvr-storage-and-retention)). What is left is tuning
-the estimates against the UniFi capacity calculator by hand and recording the
-findings as such overrides, with a `source_url`, so they are visible, editable
-and attributable.

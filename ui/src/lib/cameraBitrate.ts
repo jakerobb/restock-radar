@@ -2,11 +2,18 @@ import type { Derived } from '../api/types';
 import { cameraClass, type CameraClass } from './nvrChecks';
 
 /**
- * What a camera records at, in Mbps, continuously and encoded as H.264. These are guesses by resolution class (one
- * sensor), to be tuned against UniFi's capacity calculator: what a camera really records at depends on its scene,
- * its frame rate and its quality setting.
+ * What a camera records in a day, in GB, continuously, in high quality and with Super Encoding, by resolution class (one
+ * sensor). They are what UniFi's capacity calculator (ui.com/cloud-gateways/resource-calculator) went by in December 2026,
+ * worked out from the days it gives: 12 TB held one HD camera for 600 days, a 2K one for 400 and a 4K one for 185. What a
+ * camera really records depends on its scene, its frame rate and its settings.
  */
-export const CLASS_MBPS: Record<CameraClass, number> = { hd: 3, '2k': 6, '4k': 12 };
+const CLASS_GB_A_DAY: Record<CameraClass, number> = { hd: 20, '2k': 30, '4k': 65 };
+
+/** The rate of a class in Mbps. */
+export const classMbps = (c: CameraClass): number => (CLASS_GB_A_DAY[c] * 8000) / 86400;
+
+/** What to say beside anything worked out from those: a camera without Super Encoding can record about twice as much. */
+export const ENCODING_NOTE = 'That is with Super Encoding on; without it, footage may last only half as long.';
 
 const metric = (d: Derived | null, n: string): number | null => {
   const v = d?.metrics.find((m) => m.name === n)?.value;
@@ -31,5 +38,5 @@ export function cameraMbps(d: Derived | null): number | null {
     return null;
   }
   const sensors = metric(d, 'camera_sensors') ?? 1;
-  return CLASS_MBPS[cameraClass(mp)] * Math.max(1, mp / SENSOR_4K_MP) * sensors;
+  return classMbps(cameraClass(mp)) * Math.max(1, mp / SENSOR_4K_MP) * sensors;
 }

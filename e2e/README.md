@@ -123,6 +123,7 @@ made before a migration is migrated, which tests the migration on real data.
 It's refreshed weekly: a CronJob in the homelab cluster, where the backups
 are, runs `fixture make --out` on the newest one and opens (or updates) a pull
 request from the `fixture-refresh` branch, whose body lists the tables whose
-row counts changed. Merge it when `e2e` passes; if it fails, the new data has a
-shape the code or a test doesn't handle. See the homelab repo's
+row counts changed. It merges itself once the required checks pass, unless a
+table has lost more than half its rows, and deploys nothing. If `e2e` fails, the
+new data has a shape the code or a test doesn't handle. See the homelab repo's
 [docs/restock-radar-fixture.md](https://github.com/jakerobb/homelab/blob/main/docs/restock-radar-fixture.md).

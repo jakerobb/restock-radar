@@ -1,6 +1,6 @@
 ---
 name: daily-todo
-description: The daily to-do routine, run by the daily-todo scheduled task. Picks one piece of work from docs/todo, builds it in a worktree, opens a PR and iterates until its checks pass. Use only when that task or Jake asks for the daily to-do.
+description: The daily to-do routine, run by the daily-todo scheduled task. Picks one piece of work from docs/todo, or improves the tests when nothing there can be done, builds it in a worktree, opens a PR and iterates until its checks pass. Use only when that task or Jake asks for the daily to-do.
 ---
 
 # Daily to-do routine
@@ -9,8 +9,8 @@ Run every day by the `daily-todo` scheduled task on the Mac Studio. The app give
 and the task brings that up to date and invokes this skill, so edit the routine here, via PR. The text below is the
 prompt, addressed to Claude.
 
-Pick one piece of work from `docs/todo/`, build it, open a PR, and get its checks green. Nobody is watching: don't ask
-questions, don't stop at a plan, and don't wait for approval.
+Pick one piece of work from `docs/todo/`, or improve the tests when nothing there can be done. Build it, open a PR, and
+get its checks green. Nobody is watching: don't ask questions, don't stop at a plan, and don't wait for approval.
 
 **What you may do.** Jake has authorized this routine to commit, push its own `daily-todo/` branches, and open, edit and
 comment on its own PRs without asking, as an exception to his standing "never commit or push" rule. It covers nothing
@@ -56,6 +56,7 @@ taken a slice at a time.
 
 A piece is eligible if all of these hold:
 
+- **It isn't marked deferred.** Leave those alone, and out of the report's questions: Jake will come back to them.
 - **It is still to do.** Check the code; the to-do may be out of date. If it turns out to be finished already, removing
   it from `docs/todo/` is a fine piece of work for the day.
 - **It fits in one PR** Jake can review in one sitting, and is complete by itself: `main` deploys on merge, so no half
@@ -72,8 +73,24 @@ A piece is eligible if all of these hold:
 Among those, take bug fixes first, then whatever helps users most for its size. What a to-do calls lower priority comes
 last, but is eligible.
 
-If nothing is eligible, stop there. Don't stretch the rules or invent work. The report then says, for each piece, what
-rules it out, and asks the question whose answer would unblock it.
+If nothing is eligible, don't stretch the rules or invent features: improve the tests instead, as below. The report then
+also says, for each piece that isn't deferred, what rules it out, and asks the question whose answer would unblock it.
+
+### When nothing is eligible: improve the tests
+
+Add or improve unit or end-to-end tests for one area, small enough for one PR Jake can review in one sitting.
+
+- **Choose where a bug would matter most and be noticed least:** logic with many cases and few tests, something a user
+  does that no end-to-end test covers, code that has had bug fixes lately, or a test that would still pass if what it
+  tests broke. Coverage tools help to find gaps; a higher percentage isn't the goal.
+- **Test what it should do,** going by `DESIGN.md`, `docs/` and the UI's own words, not whatever the code does now. Check
+  that each new test can fail: break the code it covers, see it fail, and put the code back.
+- **Fix the bugs you find,** in the same PR, each with a test that fails without the fix. Leave a bug for the report when
+  its fix is too big for this PR, when what is right is Jake's to decide, or when it needs something you may not do.
+  Don't write a test that expects the wrong behaviour, or a skipped one.
+- Change other code only as far as a test needs, and keep its behaviour.
+
+If you look and find no test worth adding, say so in the report and stop.
 
 ## 3. Build it
 
@@ -93,7 +110,7 @@ writing any. Then:
 - A new or changed dependency gets its latest stable version.
 - **Update the docs** the change makes wrong or incomplete (`README.md`, `DESIGN.md`, `docs/`). They say how things are
   now, not what changed.
-- **Update the to-do.** `docs/todo/` holds only what is left. Remove what you finished; when that is the whole file, delete
+- **Update the to-do,** if the work came from one. `docs/todo/` holds only what is left. Remove what you finished; when that is the whole file, delete
   it with its line in `docs/todo/README.md`, and fix links to it. Move anything worth keeping to the design docs
   first. Never mark something done or built there.
 
@@ -127,7 +144,8 @@ Last, read the whole diff (`git diff origin/main`) as a reviewer would, and fix 
   written to a file in your scratchpad. Look at a few recent merged PRs for the style.
 
 The body says what is different for somebody using or running the app, which to-do it comes from and what is left of
-it, and how it was tested. Add these when there is something to put in them:
+it, and how it was tested. For tests, it says what they now cover that nothing did, and each bug fixed: what went wrong
+for somebody using the app, and when. Add these when there is something to put in them:
 
 - **Choices to check:** design choices you made that Jake might have made differently, each with the reason.
 - **After merging:** any manual step, such as a workflow, a Terraform apply or a secret.
@@ -194,9 +212,9 @@ Be brief, and start with the to-do, so Jake knows what the run was about before 
 
 - The to-do: the piece you worked on, as `docs/todo/` words it, with a link to its file on GitHub. Say whether this
   finishes it or what is left of it. If the run went on with an earlier PR, or stopped because of one, name that PR's
-  to-do. If nothing was eligible, say that instead.
+  to-do. If nothing was eligible, say that instead, and which tests you improved and the bugs you found.
 - The PR: a link, what it does in a sentence or two, and whether its checks are green. If you gave up, say so first.
 - Choices to check, and steps to take after merging, if any.
 - What is left in `docs/todo/`: how many eligible pieces remain, and for each piece waiting on a decision, the question
-  Jake could answer to unblock it.
+  Jake could answer to unblock it. Leave out what is marked deferred.
 - Anything else you noticed that is worth fixing, one line each.
