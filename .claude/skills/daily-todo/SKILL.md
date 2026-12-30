@@ -190,8 +190,11 @@ Leave `daily-todo/<slug>` out if this run didn't make or switch to one. If stray
 
 ## 7. Report
 
-Be brief:
+Be brief, and start with the to-do, so Jake knows what the run was about before he reads what it did:
 
+- The to-do: the piece you worked on, as `docs/todo/` words it, with a link to its file on GitHub. Say whether this
+  finishes it or what is left of it. If the run went on with an earlier PR, or stopped because of one, name that PR's
+  to-do. If nothing was eligible, say that instead.
 - The PR: a link, what it does in a sentence or two, and whether its checks are green. If you gave up, say so first.
 - Choices to check, and steps to take after merging, if any.
 - What is left in `docs/todo/`: how many eligible pieces remain, and for each piece waiting on a decision, the question
