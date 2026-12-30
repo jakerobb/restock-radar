@@ -1,5 +1,5 @@
 import type { Derived } from '../api/types';
-import { cameraMbps } from './cameraBitrate';
+import { cameraMbps, ENCODING_NOTE } from './cameraBitrate';
 import {
   DRIVE_SIZES_TB,
   driveBays,
@@ -388,7 +388,7 @@ function retentionCheck(units: Unit[], keepDays: number, unknown: number): PlanC
       const has = n > 0 ? `holds about ${wholeDays(n)}` : 'has no storage';
       return `${name(u)} ${has}, short of the ${wanted} you want.${drivesFor(u, (keepDays * u.mbps * 86400) / 8e6)}`;
     });
-    return [{ id: 'nvr-retention', label, verdict: 'warn', text: [...new Set(text)].join(' ') }];
+    return [{ id: 'nvr-retention', label, verdict: 'warn', text: `${[...new Set(text)].join(' ')} ${ENCODING_NOTE}` }];
   }
   if (known.length < recording.length) {
     const names = [...new Set(recording.filter((u) => !known.includes(u)).map(name))].join(', ');
@@ -409,9 +409,9 @@ function retentionCheck(units: Unit[], keepDays: number, unknown: number): PlanC
           id: 'nvr-retention',
           label,
           verdict: 'unknown',
-          text: `${enough}, not counting cameras of unknown resolution.`,
+          text: `${enough}, not counting cameras of unknown resolution. ${ENCODING_NOTE}`,
         }
-      : { id: 'nvr-retention', label, verdict: 'ok', text: `${enough}.` },
+      : { id: 'nvr-retention', label, verdict: 'ok', text: `${enough}. ${ENCODING_NOTE}` },
   ];
 }
 
@@ -420,7 +420,7 @@ export const tbPerYear = (mbps: number): number => (mbps * 86400 * 365) / 8e6;
 
 /**
  * Warns of an NVR whose cameras would write more to each of its drives in a year than the drives are rated for (the
- * Basic Capacity drives' 180 TB a year is about 46 Mbps around the clock). Each drive takes the footage over the drives'
+ * Basic Capacity drives' 180 TB a year is about 46 Mbps around the clock), going by what they record with Super Encoding. Each drive takes the footage over the drives'
  * worth of storage the array leaves (`usable`): all of it on one drive or a mirror, 1/(n-1) in RAID 5 (its share of
  * the data and of the parity), 2/n in RAID 10. The array is taken to be the one Protect makes by default, the first of
  * `raidOptions`. Cameras of unknown resolution aren't counted, nor drives that state no rating.
@@ -453,7 +453,7 @@ function workloadCheck(units: Unit[]): PlanCheck[] {
       id: 'nvr-workload',
       label: 'Drive workload',
       verdict: 'warn',
-      text: `${over.join(' ')} Drives worked past their rating wear out sooner; Enterprise drives are rated for 550 TB a year.`,
+      text: `${over.join(' ')} That is with Super Encoding on; without it, they could write twice as much. Drives worked past their rating wear out sooner; Enterprise drives are rated for 550 TB a year.`,
     },
   ];
 }
@@ -470,10 +470,11 @@ function storageRows(u: Unit, someUnknown: boolean): DetailRow[] {
   }
   const retention = (tb: number) =>
     u.mbps > 0 ? `approximately ${days(retentionDays(tb, u.mbps))} days of footage` : 'no cameras on it to record';
+  const encoding = u.mbps > 0 ? [ENCODING_NOTE] : [];
   const note = someUnknown && u.mbps > 0 ? ' (not counting cameras of unknown resolution)' : '';
   if (u.drives.length === 0) {
     if (bays === 0 && !m2) {
-      return [`${formatTb(fixed)} of storage built in: ${retention(fixed)}${note}`];
+      return [`${formatTb(fixed)} of storage built in: ${retention(fixed)}${note}`, ...encoding];
     }
     return [
       bays > 0
@@ -492,5 +493,5 @@ function storageRows(u: Unit, someUnknown: boolean): DetailRow[] {
     (o) =>
       `${o.level ? `${o.level}: ` : ''}${formatTb(o.usable * size)} effective; ${retention(o.usable * size)}${note}`,
   );
-  return [{ text: `${head}:`, items }];
+  return [{ text: `${head}:`, items }, ...encoding];
 }

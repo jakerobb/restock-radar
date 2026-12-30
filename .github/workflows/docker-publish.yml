@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+    # Not in the image (.dockerignore), so a change to nothing else, such as the
+    # weekly test fixture refresh, has nothing to deploy.
+    paths-ignore:
+      - e2e/**
   workflow_dispatch:
 
 jobs:

@@ -1,5 +1,8 @@
 # Saved-search alerts
 
+**Deferred:** Jake hasn't decided whether to build this. The daily to-do skill
+should ignore this file.
+
 Status: a draft design, **lower priority**. It comes after the first version
 of [alert subscriptions](../subscriptions.md), which alerts on specific
 products and variants, and builds on it. Nothing here is scheduled.

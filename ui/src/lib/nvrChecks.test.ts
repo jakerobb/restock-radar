@@ -184,28 +184,29 @@ const rows = (c: ReturnType<typeof find>) =>
   c?.detail?.flatMap((b) => b.rows.flatMap((r) => (typeof r === 'string' ? [r] : [r.text, ...r.items]))) ?? [];
 
 describe('the storage of an NVR', () => {
-  // Ten 4K cameras at 12 Mbps each record 120 Mbps: 1 TB lasts 1e12 * 8 / 120e6 s, or 0.77 days.
+  // Ten 4K cameras at 65 GB a day each record 0.65 TB a day: 1 TB lasts 1.54 days.
   const four = () => setup([bayNvr('bays4', 4), drive('uacc-hdd-e-16tb'), cam('c4k', 8.3)]);
 
   it('gives each way to protect four drives, with the effective storage and days of footage', () => {
     const s = four();
     const r = rows(find(s, ['bays4', 1], ['uacc-hdd-e-16tb', 4], ['c4k', 10]));
     expect(r).toContain('4 × 16 TB drives, 64 TB raw storage:');
-    expect(r).toContain('RAID 5: 48 TB effective; approximately 37 days of footage');
-    expect(r).toContain('RAID 10: 32 TB effective; approximately 25 days of footage');
+    expect(r).toContain('RAID 5: 48 TB effective; approximately 74 days of footage');
+    expect(r).toContain('RAID 10: 32 TB effective; approximately 49 days of footage');
+    expect(r).toContain('That is with Super Encoding on; without it, footage may last only half as long.');
   });
 
   it('has one way to protect two or three drives, and none for one', () => {
     const s = four();
     expect(
       rows(find(s, ['bays4', 1], ['uacc-hdd-e-16tb', 2], ['c4k', 10])).filter((x) => x.startsWith('RAID')),
-    ).toEqual(['RAID 1: 16 TB effective; approximately 12 days of footage']);
+    ).toEqual(['RAID 1: 16 TB effective; approximately 25 days of footage']);
     expect(
       rows(find(s, ['bays4', 1], ['uacc-hdd-e-16tb', 3], ['c4k', 10])).filter((x) => x.startsWith('RAID')),
-    ).toEqual(['RAID 5: 32 TB effective; approximately 25 days of footage']);
+    ).toEqual(['RAID 5: 32 TB effective; approximately 49 days of footage']);
     expect(
       rows(find(s, ['bays4', 1], ['uacc-hdd-e-16tb', 1], ['c4k', 10])).some((x) =>
-        x.startsWith('16 TB effective; approximately 12'),
+        x.startsWith('16 TB effective; approximately 25'),
       ),
     ).toBe(true);
   });
@@ -244,10 +245,10 @@ describe('the storage of an NVR', () => {
     ]);
     s.map.get('us/gw')!.linked = [{ slug: 'uacc-ssd-2tb' }];
     expect(rows(find(s, ['gw', 1], ['uacc-ssd-2tb', 1], ['c4k', 2]))).toContain(
-      '2 TB effective; approximately 7.7 days of footage',
+      '2 TB effective; approximately 15 days of footage',
     );
     expect(rows(find(s, ['uck', 1], ['c4k', 2]))).toContain(
-      '1 TB of storage built in: approximately 3.9 days of footage',
+      '1 TB of storage built in: approximately 7.7 days of footage',
     );
   });
 });
@@ -405,26 +406,26 @@ describe('the drive workload check', () => {
   const workload = (specs: Spec[], ...items: [string, number][]) =>
     planChecks(setup(specs).plan(...items)).find((c) => c.id === 'nvr-workload');
 
-  // Four 4K cameras at 12 Mbps write 48 Mbps, about 189 TB a year.
+  // Eight 4K cameras at 65 GB a day write about 190 TB a year.
   it('warns when each drive would be written more than it is rated for: a mirror takes all of it', () => {
-    expect(workload([BAYS, cam('c4k', 8.3), basic], ['unvr', 1], ['c4k', 4], ['uacc-hdd-s-4tb', 2])).toMatchObject({
+    expect(workload([BAYS, cam('c4k', 8.3), basic], ['unvr', 1], ['c4k', 8], ['uacc-hdd-s-4tb', 2])).toMatchObject({
       verdict: 'warn',
       text: expect.stringContaining(
-        'unvr: its cameras would write about 189 TB a year to each drive (RAID 1), more than the 180 TB a year its drives are rated for.',
+        'unvr: its cameras would write about 190 TB a year to each drive (RAID 1), more than the 180 TB a year its drives are rated for.',
       ),
     });
   });
 
   it('spreads the writes over the drives of a RAID 5', () => {
-    expect(workload([BAYS, cam('c4k', 8.3), basic], ['unvr', 1], ['c4k', 4], ['uacc-hdd-s-4tb', 4])).toBeUndefined(); // 189 / 3 = 63
+    expect(workload([BAYS, cam('c4k', 8.3), basic], ['unvr', 1], ['c4k', 8], ['uacc-hdd-s-4tb', 4])).toBeUndefined(); // 190 / 3 = 63
   });
 
   it('says nothing of drives rated for the load, or that state no rating', () => {
     expect(
-      workload([BAYS, cam('c4k', 8.3), enterprise], ['unvr', 1], ['c4k', 4], ['uacc-hdd-e-16tb', 2]),
+      workload([BAYS, cam('c4k', 8.3), enterprise], ['unvr', 1], ['c4k', 8], ['uacc-hdd-e-16tb', 2]),
     ).toBeUndefined();
     expect(
-      workload([BAYS, cam('c4k', 8.3), rated('uacc-hdd-s-1tb')], ['unvr', 1], ['c4k', 4], ['uacc-hdd-s-1tb', 2]),
+      workload([BAYS, cam('c4k', 8.3), rated('uacc-hdd-s-1tb')], ['unvr', 1], ['c4k', 8], ['uacc-hdd-s-1tb', 2]),
     ).toBeUndefined();
   });
 
@@ -433,7 +434,7 @@ describe('the drive workload check', () => {
       workload(
         [BAYS, cam('c4k', 8.3), basic, enterprise],
         ['unvr', 1],
-        ['c4k', 4],
+        ['c4k', 8],
         ['uacc-hdd-e-16tb', 1],
         ['uacc-hdd-s-4tb', 1],
       ),
@@ -448,7 +449,7 @@ describe('the days of footage check', () => {
   const retention = (keepDays: number | undefined, specs: Spec[], ...items: [string, number][]) =>
     planChecks(setup(specs).plan(...items), {}, {}, undefined, keepDays).find((c) => c.id === 'nvr-retention');
 
-  // Four 4K cameras at 12 Mbps write 0.5184 TB a day. Four 4 TB drives in RAID 5 hold 12 TB of it: 23 days.
+  // Four 4K cameras at 65 GB a day write 0.26 TB a day. Four 4 TB drives in RAID 5 hold 12 TB of it: 46 days.
   const four = (tb: number): [string, number][] => [
     ['unvr', 1],
     ['c4k', 4],
@@ -462,27 +463,27 @@ describe('the days of footage check', () => {
   });
 
   it('passes when the storage holds that many days', () => {
-    expect(retention(23, [BAYS, C4K, drive(4)], ...four(4))).toMatchObject({
+    expect(retention(46, [BAYS, C4K, drive(4)], ...four(4))).toMatchObject({
       verdict: 'ok',
-      text: 'The storage holds about 23 days, enough for the 23 days you want.',
+      text: 'The storage holds about 46 days, enough for the 46 days you want. That is with Super Encoding on; without it, footage may last only half as long.',
     });
   });
 
   it('warns when it is short, and says which drives would do', () => {
-    expect(retention(30, [BAYS, C4K, drive(4)], ...four(4))).toMatchObject({
+    expect(retention(60, [BAYS, C4K, drive(4)], ...four(4))).toMatchObject({
       verdict: 'warn',
-      text: 'unvr holds about 23 days, short of the 30 days you want. 4 × 10 TB drives would hold about 57 days.',
+      text: 'unvr holds about 46 days, short of the 60 days you want. 4 × 10 TB drives would hold about 115 days. That is with Super Encoding on; without it, footage may last only half as long.',
     });
-    expect(retention(30, [BAYS, C4K], ['unvr', 1], ['c4k', 4])).toMatchObject({
+    expect(retention(60, [BAYS, C4K], ['unvr', 1], ['c4k', 4])).toMatchObject({
       verdict: 'warn',
-      text: 'unvr has no storage, short of the 30 days you want. 4 × 10 TB drives would hold about 57 days.',
+      text: 'unvr has no storage, short of the 60 days you want. 4 × 10 TB drives would hold about 115 days. That is with Super Encoding on; without it, footage may last only half as long.',
     });
   });
 
   it('never rounds a shortfall up to the target', () => {
-    // 23.15 days, which a target of 24 is just out of reach of.
-    expect(retention(24, [BAYS, C4K, drive(4)], ...four(4))?.text).toContain(
-      'holds about 23 days, short of the 24 days',
+    // 46.15 days, which a target of 47 is just out of reach of.
+    expect(retention(47, [BAYS, C4K, drive(4)], ...four(4))?.text).toContain(
+      'holds about 46 days, short of the 47 days',
     );
   });
 
@@ -495,18 +496,18 @@ describe('the days of footage check', () => {
   it('suggests no drives for an NVR that has no bays', () => {
     const builtIn = nvr('key', 20000, [60, 30, 18], { metrics: [metric('nvr_storage_tb', 1)] });
     expect(retention(30, [builtIn, C4K], ['key', 1], ['c4k', 4])?.text).toBe(
-      'key holds about 1.9 days, short of the 30 days you want.',
+      'key holds about 3.8 days, short of the 30 days you want. That is with Super Encoding on; without it, footage may last only half as long.',
     );
   });
 
   it("can't tell with cameras of unknown resolution, or an NVR whose storage is unknown", () => {
-    expect(retention(23, [BAYS, C4K, cam('mystery', null), drive(4)], ...four(4), ['mystery', 1])).toMatchObject({
+    expect(retention(46, [BAYS, C4K, cam('mystery', null), drive(4)], ...four(4), ['mystery', 1])).toMatchObject({
       verdict: 'unknown',
       text: expect.stringContaining('not counting cameras of unknown resolution'),
     });
     expect(retention(30, [UNVR, C4K], ['unvr', 1], ['c4k', 4])).toMatchObject({ verdict: 'unknown' });
     // A shortfall is one whatever the others add.
-    expect(retention(30, [BAYS, C4K, cam('mystery', null), drive(4)], ...four(4), ['mystery', 1])).toMatchObject({
+    expect(retention(60, [BAYS, C4K, cam('mystery', null), drive(4)], ...four(4), ['mystery', 1])).toMatchObject({
       verdict: 'warn',
     });
   });

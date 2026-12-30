@@ -10,9 +10,9 @@ Features:
 
 Testing:
 
-- [End-to-end tests: what's left](e2e-tests.md): auto-merge, screenshot comparisons
+- [End-to-end tests: what's left](e2e-tests.md): screenshot comparisons
 
 Later, lower priority:
 
-- [Saved-search alerts](saved-search-alerts.md)
+- [Saved-search alerts](saved-search-alerts.md), deferred
 - [Store apps](store-apps.md), only if the installable web app falls short

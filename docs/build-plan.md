@@ -233,8 +233,11 @@ NVR's choice follows. For each NVR the check then gives:
   mirrored, three or more RAID 5, nine or more can be RAID 6, an even number
   from four RAID 10);
 - how many days of its cameras' footage that holds, at an assumed bitrate for
-  each camera by resolution and number of sensors. This is a guess, to be tuned
-  against UniFi's capacity calculator.
+  each camera by resolution and number of sensors. The bitrates are those of
+  [UniFi's capacity calculator](https://ui.com/cloud-gateways/resource-calculator)
+  (HD 1.85, 2K 2.8 and 4K 6 Mbps), which are for Super Encoding. Without it a
+  camera can record about twice as much, so the check says that footage may last
+  only half as long.
 
 "Keep footage for … days", under the check, sets how long the plan's footage
 should be kept (1 to 365 days, or empty for no target). An NVR whose storage
@@ -250,7 +253,8 @@ than the drive is rated for (the store's "Workload Rating": 180 TB a year for
 the 1 and 4 TB Basic Capacity drives, 550 for the Enterprise ones). Each drive
 takes the footage over the storage the array leaves: all of it on one drive or
 a mirror, a third of it on each of four drives in RAID 5. 180 TB a year is
-about 46 Mbps around the clock, or four 4K cameras on a mirrored pair.
+about 46 Mbps around the clock, or seven 4K cameras on a mirrored pair, with
+Super Encoding.
 
 The same goes for the SSD a gateway is sold with and storage that comes built
 in. Gateways that record too (Cloud Gateways, Dream Machines and Routers) count

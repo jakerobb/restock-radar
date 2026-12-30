@@ -373,7 +373,7 @@ describe('findDevices', () => {
         d: { metrics: [metric('nvr_cameras_4k', 18), metric('nvr_storage_tb', 8)] },
       },
     ]);
-    // One 4K camera fills 8 TB in 61 days; four in 15.
+    // One 4K camera fills 8 TB in 123 days; four in 30.
     const bullets = (keepDays?: number) =>
       findDevices(plan(c, ['gw', 1], ['nvr', 1]), c.rows, c.map, {
         qty: 4,
@@ -382,8 +382,8 @@ describe('findDevices', () => {
         keepDays,
       }).all[0]!.problems.map((p) => p.id);
     expect(bullets()).not.toContain('nvr-retention');
-    expect(bullets(14)).not.toContain('nvr-retention');
-    expect(bullets(30)).toContain('nvr-retention');
+    expect(bullets(30)).not.toContain('nvr-retention');
+    expect(bullets(31)).toContain('nvr-retention');
   });
 
   it('counts room on the plan’s NVR for cameras, but not that it has none', () => {
