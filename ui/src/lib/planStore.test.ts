@@ -15,10 +15,12 @@ import {
   getPlan,
   getPlanName,
   getPlans,
+  getPlugs,
   renamePlan,
   resetPlanStore,
   selectPlan,
   setPlan,
+  setPlugs,
   subscribePlan,
 } from './planStore';
 import { serializeLine } from './plan';
@@ -31,6 +33,23 @@ describe('planStore', () => {
     setPlan([l]);
     resetPlanStore(); // as if the page were opened afresh
     expect(getPlan()).toEqual([l]);
+  });
+
+  it('keeps what devices plug into, for that plan only, until the row or the switch leaves it', () => {
+    const [ap, sw, tv] = ['us/ap', 'us/sw', 'us/tv'].map((ref) => ({ ...l, ref }));
+    setPlan([ap!, sw!, tv!]);
+    setPlugs({ 'us/ap:S': 'us/sw:S', 'us/tv:S': 'us/sw:S' });
+    resetPlanStore();
+    expect(getPlugs()).toEqual({ 'us/ap:S': 'us/sw:S', 'us/tv:S': 'us/sw:S' });
+    createPlan('Other');
+    expect(getPlugs()).toEqual({});
+    deletePlan();
+    setPlan([ap!, sw!]);
+    expect(getPlugs()).toEqual({ 'us/ap:S': 'us/sw:S' });
+    setPlan([ap!]);
+    expect(getPlugs()).toEqual({});
+    setPlan([ap!, sw!]); // back again, it isn't chosen again
+    expect(getPlugs()).toEqual({});
   });
 
   it("keeps the speed and port of a plan's internet connection, for that plan only", () => {

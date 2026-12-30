@@ -5,6 +5,7 @@ import { encodePlan, type PlanLine } from '../lib/plan';
 import { regionName } from '../lib/region';
 import type { PlanDevice } from '../lib/devices';
 import type { IspPort } from '../lib/ispPort';
+import type { Plugs } from '../lib/plugs';
 import type { Powering } from '../lib/powering';
 import type { Hosting } from '../lib/roles';
 import { Dialog } from './Dialog';
@@ -35,6 +36,8 @@ interface ConvertPlanProps {
   ispMbps?: number;
   /** The kind of port it comes in on, which it keeps too. */
   ispPort?: IspPort;
+  /** What the plan's devices are said to plug into, which it keeps where both carry over. */
+  plugs?: Plugs;
   /** Every tracked product, in every region. */
   products: Product[];
   regions: string[];
@@ -54,6 +57,7 @@ export function ConvertPlan({
   keepDays,
   ispMbps,
   ispPort,
+  plugs,
   products,
   regions,
   suggested,
@@ -62,15 +66,26 @@ export function ConvertPlan({
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState(suggested);
   const conversion = useMemo(
-    () => (open ? convertPlan(lines, powering, products, target) : null),
-    [open, lines, powering, products, target],
+    () => (open ? convertPlan(lines, powering, products, target, plugs) : null),
+    [open, lines, powering, products, target, plugs],
   );
   if (regions.length < 2 || lines.length === 0) {
     return null;
   }
   const slug =
     conversion && conversion.lines.length > 0
-      ? encodePlan(conversion.lines, products, hosting, conversion.powering, name, devices, keepDays, ispMbps, ispPort)
+      ? encodePlan(
+          conversion.lines,
+          products,
+          hosting,
+          conversion.powering,
+          name,
+          devices,
+          keepDays,
+          ispMbps,
+          ispPort,
+          conversion.plugs,
+        )
       : '';
   const counterparts = conversion?.outcomes.filter((o) => o.result === 'counterpart') ?? [];
   const left = conversion?.outcomes.filter((o) => o.result === 'left') ?? [];

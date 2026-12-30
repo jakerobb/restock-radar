@@ -1,6 +1,8 @@
 import type { Port } from '../api/types';
 import type { DerivedLine, Link, PlanCheck, Trace, UnitRef } from './planChecks';
 import { formatSpeed } from './requirements';
+import { lineKey } from './plan';
+import { chosenHosts } from './plugs';
 import { isInjector } from './injectors';
 import { isGatewayLine, isSwitchLine, isWanSwitchLine, shadowPair } from './roles';
 import type { Internet } from './ispPort';
@@ -26,6 +28,15 @@ export interface PoeHost {
   poeClass?: string;
   /** Set when the device is itself a switch: which one. The cable that powers it can be its uplink too. */
   feeds?: { line: DerivedLine; n: number };
+  /** Set when the plan says that is what the device plugs into. */
+  chosen?: true;
+}
+
+/** An injector that powers a device the plan has a choice for, which it is then plugged in by: into that switch or gateway (by line key). */
+export interface TiedInjector {
+  line: DerivedLine;
+  n: number;
+  to: string;
 }
 
 /** Which kind of device plugs in where: copper, an SFP-style cage (SFP, SFP+, SFP28), or a combo position that takes either. */
@@ -76,6 +87,8 @@ interface Device {
   sfp: number | null;
   /** False for a device whose speed means nothing (an injector with no device on it): it takes a port by the other rules, not the fastest. */
   fast: boolean;
+  /** The line (by key) it has to be plugged into; absent when any will do. */
+  into?: string;
 }
 
 const isSfp = (m: string) => m.startsWith('sfp'); // QSFP is left out: nothing here assumes an adapter
@@ -161,6 +174,10 @@ function deviceOf(l: DerivedLine): Omit<Device, 'n'> | null {
   const sfp = best(ports.filter((p) => isSfp(p.media)));
   return rj45 === null && sfp === null ? null : { line: l, rj45, sfp, fast: true };
 }
+
+/** Whether what a line plugs into can be chosen, as far as its ports go: a device with a network port, not a switch or gateway. An injector goes where what it powers does. */
+export const takesPort = (l: DerivedLine): boolean =>
+  !isSwitch(l) && !isGateway(l) && !isInjector(l.derived) && deviceOf(l) !== null;
 
 type LinkKind = 'sfp' | 'copper' | 'module';
 const KIND_RANK: Record<LinkKind, number> = { sfp: 0, copper: 1, module: 2 };
@@ -471,6 +488,9 @@ interface Placed {
  * A device takes the fastest port it can use before it is sent to a gateway's: a gateway's port is the last resort among ports
  * that give a device the same speed, not a reason to leave it slower than it could be.
  *
+ * A device the plan says what to plug into (`plugsInto`) goes there or nowhere, and is placed before those it says nothing of. So is an
+ * injector that powers such a device (`tied`).
+ *
  * With `forSpare`, a gateway alone (with only PoE devices) is still counted, to say how many ports are spare; the result is not for display.
  *
  * `carrying` says how many of an injector's units have a device on them: only those take a port for their speed, since
@@ -487,6 +507,7 @@ export function netPortCheck(
   carrying?: Map<DerivedLine, number>,
   internet: Internet = {},
   injected: PoeHost[] = [],
+  tied: TiedInjector[] = [],
 ): PlanCheck[] {
   const { units, switches, gateways, links, noUplink, root, cabled, apart } = wire(
     lines,
@@ -495,6 +516,8 @@ export function netPortCheck(
     injected,
   );
   const inline = (line: DerivedLine, n: number) => links.some((l) => l.via?.line === line && l.via.n === n);
+  const chosen = chosenHosts(lines);
+  const intoOf = (l: DerivedLine, n: number) => chosen.get(l) ?? tied.find((t) => t.line === l && t.n === n)?.to;
   const devices: Device[] = lines.flatMap((l) => {
     if (isSwitch(l) || isGateway(l) || poePowered(l)) {
       return [];
@@ -505,9 +528,12 @@ export function netPortCheck(
     }
     const busy = carrying && isInjector(l.derived) ? (carrying.get(l) ?? 0) : Infinity;
     // An injector on a switch's uplink has its port already.
-    return Array.from({ length: l.view.line.qty }, (_, n) => ({ ...d, n, fast: n < busy })).filter(
-      (x) => !inline(l, x.n),
-    );
+    return Array.from({ length: l.view.line.qty }, (_, n) => ({
+      ...d,
+      n,
+      fast: n < busy,
+      into: intoOf(l, n),
+    })).filter((x) => !inline(l, x.n));
   });
   const suppliers = lines.filter((l) => isSwitch(l) || isGateway(l));
   const unsure = suppliers.filter((l) => !l.derived?.known.ports);
@@ -532,8 +558,10 @@ export function netPortCheck(
   // PoE-powered devices are on the PoE ports of the switch the PoE check put each on, in the group of ports it took. The uplinks have
   // already taken theirs (from ports that aren't PoE where there are any); if that leaves a switch too few PoE ports, the PoE check,
   // which doesn't know about uplinks, has missed it. A switch powered this way has its port already, from the wiring.
+  // One the plan says to plug in there comes before those that are there for want of a choice.
   let poeShort = 0;
-  for (const h of poeHosted.filter((x) => !cabled.has(x))) {
+  const powered = poeHosted.filter((x) => !cabled.has(x));
+  for (const h of [...powered.filter((x) => x.chosen), ...powered.filter((x) => !x.chosen)]) {
     const unit = units.find((u) => u.line === h.line && u.n === h.n);
     const g = poeGroup(unit, h);
     if (g) {
@@ -552,6 +580,7 @@ export function netPortCheck(
     .sort((a, b) => {
       const kind = (d: Device) => (d.rj45 === null ? 0 : d.sfp === null ? 2 : 1);
       return (
+        Number(!devices[a]!.into) - Number(!devices[b]!.into) ||
         Number(!devices[a]!.fast) - Number(!devices[b]!.fast) ||
         kind(devices[a]!) - kind(devices[b]!) ||
         Math.max(devices[b]!.rj45 ?? 0, devices[b]!.sfp ?? 0) - Math.max(devices[a]!.rj45 ?? 0, devices[a]!.sfp ?? 0)
@@ -581,7 +610,7 @@ export function netPortCheck(
     }
     let best: { g: Group; key: number[]; f: NonNullable<ReturnType<typeof fit>> } | null = null;
     for (const g of sockets) {
-      if (g.free <= 0) {
+      if (g.free <= 0 || (dev.into && lineKey(g.unit.line.view.line) !== dev.into)) {
         continue;
       }
       const f = fit(dev, g);
@@ -666,6 +695,7 @@ export function netPortCheck(
       groups: u.groups.filter((g) => !g.uplinkOnly && g.free > 0).map((g) => ({ ports: g.ports, free: g.free })),
     }));
     trace.portLost = lostDevices.map((d) => d.line);
+    trace.chosenLost = lostDevices.flatMap((d) => (d.into ? [{ into: d.into, copper: d.rj45 !== null }] : []));
   }
   const lost = lostDevices.length + noUplink.length + poeShort;
   const uplinks = switches.length + links.filter((l) => l.mirror).length;
@@ -739,12 +769,36 @@ export function netPortCheck(
       sfpOnly.length > 0
         ? `; ${unique(sfpOnly.map((d) => deviceName(d)))} ${sfpOnly.length === 1 ? 'needs' : 'need'} an SFP-style port`
         : '';
-    if (unsure.length > 0) {
+    // What has to go on one switch, and has no port there, for each switch. That is certain as long as that switch's own ports are known.
+    const firm = [...new Set(lostDevices.flatMap((d) => d.into ?? []))].map((into) => {
+      const host = suppliers.find((l) => lineKey(l.view.line) === into)!;
+      const counts = (ds: Device[]) => {
+        const by = new Map<string, number>();
+        ds.forEach((d) => by.set(deviceName(d), (by.get(deviceName(d)) ?? 0) + 1));
+        return [...by].map(([nm, n]) => `${n} × ${nm}`).join(', ');
+      };
+      const here = lostDevices.filter((d) => d.into === into);
+      const own = here.filter((d) => !isInjector(d.line.derived));
+      const carriers = here.filter((d) => isInjector(d.line.derived));
+      const what = [
+        own.length > 0 && `${counts(own)}, set to plug into it`,
+        carriers.length > 0 && `${counts(carriers)}, powering what is set to plug into it`,
+      ].filter(Boolean);
+      const known = !!host.derived?.known.ports;
+      return {
+        known,
+        text: known
+          ? ` ${name(host)} has no port left for ${what.join('; nor for ')}.`
+          : ` The ports of ${name(host)} aren't known, so there may be none for ${what.join('; nor for ')}.`,
+      };
+    });
+    const firmText = firm.map((f) => f.text).join('');
+    if (unsure.length > 0 && !firm.some((f) => f.known)) {
       out.push({
         id: 'net-ports',
         label: 'Switch ports',
         verdict: 'unknown',
-        text: `Can't tell: no ports are known for ${unsure.map(name).join(', ')}. Without them, ${lost} of ${demands} ${demands === 1 ? 'port' : 'ports'} needed (${unique(missing)}) can't be had: ${portsLabel(total)} free after ${taken}.`,
+        text: `Can't tell: no ports are known for ${unsure.map(name).join(', ')}. Without them, ${lost} of ${demands} ${demands === 1 ? 'port' : 'ports'} needed (${unique(missing)}) can't be had: ${portsLabel(total)} free after ${taken}.${firmText}`,
         net: stats,
         ...withDetail,
       });
@@ -754,7 +808,7 @@ export function netPortCheck(
         label: 'Switch ports',
         verdict: 'bad',
         shortfall: true,
-        text: `${lost} of ${demands} ${demands === 1 ? 'port' : 'ports'} needed can't be had (${unique(missing)}): ${portsLabel(total)} free after ${taken}${why}.`,
+        text: `${lost} of ${demands} ${demands === 1 ? 'port' : 'ports'} needed can't be had (${unique(missing)}): ${portsLabel(total)} free after ${taken}${why}.${firmText}`,
         net: stats,
         ...withDetail,
       });

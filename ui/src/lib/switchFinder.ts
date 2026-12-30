@@ -3,6 +3,7 @@ import type { CatalogRow } from './catalog';
 import { lineFor, viewLine } from './plan';
 import { acceptsRow, mountsFor, NO_FILTERS, withMounts, type FinderFilters, type Mount } from './finderFilters';
 import { isInjector } from './injectors';
+import { planWith } from './plugs';
 import { assumeBest, type Powering } from './powering';
 import type { Internet } from './ispPort';
 import { isPoePowered, planChecks, type DerivedLine, type PoeStats, type Trace } from './planChecks';
@@ -180,17 +181,10 @@ export function findFits(
       inStock &&= view.state === 'in';
       currency = view.currency;
     }
+    const all = planWith(plan, added);
     // Only the ports asked for need the trace, which costs a second run of the layout.
     const trace: Trace | undefined = wantsPorts ? {} : undefined;
-    const checks = planChecks(
-      [...plan, ...added],
-      {},
-      powered([...plan, ...added]),
-      trace,
-      undefined,
-      internet.mbps,
-      internet.port,
-    );
+    const checks = planChecks(all, {}, powered(all), trace, undefined, internet.mbps, internet.port);
     const power = checks.find((c) => c.id === 'poe-power');
     const ports = checks.find((c) => c.id === 'poe-ports');
     const poeStats = checks.find((c) => c.id === 'poe-layout')?.stats;

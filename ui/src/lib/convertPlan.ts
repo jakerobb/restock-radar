@@ -1,6 +1,7 @@
 import type { Product, Variant } from '../api/types';
 import { productRef } from './compare';
 import { addLine, lineKey, type PlanLine } from './plan';
+import type { Plugs } from './plugs';
 import type { Powering } from './powering';
 
 /** What became of one line of the plan. */
@@ -18,6 +19,8 @@ export interface LineOutcome {
 export interface Conversion {
   lines: PlanLine[];
   powering: Powering;
+  /** What its devices plug into, less the choices of or for a line left out. */
+  plugs: Plugs;
   outcomes: LineOutcome[];
   /** How many lines (not items) were left out. */
   left: number;
@@ -106,7 +109,13 @@ export function counterpart(p: Product, region: string, products: Product[]): Pr
  * things its own way, in its own currency); whoever opens the result sees its prices. A line the
  * region doesn't sell, or has no matching variant of, is left out and reported.
  */
-export function convertPlan(lines: PlanLine[], powering: Powering, products: Product[], region: string): Conversion {
+export function convertPlan(
+  lines: PlanLine[],
+  powering: Powering,
+  products: Product[],
+  region: string,
+  plugs: Plugs = {},
+): Conversion {
   const byRef = new Map(products.map((p) => [productRef(p), p]));
   const outcomes: LineOutcome[] = [];
   let out: PlanLine[] = [];
@@ -147,5 +156,21 @@ export function convertPlan(lines: PlanLine[], powering: Powering, products: Pro
       converted[to] = code;
     }
   }
-  return { lines: out, powering: converted, outcomes, left: outcomes.filter((o) => o.result === 'left').length };
+  // What is described in the plan keeps its key, as it goes along unchanged.
+  const inPlan = new Set(lines.map(lineKey));
+  const keyThere = (key: string) => (inPlan.has(key) ? rekey.get(key) : key);
+  const plugged: Record<string, string> = {};
+  for (const [from, host] of Object.entries(plugs)) {
+    const [row, to] = [keyThere(from), keyThere(host)];
+    if (row !== undefined && to !== undefined) {
+      plugged[row] = to;
+    }
+  }
+  return {
+    lines: out,
+    powering: converted,
+    plugs: plugged,
+    outcomes,
+    left: outcomes.filter((o) => o.result === 'left').length,
+  };
 }

@@ -17,9 +17,9 @@ or click) that adds a product straight to the plan.
   count). A clash is refused.
 - A short link, `/plan/{slug}`, carries a plan to someone else. The slug holds
   the plan's name, then each line's variant number and quantity, and the
-  choices below that belong to the plan (how switches are powered, which
-  controllers you run yourself, how many days of footage to keep, the internet
-  speed).
+  choices below that belong to the plan (how switches are powered, what devices
+  plug into, which controllers you run yourself, how many days of footage to
+  keep, the internet speed).
 - Whoever opens it sees the name and can save a copy, under that name or one
   they type. A name already taken is suggested as "name (2)".
 
@@ -107,6 +107,28 @@ its ports. The plan is wired the way a network builder would:
   [injector](#poe-injectors): its uplink runs through the injector, which then
   takes no port of its own. When it has a faster uplink as well, the injector is
   plugged in upstream of it, never into the switch it powers.
+
+**Choosing what a device plugs into.** What a device plugs into often depends on
+where it is in the building: two cameras in the garage are on the garage's
+switch. Once the plan has two or more switches and gateways to choose from, third-party
+ones included, each row that needs a port has "Plugs into": "Automatic", which
+is all of the above, or one of them.
+
+- **It is firm.** The device goes there or nowhere. When that has no port or
+  power left for it, the check fails and names the switch, however much room
+  another has. When its ports aren't known, the check can't tell.
+- **It comes first.** Devices with a choice get their ports and power before the
+  automatic ones, though after the internet connection and the switches'
+  uplinks.
+- **A whole row at a time.** All four of "4 × U7 Pro" go on the same switch, or,
+  when the row chosen is several of a switch, on any of those.
+- **Devices only.** What a switch uplinks to is always automatic, since choosing
+  it could make a loop.
+- **PoE injectors** have no choice of their own. One that powers a device with a
+  choice is plugged into what was chosen for the device.
+- **Changes to the plan.** Replacing the chosen switch, with a finder or by its
+  variant, moves its devices to the replacement, and the finders check what they
+  suggest that way. Removing it puts them back to "Automatic".
 
 A switch with SFP cages that has to be uplinked over copper for want of a free
 cage upstream gets a warning recommending something with more SFP connections
@@ -352,6 +374,8 @@ pair.
 - It is offered when nothing is short too, for asking for ports (below).
   Choosing a switch closes it.
 - It never suggests a switch that leaves a device below 1 GbE.
+- Another switch is no help to a device that is
+  [to plug into](#ports-and-placement) one that is full. Replacing that one is.
 - A power filter (AC and PoE by default, DC optional) narrows the list.
 - Ports can be asked for, in the finder's terms ("24 2.5 GbE ports with PoE++
   out"), for devices that aren't in the plan yet. They count only once the

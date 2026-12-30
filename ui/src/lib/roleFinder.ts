@@ -3,6 +3,7 @@ import type { CatalogRow } from './catalog';
 import { bestFit, ispPortFit, takesConnection, type IspPort, type IspPortFit } from './ispPort';
 import { acceptsRow, mountsFor, NO_FILTERS, withMounts, type FinderFilters, type Mount } from './finderFilters';
 import { lineFor, viewLine } from './plan';
+import { planWith } from './plugs';
 import { planChecks, type DerivedLine } from './planChecks';
 import {
   appsRun,
@@ -175,7 +176,7 @@ export function findRoles(
   const shortBefore = short(plan);
   const fitOf = (items: typeof cands, split: boolean): Fit | null => {
     const added = items.map((i) => i.added);
-    if (!shortBefore && short([...plan, ...added])) {
+    if (!shortBefore && short(planWith(plan, added))) {
       return null;
     }
     const cents = added.reduce<number | null>(

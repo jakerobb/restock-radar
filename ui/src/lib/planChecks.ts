@@ -1,7 +1,8 @@
 import type { Derived, Port } from '../api/types';
-import type { LineView } from './plan';
+import { lineKey, type LineView } from './plan';
+import { chosenHosts } from './plugs';
 import type { Internet, IspPort } from './ispPort';
-import { netPortCheck, unitDepths, type NetStats, type PoeHost } from './netPorts';
+import { netPortCheck, unitDepths, type NetStats, type PoeHost, type TiedInjector } from './netPorts';
 import { nvrCheck, type NvrStats } from './nvrChecks';
 import { panelUnits, RACK_MOUNTS, RACK_PANELS, RACK_UNITS, NEEDS_RACK_MOUNT } from './rackMounts';
 import { isRack, rackFitCheck, type RackFitOptions, type RackFitStats, type RackItem } from './rackFit';
@@ -83,6 +84,8 @@ export interface Trace {
   outlets?: { line: DerivedLine; n: number }[];
   /** Devices that got no port. */
   portLost?: DerivedLine[];
+  /** Of those, the ones that had to be on one switch or gateway: which (by line key), and whether a copper port would have done. */
+  chosenLost?: { into: string; copper: boolean }[];
 }
 
 export interface PlanCheck {
@@ -159,6 +162,8 @@ export interface DerivedLine {
   label?: string;
   /** For third-party equipment described in the plan: the part of the network it is, which a product's type says otherwise. */
   stands?: 'switch' | 'gateway';
+  /** The switch or gateway, by line key, that the plan says the line's devices plug into; absent when they go where there is a port. */
+  plugsInto?: string;
 }
 
 const name = (l: DerivedLine) => l.label ?? l.view.product?.title ?? l.view.line.ref;
@@ -417,6 +422,8 @@ interface PoeOutcome {
   stranded: number;
   /** How many units of each injector line have a device on them. */
   carrying: Map<DerivedLine, number>;
+  /** The injectors that power a device the plan has a choice for. */
+  tied: TiedInjector[];
   /** Devices on a port slower than their own, those below 1 GbE of them, and the Mbps lost in all. */
   slowed: number;
   crawling: number;
@@ -429,6 +436,9 @@ type Pins = Map<DerivedLine, number>;
 /** The speed of the link each injector's units are plugged in by, from the ports check, by line and then unit: what runs through an injector runs no faster. */
 type InjectorLinks = Map<DerivedLine, number[]>;
 
+/** How many PoE ports of a switch or gateway (by line key) are kept from devices placed automatically, for others the plan says are to plug into it. */
+type Held = ReadonlyMap<string, number>;
+
 function poeCheck(
   lines: DerivedLine[],
   powering: Powering,
@@ -437,6 +447,7 @@ function poeCheck(
   pins: Pins = new Map(),
   links: InjectorLinks = new Map(),
   internet: Internet = {},
+  held: Held = new Map(),
 ): PlanCheck[] {
   const budget = (l: DerivedLine) => budgetOf(l, powering);
   const needs = new Map(lines.map((l) => [l, needOf(l, powering)] as const));
@@ -632,39 +643,65 @@ function poeCheck(
       .slice(0, n)
       .forEach((i) => pinned.add(i));
   }
+  // What the plan says a device plugs into: there or nowhere, unless an injector powers it (which then plugs in there).
+  const chosen = chosenHosts(lines);
+  const unitKey = units.map((u) => lineKey(u.line.view.line));
   const place = (): (Placement | null)[] => {
     const result: (Placement | null)[] = placing.map(() => null);
-    let onInjector = socketList.filter((x) => injectorUnit[x.unit]);
-    const take = (at: Placement) => {
-      const k = onInjector.findIndex((x) => x.unit === at.unit && x.group === at.group);
-      if (k >= 0) {
-        onInjector = onInjector.filter((_, j) => j !== k);
-      }
-    };
-    const fill = (idx: number[], sockets: Socket[]) => {
+    let open = socketList;
+    const left = [...budgets];
+    const fill = (idx: number[], on: (x: Socket) => boolean) => {
       const got = allocate(
         idx.map((i) => placing[i]!),
-        sockets,
-        budgets,
+        open.filter(on),
+        left,
       );
       idx.forEach((i, k) => {
-        result[i] = got[k]!;
-        if (got[k] && injectorUnit[got[k]!.unit]) {
-          take(got[k]!);
+        const at = got[k]!;
+        result[i] = at;
+        if (at) {
+          const taken = open.findIndex((x) => x.unit === at.unit && x.group === at.group);
+          open = open.filter((_, j) => j !== taken);
+          left[at.unit] = left[at.unit]! - placing[i]!.draw;
         }
       });
     };
+    const onInjector = (x: Socket) => injectorUnit[x.unit]!;
     if (pinned.size > 0) {
       fill([...pinned], onInjector);
     }
+    const waiting = (which: (l: DerivedLine) => boolean) =>
+      placing.flatMap((d, i) => (result[i] === null && which(d.line) ? [i] : []));
+    // Devices with a choice come first, so that the others can't take their ports.
+    for (const into of new Set(chosen.values())) {
+      fill(
+        waiting((l) => chosen.get(l) === into),
+        (x) => unitKey[x.unit] === into,
+      );
+    }
+    for (const [into, n] of held) {
+      const keep = new Set(
+        open
+          .filter((x) => unitKey[x.unit] === into)
+          .sort((x, y) => x.rank - y.rank || x.speed - y.speed)
+          .slice(0, n),
+      );
+      open = open.filter((x) => !keep.has(x));
+    }
     // Everything else goes on the switches, and what they can't power on whatever injectors are left.
-    const rest = () => placing.flatMap((_, i) => (result[i] === null ? [i] : []));
     fill(
-      rest(),
-      socketList.filter((x) => !injectorUnit[x.unit]),
+      waiting((l) => !chosen.has(l)),
+      (x) => !onInjector(x),
     );
     if (injectorUnit.includes(true)) {
-      fill(rest(), onInjector);
+      fill(
+        waiting((l) => chosen.has(l)),
+        onInjector,
+      );
+      fill(
+        waiting(() => true),
+        onInjector,
+      );
     }
     // What runs through an injector goes no faster than the link the injector is plugged in by.
     return result.map((at) => {
@@ -754,6 +791,7 @@ function poeCheck(
               speed: groups[at.group]!.speed,
               poeClass: groups[at.group]!.poeClass,
               ...(isSwitchLine(unitOf[i]!.line) ? { feeds: unitOf[i]! } : {}),
+              ...(chosen.has(unitOf[i]!.line) ? { chosen: true as const } : {}),
             },
           ],
     );
@@ -765,6 +803,10 @@ function poeCheck(
       if (at && injectorUnit[at.unit]) {
         outcome.carrying.set(units[at.unit]!.line, (outcome.carrying.get(units[at.unit]!.line) ?? 0) + 1);
       }
+    });
+    outcome.tied = placed.flatMap((at, i) => {
+      const to = chosen.get(placing[i]!.line);
+      return at && to !== undefined && injectorUnit[at.unit] ? [{ ...units[at.unit]!, to }] : [];
     });
     const slowedNow = placing.filter((d, i) => placed[i] !== null && placed[i]!.speed < d.speed);
     outcome.slowed = slowedNow.length;
@@ -807,6 +849,39 @@ function poeCheck(
       budgetW: budgets[k] === Infinity ? null : budgets[k]!,
       sparePorts: socketList.filter((x) => x.unit === k).length - placed.filter((a) => a?.unit === k).length,
     }));
+  }
+  const loose = stranded.filter((d) => !chosen.has(d.line));
+  const atPower = out.findIndex((c) => c.id === 'poe-power');
+  if (loose.length > 0 && lost === 0 && demand <= supply && out[atPower]?.verdict === 'ok') {
+    const names = [...new Set(loose.map((d) => name(d.line)))].join(', ');
+    out[atPower] = {
+      id: 'poe-power',
+      label: 'PoE power',
+      verdict: 'bad',
+      shortfall: true,
+      text: `The ${supply} W adds up, but each switch has its own budget, and no way of dividing the devices among them powers all: ${loose.length} of ${names} ${loose.length === 1 ? 'is' : 'are'} left without.`,
+    };
+  }
+  // What has to go on one switch and can't be powered there is short whatever the plan adds up to, so the switch is named.
+  for (const into of new Set(stranded.flatMap((d) => chosen.get(d.line) ?? []))) {
+    const host = lines.find((l) => lineKey(l.view.line) === into)!;
+    const counts = new Map<string, number>();
+    stranded
+      .filter((d) => chosen.get(d.line) === into)
+      .forEach((d) => counts.set(name(d.line), (counts.get(name(d.line)) ?? 0) + 1));
+    const what = `${[...counts].map(([nm, c]) => `${c} × ${nm}`).join(', ')}, set to plug into it`;
+    const known = !!host.derived?.known.ports;
+    const text = known
+      ? `${name(host)} has no PoE port of a high enough class, or not enough power, left for ${what}.`
+      : `The ports of ${name(host)} aren't known, so it may not power ${what}.`;
+    const was = out[atPower]!;
+    const passed = was.verdict === 'ok';
+    out[atPower] = {
+      ...was,
+      verdict: known || was.verdict === 'bad' ? 'bad' : 'unknown',
+      shortfall: known || was.shortfall,
+      text: passed ? text : `${was.text} ${text}`,
+    };
   }
   // With a class shortfall the ports check above says it all. The placement still ran for the trace, so the topology can show what fit and what didn't.
   if (lost > 0) {
@@ -882,18 +957,6 @@ function poeCheck(
   };
 
   if (stranded.length > 0 && demand <= supply) {
-    const names = [...new Set(stranded.map((d) => name(d.line)))].join(', ');
-    const at = out.findIndex((c) => c.id === 'poe-power');
-    const bad: PlanCheck = {
-      id: 'poe-power',
-      label: 'PoE power',
-      verdict: 'bad',
-      shortfall: true,
-      text: `The ${supply} W adds up, but each switch has its own budget, and no way of dividing the devices among them powers all: ${stranded.length} of ${names} ${stranded.length === 1 ? 'is' : 'are'} left without.`,
-    };
-    if (out[at]?.verdict === 'ok') {
-      out[at] = bad;
-    }
     out.push(layout);
     return out;
   }
@@ -1448,6 +1511,9 @@ function stockCheck(lines: DerivedLine[], unavailable: PlanCheck[]): PlanCheck[]
   ];
 }
 
+/** The most rounds of keeping PoE ports for what the plan says is to plug in there: each keeps at least one more. */
+const MAX_HOLDS = 64;
+
 /** The most ways of dividing devices between switches and injectors that are tried. */
 const MAX_LAYOUTS = 400;
 
@@ -1461,18 +1527,44 @@ const lex = (a: number[], b: number[]): number => a.reduce((d, x, i) => d || x -
  * Mbps lost to slow ports, devices on a gateway's ports, and devices put on injectors.
  */
 function layout(lines: DerivedLine[], powering: Powering, internet: Internet, pins: Pins, trace?: Trace) {
+  let held: Held = new Map();
+  if (chosenHosts(lines).size > 0) {
+    // The PoE check comes first, so devices it placed automatically can have the ports of a switch that others are to plug into without
+    // PoE. Where one of those finds no port, one is kept from the automatic ones, until all have theirs or there are none to be had.
+    for (let round = 0; round < MAX_HOLDS; round++) {
+      const { hosted, chosenLost } = arrange(lines, powering, internet, pins, held);
+      const next = new Map(held);
+      for (const into of new Set(chosenLost.map((x) => x.into))) {
+        const lost = chosenLost.filter((x) => x.into === into && x.copper).length;
+        const others = hosted.filter((h) => !h.chosen && lineKey(h.line.view.line) === into).length;
+        if (lost > 0 && others > 0) {
+          next.set(into, (held.get(into) ?? 0) + Math.min(lost, others));
+        }
+      }
+      if ([...next].every(([k, n]) => held.get(k) === n)) {
+        break;
+      }
+      held = next;
+    }
+  }
+  return arrange(lines, powering, internet, pins, held, trace);
+}
+
+/** One round of `layout`, with so many PoE ports held back. */
+function arrange(lines: DerivedLine[], powering: Powering, internet: Internet, pins: Pins, held: Held, trace?: Trace) {
   const outcome: PoeOutcome = {
     onSwitches: null,
     hosted: [],
     injected: [],
     stranded: 0,
     carrying: new Map(),
+    tied: [],
     slowed: 0,
     crawling: 0,
     lostMbps: 0,
   };
   const hasInjector = lines.some((l) => isInjector(l.derived));
-  let poe = poeCheck(lines, powering, hasInjector ? undefined : trace, outcome, pins, undefined, internet);
+  let poe = poeCheck(lines, powering, hasInjector ? undefined : trace, outcome, pins, undefined, internet, held);
   // Only the devices on a switch's PoE port take one of its ports: those on an injector take its (which is a device with a port of its own), and those with nothing take none.
   let hosted = outcome.hosted;
   const scratch: Trace = trace ?? {};
@@ -1486,6 +1578,7 @@ function layout(lines: DerivedLine[], powering: Powering, internet: Internet, pi
       outcome.carrying,
       internet,
       outcome.injected,
+      outcome.tied,
     );
   let net = wired();
   const stranded = outcome.stranded;
@@ -1515,7 +1608,7 @@ function layout(lines: DerivedLine[], powering: Powering, internet: Internet, pi
         }
       }
       const before = fed();
-      poe = poeCheck(lines, powering, trace, outcome, pins, links, internet);
+      poe = poeCheck(lines, powering, trace, outcome, pins, links, internet, held);
       if (fed() === before) {
         break;
       }
@@ -1555,7 +1648,7 @@ function layout(lines: DerivedLine[], powering: Powering, internet: Internet, pi
     stats?.onGateways ?? 0,
     [...pins.values()].reduce((a, b) => a + b, 0),
   ];
-  return { poe, net, score, pins, onPrimary };
+  return { poe, net, score, pins, onPrimary, hosted, chosenLost: scratch.chosenLost ?? [] };
 }
 
 /** The sections the checks are shown in, in order. */
