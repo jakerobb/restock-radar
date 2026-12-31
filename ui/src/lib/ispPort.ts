@@ -33,22 +33,34 @@ export interface Internet {
 }
 
 const isCage = (p: Port) => /^q?sfp/.test(p.media);
-const labelOf = (p: Port) => `${speedLabel(p.max_speed_mbps)} ${p.media.toUpperCase()}`;
+/** "10 GbE SFP+": a port, by speed and kind. */
+export const labelOf = (p: Port) => `${speedLabel(p.max_speed_mbps)} ${p.media.toUpperCase()}`;
 /** An unknown speed never causes a complaint, but ranks below every known one when ports are compared. */
 const speedOf = (p: Port) => (p.max_speed_mbps > 0 ? p.max_speed_mbps : Infinity);
+/** The ports an internet connection can go in. */
+const usablePorts = (ports: Port[]) => ports.filter((p) => p.role === 'data' && p.poe_direction !== 'in');
 const poeOf = (p: Port) => (p.poe_class === '' ? 0 : POE_CLASSES.findIndex((c) => c === p.poe_class) + 1);
+
+/** The fastest port an internet connection could go in, of any kind. Null when a product's ports, or how fast they all are, aren't known. */
+export function fastestPort(d: Pick<Derived, 'ports' | 'known'> | null): Port | null {
+  const ports = d?.known.ports ? usablePorts(d.ports) : [];
+  return ports.length === 0 || ports.some((p) => p.max_speed_mbps <= 0)
+    ? null
+    : ports.reduce((a, b) => (b.max_speed_mbps > a.max_speed_mbps ? b : a));
+}
 
 /**
  * The port the internet connection takes, and how well it suits. Any port of a UniFi gateway can be the internet port, so it is the one that
  * leaves the most for everything else: of the right kind and fast enough, not a PoE port where there is a choice, then the slowest that does.
  * With no speed given any is fast enough, and with no kind given it is copper where there is some, as a guess shouldn't cost a device a fast port.
- * When none suits it still takes one: the fastest of its kind, or one of the other kind through a media converter. Null when there is no port at all.
+ * When none suits it still takes one: the fastest of its kind (of any kind, with none given), or one of the other kind through a media converter.
+ * Null when there is no port at all.
  */
 export function wanPort(
   ports: Port[],
   { mbps, port: want }: Internet,
 ): { port: Port; fit: 'ok' | 'module' | 'slow' | 'none' } | null {
-  const usable = ports.filter((p) => p.role === 'data' && p.poe_direction !== 'in');
+  const usable = usablePorts(ports);
   const enough = (p: Port) => speedOf(p) >= (mbps ?? 0);
   const pick = (ps: Port[]): Port | undefined => {
     const rank = (p: Port) => Math.max(1, p.max_speed_mbps);
@@ -65,7 +77,8 @@ export function wanPort(
   const copper = pick(usable.filter((p) => p.media === 'rj45'));
   const cage = pick(usable.filter((p) => isCage(p) && (p.media.startsWith('sfp') || (mbps ?? 0) > SFP_MBPS)));
   if (want === undefined) {
-    const port = [copper, cage].find((p) => p && enough(p)) ?? copper ?? cage;
+    const either = [copper, cage].filter((p) => p !== undefined);
+    const port = either.find(enough) ?? either.sort((a, b) => speedOf(b) - speedOf(a))[0];
     return port ? { port, fit: 'ok' } : null;
   }
   const [same, other] = want === 'sfp' ? [cage, copper] : [copper, cage];
@@ -86,7 +99,7 @@ export function withoutPort(ports: Port[], port: Port | null | undefined): Port[
 
 /** How a product takes an internet connection that comes in on `want`, at `ispMbps` when that is given: on the port `wanPort` picks. */
 export function ispPortFit(d: Pick<Derived, 'ports' | 'known'> | null, want: IspPort, ispMbps?: number): IspPortFit {
-  const ports = (d?.known.ports ? d.ports : []).filter((p) => p.role === 'data' && p.poe_direction !== 'in');
+  const ports = usablePorts(d?.known.ports ? d.ports : []);
   const at = wanPort(ports, { mbps: ispMbps, port: want });
   if (!d?.known.ports || ports.length === 0 || ports.some((p) => p.max_speed_mbps <= 0)) {
     return { fit: 'unknown', port: '' };

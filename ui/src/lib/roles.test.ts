@@ -701,7 +701,10 @@ describe('the speed of the internet connection', () => {
     slug,
     type: 'Gateways',
     cents,
-    d: { metrics: [...app('network'), ...(ids === null ? [] : [m('ids_ips_throughput_mbps', ids)])] },
+    d: {
+      ports: [port({ max_speed_mbps: 10000 })],
+      metrics: [...app('network'), ...(ids === null ? [] : [m('ids_ips_throughput_mbps', ids)])],
+    },
     ...over,
   });
   const x = world([
@@ -728,6 +731,79 @@ describe('the speed of the internet connection', () => {
       verdict: 'warn',
       roleShortfall: 'gateway',
       text: "one inspects traffic (IDS/IPS) at up to 1 Gbps, slower than your 1.2 Gbps connection. With IDS/IPS on, you won't get its full speed.",
+    });
+  });
+
+  describe('when the ports of a gateway are what limits it', () => {
+    const cage = (mbps: number, media: string) => port({ media, count: 2, max_speed_mbps: mbps });
+    const with_ = (slug: string, cents: number, ids: number | null, ports: Port[], k = known): Spec => {
+      const g = gateway(slug, cents, ids);
+      return { ...g, d: { ...g.d, ports, known: k } };
+    };
+    const y = world([
+      { slug: 'ap', type: 'WiFi' },
+      // Like a Dream Machine Beast: it inspects as fast as its fastest port.
+      with_('beast', 50000, 25000, [port({ max_speed_mbps: 10000 }), cage(25000, 'sfp28')]),
+      with_('pro', 30000, 3500, [port(), cage(10000, 'sfp+')]),
+      with_('narrow', 10000, 5000, [port({ max_speed_mbps: 2500 })]),
+      with_('quiet', 5000, null, [port()]),
+      with_('unlisted', 40000, 5000, [], { ...known, ports: false }),
+      with_('roomy', 60000, 5000, [cage(10000, 'sfp+')]),
+    ]);
+    const speedY = (ispMbps: number, ...items: [string, number][]) =>
+      planChecks(y.plan(['ap', 1], ...items), {}, {}, undefined, undefined, ispMbps).find(
+        (c) => c.id === 'role-gateway-speed',
+      );
+    const findY = (ispMbps: number, ispPort?: IspPort, ...items: [string, number][]) =>
+      findRoles(y.plan(['ap', 1], ...items), y.rows, y.map, {}, NO_FILTERS, ispMbps, ispPort);
+
+    it('says so, and not that turning IDS/IPS off would help', () => {
+      expect(speedY(25000, ['beast', 1])?.verdict).toBe('ok');
+      expect(speedY(30000, ['beast', 1])).toMatchObject({
+        verdict: 'warn',
+        roleShortfall: 'gateway',
+        text: "beast's fastest port is 25 GbE SFP28, slower than your 30 Gbps connection, so you won't get its full speed.",
+      });
+    });
+
+    it('adds what IDS/IPS leaves when that is slower still', () => {
+      expect(speedY(30000, ['pro', 1])?.text).toBe(
+        "pro's fastest port is 10 GbE SFP+, slower than your 30 Gbps connection, so you won't get its full speed. With IDS/IPS on, you'll get up to 3.5 Gbps.",
+      );
+      expect(speedY(5000, ['pro', 1])?.text).toContain('pro inspects traffic (IDS/IPS) at up to 3.5 Gbps, slower than');
+    });
+
+    it('warns though it could inspect that much, or does not say what it inspects', () => {
+      expect(speedY(5000, ['narrow', 1])?.text).toBe(
+        "narrow's fastest port is 2.5 GbE RJ45, slower than your 5 Gbps connection, so you won't get its full speed.",
+      );
+      expect(speedY(5000, ['quiet', 1])?.verdict).toBe('warn');
+      expect(speedY(1000, ['quiet', 1])?.verdict).toBe('unknown');
+    });
+
+    it('goes by IDS/IPS alone when its ports are not known', () => {
+      expect(speedY(5000, ['unlisted', 1])?.verdict).toBe('ok');
+      expect(speedY(30000, ['unlisted', 1])?.text).toContain('unlisted inspects traffic (IDS/IPS) at up to 5 Gbps');
+    });
+
+    it('reports on the gateway that comes closest', () => {
+      expect(speedY(30000, ['pro', 1], ['beast', 1])?.text).toContain("beast's fastest port");
+      expect(speedY(5000, ['narrow', 1], ['pro', 1])?.text).toContain('pro inspects traffic');
+      expect(speedY(5000, ['narrow', 1], ['roomy', 1])?.verdict).toBe('ok');
+    });
+
+    it('is weighed by the finder too', () => {
+      const found = findY(5000);
+      const speeds = Object.fromEntries(found.all.map((o) => [o.rows[0]!.product.slug, o.speed]));
+      expect(speeds).toEqual({
+        unlisted: null,
+        beast: null,
+        roomy: null,
+        quiet: 'port',
+        narrow: 'port',
+        pro: 'slower',
+      });
+      expect(slugs(findY(5000, undefined, ['narrow', 1]).all)).toEqual(['unlisted', 'beast', 'roomy']);
     });
   });
 

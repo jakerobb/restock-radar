@@ -1,7 +1,7 @@
 import type { Derived, Product } from '../api/types';
 import type { DerivedLine, PlanCheck, UnitRef } from './planChecks';
 import { isDescribed } from './devices';
-import { bestFit, fitText, ISP_PORT_NAME, ispPortFit, type IspPort } from './ispPort';
+import { bestFit, fastestPort, fitText, ISP_PORT_NAME, ispPortFit, labelOf, type IspPort } from './ispPort';
 
 /**
  * The roles a plan needs filled by something that runs them, besides the NVR check's Protect: a gateway
@@ -260,41 +260,79 @@ function capacityOf(live: DerivedLine[], metricName: string) {
   return known.reduce<(typeof known)[number] | null>((a, b) => (a === null || b.value > a.value ? b : a), null);
 }
 
-/** Gateways in the plan whose IDS/IPS is slower than its internet connection, which a faster one would replace. None when any of them is fast enough. */
+/**
+ * How a gateway keeps up with an internet connection: 'ok', 'port' when even its fastest port is slower, 'slower' when the ports are
+ * fast enough (or aren't known) but its IDS/IPS isn't, and 'unknown' when it doesn't state its IDS/IPS throughput.
+ */
+export type SpeedFit = 'ok' | 'port' | 'slower' | 'unknown';
+export function speedFit(d: Derived | null, ispMbps: number): SpeedFit {
+  const port = fastestPort(d);
+  if (port && port.max_speed_mbps < ispMbps) {
+    return 'port';
+  }
+  const ids = idsMbps(d);
+  return ids === 0 ? 'unknown' : ids < ispMbps ? 'slower' : 'ok';
+}
+
+/** Gateways in the plan that are slower than its internet connection, which a faster one would replace. None when any of them is fast enough. */
 export function slowGateways(lines: DerivedLine[], ispMbps: number | undefined): DerivedLine[] {
   const live = lines.filter((l) => l.view.state === 'in' && isGatewayLine(l));
   return ispMbps !== undefined && live.length > 0 && gatewaySpeedCheck(live, ispMbps).verdict === 'warn' ? live : [];
 }
 
 /**
- * Whether a gateway in the plan can inspect traffic (IDS/IPS) as fast as the internet connection brings it. The fastest counts, as a
- * site has one gateway doing the work. A slower one is only a warning: it still routes, faster with the inspection off.
+ * Whether a gateway in the plan can take in and inspect traffic (IDS/IPS) as fast as the internet connection brings it. The fastest
+ * counts, as a site has one gateway doing the work. A slower one is only a warning: it still routes, up to the speed of its ports with
+ * the inspection off. A third-party gateway is described by its LAN ports alone, so it can't be told.
  */
 function gatewaySpeedCheck(live: DerivedLine[], ispMbps: number): PlanCheck {
   const base = { id: 'role-gateway-speed', label: 'Internet speed' };
   const isp = formatRate(ispMbps);
-  const best = live.reduce((a, b) => (idsMbps(b.derived) > idsMbps(a.derived) ? b : a));
-  const most = idsMbps(best.derived);
-  if (most >= ispMbps) {
+  const all = live.map((line) => {
+    const d = line.stands ? null : line.derived;
+    const port = fastestPort(d);
+    const ids = idsMbps(d);
+    return {
+      line,
+      port,
+      ids,
+      fit: speedFit(d, ispMbps),
+      most: Math.min(port?.max_speed_mbps ?? Infinity, ids || Infinity),
+    };
+  });
+  const fastest = (xs: typeof all) => xs.reduce((a, b) => (b.most > a.most ? b : a));
+  const enough = all.filter((g) => g.fit === 'ok');
+  if (enough.length > 0) {
+    const best = fastest(enough);
     return {
       ...base,
       verdict: 'ok',
-      text: `${name(best)} inspects traffic (IDS/IPS) at up to ${formatRate(most)}, enough for your ${isp} connection.`,
+      text: `${name(best.line)} inspects traffic (IDS/IPS) at up to ${formatRate(best.ids)}, enough for your ${isp} connection.`,
     };
   }
-  const silent = live.filter((l) => idsMbps(l.derived) === 0);
+  const silent = all.filter((g) => g.fit === 'unknown');
   if (silent.length > 0) {
     return {
       ...base,
       verdict: 'unknown',
-      text: `Can't tell whether ${silent.map(name).join(', ')} can inspect traffic (IDS/IPS) as fast as your ${isp} connection: its throughput isn't known.`,
+      text: `Can't tell whether ${silent.map((g) => name(g.line)).join(', ')} can inspect traffic (IDS/IPS) as fast as your ${isp} connection: its throughput isn't known.`,
+    };
+  }
+  const best = fastest(all);
+  const warn = { ...base, verdict: 'warn' as const, roleShortfall: 'gateway' as const };
+  if (best.fit === 'port' && best.port) {
+    const inspected =
+      best.ids > 0 && best.ids < best.port.max_speed_mbps
+        ? ` With IDS/IPS on, you'll get up to ${formatRate(best.ids)}.`
+        : '';
+    return {
+      ...warn,
+      text: `${name(best.line)}'s fastest port is ${labelOf(best.port)}, slower than your ${isp} connection, so you won't get its full speed.${inspected}`,
     };
   }
   return {
-    ...base,
-    verdict: 'warn',
-    roleShortfall: 'gateway',
-    text: `${name(best)} inspects traffic (IDS/IPS) at up to ${formatRate(most)}, slower than your ${isp} connection. With IDS/IPS on, you won't get its full speed.`,
+    ...warn,
+    text: `${name(best.line)} inspects traffic (IDS/IPS) at up to ${formatRate(best.ids)}, slower than your ${isp} connection. With IDS/IPS on, you won't get its full speed.`,
   };
 }
 
