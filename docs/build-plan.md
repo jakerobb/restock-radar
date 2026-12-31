@@ -360,6 +360,9 @@ The plan needs something to fill each role it uses:
 
 A role filled only by something that can't be bought now counts as missing.
 
+An NVR or controller of another make can't be added as third-party gear: UniFi
+cameras and devices don't work with them.
+
 - **Capacity.** The Network controller must manage at least as many UniFi
   devices as the plan has (gateways, switches, access points, UPSes, PDUs and
   the like; a published "100+" is a minimum, so exceeding it only warns). The
