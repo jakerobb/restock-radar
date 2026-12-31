@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 
 export { expect };
 
@@ -60,6 +60,13 @@ export const test = base.extend<{
     { auto: true },
   ],
 });
+
+/** Opens the options of a row of the build plan, where its choices are and the ways to replace or remove it. */
+export const openRow = (page: Page, title: string | RegExp) =>
+  page
+    .getByRole('region', { name: 'Plan', exact: true })
+    .getByRole('button', { name: typeof title === 'string' ? `, options for ${title}` : title })
+    .click();
 
 /** A price as the UI writes one, in any of the fixture's currencies. */
 export const price = /[$£][\d,]+(\.\d\d)?/;

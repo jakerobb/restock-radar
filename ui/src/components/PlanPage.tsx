@@ -66,7 +66,8 @@ import { InternetSpeedField } from './InternetSpeedField';
 import { KeepDaysField } from './KeepDaysField';
 import { DeviceFinder, type DeviceKind } from './DeviceFinder';
 import { PlanSearch } from './PlanSearch';
-import { PlugsIntoField } from './PlugsIntoField';
+import { PlanRow, RowAction, RowOption } from './PlanRow';
+import { PlugsIntoField, plugsIntoName } from './PlugsIntoField';
 import { RegionBanner } from './RegionBanner';
 import { SaleBadge } from './SaleBadge';
 import { ShareLink } from './ShareLink';
@@ -207,9 +208,23 @@ function driveLabel({ product, tb }: DriveOption, suffix: string): string {
   return `${tb} TB${suffix}${cents !== null ? ` (+${formatPrice(cents, v!.currency)} each)` : ''}${v && v.status !== 'Available' ? ` — ${statusInfo(v.status).label.toLowerCase()}` : ''}`;
 }
 
+/** How an option powers a switch, without the watts: "210W AC adapter", "PoE". */
+function powerName(o: PowerOption): string {
+  return o.poeInputs && o.poeInputs.length > 1 ? 'PoE' : o.scenario.name.replace(/ input$/i, '');
+}
+
+/** What a row plugs into: the name of what was chosen, and the choice itself when there is one to make. */
+interface PlugsInto {
+  name: string | null;
+  field: React.ReactNode;
+}
+
 function LineRow({
   view,
   editable,
+  open,
+  onToggle,
+  onMove,
   attachedTo = [],
   replacement,
   linked,
@@ -224,6 +239,10 @@ function LineRow({
 }: {
   view: LineView;
   editable: boolean;
+  /** Whether its options are shown. */ open: boolean;
+  onToggle: () => void;
+  /** Told the line's new key when a choice makes it another line, so that it stays open; null when it is removed. */
+  onMove: (to: string | null) => void;
   /** The titles of the lines this one belongs to (an NVR, for its drives), when it is shown under them. */ attachedTo?: string[];
   /** The line as the plan's own region sells it, when this one is from another and there is such a thing. */ replacement: {
     line: PlanLine;
@@ -239,7 +258,7 @@ function LineRow({
   ) => number;
   /** The sizes this line can be, when it is a drive. */ driveSizes: DriveOption[] | null;
   /** Looks for something to take this line's place; absent when no finder covers this kind of product. */ onReplace?: () => void;
-  /** Where the row says, or lets be chosen, what it plugs into. */ plugsInto?: React.ReactNode;
+  /** What it plugs into, for a line that needs a port. */ plugsInto?: PlugsInto;
 }) {
   const {
     lines,
@@ -256,194 +275,252 @@ function LineRow({
   const { line, product, variant } = view;
   const key = lineKey(line);
   const state = STATE[view.state];
-  // The owned selector gets a row of its own under the prices, which it spans, so the product, stock and remove cells reach down beside it.
-  const owned = editable || !!line.owned;
-  const span = owned ? 2 : 1;
-  return (
+  const toggle = useRef<HTMLButtonElement>(null);
+  const name = product?.title ?? line.ref;
+  /** Makes the line another product, in its place and quantity. */
+  const swapTo = (to: Product) => {
+    const next = lineFor(to);
+    swapProduct(key, to, line.qty);
+    onMove(next && lineKey(next));
+  };
+
+  // Only this line's share of the drives, so changing them leaves another NVR's alone.
+  const refOf = (k: string) => lines.find((x) => lineKey(x) === k)?.ref;
+  const firstRef = driveShare[0] ? refOf(driveShare[0].key) : undefined;
+  const chosenDrive = drives?.options.find((o) => productRef(o.product) === firstRef) ?? null;
+  const driveTotal = driveShare.filter((s) => refOf(s.key) === firstRef).reduce((n, s) => n + s.qty, 0);
+  const driveCount = drives ? Math.min(drives.bays, Math.max(1, Math.ceil(driveTotal / drives.units))) : 0;
+  const fillBays = (p: Product | null, n: number) =>
+    setDrives(driveNeeds, key, p ? lineFor(p, n * drives!.units) : null);
+
+  const summary = [
+    variant?.title || line.sku,
+    ...(power?.chosen ? [powerName(power.chosen)] : []),
+    ...(chosenDrive ? [`${driveCount} × ${chosenDrive.tb} TB`] : []),
+    ...(plugsInto?.name ? [`plugs into ${plugsInto.name}`] : []),
+    // When all of it is, the stock column says so.
+    ...(line.owned && view.buy > 0 ? [`${line.owned} owned`] : []),
+  ];
+
+  const powerSelect = product && power && (
+    <Select
+      className="block w-full min-w-0 py-1 text-sm"
+      aria-label={`Power for ${product.title}`}
+      value={power.chosen?.code ?? ''}
+      onChange={(e) => {
+        const o = power.options.find((x) => x.code === Number(e.target.value));
+        const to = o?.swapSlug ? power.sibling(o.swapSlug) : null;
+        if (o && to) {
+          swapTo(to);
+        } else if (o) {
+          // One adapter for each switch it powers: another product's line may already be using the adapter line.
+          const adapter = o.adapter ? power.adapterProduct(o.adapter.slug) : null;
+          choosePower(key, o.code, adapter, line.qty + (adapter ? adaptersElsewhere(productRef(adapter)) : 0));
+        }
+        // Answered in a closed row, the question goes away; its place in the tab order is the row's button.
+        if (!open) {
+          toggle.current?.focus();
+        }
+      }}
+    >
+      {!power.chosen && (
+        <option value="" disabled>
+          Choose how it is powered
+        </option>
+      )}
+      {power.options.map((o) => (
+        <option key={o.code} value={o.code}>
+          {o.poeInputs && o.poeInputs.length > 1
+            ? `PoE: ${o.poeInputs[0]!.watts}–${o.scenario.watts} W, by the port it is on`
+            : `${powerName(o)}: ${o.scenario.watts} W`}
+          {o.scenario.name === power.included && ' (included)'}
+          {o.adapter && ' (adapter added)'}
+          {o.swapSlug && ` (as ${power.sibling(o.swapSlug)?.title ?? o.swapSlug})`}
+        </option>
+      ))}
+    </Select>
+  );
+
+  const options = editable && (
     <>
-      <tr className={owned ? 'align-top' : 'border-b border-line align-top last:border-0'}>
-        <td rowSpan={span} className={cn(attachedTo.length > 0 && 'pl-7')}>
-          {attachedTo.length > 0 && <div className="-ml-4 text-xs text-muted">↳ for {listTitles(attachedTo)}</div>}
-          {product ? (
-            <Link
-              to="/p/$region/$slug"
-              params={{ region: product.region, slug: product.slug }}
-              className="font-medium text-accent underline-offset-2 hover:underline"
-            >
-              {product.title}
-            </Link>
-          ) : (
-            <span className="font-medium">{line.ref}</span>
-          )}
-          {product && editable && product.variants.length > 1 ? (
-            <Select
-              className="mt-1 block max-w-64 py-1 text-sm"
-              aria-label={`Variant of ${product.title}`}
-              value={variant?.sku ?? ''}
-              onChange={(e) => {
-                const next = product.variants.find((v) => v.sku === e.target.value);
-                if (next) {
-                  switchVariant(key, next);
-                }
-              }}
-            >
-              {!variant && <option value="">{line.sku} (no longer listed)</option>}
-              {product.variants.map((v) => (
-                <option key={v.sku} value={v.sku}>
-                  {v.title || v.sku}
-                </option>
-              ))}
-            </Select>
-          ) : (
-            <div className="text-xs text-muted">{variant?.title || line.sku}</div>
-          )}
-          {editable && replacement && (
-            <button
-              type="button"
-              className="mt-1 block cursor-pointer text-left text-xs text-accent underline underline-offset-2"
-              onClick={() => moveLine(key, replacement.line)}
-            >
-              Replace with {regionName(replacement.region)} equivalent
-            </button>
-          )}
-          {product && editable && power && (
-            <Select
-              className="mt-1 block max-w-64 py-1 text-sm"
-              aria-label={`Power for ${product.title}`}
-              value={power.chosen?.code ?? ''}
-              onChange={(e) => {
-                const o = power.options.find((x) => x.code === Number(e.target.value));
-                const to = o?.swapSlug ? power.sibling(o.swapSlug) : null;
-                if (o && to) {
-                  swapProduct(key, to, line.qty);
-                } else if (o) {
-                  // One adapter for each switch it powers: another product's line may already be using the adapter line.
-                  const adapter = o.adapter ? power.adapterProduct(o.adapter.slug) : null;
-                  choosePower(key, o.code, adapter, line.qty + (adapter ? adaptersElsewhere(productRef(adapter)) : 0));
-                }
-              }}
-            >
-              {!power.chosen && (
-                <option value="" disabled>
-                  Choose how it is powered
-                </option>
-              )}
-              {power.options.map((o) => (
-                <option key={o.code} value={o.code}>
-                  {o.poeInputs && o.poeInputs.length > 1
-                    ? `PoE: ${o.poeInputs[0]!.watts}–${o.scenario.watts} W, by the port it is on`
-                    : `${o.scenario.name.replace(/ input$/i, '')}: ${o.scenario.watts} W`}
-                  {o.scenario.name === power.included && ' (included)'}
-                  {o.adapter && ' (adapter added)'}
-                  {o.swapSlug && ` (as ${power.sibling(o.swapSlug)?.title ?? o.swapSlug})`}
-                </option>
-              ))}
-            </Select>
-          )}
-          {product &&
-            editable &&
-            drives &&
-            (() => {
-              // Only this line's share of the drives, so changing them leaves another NVR's alone.
-              const ref = (k: string) => lines.find((x) => lineKey(x) === k)?.ref;
-              const firstRef = driveShare[0] ? ref(driveShare[0].key) : undefined;
-              const chosen = drives.options.find((o) => productRef(o.product) === firstRef) ?? null;
-              const total = driveShare.filter((s) => ref(s.key) === firstRef).reduce((n, s) => n + s.qty, 0);
-              const count = Math.min(drives.bays, Math.max(1, Math.ceil(total / drives.units)));
-              const set = (p: Product | null, n: number) =>
-                setDrives(driveNeeds, key, p ? lineFor(p, n * drives.units) : null);
-              return (
-                <div className="mt-1 flex max-w-64 items-center gap-1">
-                  <Select
-                    className="block min-w-0 flex-1 py-1 text-sm"
-                    aria-label={`Drives for ${product.title}`}
-                    value={chosen?.product.slug ?? ''}
-                    onChange={(e) =>
-                      set(
-                        drives.options.find((o) => o.product.slug === e.target.value)?.product ?? null,
-                        chosen ? count : drives.bays,
-                      )
-                    }
-                  >
-                    <option value="">No drives</option>
-                    {drives.options.map((o) => (
-                      <option key={o.product.slug} value={o.product.slug}>
-                        {driveLabel(o, ' drives')}
-                      </option>
-                    ))}
-                  </Select>
-                  {chosen && (
-                    <>
-                      <span className="hint">×</span>
-                      <Select
-                        className="block w-16 py-1 text-sm"
-                        aria-label={`Number of drives for ${product.title}`}
-                        value={count}
-                        onChange={(e) => set(chosen.product, Number(e.target.value))}
-                      >
-                        {Array.from({ length: drives.bays }, (_, i) => i + 1).map((n) => (
-                          <option key={n} value={n}>
-                            {n}
-                          </option>
-                        ))}
-                      </Select>
-                    </>
-                  )}
-                </div>
-              );
-            })()}
-          {product && editable && driveSizes && (
-            // Another size is another product: the line becomes it, in its place and quantity, and an NVR's drive picker, which reads the plan, follows.
-            <Select
-              className="mt-1 block max-w-64 py-1 text-sm"
-              aria-label={`Size of ${product.title}`}
-              value={product.slug}
-              onChange={(e) => {
-                const to = driveSizes.find((o) => o.product.slug === e.target.value)?.product;
-                if (to && to.slug !== product.slug) {
-                  swapProduct(key, to, line.qty);
-                }
-              }}
-            >
-              {driveSizes.map((o) => (
-                <option key={o.product.slug} value={o.product.slug}>
-                  {driveLabel(o, '')}
-                </option>
-              ))}
-            </Select>
-          )}
-          {product && editable && linked.length > 0 && (
-            <Select
-              className="mt-1 block max-w-64 py-1 text-sm"
-              aria-label={`Sold with ${product.title}`}
-              value={linked.find((l) => lines.some((x) => x.ref === productRef(l.product)))?.product.slug ?? ''}
-              onChange={(e) =>
-                addOn(
-                  linked.map((l) => l.product),
-                  linked.find((l) => l.product.slug === e.target.value)?.product ?? null,
-                  line.qty,
-                )
+      {product && product.variants.length > 1 && (
+        <RowOption label="Variant">
+          <Select
+            className="block w-full min-w-0 py-1 text-sm"
+            aria-label={`Variant of ${product.title}`}
+            value={variant?.sku ?? ''}
+            onChange={(e) => {
+              const next = product.variants.find((v) => v.sku === e.target.value);
+              if (next) {
+                switchVariant(key, next);
+                onMove(lineKey({ ref: line.ref, sku: next.sku }));
               }
-            >
-              <option value="">{product.linked_none ?? 'Nothing sold with it'}</option>
-              {[...linked]
-                .sort((a, b) => (a.label ?? a.product.title).localeCompare(b.label ?? b.product.title))
-                .map(({ product: p, label }) => {
-                  const v = defaultVariant(p);
-                  const cents = v ? totalCents(v) : null;
-                  return (
-                    <option key={p.slug} value={p.slug}>
-                      {label ?? p.title}
-                      {cents !== null && ` (+${formatPrice(cents, v!.currency)})`}
-                      {v && v.status !== 'Available' && ` — ${statusInfo(v.status).label.toLowerCase()}`}
-                    </option>
-                  );
-                })}
-            </Select>
+            }}
+          >
+            {!variant && <option value="">{line.sku} (no longer listed)</option>}
+            {product.variants.map((v) => (
+              <option key={v.sku} value={v.sku}>
+                {v.title || v.sku}
+              </option>
+            ))}
+          </Select>
+        </RowOption>
+      )}
+      {powerSelect && <RowOption label="Power">{powerSelect}</RowOption>}
+      {product && drives && (
+        <RowOption label="Drives">
+          <Select
+            className="block min-w-0 flex-1 py-1 text-sm"
+            aria-label={`Drives for ${product.title}`}
+            value={chosenDrive?.product.slug ?? ''}
+            onChange={(e) =>
+              fillBays(
+                drives.options.find((o) => o.product.slug === e.target.value)?.product ?? null,
+                chosenDrive ? driveCount : drives.bays,
+              )
+            }
+          >
+            <option value="">No drives</option>
+            {drives.options.map((o) => (
+              <option key={o.product.slug} value={o.product.slug}>
+                {driveLabel(o, ' drives')}
+              </option>
+            ))}
+          </Select>
+          {chosenDrive && (
+            <>
+              <span className="hint">×</span>
+              <Select
+                className="block w-16 py-1 text-sm"
+                aria-label={`Number of drives for ${product.title}`}
+                value={driveCount}
+                onChange={(e) => fillBays(chosenDrive.product, Number(e.target.value))}
+              >
+                {Array.from({ length: drives.bays }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </Select>
+            </>
           )}
-          {plugsInto}
-        </td>
-        <td className="num">
+        </RowOption>
+      )}
+      {product && driveSizes && (
+        // Another size is another product: the line becomes it, in its place and quantity, and an NVR's drive picker, which reads the plan, follows.
+        <RowOption label="Size">
+          <Select
+            className="block w-full min-w-0 py-1 text-sm"
+            aria-label={`Size of ${product.title}`}
+            value={product.slug}
+            onChange={(e) => {
+              const to = driveSizes.find((o) => o.product.slug === e.target.value)?.product;
+              if (to && to.slug !== product.slug) {
+                swapTo(to);
+              }
+            }}
+          >
+            {driveSizes.map((o) => (
+              <option key={o.product.slug} value={o.product.slug}>
+                {driveLabel(o, '')}
+              </option>
+            ))}
+          </Select>
+        </RowOption>
+      )}
+      {product && linked.length > 0 && (
+        <RowOption label="Sold with it">
+          <Select
+            className="block w-full min-w-0 py-1 text-sm"
+            aria-label={`Sold with ${product.title}`}
+            value={linked.find((l) => lines.some((x) => x.ref === productRef(l.product)))?.product.slug ?? ''}
+            onChange={(e) =>
+              addOn(
+                linked.map((l) => l.product),
+                linked.find((l) => l.product.slug === e.target.value)?.product ?? null,
+                line.qty,
+              )
+            }
+          >
+            <option value="">{product.linked_none ?? 'Nothing sold with it'}</option>
+            {[...linked]
+              .sort((a, b) => (a.label ?? a.product.title).localeCompare(b.label ?? b.product.title))
+              .map(({ product: p, label }) => {
+                const v = defaultVariant(p);
+                const cents = v ? totalCents(v) : null;
+                return (
+                  <option key={p.slug} value={p.slug}>
+                    {label ?? p.title}
+                    {cents !== null && ` (+${formatPrice(cents, v!.currency)})`}
+                    {v && v.status !== 'Available' && ` — ${statusInfo(v.status).label.toLowerCase()}`}
+                  </option>
+                );
+              })}
+          </Select>
+        </RowOption>
+      )}
+      {plugsInto?.field && <RowOption label="Plugs into">{plugsInto.field}</RowOption>}
+      <RowOption label="Already own">
+        <Select
+          className="block w-full min-w-0 py-1 text-sm"
+          aria-label={`How many of ${product?.title ?? line.ref} you already own`}
+          value={line.owned ?? 0}
+          onChange={(e) => changeOwned(key, Number(e.target.value))}
+        >
+          {Array.from({ length: line.qty + 1 }, (_, n) => (
+            <option key={n} value={n}>
+              {n === 0 ? 'None owned' : n === line.qty ? (line.qty === 1 ? 'Owned' : 'All owned') : `${n} owned`}
+            </option>
+          ))}
+        </Select>
+      </RowOption>
+    </>
+  );
+
+  return (
+    <PlanRow
+      name={name}
+      open={open}
+      onToggle={onToggle}
+      toggleRef={toggle}
+      indented={attachedTo.length > 0}
+      above={attachedTo.length > 0 && <div className="-ml-4 text-xs text-muted">↳ for {listTitles(attachedTo)}</div>}
+      title={
+        product ? (
+          <Link
+            to="/p/$region/$slug"
+            params={{ region: product.region, slug: product.slug }}
+            className="font-medium text-accent underline-offset-2 hover:underline"
+          >
+            {product.title}
+          </Link>
+        ) : (
+          <span className="font-medium">{line.ref}</span>
+        )
+      }
+      summary={summary}
+      prompt={
+        editable && (
+          <>
+            {replacement && (
+              <button
+                type="button"
+                className="mt-1 block cursor-pointer text-left text-xs text-accent underline underline-offset-2"
+                onClick={() => {
+                  moveLine(key, replacement.line);
+                  onMove(lineKey(replacement.line));
+                }}
+              >
+                Replace with {regionName(replacement.region)} equivalent
+              </button>
+            )}
+            {/* The checks can't tell without it, so it is asked for even in a closed row. */}
+            {powerSelect && !power.chosen && !open && <div className="mt-1 w-56">{powerSelect}</div>}
+          </>
+        )
+      }
+      each={
+        <>
           {view.unitCents === null ? (
             <span className="text-muted">n/a</span>
           ) : (
@@ -460,103 +537,82 @@ function LineRow({
               was {formatPrice(view.wasCents, view.currency)} when added
             </div>
           )}
-        </td>
-        <td className="text-right">
-          {editable ? (
-            <QtyInput
-              qty={line.qty}
-              label={`Quantity of ${product?.title ?? line.ref}`}
-              onChange={(n) => changeQty(key, n)}
-            />
-          ) : (
-            <span className="tabular-nums">{line.qty}</span>
-          )}
-        </td>
-        <td className="num font-medium">
-          {view.totalCents === null ? (
-            <span className="text-muted">n/a</span>
-          ) : (
-            formatPrice(view.totalCents, view.currency)
-          )}
-        </td>
-        <td rowSpan={span} className="whitespace-nowrap">
-          {view.buy === 0 ? <Badge tone="neutral">Owned</Badge> : <Badge tone={state.tone}>{state.label}</Badge>}
-        </td>
-        {editable && (
-          <td rowSpan={span} className="text-right">
+        </>
+      }
+      qty={
+        editable ? (
+          <QtyInput
+            qty={line.qty}
+            label={`Quantity of ${product?.title ?? line.ref}`}
+            onChange={(n) => changeQty(key, n)}
+          />
+        ) : (
+          <span className="tabular-nums">{line.qty}</span>
+        )
+      }
+      total={
+        view.totalCents === null ? <span className="text-muted">n/a</span> : formatPrice(view.totalCents, view.currency)
+      }
+      stock={view.buy === 0 ? <Badge tone="neutral">Owned</Badge> : <Badge tone={state.tone}>{state.label}</Badge>}
+      options={options}
+      actions={
+        editable ? (
+          <>
             {onReplace && (
-              <button
-                type="button"
-                className="mb-1 ml-auto block cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink"
-                aria-label={`Replace ${product?.title ?? line.ref}`}
-                onClick={onReplace}
-              >
+              <RowAction label={`Replace ${name}`} onClick={onReplace}>
                 Replace
-              </button>
+              </RowAction>
             )}
-            <button
-              type="button"
-              className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink"
-              aria-label={`Remove ${product?.title ?? line.ref} from the plan`}
-              onClick={() => remove(key)}
+            <RowAction
+              label={`Remove ${name} from the plan`}
+              onClick={() => {
+                remove(key);
+                onMove(null);
+              }}
             >
               Remove
-            </button>
-          </td>
-        )}
-      </tr>
-      {owned && (
-        <tr className="border-b border-line align-top last:border-0">
-          <td colSpan={3} className="pt-0 pb-2 text-right">
-            {editable ? (
-              <Select
-                className="ml-auto block w-full max-w-56 py-1 text-sm"
-                aria-label={`How many of ${product?.title ?? line.ref} you already own`}
-                value={line.owned ?? 0}
-                onChange={(e) => changeOwned(key, Number(e.target.value))}
-              >
-                {Array.from({ length: line.qty + 1 }, (_, n) => (
-                  <option key={n} value={n}>
-                    {n === 0 ? 'None owned' : n === line.qty ? (line.qty === 1 ? 'Owned' : 'All owned') : `${n} owned`}
-                  </option>
-                ))}
-              </Select>
-            ) : (
-              <span className="text-xs text-muted">{line.owned! >= line.qty ? 'Owned' : `${line.owned} owned`}</span>
-            )}
-          </td>
-        </tr>
-      )}
-    </>
+            </RowAction>
+          </>
+        ) : undefined
+      }
+    />
   );
 }
 
 /** A controller the owner runs themselves: an entry in the plan, though not something to buy. */
-function HostedRow({ role, editable }: { role: HostedRole; editable: boolean }) {
+function HostedRow({
+  role,
+  editable,
+  open,
+  onToggle,
+}: {
+  role: HostedRole;
+  editable: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const { host } = usePlan();
+  const name = `Self-hosted ${APP_NAME[role]}`;
+  const none = <span className="text-muted">—</span>;
   return (
-    <tr className="border-b border-line align-top last:border-0">
-      <td>
-        <span className="font-medium">Self-hosted {APP_NAME[role]}</span>
-        <div className="text-xs text-muted">You run it yourself; not a product</div>
-      </td>
-      <td className="text-right text-muted">—</td>
-      <td className="text-right text-muted">—</td>
-      <td className="text-right text-muted">—</td>
-      <td className="text-muted">—</td>
-      {editable && (
-        <td className="text-right">
-          <button
-            type="button"
-            className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink"
-            aria-label={`Remove self-hosted ${APP_NAME[role]} from the plan`}
-            onClick={() => host(role, null)}
-          >
+    <PlanRow
+      name={name}
+      open={open}
+      onToggle={onToggle}
+      title={<span className="font-medium">{name}</span>}
+      summary={['You run it yourself; not a product']}
+      each={none}
+      qty={none}
+      total={none}
+      stock={none}
+      actions={
+        editable ? (
+          <RowAction label={`Remove self-hosted ${APP_NAME[role]} from the plan`} onClick={() => host(role, null)}>
             Remove
-          </button>
-        </td>
-      )}
-    </tr>
+          </RowAction>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -815,12 +871,28 @@ export default function PlanPage() {
   );
   const hosts = useMemo(() => rankHosts(hostsOf(checkLines)), [checkLines]);
   /** What a row plugs into, for one that needs a port. */
-  const plugsIntoOf = (key: string) => {
+  const plugsIntoOf = (key: string): PlugsInto | undefined => {
     const l = checkLines.find((x) => lineKey(x.view.line) === key);
-    return l && !isHost(l) && (takesPort(l) || isPoePowered(l, powering)) ? (
-      <PlugsIntoField line={l} hosts={hosts} onChange={shared ? undefined : (host) => mine.plugInto(key, host)} />
-    ) : undefined;
+    if (!l || isHost(l) || !(takesPort(l) || isPoePowered(l, powering))) {
+      return undefined;
+    }
+    const name = plugsIntoName(l, hosts);
+    // Nothing is asked while there are fewer than two to choose from.
+    const asked = !shared && (hosts.length > 1 || name !== null);
+    return {
+      name,
+      field: asked && <PlugsIntoField line={l} hosts={hosts} onChange={(host) => mine.plugInto(key, host)} />,
+    };
   };
+  // The rows whose options are shown, by line key (or role, for a self-hosted controller).
+  const [openRows, setOpenRows] = useState<ReadonlySet<string>>(new Set());
+  const toggleRow = (key: string) =>
+    setOpenRows((rows) => (rows.has(key) ? new Set([...rows].filter((k) => k !== key)) : new Set([...rows, key])));
+  /** Keeps a row open, if it is, when it becomes another line; with null, forgets it. */
+  const moveRow = (from: string, to: string | null) =>
+    setOpenRows((rows) =>
+      rows.has(from) ? new Set([...rows].flatMap((k) => (k !== from ? [k] : to === null ? [] : [to]))) : rows,
+    );
   const empty = lines.length === 0 && devices.length === 0;
   const [editingDevice, setEditingDevice] = useState<PlanDevice | 'new-device' | 'new-gear' | null>(null);
   const keepDays = shared ? decoded?.keepDays : mine.keepDays;
@@ -885,6 +957,9 @@ export default function PlanPage() {
       });
     const host = added.find(isNewHost);
     mine.substitute(old.map(lineKey), added, host && lineKey(host));
+    for (const l of old) {
+      moveRow(lineKey(l), null);
+    }
   };
   const takeItsPlace = (added: PlanLine[], alsoReplacing: PlanLine[]) => {
     if (!replacingLine) {
@@ -1203,11 +1278,6 @@ export default function PlanPage() {
                       Total
                     </th>
                     <th scope="col">Stock</th>
-                    {!shared && (
-                      <th scope="col">
-                        <span className="sr-only">Replace or remove</span>
-                      </th>
-                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -1280,6 +1350,9 @@ export default function PlanPage() {
                       key={lineKey(v.line)}
                       view={v}
                       editable={!shared}
+                      open={openRows.has(lineKey(v.line))}
+                      onToggle={() => toggleRow(lineKey(v.line))}
+                      onMove={(to) => moveRow(lineKey(v.line), to)}
                       attachedTo={owners}
                       onReplace={
                         replaceFinders({ view: v, derived: d }, derivedLines, hosting).length > 0
@@ -1306,13 +1379,21 @@ export default function PlanPage() {
                     />
                   ))}
                   {HOSTED_ROLES.filter((r) => hosting[r]).map((role) => (
-                    <HostedRow key={role} role={role} editable={!shared} />
+                    <HostedRow
+                      key={role}
+                      role={role}
+                      editable={!shared}
+                      open={openRows.has(role)}
+                      onToggle={() => toggleRow(role)}
+                    />
                   ))}
                   {devices.map((d) => (
                     <DeviceRow
                       key={d.id}
                       device={d}
                       editable={!shared}
+                      open={openRows.has(deviceKey(d))}
+                      onToggle={() => toggleRow(deviceKey(d))}
                       onEdit={() => setEditingDevice(d)}
                       onRemove={() => mine.removeDevice(d.id)}
                       plugsInto={plugsIntoOf(deviceKey(d))}

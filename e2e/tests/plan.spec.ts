@@ -1,4 +1,4 @@
-import { test, expect, amount } from './test';
+import { test, expect, amount, openRow } from './test';
 
 test('a product added to the plan is priced there, and can be removed', async ({ page }) => {
   await page.goto('/p/us/ucg-fiber');
@@ -18,7 +18,8 @@ test('a product added to the plan is priced there, and can be removed', async ({
   await row.getByRole('spinbutton', { name: 'Quantity of Cloud Gateway Fiber' }).fill('2');
   await expect(cells.nth(3)).toContainText(`$${(each * 2).toLocaleString('en-US')}`);
 
-  await row.getByRole('button', { name: 'Remove Cloud Gateway Fiber from the plan' }).click();
+  await openRow(page, 'Cloud Gateway Fiber');
+  await plan.getByRole('button', { name: 'Remove Cloud Gateway Fiber from the plan' }).click();
   await expect(row).toHaveCount(0);
 });
 
@@ -84,6 +85,7 @@ test('a device goes on the switch it is said to plug into, also for whoever open
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
 
   const pick = plan.getByRole('combobox', { name: 'What PoE device plugs into' });
+  await openRow(page, 'PoE device');
   await expect(pick.locator('option:checked')).toHaveText('Automatic');
   await expect(checks).not.toContainText('left for 1 × PoE device');
   await pick.selectOption('Garage switch');
@@ -91,6 +93,8 @@ test('a device goes on the switch it is said to plug into, also for whoever open
   await expect(checks).toContainText(short);
 
   await page.reload();
+  await expect(plan).toContainText('plugs into Garage switch');
+  await openRow(page, 'PoE device');
   await expect(pick.locator('option:checked')).toHaveText('Garage switch');
 
   await page.getByRole('button', { name: 'Share this plan' }).click();
@@ -98,6 +102,6 @@ test('a device goes on the switch it is said to plug into, also for whoever open
   await page.evaluate(() => localStorage.clear()); // as somebody else, with no plan of their own
   await page.goto(new URL(link).pathname);
   await expect(page.getByText('This is a plan someone shared with you')).toBeVisible();
-  await expect(plan).toContainText('Plugs into Garage switch');
+  await expect(plan).toContainText('plugs into Garage switch');
   await expect(checks).toContainText(short);
 });
