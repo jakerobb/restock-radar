@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { lineFor, viewLine } from '../lib/plan';
 import { product, variant } from '../test/fixtures';
@@ -71,6 +71,25 @@ describe('Add to UniFi cart', () => {
       i: [[A, 'U7-Pro-US', 2]],
     });
     expect(write).toHaveBeenCalledWith(decodeURIComponent(String(url).split('#rr=')[1]!));
+  });
+
+  it('says it copied the bookmark’s address, then offers to copy it again', async () => {
+    vi.useFakeTimers();
+    try {
+      const write = vi.fn(async () => undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true });
+      renderWithClient(<AddToStoreCart name="Rack" views={plan()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Add to UniFi cart' }));
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /^or copy it/ }));
+      });
+      expect(write).toHaveBeenCalledWith(expect.stringMatching(/^javascript:/));
+      expect(screen.getByRole('button', { name: /^Copied: paste it/ })).toBeInTheDocument();
+      await act(async () => void (await vi.advanceTimersByTimeAsync(5000)));
+      expect(screen.getByRole('button', { name: /^or copy it/ })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe('when the plan buys from more than one store', () => {

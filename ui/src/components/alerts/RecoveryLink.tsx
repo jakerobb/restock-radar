@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useCopy } from '../../hooks/useCopy';
 import { recoveryLink } from '../../lib/subscriber';
 import { Button } from '../ui/Button';
 import { QrCode } from './QrCode';
@@ -9,7 +10,7 @@ import { QrCode } from './QrCode';
  */
 export function RecoveryLink({ id }: { id: string }) {
   const [shown, setShown] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopy();
   const link = recoveryLink(id);
   if (!shown) {
     return (
@@ -18,14 +19,6 @@ export function RecoveryLink({ id }: { id: string }) {
       </Button>
     );
   }
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  };
   return (
     <div className="space-y-3">
       <p className="hint">Anyone with this link can see and change your alerts, so keep it to yourself.</p>
@@ -37,7 +30,7 @@ export function RecoveryLink({ id }: { id: string }) {
         className="w-full rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs"
       />
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => void copy()}>
+        <Button variant="secondary" onClick={() => void copy(link)}>
           {copied ? 'Copied' : 'Copy link'}
         </Button>
         {'share' in navigator && (

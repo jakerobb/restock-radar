@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useCopy } from '../hooks/useCopy';
 import type { LineView } from '../lib/plan';
 import { regionName } from '../lib/region';
 import {
@@ -90,21 +91,14 @@ export function AddToStoreCart({
 }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  // Shown for longer than usual, since it also says what to do next.
+  const { copied, copy, reset } = useCopy(5000);
   const carts = useMemo(() => (open ? storeCarts(views) : []), [open, views]);
   if (views.length === 0) {
     return null;
   }
   // One store at a time: the cart is the visitor's at that store alone, and the bookmark refuses another's plan.
   const chosen = carts.find((c) => c.region === picked) ?? carts.find((c) => c.region === region) ?? carts[0];
-  const copySource = async () => {
-    try {
-      await navigator.clipboard.writeText(`javascript:${bookmarkletSource()}`);
-      setCopied(true);
-    } catch {
-      // Nothing to copy to; the link can still be dragged.
-    }
-  };
   return (
     <>
       <Button variant="secondary" className="py-1 text-sm" onClick={() => setOpen(true)}>
@@ -116,7 +110,7 @@ export function AddToStoreCart({
           size="wide"
           onClose={() => {
             setOpen(false);
-            setCopied(false);
+            reset();
             setPicked(null);
           }}
         >
@@ -132,7 +126,7 @@ export function AddToStoreCart({
                 <button
                   type="button"
                   className="cursor-pointer text-sm underline underline-offset-2"
-                  onClick={() => void copySource()}
+                  onClick={() => void copy(`javascript:${bookmarkletSource()}`)}
                 >
                   {copied ? 'Copied: paste it as a bookmark’s address' : 'or copy it, to paste as a bookmark’s address'}
                 </button>
