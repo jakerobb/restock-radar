@@ -1188,7 +1188,8 @@ export default function PlanPage() {
         // Stacked when narrow; wide, the plan and what it needs go on the left and the checks on the right.
         (() => {
           const planCard = (
-            <Card className="mt-4 overflow-x-auto" aria-label="Plan">
+            // Relative, so the table's hidden header scrolls with it; else that sticks out and widens the whole page on a phone.
+            <Card className="relative mt-4 overflow-x-auto" aria-label="Plan">
               <table className="data-table">
                 <thead>
                   <tr>

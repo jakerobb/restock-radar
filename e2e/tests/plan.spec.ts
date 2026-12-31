@@ -64,6 +64,26 @@ test('the third-party gear form fits on a phone', async ({ page }) => {
   }
 });
 
+test('the plan fits on a phone, its table scrolling by itself', async ({ page }) => {
+  await page.goto('/p/us/ucg-fiber');
+  await page.getByRole('button', { name: 'Add Cloud Gateway Fiber to the plan' }).click();
+  await expect(page.getByRole('link', { name: 'In plan (1)' })).toBeVisible();
+  await page.goto('/plan');
+  await expect(page.getByRole('region', { name: 'Plan' }).getByRole('row')).not.toHaveCount(0);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(await over(), `at ${width} px`).toBeLessThanOrEqual(0);
+    // The share button takes a line of its own rather than cover the last of the others (the site has one more).
+    const share = page.getByRole('button', { name: 'Share this plan' });
+    const box = (await share.boundingBox())!;
+    for (const other of await page.getByRole('button', { name: /Add to UniFi cart|Watch this plan/ }).all()) {
+      const b = (await other.boundingBox())!;
+      expect(box.x >= b.x + b.width || box.y >= b.y + b.height, `at ${width} px`).toBe(true);
+    }
+  }
+});
+
 test('a device goes on the switch it is said to plug into, also for whoever opens the link', async ({ page }) => {
   await page.goto('/plan');
   const plan = page.getByRole('region', { name: 'Plan' });

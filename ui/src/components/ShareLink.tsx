@@ -32,7 +32,7 @@ export function ShareLink({ what, url }: { what: 'plan' | 'comparison'; url: str
     }
   };
   return (
-    <div className="flex min-w-0 flex-1 items-center justify-end">
+    <div className="flex flex-1 items-center justify-end">
       <Button variant="secondary" className="px-2 py-1" onClick={() => setOpen(true)} aria-label={title} title={title}>
         {icon(
           <>
