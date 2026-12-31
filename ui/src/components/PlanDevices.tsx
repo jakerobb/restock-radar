@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   cleanDevice,
   DEVICE_MEDIA,
@@ -30,6 +30,7 @@ import {
 } from '../lib/devices';
 import { POE_CLASSES } from '../lib/requirements';
 import { Dialog } from './Dialog';
+import { PlanRow, RowAction, RowOption } from './PlanRow';
 import { Button } from './ui/Button';
 import { Select } from './ui/Select';
 import { TextInput } from './ui/TextInput';
@@ -651,52 +652,50 @@ export function GearDialog({
 export function DeviceRow({
   device,
   editable,
+  open,
+  onToggle,
   onEdit,
   onRemove,
   plugsInto,
 }: {
   device: PlanDevice;
   editable: boolean;
-  /** Where it says, or lets be chosen, what the device plugs into. */
-  plugsInto?: React.ReactNode;
+  /** Whether its options are shown. */ open: boolean;
+  onToggle: () => void;
   onEdit: () => void;
   onRemove: () => void;
+  /** What it plugs into, by name, and the choice of it. */ plugsInto?: { name: string | null; field: ReactNode };
 }) {
   const title = deviceTitle(device);
+  const kind = device.kind === 'device' ? '' : `Third-party ${KIND_LABEL[device.kind].toLowerCase()}: `;
+  const none = <span className="text-muted">—</span>;
   return (
-    <tr className="border-b border-line align-top last:border-0">
-      <td>
-        <span className="font-medium">{title}</span>
-        <div className="text-xs text-muted">
-          {device.kind === 'device' ? '' : `Third-party ${KIND_LABEL[device.kind].toLowerCase()}: `}
-          {deviceSummary(device)}; your own, not a store product
-        </div>
-        {plugsInto}
-      </td>
-      <td className="text-right text-muted">—</td>
-      <td className="num">{device.count}</td>
-      <td className="text-right text-muted">—</td>
-      <td className="text-muted">—</td>
-      {editable && (
-        <td className="text-right whitespace-nowrap">
-          <button
-            type="button"
-            className="mr-3 cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink"
-            aria-label={`Change ${title}`}
-            onClick={onEdit}
-          >
-            Change
-          </button>
-          <button
-            type="button"
-            className="cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink"
-            aria-label={`Remove ${title} from the plan`}
-            onClick={onRemove}
-          >
-            Remove
-          </button>
-        </td>
-      )}
-    </tr>
+    <PlanRow
+      name={title}
+      open={open}
+      onToggle={onToggle}
+      title={<span className="font-medium">{title}</span>}
+      summary={[
+        `${kind}${deviceSummary(device)}; your own, not a store product`,
+        ...(plugsInto?.name ? [`plugs into ${plugsInto.name}`] : []),
+      ]}
+      each={none}
+      qty={<span className="tabular-nums">{device.count}</span>}
+      total={none}
+      stock={none}
+      options={plugsInto?.field && <RowOption label="Plugs into">{plugsInto.field}</RowOption>}
+      actions={
+        editable ? (
+          <>
+            <RowAction label={`Change ${title}`} onClick={onEdit}>
+              Change
+            </RowAction>
+            <RowAction label={`Remove ${title} from the plan`} onClick={onRemove}>
+              Remove
+            </RowAction>
+          </>
+        ) : undefined
+      }
+    />
   );
 }

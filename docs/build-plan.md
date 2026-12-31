@@ -9,6 +9,24 @@ that fix what falls short.
 "Add product" opens a quick search (name, SKU, category; arrow keys and Enter,
 or click) that adds a product straight to the plan.
 
+## The rows
+
+A row says what is in the plan and, in words under its name, what has been
+chosen for it: "White · 2 owned · plugs into Garage switch". What was left alone
+(nothing owned, "Automatic") isn't mentioned. The words are a button that opens
+the row's options: its variant, power, drives, what is sold with it, what it
+plugs into and how many you already own, and the ways to replace or remove it.
+Only the quantity can be changed without opening the row.
+
+- **What needs an answer is asked anyway.** A switch whose power has to be chosen
+  before the checks can tell shows that choice while the row is closed, until it
+  is made. So does the offer to replace a line from another region's store.
+- **Any number of rows can be open.** A row stays open when a choice in it makes
+  it another variant or product. Which are open isn't kept with the plan.
+- **Your own devices and self-hosted controllers** have the same rows, with what
+  can be done to them inside.
+- **A shared plan** shows only the words.
+
 ## Plans and sharing
 
 - You can keep up to 20 plans in the browser. Everyone starts with one called

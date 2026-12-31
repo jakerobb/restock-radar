@@ -1,5 +1,5 @@
 import type { Port } from '../api/types';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { encodePlan, type PlanLine } from '../lib/plan';
@@ -66,6 +66,9 @@ const line = (over: Partial<PlanLine>): PlanLine => ({
 });
 const searchOptions = () => within(screen.getByRole('listbox', { name: 'Matching products' })).getAllByRole('option'); // not the plan switcher's
 const rowFor = (name: string) => screen.getByRole('link', { name }).closest('tr')!;
+const rowButton = (title: string) => (name: string) => name.endsWith(`, options for ${title}`);
+/** Opens (or closes) a row of the plan's options. */
+const openRow = async (title: string) => userEvent.click(await screen.findByRole('button', { name: rowButton(title) }));
 
 describe('adding to the plan', () => {
   it('adds from the finder, counts it in the nav and remembers it', async () => {
@@ -447,6 +450,7 @@ describe('Running a controller elsewhere', () => {
     ).not.toBeInTheDocument();
     // It is an entry in the plan, not just a note in the checks.
     expect(screen.getByLabelText('Plan')).toHaveTextContent('Self-hosted UniFi Network');
+    await openRow('Self-hosted UniFi Network');
     await user.click(screen.getByRole('button', { name: 'Remove self-hosted UniFi Network from the plan' }));
     await waitFor(() =>
       expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('No Network controller in the plan'),
@@ -613,13 +617,53 @@ describe('PlanPage', () => {
     await user.tab();
     expect(qty).toHaveValue(3); // leaving the box shows the real quantity
 
+    await openRow('PoE Switch');
     await user.selectOptions(screen.getByLabelText('Variant of PoE Switch'), 'SW-16');
     expect(screen.getByLabelText('Totals')).toHaveTextContent('Total $800'); // 350 + 450
     expect(stored('lines')).toContain('us/switch:SW-16:1:35000');
 
+    await openRow('Access Point');
     await user.click(screen.getByRole('button', { name: 'Remove Access Point from the plan' }));
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Access Point' })).not.toBeInTheDocument());
     expect(screen.getByLabelText('Totals')).toHaveTextContent('Total $350');
+  });
+
+  it('says what is chosen in a row, and shows the choices when it is opened', async () => {
+    catalog();
+    const user = userEvent.setup();
+    setPlan([line({ qty: 3, owned: 1 }), line({ ref: 'us/ap', sku: 'AP-1', owned: 1, addedCents: 15000 })]);
+    renderRoute('/plan');
+    const button = await screen.findByRole('button', { name: '8 port · 1 owned, options for PoE Switch' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Variant of PoE Switch')).not.toBeInTheDocument();
+    // One all of which is owned says so in the stock column alone.
+    expect(rowFor('Access Point').textContent!.match(/owned/gi)).toHaveLength(1);
+
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    const options = within(screen.getByRole('group', { name: 'Options for PoE Switch' }));
+    await user.selectOptions(options.getByLabelText('How many of PoE Switch you already own'), '2');
+    expect(button).toHaveTextContent('8 port · 2 owned');
+    // Another variant is another line, but the row stays open.
+    await user.selectOptions(options.getByLabelText('Variant of PoE Switch'), 'SW-16');
+    expect(screen.getByLabelText('Variant of PoE Switch')).toHaveValue('SW-16');
+
+    await openRow('PoE Switch');
+    expect(screen.queryByRole('group', { name: 'Options for PoE Switch' })).not.toBeInTheDocument();
+  });
+
+  it('does not reopen a row that was removed while open and added again', async () => {
+    catalog();
+    const user = userEvent.setup();
+    setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })]);
+    renderRoute('/plan');
+    await openRow('PoE Switch');
+    await user.click(screen.getByRole('button', { name: 'Remove PoE Switch from the plan' }));
+    act(() => setPlan([line({})]));
+    expect(await screen.findByRole('button', { name: rowButton('PoE Switch') })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 
   it("offers the products sold with another (a gateway's SSDs) as a choice that adds them to the plan", async () => {
@@ -652,6 +696,7 @@ describe('PlanPage', () => {
     setPlan([line({ ref: 'us/gw', sku: 'GW', qty: 2, addedCents: 27900 })]);
     const user = userEvent.setup();
     renderRoute('/plan');
+    await openRow('Gateway');
     const choice = await screen.findByLabelText('Sold with Gateway');
     expect(
       within(choice)
@@ -695,13 +740,13 @@ describe('PlanPage', () => {
       line({ ref: 'us/ssd-1', sku: 'SSD-1', addedCents: 39000 }),
     ]);
     renderRoute('/plan');
-    await screen.findByLabelText('Sold with Gateway');
+    await screen.findByRole('link', { name: 'Gateway' });
     const shown = within(screen.getByLabelText('Plan'))
       .getAllByRole('link')
       .map((a) => a.textContent);
     expect(shown).toEqual(['Gateway', 'SSD-1TB', 'Access Point']);
     expect(rowFor('SSD-1TB')).toHaveTextContent('for Gateway');
-    expect(rowFor('Access Point')).not.toHaveTextContent('for ');
+    expect(rowFor('Access Point')).not.toHaveTextContent('↳');
     expect(stored('lines')).toEqual(['us/gw:GW:1:27900', 'us/ap:AP-1:1:15000', 'us/ssd-1:SSD-1:1:39000']);
   });
 
@@ -738,6 +783,7 @@ describe('PlanPage', () => {
     setPlan([line({ ref: 'us/unvr', sku: 'UNVR', qty: 2, addedCents: 29900 })]);
     const user = userEvent.setup();
     renderRoute('/plan');
+    await openRow('UNVR');
     const size = await screen.findByLabelText('Drives for UNVR');
     expect(
       within(size)
@@ -948,6 +994,8 @@ describe('PlanPage', () => {
     ]);
     const user = userEvent.setup();
     renderRoute('/plan');
+    await openRow('UNVR');
+    await openRow('UNVR Pro');
     await user.selectOptions(await screen.findByLabelText('Drives for UNVR'), 'uacc-hdd-s-4tb');
     await user.selectOptions(screen.getByLabelText('Drives for UNVR Pro'), 'uacc-hdd-s-4tb'); // one line for both
     expect(stored('lines')).toEqual([
@@ -1014,6 +1062,8 @@ describe('PlanPage', () => {
     ]);
     const user = userEvent.setup();
     renderRoute('/plan');
+    await openRow('8 TB drive');
+    await openRow('UNVR');
     const size = await screen.findByLabelText('Size of 8 TB drive');
     // The 8 TB drive isn't offered to an NVR, but a line that has it keeps it as a choice.
     expect(
@@ -1029,6 +1079,7 @@ describe('PlanPage', () => {
     expect(screen.getByLabelText('Number of drives for UNVR')).toHaveValue('2');
 
     await user.selectOptions(screen.getByLabelText('Drives for UNVR'), 'uacc-hdd-s-4tb'); // and the other way
+    await openRow('4 TB drive');
     expect(await screen.findByLabelText('Size of 4 TB drive')).toHaveValue('uacc-hdd-s-4tb');
     expect(screen.queryByLabelText('Variant of 4 TB drive')).not.toBeInTheDocument();
   });
@@ -1067,10 +1118,15 @@ describe('PlanPage', () => {
     const user = userEvent.setup();
     renderRoute('/plan');
     const choice = await screen.findByLabelText('Power for Flex PoE');
-    expect(choice).toHaveValue(''); // not chosen yet
+    expect(choice).toHaveValue(''); // not chosen yet, so asked without opening the row
     await user.selectOptions(choice, screen.getByRole('option', { name: /210W AC adapter: 196 W/ }));
     expect(stored('lines')).toEqual(['us/flex:FLEX:2:19900', 'us/uacc-adapter-ac-210w:ADAPTER:2:7900']);
     expect(stored('powering')).toEqual({ 'us/flex:FLEX': expect.any(Number) });
+    // Answered, it goes into the row's words, which take the focus.
+    expect(screen.queryByLabelText('Power for Flex PoE')).not.toBeInTheDocument();
+    const button = screen.getByRole('button', { name: rowButton('Flex PoE') });
+    expect(button).toHaveTextContent('210W AC adapter');
+    expect(button).toHaveFocus();
   });
 
   it('adds an adapter for each switch that runs on one, when two products use the same adapter', async () => {
@@ -1127,6 +1183,7 @@ describe('PlanPage', () => {
       'us/flex-xg:FLEX-XG:1:29900',
       'us/uacc-adapter-ac-210w:ADAPTER:3:7900',
     ]);
+    await openRow('Flex XG');
     await user.selectOptions(
       screen.getByLabelText('Power for Flex XG'),
       within(screen.getByLabelText('Power for Flex XG')).getByRole('option', { name: /210W AC adapter/ }),
@@ -1544,7 +1601,7 @@ describe('a shared plan', () => {
     await waitFor(() => expect(rowFor('PoE Switch')).toHaveTextContent('$600'));
     expect(screen.queryByRole('link', { name: 'Access Point' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/^Quantity of/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove |, options for / })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clear the plan' })).not.toBeInTheDocument();
   });
 
@@ -1891,10 +1948,12 @@ describe('replacing a switch', () => {
     setPlan([line({ ref: 'us/old', sku: 'OLD', addedCents: 30000 }), ap]);
     renderRoute('/plan');
 
+    await openRow('Old Switch');
     await user.click(await screen.findByRole('button', { name: 'Replace Old Switch' }));
     const finder = within(await screen.findByLabelText(/^Switches to replace /));
     expect(finder.getByRole('heading', { name: 'Switches to replace Old Switch' })).toBeInTheDocument();
     expect(finder.queryByRole('link', { name: 'Old Switch' })).not.toBeInTheDocument();
+    await openRow('Access Point');
     expect(screen.queryByRole('button', { name: 'Replace Access Point' })).not.toBeInTheDocument();
 
     await user.click(finder.getByRole('button', { name: 'Replace Old Switch with New Switch' }));
@@ -1920,6 +1979,9 @@ describe('replacing a switch', () => {
     ]);
     renderRoute('/plan');
     const checks = await screen.findByLabelText('Does it add up?');
+    await openRow('Access Point');
+    await openRow('Old Switch');
+    await openRow('NAS');
     const pick = await screen.findByRole('combobox', { name: 'What Access Point plugs into' });
     expect(pick).toHaveDisplayValue('Automatic');
     expect(
@@ -1943,6 +2005,7 @@ describe('replacing a switch', () => {
     );
     expect(screen.getByRole('combobox', { name: 'What NAS plugs into' })).toHaveDisplayValue('New Switch');
 
+    await openRow('New Switch');
     await user.click(screen.getByRole('button', { name: 'Remove New Switch from the plan' }));
     await waitFor(() => expect(stored('plugs')).toBeUndefined());
     // One switch left is no choice.
@@ -1954,6 +2017,7 @@ describe('replacing a switch', () => {
     const user = userEvent.setup();
     setPlan([line({ ref: 'us/old', sku: 'OLD', addedCents: 30000 })]);
     renderRoute('/plan');
+    await openRow('Old Switch');
     await user.click(await screen.findByRole('button', { name: 'Replace Old Switch' }));
     expect(await screen.findByText(/Nothing else in the plan needs a switch/)).toBeInTheDocument();
   });
@@ -2033,7 +2097,8 @@ describe('replacing other kinds of product', () => {
     const user = userEvent.setup();
     setPlan(plan);
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: `Replace ${title}` }));
+    await openRow(title);
+    await user.click(screen.getByRole('button', { name: `Replace ${title}` }));
     return user;
   };
 
@@ -2136,6 +2201,7 @@ describe('Devices and drops', () => {
       expect.objectContaining({ name: 'Wall drops', media: 'rj45', speedMbps: 1000, count: 8 }),
     ]);
 
+    await openRow('Wall drops');
     await user.click(screen.getByRole('button', { name: 'Change Wall drops' }));
     const edit = screen.getByRole('dialog', { name: 'Change device' });
     await user.clear(within(edit).getByLabelText('How many'));
@@ -2226,6 +2292,7 @@ describe('Third-party gear', () => {
     );
     expect(stored('devices')).toEqual([expect.objectContaining({ kind: 'switch', name: 'MikroTik', budgetW: 50 })]);
 
+    await openRow('MikroTik');
     await user.click(screen.getByRole('button', { name: 'Change MikroTik' }));
     const edit = screen.getByRole('dialog', { name: 'Change switch' });
     expect(within(edit).queryByLabelText('What it is')).not.toBeInTheDocument();
@@ -2402,6 +2469,7 @@ describe('a shadow mode pair', () => {
     setPlan([udm(2), desk]);
     const user = userEvent.setup();
     renderRoute('/plan');
+    await openRow('Dream Machine');
     await user.click(await screen.findByRole('button', { name: 'Replace Dream Machine' }));
     expect(pairsBox()).toBeChecked();
     expect(
@@ -2423,6 +2491,7 @@ describe('a shadow mode pair', () => {
     const user = userEvent.setup();
     const { unmount } = renderRoute('/plan');
     expect(await screen.findByLabelText('Does it add up?')).toHaveTextContent('A second Dream Machine would make one.');
+    await openRow('Dream Machine');
     await user.click(screen.getByRole('button', { name: 'Replace Dream Machine' }));
     expect(pairsBox()).toBeChecked();
     // Clearing the filters clears this one too.
@@ -2432,6 +2501,7 @@ describe('a shadow mode pair', () => {
 
     setPlan([udm(1), desk]);
     renderRoute('/plan');
+    await openRow('Dream Machine');
     await user.click(await screen.findByRole('button', { name: 'Replace Dream Machine' }));
     expect(pairsBox()).not.toBeChecked();
   });
@@ -2441,6 +2511,7 @@ describe('a shadow mode pair', () => {
     setPlan([udm(2)]);
     const user = userEvent.setup();
     renderRoute('/plan');
+    await openRow('Dream Machine');
     await user.selectOptions(await screen.findByLabelText('Drives for Dream Machine'), 'uacc-hdd-s-4tb');
     expect(stored('lines')).toEqual(['us/udm:UDM:2:50000', 'us/uacc-hdd-s-4tb:UACC-HDD-S-4TB:2:16500']);
     expect(screen.getByLabelText('Number of drives for Dream Machine')).toHaveValue('2');

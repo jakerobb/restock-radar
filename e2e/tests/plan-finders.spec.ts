@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from './test';
+import { test, expect, openRow } from './test';
 
 // The plan page's finders, each suggesting products that would do and adding one. Which they
 // suggest depends on the day's stock, so the tests take the first and check what it did.
@@ -89,6 +89,7 @@ test('a camera is found for a plan, then an NVR to record it', async ({ page }) 
   // The gateway was recording it.
   await expect(page.getByRole('button', { name: 'Find an NVR' })).toHaveCount(0);
 
+  await openRow(page, 'Cloud Gateway Fiber');
   await page.getByRole('button', { name: 'Remove Cloud Gateway Fiber from the plan' }).click();
   await page.getByRole('button', { name: 'Find an NVR' }).click();
   await takeFirst(page, 'NVRs');
@@ -111,6 +112,7 @@ test('two gateways of a model become a shadow mode pair, and a WAN switch is fou
   await expect(page.getByRole('button', { name: 'Find a WAN switch' })).toHaveCount(0);
 
   // Replacing the pair offers other pairs.
+  await openRow(page, /, options for Dream Machine/);
   await page.getByRole('button', { name: /^Replace Dream Machine/ }).click();
   await expect(page.getByRole('checkbox', { name: 'Shadow Mode HA Pairs only' })).toBeChecked();
   await page

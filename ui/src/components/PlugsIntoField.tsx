@@ -16,10 +16,12 @@ function hostNames(hosts: DerivedLine[]): string[] {
   );
 }
 
-/**
- * What a row of the plan plugs into: one of its switches or gateways, or "Automatic", which leaves it to the checks. Nothing is asked
- * while there are fewer than two to choose from. Without `onChange` it only says what was chosen.
- */
+/** The switch or gateway a row of the plan was said to plug into, by name; null when that is left to the checks. */
+export function plugsIntoName(line: DerivedLine, hosts: DerivedLine[]): string | null {
+  return hostNames(hosts)[hosts.findIndex((h) => lineKey(h.view.line) === line.plugsInto)] ?? null;
+}
+
+/** The choice of what a row of the plan plugs into: one of its switches or gateways, or "Automatic", which leaves it to the checks. */
 export function PlugsIntoField({
   line,
   hosts,
@@ -27,33 +29,23 @@ export function PlugsIntoField({
 }: {
   line: DerivedLine;
   hosts: DerivedLine[];
-  onChange?: (host: string | null) => void;
+  onChange: (host: string | null) => void;
 }) {
   const names = hostNames(hosts);
   const keys = hosts.map((h) => lineKey(h.view.line));
-  const at = keys.indexOf(line.plugsInto ?? '');
-  if (!onChange) {
-    return at < 0 ? null : <div className="text-xs text-muted">Plugs into {names[at]}</div>;
-  }
-  if (hosts.length < 2 && at < 0) {
-    return null;
-  }
   return (
-    <label className="mt-1 flex max-w-64 items-center gap-1.5">
-      <span className="hint shrink-0">Plugs into</span>
-      <Select
-        className="block min-w-0 flex-1 py-1 text-sm"
-        aria-label={`What ${lineName(line)} plugs into`}
-        value={keys[at] ?? ''}
-        onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
-      >
-        <option value="">Automatic</option>
-        {keys.map((k, i) => (
-          <option key={k} value={k}>
-            {names[i]}
-          </option>
-        ))}
-      </Select>
-    </label>
+    <Select
+      className="block w-full min-w-0 py-1 text-sm"
+      aria-label={`What ${lineName(line)} plugs into`}
+      value={keys.find((k) => k === line.plugsInto) ?? ''}
+      onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
+    >
+      <option value="">Automatic</option>
+      {keys.map((k, i) => (
+        <option key={k} value={k}>
+          {names[i]}
+        </option>
+      ))}
+    </Select>
   );
 }
