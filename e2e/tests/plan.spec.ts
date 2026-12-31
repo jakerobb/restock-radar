@@ -63,3 +63,41 @@ test('the third-party gear form fits on a phone', async ({ page }) => {
     expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth), `at ${width} px`).toBe(0);
   }
 });
+
+test('a device goes on the switch it is said to plug into, also for whoever opens the link', async ({ page }) => {
+  await page.goto('/plan');
+  const plan = page.getByRole('region', { name: 'Plan' });
+  const checks = page.getByRole('region', { name: 'Does it add up?' });
+  const dialog = page.getByRole('dialog');
+  // The house switch gives PoE and the garage one doesn't.
+  for (const name of ['House switch', 'Garage switch']) {
+    await page.getByRole('button', { name: 'Add third-party gear' }).click();
+    await dialog.getByRole('textbox', { name: /^Name/ }).fill(name);
+    if (name === 'House switch') {
+      await dialog.getByRole('group', { name: 'Ports 1' }).getByLabel('PoE out').selectOption('PoE+');
+      await dialog.getByLabel('PoE budget, watts').fill('60');
+    }
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  }
+  await page.getByRole('button', { name: 'Add device or drop' }).click();
+  await dialog.getByRole('button', { name: 'PoE camera or phone' }).click();
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+
+  const pick = plan.getByRole('combobox', { name: 'What PoE device plugs into' });
+  await expect(pick.locator('option:checked')).toHaveText('Automatic');
+  await expect(checks).not.toContainText('left for 1 × PoE device');
+  await pick.selectOption('Garage switch');
+  const short = 'Garage switch has no PoE port of a high enough class, or not enough power, left for 1 × PoE device';
+  await expect(checks).toContainText(short);
+
+  await page.reload();
+  await expect(pick.locator('option:checked')).toHaveText('Garage switch');
+
+  await page.getByRole('button', { name: 'Share this plan' }).click();
+  const link = await dialog.getByRole('textbox', { name: 'Link to this plan' }).inputValue();
+  await page.evaluate(() => localStorage.clear()); // as somebody else, with no plan of their own
+  await page.goto(new URL(link).pathname);
+  await expect(page.getByText('This is a plan someone shared with you')).toBeVisible();
+  await expect(plan).toContainText('Plugs into Garage switch');
+  await expect(checks).toContainText(short);
+});

@@ -11,6 +11,7 @@ import {
 } from './plan';
 import { parseDevices, type PlanDevice } from './devices';
 import type { IspPort } from './ispPort';
+import { movePlugs, parsePlugs, prunePlugs, type Plugs } from './plugs';
 import type { Powering } from './powering';
 import { HOSTED_ROLES, type Hosting } from './roles';
 
@@ -33,6 +34,8 @@ export interface NamedPlan {
   ispMbps?: number;
   /** The kind of port its internet connection comes in on; absent when it isn't given. */
   ispPort?: IspPort;
+  /** What its devices are said to plug into, by line key; only for what the plan holds. */
+  plugs: Plugs;
 }
 
 interface State {
@@ -53,6 +56,7 @@ const blank = (name = DEFAULT_PLAN_NAME): NamedPlan => ({
   hosting: {},
   powering: {},
   devices: [],
+  plugs: {},
 });
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
@@ -117,16 +121,19 @@ function parsePlans(raw: unknown): State | null {
       continue;
     }
     ids.add(p.id);
+    const lines = parsePlan(p.lines);
+    const devices = parseDevices(p.devices);
     out.push({
       id: p.id,
       name: uniqueName(out, cleanName(p.name) || DEFAULT_PLAN_NAME),
-      lines: parsePlan(p.lines),
+      lines,
       hosting: parseHosting(p.hosting),
       powering: parsePowering(p.powering),
-      devices: parseDevices(p.devices),
+      devices,
       keepDays: cleanKeepDays(p.keepDays),
       ispMbps: cleanIspMbps(p.ispMbps),
       ispPort: cleanIspPort(p.ispPort),
+      plugs: prunePlugs(parsePlugs(p.plugs), lines, devices),
     });
     if (out.length >= MAX_PLANS) {
       break;
@@ -175,6 +182,7 @@ function commit(next: State): void {
           ...(p.keepDays !== undefined ? { keepDays: p.keepDays } : {}),
           ...(p.ispMbps !== undefined ? { ispMbps: p.ispMbps } : {}),
           ...(p.ispPort !== undefined ? { ispPort: p.ispPort } : {}),
+          ...(Object.keys(p.plugs).length > 0 ? { plugs: p.plugs } : {}),
         })),
       }),
     );
@@ -186,17 +194,34 @@ function commit(next: State): void {
 
 function updateActive(
   change: Partial<
-    Pick<NamedPlan, 'name' | 'lines' | 'hosting' | 'powering' | 'devices' | 'keepDays' | 'ispMbps' | 'ispPort'>
+    Pick<
+      NamedPlan,
+      'name' | 'lines' | 'hosting' | 'powering' | 'devices' | 'keepDays' | 'ispMbps' | 'ispPort' | 'plugs'
+    >
   >,
 ): void {
   const s = read();
-  commit({ ...s, plans: s.plans.map((p) => (p.id === s.active ? { ...p, ...change } : p)) });
+  const changed = (p: NamedPlan): NamedPlan => {
+    const next = { ...p, ...change };
+    // A row or a switch that has left the plan takes the choices with it.
+    return { ...next, plugs: prunePlugs(next.plugs, next.lines, next.devices) };
+  };
+  commit({ ...s, plans: s.plans.map((p) => (p.id === s.active ? changed(p) : p)) });
 }
 
 /** The plan being edited: its lines. The same array is returned until it changes, as useSyncExternalStore needs. */
 export const getPlan = (): PlanLine[] => activePlan(read()).lines;
 
 export const setPlan = (next: PlanLine[]): void => updateActive({ lines: next });
+
+/** Sets the lines where some (`from`, by key) gave way to others: their choices of what plugs into what go to `to` (see movePlugs). */
+export const setPlanMoving = (next: PlanLine[], from: string[], to: { row?: string; host?: string }): void =>
+  updateActive({ lines: next, plugs: movePlugs(getPlugs(), from, to) });
+
+/** What the plan's devices are said to plug into, by line key. The same object is returned until it changes. */
+export const getPlugs = (): Plugs => activePlan(read()).plugs;
+
+export const setPlugs = (next: Plugs): void => updateActive({ plugs: next });
 
 /** The controllers the plan runs elsewhere (self-hosted). The same object is returned until it changes. */
 export const getHosting = (): Hosting => activePlan(read()).hosting;
@@ -264,13 +289,24 @@ export function createPlan(
   keepDays?: number,
   ispMbps?: number,
   ispPort?: IspPort,
+  plugs: Plugs = {},
 ): string | null {
   const s = read();
   const clean = cleanName(name) || DEFAULT_PLAN_NAME;
   if (s.plans.length >= MAX_PLANS || nameTaken(s.plans, clean)) {
     return null;
   }
-  const plan: NamedPlan = { ...blank(clean), lines, hosting, powering, devices, keepDays, ispMbps, ispPort };
+  const plan: NamedPlan = {
+    ...blank(clean),
+    lines,
+    hosting,
+    powering,
+    devices,
+    keepDays,
+    ispMbps,
+    ispPort,
+    plugs: prunePlugs(plugs, lines, devices),
+  };
   commit({ plans: [...s.plans, plan], active: plan.id });
   return plan.id;
 }
@@ -287,6 +323,7 @@ export function deletePlan(): void {
       keepDays: undefined,
       ispMbps: undefined,
       ispPort: undefined,
+      plugs: {},
       name: DEFAULT_PLAN_NAME,
     });
     return;

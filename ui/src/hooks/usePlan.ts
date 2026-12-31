@@ -26,6 +26,7 @@ import {
   getPlan,
   getPlanName,
   getPlans,
+  getPlugs,
   getPowering,
   renamePlan,
   selectPlan,
@@ -35,6 +36,8 @@ import {
   setIspPort,
   setKeepDays,
   setPlan,
+  setPlanMoving,
+  setPlugs,
   setPowering,
   subscribePlan,
 } from '../lib/planStore';
@@ -52,6 +55,7 @@ export function usePlan() {
   const keepDays = useSyncExternalStore(subscribePlan, getKeepDays);
   const ispMbps = useSyncExternalStore(subscribePlan, getIspMbps);
   const ispPort = useSyncExternalStore(subscribePlan, getIspPort);
+  const plugs = useSyncExternalStore(subscribePlan, getPlugs);
   const name = useSyncExternalStore(subscribePlan, getPlanName);
   const plans = useSyncExternalStore(subscribePlan, getPlans);
   const activeId = useSyncExternalStore(subscribePlan, getActiveId);
@@ -59,7 +63,30 @@ export function usePlan() {
   const remove = useCallback((key: string) => setPlan(removeLine(getPlan(), key)), []);
   const changeQty = useCallback((key: string, qty: number) => setPlan(setQty(getPlan(), key, qty)), []);
   const changeOwned = useCallback((key: string, owned: number) => setPlan(setOwned(getPlan(), key, owned)), []);
-  const switchVariant = useCallback((key: string, v: Variant) => setPlan(changeVariant(getPlan(), key, v)), []);
+  /** Puts a line in another's place, with its choice of what it plugs into and those of what plugs into it. */
+  const become = useCallback(
+    (key: string, next: PlanLine[], to: string) => setPlanMoving(next, [key], { row: to, host: to }),
+    [],
+  );
+  const switchVariant = useCallback(
+    (key: string, v: Variant) => {
+      const line = getPlan().find((l) => lineKey(l) === key);
+      if (line && v.sku !== line.sku) {
+        become(key, changeVariant(getPlan(), key, v), lineKey({ ref: line.ref, sku: v.sku }));
+      }
+    },
+    [become],
+  );
+  /** Says what a row's devices plug into (a line key), or with null leaves it to the checks. */
+  const plugInto = useCallback((key: string, host: string | null) => {
+    const next = { ...getPlugs() };
+    if (host === null) {
+      delete next[key];
+    } else {
+      next[key] = host;
+    }
+    setPlugs(next);
+  }, []);
   /** Picks which of a product's linked products sits in the plan with it (none, with null). */
   const addOn = useCallback(
     (options: Product[], chosen: Product | null, qty: number) => setPlan(setAddOn(getPlan(), options, chosen, qty)),
@@ -78,27 +105,44 @@ export function usePlan() {
     }
   }, []);
   /** Makes a line another product of the same range, with the same quantity and in the same place. */
-  const swapProduct = useCallback((key: string, p: Product, qty: number) => {
-    const line = lineFor(p, qty);
-    if (line) {
-      setPlan(replaceLine(getPlan(), key, line));
-    }
-  }, []);
-  /** Makes a line another (as from converting it to another region), keeping how it is powered. */
-  const moveLine = useCallback((key: string, to: PlanLine) => {
-    setPlan(replaceLine(getPlan(), key, to));
-    const powered = { ...getPowering() };
-    const code = powered[key];
-    if (code !== undefined) {
-      delete powered[key];
-      if (powered[lineKey(to)] === undefined) {
-        powered[lineKey(to)] = code;
+  const swapProduct = useCallback(
+    (key: string, p: Product, qty: number) => {
+      const line = lineFor(p, qty);
+      if (line) {
+        become(key, replaceLine(getPlan(), key, line), lineKey(line));
       }
-      setPowering(powered);
-    }
-  }, []);
-  /** Swaps lines for others, which go where the first of them was (or at the end, with none to replace). */
-  const substitute = useCallback((keys: string[], to: PlanLine[]) => setPlan(substituteLines(getPlan(), keys, to)), []);
+    },
+    [become],
+  );
+  /** Makes a line another (as from converting it to another region), keeping how it is powered. */
+  const moveLine = useCallback(
+    (key: string, to: PlanLine) => {
+      become(key, replaceLine(getPlan(), key, to), lineKey(to));
+      const powered = { ...getPowering() };
+      const code = powered[key];
+      if (code !== undefined) {
+        delete powered[key];
+        if (powered[lineKey(to)] === undefined) {
+          powered[lineKey(to)] = code;
+        }
+        setPowering(powered);
+      }
+    },
+    [become],
+  );
+  /**
+   * Swaps lines for others, which go where the first of them was (or at the end, with none to replace). What was plugged into the old ones
+   * goes on `host`, the first of the new that is a switch or gateway; with none, the first takes the old ones' own choice.
+   */
+  const substitute = useCallback(
+    (keys: string[], to: PlanLine[], host?: string) =>
+      setPlanMoving(
+        substituteLines(getPlan(), keys, to),
+        keys,
+        host !== undefined ? { host } : { row: to[0] && lineKey(to[0]) },
+      ),
+    [],
+  );
   /** Replaces the plan, where its controllers run (nowhere else, unless said) and the devices described in it (none, unless said). It has no footage target or internet connection. */
   const replace = useCallback(
     (next: PlanLine[], hosted: Hosting = {}, powered: Powering = {}, described: PlanDevice[] = []) => {
@@ -109,6 +153,7 @@ export function usePlan() {
       setKeepDays(undefined);
       setIspMbps(undefined);
       setIspPort(undefined);
+      setPlugs({});
     },
     [],
   );
@@ -150,6 +195,8 @@ export function usePlan() {
     setIspMbps,
     ispPort,
     setIspPort,
+    plugs,
+    plugInto,
     putDevice,
     removeDevice,
     power,

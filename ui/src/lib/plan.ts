@@ -1,11 +1,13 @@
 import { deflateSync, inflateSync } from 'fflate';
 import type { Product, Variant } from '../api/types';
 import { totalCents } from './format';
+import { prunePlugs, type Plugs } from './plugs';
 import type { Powering } from './powering';
 import { HOSTED_ROLES, type HostedRole, type Hosting } from './roles';
 import { cleanRefs, productRef } from './compare';
 import {
   cleanDevice,
+  deviceKey,
   DEVICE_MEDIA,
   GEAR_KINDS,
   MAX_BUDGET_W,
@@ -229,6 +231,8 @@ export function readVarint(bytes: number[], at: number): { value: number; next: 
  *   - KEEP_DAYS, followed by how many days of footage the NVRs are to keep, when the plan says;
  *   - ISP_MBPS, followed by the speed of the internet connection in Mbps, when the plan says;
  *   - ISP_PORT, followed by the kind of port it comes in on (its position in ISP_PORTS plus one), when the plan says;
+ *   - PLUGS_INTO, followed by a row and the switch or gateway it is to plug into, for each that has one chosen: each is twice a variant's
+ *     number, or twice the position of something described among those in the link, plus one;
  *   - DEVICE_BASE + how many, for each device described in the plan, followed by its port's kind (its position in DEVICE_MEDIA),
  *     its speed in Mbps, its PoE class (0 for none, else its position in POE_CLASSES plus one), its draw in tenths of a watt
  *     (0 for the class's maximum), and the length in bytes of its name followed by those bytes of UTF-8;
@@ -246,6 +250,7 @@ const HOSTING_BASE = 2 ** 30;
 const KEEP_DAYS = HOSTING_BASE + 2 ** 28;
 const ISP_MBPS = KEEP_DAYS + 1;
 const ISP_PORT = KEEP_DAYS + 2;
+const PLUGS_INTO = KEEP_DAYS + 3;
 const DEVICE_BASE = HOSTING_BASE + 2 ** 29;
 const GEAR_BASE = DEVICE_BASE + 2 ** 16;
 const TEN_INCH = 2 ** 10;
@@ -286,6 +291,7 @@ export function encodePlan(
   keepDays?: number,
   ispMbps?: number,
   ispPort?: IspPort,
+  plugs: Plugs = {},
 ): string {
   const numByKey = new Map<string, number>();
   for (const [num, { ref, sku }] of variantsByNum(products)) {
@@ -349,6 +355,20 @@ export function encodePlan(
   if (ispPort !== undefined) {
     writeVarint(bytes, ISP_PORT);
     writeVarint(bytes, ISP_PORTS.indexOf(ispPort) + 1);
+  }
+  const described = new Map(devices.slice(0, MAX_DEVICES).map((d, i) => [deviceKey(d), 2 * i + 1]));
+  const inLink = new Set(lines.map(lineKey));
+  const rowNumber = (key: string): number | undefined => {
+    const num = inLink.has(key) ? numByKey.get(key) : undefined;
+    return num === undefined ? described.get(key) : 2 * num;
+  };
+  for (const [row, host] of Object.entries(plugs)) {
+    const [from, to] = [rowNumber(row), rowNumber(host)];
+    if (from !== undefined && to !== undefined) {
+      writeVarint(bytes, PLUGS_INTO);
+      writeVarint(bytes, from);
+      writeVarint(bytes, to);
+    }
   }
   return toBase64Url(packPlan(bytes));
 }
@@ -545,6 +565,8 @@ export interface DecodedPlan {
   ispMbps?: number;
   /** The kind of port its internet connection comes in on; absent when it doesn't say. */
   ispPort?: IspPort;
+  /** What its devices are said to plug into; those not in it go where there is a port. */
+  plugs: Plugs;
 }
 
 /** The inverse. Null when the slug isn't one we made. */
@@ -568,6 +590,7 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
   const powerEntries: [number, number][] = [];
   const ownedEntries: [number, number][] = [];
   const devices: PlanDevice[] = [];
+  const plugEntries: [number, number][] = [];
   let unknown = 0;
   let name = '';
   let keepDays: number | undefined;
@@ -609,6 +632,15 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
         return null;
       }
       at = qty.next;
+      continue;
+    }
+    if (num && qty && num.value === PLUGS_INTO) {
+      const host = readVarint(bytes, qty.next);
+      if (!host) {
+        return null;
+      }
+      plugEntries.push([qty.value, host.value]);
+      at = host.next;
       continue;
     }
     if (num && qty && num.value === ISP_MBPS) {
@@ -684,7 +716,34 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
       lines[i] = { ...lines[i]!, owned: Math.min(count, lines[i]!.qty) };
     }
   }
-  return { name: name || DEFAULT_PLAN_NAME, lines, unknown, hosting, powering, devices, keepDays, ispMbps, ispPort };
+  // One for something the link or the catalog doesn't have is dropped, which leaves the row automatic.
+  const rowKey = (n: number): string | undefined => {
+    if (n % 2 === 1) {
+      const d = devices[(n - 1) / 2];
+      return d && deviceKey(d);
+    }
+    const target = byNum.get(n / 2);
+    return target && seen.has(lineKey(target)) ? lineKey(target) : undefined;
+  };
+  const chosen: Record<string, string> = {};
+  for (const [from, to] of plugEntries) {
+    const [row, host] = [rowKey(from), rowKey(to)];
+    if (row !== undefined && host !== undefined) {
+      chosen[row] = host;
+    }
+  }
+  return {
+    name: name || DEFAULT_PLAN_NAME,
+    lines,
+    unknown,
+    hosting,
+    powering,
+    devices,
+    keepDays,
+    ispMbps,
+    ispPort,
+    plugs: prunePlugs(chosen, lines, devices),
+  };
 }
 
 /** Adds a line, or raises the quantity of the one already there. */

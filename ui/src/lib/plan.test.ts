@@ -28,6 +28,7 @@ import {
   type PlanLine,
 } from './plan';
 import { deflateSync } from 'fflate';
+import { deviceKey, type PlanDevice } from './devices';
 import type { IspPort } from './ispPort';
 import { product, variant } from '../test/fixtures';
 
@@ -103,6 +104,7 @@ describe('plan slugs', () => {
       powering: {},
       devices: [],
       name: 'My Plan',
+      plugs: {},
     });
   });
 
@@ -131,6 +133,43 @@ describe('plan slugs', () => {
     expect(encodePlan([], catalog, {}, {}, 'Home', [], 30)).toBe('');
   });
 
+  it('carries what devices plug into, products and described ones alike, and drops a choice it cannot place', () => {
+    const [sw, ap] = [lineKey(lines[0]!), lineKey(lines[1]!)];
+    const nas: PlanDevice = {
+      kind: 'device',
+      id: 'nas',
+      name: 'NAS',
+      media: 'rj45',
+      speedMbps: 1000,
+      poe: '',
+      count: 1,
+    };
+    const garage: PlanDevice = {
+      kind: 'switch',
+      id: 'garage',
+      name: 'Garage',
+      ports: [{ count: 8, media: 'rj45', speedMbps: 1000, poe: 'PoE+' }],
+      rackUnits: 0,
+      count: 1,
+    };
+    const chosen = { [ap]: deviceKey(garage), [deviceKey(nas)]: sw };
+    const slug = encodePlan(lines, catalog, {}, {}, '', [nas, garage], 30, undefined, undefined, chosen);
+    const got = decodePlan(slug, catalog)!;
+    // Described things get new ids in each browser, so the choices follow those.
+    const [nas2, garage2] = got.devices as [PlanDevice, PlanDevice];
+    expect(got).toMatchObject({ keepDays: 30, unknown: 0 });
+    expect(got.plugs).toEqual({ [ap]: deviceKey(garage2), [deviceKey(nas2)]: sw });
+    // The switch isn't in this catalog: the NAS is back to automatic, and the rest stands.
+    const less = decodePlan(slug, catalog.slice(1))!;
+    expect(Object.keys(less.plugs)).toEqual([ap]);
+    // A link made before choices existed says nothing of them.
+    expect(decodePlan(encodePlan(lines, catalog), catalog)!.plugs).toEqual({});
+    // A choice for a line that isn't in the plan isn't sent.
+    expect(encodePlan(lines, catalog, {}, {}, '', [], undefined, undefined, undefined, { [ap]: 'us/gone:X' })).toBe(
+      encodePlan(lines, catalog),
+    );
+  });
+
   it('takes two bytes a line while numbers are small', () => {
     // 12 and 2: 2 bytes. 131 and 5: 3 (131 needs two). 20000 and 99: 4 (20000 needs three). 9 bytes = 12 characters.
     expect(encodePlan(lines, catalog)).toHaveLength(12);
@@ -147,6 +186,7 @@ describe('plan slugs', () => {
       powering: {},
       devices: [],
       name: 'My Plan',
+      plugs: {},
     });
   });
 

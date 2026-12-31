@@ -350,6 +350,9 @@ export function deviceTitle(d: PlanDevice): string {
 
 /** A described line's ref. It names no region (nothing before the slash), so it is never counted as one of the plan's stores. */
 const refOf = (d: PlanDevice) => `/device-${d.id}`;
+const DEVICE_SKU = 'device';
+/** A described line's key, as `lineKey` has it. */
+export const deviceKey = (d: PlanDevice): string => `${refOf(d)}:${DEVICE_SKU}`;
 
 export const isDescribed = (l: DerivedLine): boolean => l.view.line.ref.startsWith('/device-');
 
@@ -458,7 +461,7 @@ function derivedOf(d: PlanDevice): Derived {
 /** Something described as a line the checks take like any other: always to hand (nothing to buy), with no price. */
 export function deviceLine(d: PlanDevice): DerivedLine {
   const view: LineView = {
-    line: { ref: refOf(d), sku: 'device', qty: d.count, addedCents: null, owned: d.count },
+    line: { ref: refOf(d), sku: DEVICE_SKU, qty: d.count, addedCents: null, owned: d.count },
     unitCents: null,
     totalCents: null,
     buy: 0,

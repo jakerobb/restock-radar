@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { encodePlan, type PlanLine } from '../lib/plan';
-import { setPlan, subscribePlan } from '../lib/planStore';
+import { setDevices, setPlan, subscribePlan } from '../lib/planStore';
 import { derived, port, product, productsResponse, stored, variant } from '../test/fixtures';
 import { renderRoute, stubFetch } from '../test/render';
 
@@ -1900,6 +1900,53 @@ describe('replacing a switch', () => {
     await user.click(finder.getByRole('button', { name: 'Replace Old Switch with New Switch' }));
     await waitFor(() => expect(stored('lines')).toEqual(['us/new:NEW:1:20000', 'us/ap:AP-1:1:15000']));
     expect(screen.queryByLabelText(/^Switches to replace /)).not.toBeInTheDocument();
+  });
+
+  it('lets a row say what it plugs into, keeps that when the switch is replaced, and forgets it when it is removed', async () => {
+    switches();
+    const user = userEvent.setup();
+    const old = line({ ref: 'us/old', sku: 'OLD', addedCents: 30000 });
+    setPlan([old, ap]);
+    setDevices([
+      {
+        kind: 'switch',
+        id: 'garage',
+        name: 'Garage switch',
+        ports: [{ count: 8, media: 'rj45', speedMbps: 1000, poe: '' }],
+        rackUnits: 0,
+        count: 1,
+      },
+      { kind: 'device', id: 'nas', name: 'NAS', media: 'rj45', speedMbps: 1000, poe: '', count: 1 },
+    ]);
+    renderRoute('/plan');
+    const checks = await screen.findByLabelText('Does it add up?');
+    const pick = await screen.findByRole('combobox', { name: 'What Access Point plugs into' });
+    expect(pick).toHaveDisplayValue('Automatic');
+    expect(
+      within(pick)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Automatic', 'Old Switch', 'Garage switch']);
+    expect(screen.queryByRole('combobox', { name: 'What Old Switch plugs into' })).not.toBeInTheDocument();
+
+    await user.selectOptions(pick, 'Garage switch'); // which gives no PoE
+    await waitFor(() => expect(checks).toHaveTextContent(/Garage switch has no PoE port .* left for 1 × Access Point/));
+    await user.selectOptions(pick, 'Old Switch');
+    await waitFor(() => expect(checks).not.toHaveTextContent('Garage switch has no PoE port'));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'What NAS plugs into' }), 'Old Switch');
+    expect(stored('plugs')).toEqual({ 'us/ap:AP-1': 'us/old:OLD', '/device-nas:device': 'us/old:OLD' });
+
+    await user.click(screen.getByRole('button', { name: 'Replace Old Switch' }));
+    await user.click(await screen.findByRole('button', { name: 'Replace Old Switch with New Switch' }));
+    await waitFor(() =>
+      expect(stored('plugs')).toEqual({ 'us/ap:AP-1': 'us/new:NEW', '/device-nas:device': 'us/new:NEW' }),
+    );
+    expect(screen.getByRole('combobox', { name: 'What NAS plugs into' })).toHaveDisplayValue('New Switch');
+
+    await user.click(screen.getByRole('button', { name: 'Remove New Switch from the plan' }));
+    await waitFor(() => expect(stored('plugs')).toBeUndefined());
+    // One switch left is no choice.
+    expect(screen.queryByRole('combobox', { name: 'What NAS plugs into' })).not.toBeInTheDocument();
   });
 
   it('says when nothing else needs a switch', async () => {

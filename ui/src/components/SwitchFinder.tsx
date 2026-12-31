@@ -191,6 +191,8 @@ export function SwitchFinder({
           {ports.length > 0 ? ' and leaves the ports you asked for free' : ''}
           {found.hidden > 0 ? ` on the power methods you've chosen (${found.hidden} would work on others)` : ''}. A
           device may want a higher PoE class than any switch offers.
+          {plan.some((l) => l.plugsInto !== undefined) &&
+            ' Nor does another switch help a device you have said plugs into one: replace that one, or set the device back to Automatic.'}
         </p>
       ) : (
         <OptionList>

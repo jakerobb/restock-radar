@@ -28,6 +28,7 @@ const plan = (id: string, lines = [line('us/widget', 'W-BLK', 2)], name = 'Offic
   lines,
   hosting: {},
   powering: {},
+  plugs: {},
   devices: [],
 });
 const watch = (key: string, over: Partial<PlanWatch> = {}): PlanWatch => ({

@@ -653,9 +653,12 @@ export function DeviceRow({
   editable,
   onEdit,
   onRemove,
+  plugsInto,
 }: {
   device: PlanDevice;
   editable: boolean;
+  /** Where it says, or lets be chosen, what the device plugs into. */
+  plugsInto?: React.ReactNode;
   onEdit: () => void;
   onRemove: () => void;
 }) {
@@ -668,6 +671,7 @@ export function DeviceRow({
           {device.kind === 'device' ? '' : `Third-party ${KIND_LABEL[device.kind].toLowerCase()}: `}
           {deviceSummary(device)}; your own, not a store product
         </div>
+        {plugsInto}
       </td>
       <td className="text-right text-muted">—</td>
       <td className="num">{device.count}</td>

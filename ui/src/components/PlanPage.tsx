@@ -5,7 +5,7 @@ import { PUBLIC } from '../api/site';
 import type { Derived, Product } from '../api/types';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { usePlan } from '../hooks/usePlan';
-import { deviceLines, MAX_DEVICES, type PlanDevice } from '../lib/devices';
+import { deviceKey, deviceLines, MAX_DEVICES, type PlanDevice } from '../lib/devices';
 import { DeviceDialog, DeviceRow, GearDialog } from './PlanDevices';
 import { useRegion } from '../hooks/useRegion';
 import { inRegion, regionName } from '../lib/region';
@@ -41,9 +41,12 @@ import {
   type PowerOption,
   type Powering,
 } from '../lib/powering';
+import { rankHosts, takesPort } from '../lib/netPorts';
+import { hostsOf, isHost, withPlugs } from '../lib/plugs';
 import { buildTopology, type TopoNode } from '../lib/topology';
 import {
   groupChecks,
+  isPoePowered,
   overall,
   planChecks,
   type CheckVerdict,
@@ -63,6 +66,7 @@ import { InternetSpeedField } from './InternetSpeedField';
 import { KeepDaysField } from './KeepDaysField';
 import { DeviceFinder, type DeviceKind } from './DeviceFinder';
 import { PlanSearch } from './PlanSearch';
+import { PlugsIntoField } from './PlugsIntoField';
 import { RegionBanner } from './RegionBanner';
 import { SaleBadge } from './SaleBadge';
 import { ShareLink } from './ShareLink';
@@ -216,6 +220,7 @@ function LineRow({
   adaptersElsewhere = () => 0,
   driveSizes,
   onReplace,
+  plugsInto,
 }: {
   view: LineView;
   editable: boolean;
@@ -234,6 +239,7 @@ function LineRow({
   ) => number;
   /** The sizes this line can be, when it is a drive. */ driveSizes: DriveOption[] | null;
   /** Looks for something to take this line's place; absent when no finder covers this kind of product. */ onReplace?: () => void;
+  /** Where the row says, or lets be chosen, what it plugs into. */ plugsInto?: React.ReactNode;
 }) {
   const {
     lines,
@@ -435,6 +441,7 @@ function LineRow({
                 })}
             </Select>
           )}
+          {plugsInto}
         </td>
         <td className="num">
           {view.unitCents === null ? (
@@ -800,8 +807,20 @@ export default function PlanPage() {
     [shared, decoded, mine.powering],
   );
   const devices = useMemo(() => (shared ? (decoded?.devices ?? []) : mine.devices), [shared, decoded, mine.devices]);
+  const plugs = useMemo(() => (shared ? (decoded?.plugs ?? {}) : mine.plugs), [shared, decoded, mine.plugs]);
   // What the checks, the topology and the finders see: the products, and the devices described in the plan, which take ports and PoE too.
-  const checkLines = useMemo(() => [...derivedLines, ...deviceLines(devices)], [derivedLines, devices]);
+  const checkLines = useMemo(
+    () => withPlugs([...derivedLines, ...deviceLines(devices)], plugs),
+    [derivedLines, devices, plugs],
+  );
+  const hosts = useMemo(() => rankHosts(hostsOf(checkLines)), [checkLines]);
+  /** What a row plugs into, for one that needs a port. */
+  const plugsIntoOf = (key: string) => {
+    const l = checkLines.find((x) => lineKey(x.view.line) === key);
+    return l && !isHost(l) && (takesPort(l) || isPoePowered(l, powering)) ? (
+      <PlugsIntoField line={l} hosts={hosts} onChange={shared ? undefined : (host) => mine.plugInto(key, host)} />
+    ) : undefined;
+  };
   const empty = lines.length === 0 && devices.length === 0;
   const [editingDevice, setEditingDevice] = useState<PlanDevice | 'new-device' | 'new-gear' | null>(null);
   const keepDays = shared ? decoded?.keepDays : mine.keepDays;
@@ -823,6 +842,7 @@ export default function PlanPage() {
     keepDays,
     ispMbps,
     ispPort,
+    plugs,
   );
   const topology = useMemo(
     () => buildTopology(checkLines, hosting, powering, internet),
@@ -856,11 +876,21 @@ export default function PlanPage() {
       replaceArea.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
     }
   }, [replacingKey]);
+  /** Swaps lines for what a finder found; what was plugged into them goes on the first of it that is a switch or gateway. */
+  const swapIn = (added: PlanLine[], old: PlanLine[]) => {
+    const isNewHost = (line: PlanLine) =>
+      isHost({
+        view: viewLine(line, products),
+        derived: (derived ?? []).find((d) => `${d.region}/${d.slug}` === line.ref) ?? null,
+      });
+    const host = added.find(isNewHost);
+    mine.substitute(old.map(lineKey), added, host && lineKey(host));
+  };
   const takeItsPlace = (added: PlanLine[], alsoReplacing: PlanLine[]) => {
     if (!replacingLine) {
       return;
     }
-    mine.substitute([lineKey(replacingLine.view.line), ...alsoReplacing.map(lineKey)], added);
+    swapIn(added, [replacingLine.view.line, ...alsoReplacing]);
     setReplacing(null);
   };
   const stopReplacing = () => setReplacing(null);
@@ -1000,6 +1030,7 @@ export default function PlanPage() {
             keepDays={keepDays}
             ispMbps={ispMbps}
             ispPort={ispPort}
+            plugs={plugs}
             products={productData.products}
             regions={productData.regions}
             suggested={
@@ -1038,6 +1069,7 @@ export default function PlanPage() {
                 keepDays={keepDays}
                 ispMbps={ispMbps}
                 ispPort={ispPort}
+                plugs={plugs}
                 products={productData.products}
                 regions={productData.regions}
                 suggested={region}
@@ -1125,6 +1157,7 @@ export default function PlanPage() {
               decoded.keepDays,
               decoded.ispMbps,
               decoded.ispPort,
+              decoded.plugs,
             );
             setSaving(false);
             leaveShared();
@@ -1269,6 +1302,7 @@ export default function PlanPage() {
                       driveSizes={driveSizesOf(v, products)}
                       power={power}
                       linked={linked}
+                      plugsInto={plugsIntoOf(lineKey(v.line))}
                     />
                   ))}
                   {HOSTED_ROLES.filter((r) => hosting[r]).map((role) => (
@@ -1281,6 +1315,7 @@ export default function PlanPage() {
                       editable={!shared}
                       onEdit={() => setEditingDevice(d)}
                       onRemove={() => mine.removeDevice(d.id)}
+                      plugsInto={plugsIntoOf(deviceKey(d))}
                     />
                   ))}
                 </tbody>
@@ -1465,7 +1500,7 @@ export default function PlanPage() {
                   powering={powering}
                   internet={internet}
                   onAdd={(added, replacing) => {
-                    mine.substitute(replacing.map(lineKey), added);
+                    swapIn(added, replacing);
                     setFinding(false);
                   }}
                   onClose={() => setFinding(false)}
@@ -1560,7 +1595,7 @@ export default function PlanPage() {
                   ispMbps={ispMbps}
                   ispPort={ispPort}
                   onAdd={(added, replacing) => {
-                    mine.substitute(replacing.map(lineKey), added);
+                    swapIn(added, replacing);
                     setFindingWan(false);
                   }}
                   onClose={() => setFindingWan(false)}
@@ -1574,7 +1609,7 @@ export default function PlanPage() {
                   powering={powering}
                   internet={internet}
                   onAdd={(added, replacing) => {
-                    mine.substitute(replacing.map(lineKey), added);
+                    swapIn(added, replacing);
                   }}
                   onClose={() => setFindingInjector(false)}
                 />
@@ -1589,7 +1624,7 @@ export default function PlanPage() {
                   ispPort={ispPort}
                   onHost={(role) => mine.host(role, 'self')}
                   onAdd={(added, replacing) => {
-                    mine.substitute(replacing.map(lineKey), added);
+                    swapIn(added, replacing);
                   }}
                   onClose={() => setFindingRoles(false)}
                 />
@@ -1601,7 +1636,7 @@ export default function PlanPage() {
                   products={offered}
                   derived={derived ?? []}
                   onAdd={(added, replacing) => {
-                    mine.substitute(replacing.map(lineKey), added);
+                    swapIn(added, replacing);
                   }}
                   onClose={() => setFindingNvr(false)}
                 />
@@ -1612,7 +1647,7 @@ export default function PlanPage() {
                   products={offered}
                   derived={derived ?? []}
                   onAdd={(added, replacing) => {
-                    mine.substitute(replacing.map(lineKey), added);
+                    swapIn(added, replacing);
                     setFindingRack(false);
                   }}
                   onClose={() => setFindingRack(false)}
