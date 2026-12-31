@@ -6,7 +6,6 @@ is in [DESIGN.md](../../DESIGN.md) and the design docs in [docs](..).
 Features:
 
 - [UI roadmap](ui-roadmap.md): the UI features not built yet
-- [Third-party equipment: what's left](third-party-equipment.md)
 
 Testing:
 
