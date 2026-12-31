@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useEffect, useRef, useState } from 'react';
+import { useMemo } from 'react';
+import { usePopup } from '../hooks/usePopup';
 import { cn } from '../lib/cn';
 import type { TagGroupCounts } from '../lib/filter';
 
@@ -16,60 +17,9 @@ const POPOVER_WIDTH = 256;
  * Clicking it pops up the options, each with a checkbox; chosen options combine like any other tags.
  */
 export function TagGroup({ prefix, options: unsorted, total, selected, onToggle }: TagGroupProps) {
-  // Fixed positioning lets the popup escape the scrolling containers around the chips.
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
-  const open = pos !== null;
-  const close = useCallback(() => setPos(null), []);
+  const { place, open, close, buttonRef, popRef } = usePopup(POPOVER_WIDTH);
   const options = useMemo(() => [...unsorted].sort((a, b) => a.tag.localeCompare(b.tag)), [unsorted]);
   const chosen = options.filter((o) => selected.includes(o.tag)).length;
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const inside = (target: EventTarget | null) =>
-      target instanceof Node && (popRef.current?.contains(target) || buttonRef.current?.contains(target));
-    const onDown = (e: MouseEvent) => {
-      if (!inside(e.target)) {
-        close();
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') {
-        return;
-      }
-      close();
-      buttonRef.current?.focus();
-    };
-    const onScroll = (e: Event) => {
-      if (!inside(e.target)) {
-        close();
-      }
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', close);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', close);
-    };
-  }, [open, close]);
-
-  const toggle = () => {
-    if (open) {
-      return close();
-    }
-    const rect = buttonRef.current?.getBoundingClientRect();
-    if (!rect) {
-      return;
-    }
-    setPos({ top: rect.bottom + 4, left: Math.max(8, Math.min(rect.left, window.innerWidth - POPOVER_WIDTH - 8)) });
-  };
 
   return (
     <>
@@ -77,8 +27,8 @@ export function TagGroup({ prefix, options: unsorted, total, selected, onToggle 
         ref={buttonRef}
         type="button"
         aria-haspopup="true"
-        aria-expanded={open}
-        onClick={toggle}
+        aria-expanded={place !== null}
+        onClick={place ? close : open}
         className={cn(
           'focus-ring cursor-pointer rounded-full border px-3 py-1 text-sm',
           chosen > 0 ? 'border-accent bg-accent text-on-accent' : 'border-line bg-surface text-ink hover:border-accent',
@@ -87,14 +37,14 @@ export function TagGroup({ prefix, options: unsorted, total, selected, onToggle 
       >
         {prefix}{' '}
         <span className={chosen > 0 ? 'opacity-80' : 'text-muted'}>{chosen > 0 ? `${chosen} chosen` : total}</span>{' '}
-        {open ? '▴' : '▾'}
+        {place ? '▴' : '▾'}
       </button>
-      {pos && (
+      {place && (
         <div
           ref={popRef}
           role="group"
           aria-label={`${prefix} tags`}
-          style={{ top: pos.top, left: pos.left, width: POPOVER_WIDTH }}
+          style={{ top: place.top, left: place.left, width: POPOVER_WIDTH }}
           className="fixed z-50 max-h-72 overflow-y-auto rounded-lg border border-line bg-surface p-2 shadow-lg"
         >
           {options.map(({ tag, count }) => (

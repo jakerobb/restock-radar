@@ -22,7 +22,7 @@ const WHY = {
 /** A bulleted list that scrolls past ten lines (text-sm lines are 1.25rem tall). */
 const LIST = 'mt-1 max-h-[12.5rem] list-disc overflow-y-auto pl-5';
 
-interface ConvertPlanProps {
+export interface ConvertPlanProps {
   /** The plan's name, which the converted plan keeps. */
   name: string;
   lines: PlanLine[];
@@ -43,12 +43,36 @@ interface ConvertPlanProps {
   regions: string[];
   /** The region to offer first. */
   suggested: string;
-  /** Draws the button as the call to action, and says where to, as it is the fix for a warning. */
-  cta?: boolean;
 }
 
-/** Offers to make the plan again from another store's products, opened as a new plan (in a new tab) so the two can be compared. */
+/** Whether there is anything to convert, and another region to convert it to. */
+export const canConvert = ({ regions, lines }: Pick<ConvertPlanProps, 'regions' | 'lines'>): boolean =>
+  regions.length > 1 && lines.length > 0;
+
+/** A button that offers to convert the plan; nothing when it can't be. */
 export function ConvertPlan({
+  cta = false,
+  ...plan
+}: ConvertPlanProps & {
+  /** Draws the button as the call to action, and says where to, as it is the fix for a warning. */
+  cta?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!canConvert(plan)) {
+    return null;
+  }
+  return (
+    <>
+      <Button variant={cta ? 'primary' : 'secondary'} className="py-1 text-sm" onClick={() => setOpen(true)}>
+        {cta ? `Convert plan to ${regionName(plan.suggested)}` : 'Convert to another region'}
+      </Button>
+      {open && <ConvertPlanDialog {...plan} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** Makes the plan again from another store's products, opened as a new plan (in a new tab) so the two can be compared. */
+export function ConvertPlanDialog({
   name,
   lines,
   hosting,
@@ -61,19 +85,15 @@ export function ConvertPlan({
   products,
   regions,
   suggested,
-  cta = false,
-}: ConvertPlanProps) {
-  const [open, setOpen] = useState(false);
+  onClose,
+}: ConvertPlanProps & { onClose: () => void }) {
   const [target, setTarget] = useState(suggested);
   const conversion = useMemo(
-    () => (open ? convertPlan(lines, powering, products, target, plugs) : null),
-    [open, lines, powering, products, target, plugs],
+    () => convertPlan(lines, powering, products, target, plugs),
+    [lines, powering, products, target, plugs],
   );
-  if (regions.length < 2 || lines.length === 0) {
-    return null;
-  }
   const slug =
-    conversion && conversion.lines.length > 0
+    conversion.lines.length > 0
       ? encodePlan(
           conversion.lines,
           products,
@@ -87,81 +107,67 @@ export function ConvertPlan({
           conversion.plugs,
         )
       : '';
-  const counterparts = conversion?.outcomes.filter((o) => o.result === 'counterpart') ?? [];
-  const left = conversion?.outcomes.filter((o) => o.result === 'left') ?? [];
+  const counterparts = conversion.outcomes.filter((o) => o.result === 'counterpart');
+  const left = conversion.outcomes.filter((o) => o.result === 'left');
   return (
-    <>
-      <Button
-        variant={cta ? 'primary' : 'secondary'}
-        className="py-1 text-sm"
-        onClick={() => {
-          setTarget(suggested);
-          setOpen(true);
-        }}
-      >
-        {cta ? `Convert plan to ${regionName(suggested)}` : 'Convert to another region'}
-      </Button>
-      {open && conversion && (
-        <Dialog title="Convert this plan" size="wide" onClose={() => setOpen(false)}>
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted">Region:</span>
-            <Select value={target} onChange={(e) => setTarget(e.target.value)} className="py-1" data-autofocus>
-              {regions.map((r) => (
-                <option key={r} value={r}>
-                  {regionName(r)}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <p className="mt-3 text-sm">
-            {conversion.lines.length === 0
-              ? `Nothing in this plan is sold in ${regionName(target)}.`
-              : `${conversion.lines.length} of ${lines.length} ${lines.length === 1 ? 'line carries' : 'lines carry'} over to ${regionName(target)}, at that store's prices and in its currency.`}
-          </p>
-          {counterparts.length > 0 && (
-            <div className="hint mt-2">
-              Sold there under another SKU:
-              <ul className={LIST}>
-                {counterparts.map((o) => (
-                  <li key={`${o.line.ref}:${o.line.sku}`}>
-                    <span className="font-semibold text-ink">{o.title}</span>
-                    <span className="ml-1.5 inline-block text-[0.9em] text-muted">
-                      {o.line.sku} &rarr; {o.to?.sku}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {left.length > 0 && (
-            <Notice tone="bad" className="mt-3 text-sm">
-              Left out:
-              <ul className={LIST}>
-                {left.map((o) => (
-                  <li key={`${o.line.ref}:${o.line.sku}`}>
-                    {o.title} {o.why ? WHY[o.why] : ''}
-                  </li>
-                ))}
-              </ul>
-            </Notice>
-          )}
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            {slug !== '' ? (
-              <a
-                href={`/plan/${slug}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:opacity-90"
-              >
-                Open the converted plan in a new tab
-              </a>
-            ) : null}
-            <span className="hint">
-              Your plan isn't changed. The new one opens as a shared plan, which you can keep from there.
-            </span>
-          </div>
-        </Dialog>
+    <Dialog title="Convert this plan" size="wide" onClose={onClose}>
+      <label className="flex items-center gap-2 text-sm">
+        <span className="text-muted">Region:</span>
+        <Select value={target} onChange={(e) => setTarget(e.target.value)} className="py-1" data-autofocus>
+          {regions.map((r) => (
+            <option key={r} value={r}>
+              {regionName(r)}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <p className="mt-3 text-sm">
+        {conversion.lines.length === 0
+          ? `Nothing in this plan is sold in ${regionName(target)}.`
+          : `${conversion.lines.length} of ${lines.length} ${lines.length === 1 ? 'line carries' : 'lines carry'} over to ${regionName(target)}, at that store's prices and in its currency.`}
+      </p>
+      {counterparts.length > 0 && (
+        <div className="hint mt-2">
+          Sold there under another SKU:
+          <ul className={LIST}>
+            {counterparts.map((o) => (
+              <li key={`${o.line.ref}:${o.line.sku}`}>
+                <span className="font-semibold text-ink">{o.title}</span>
+                <span className="ml-1.5 inline-block text-[0.9em] text-muted">
+                  {o.line.sku} &rarr; {o.to?.sku}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-    </>
+      {left.length > 0 && (
+        <Notice tone="bad" className="mt-3 text-sm">
+          Left out:
+          <ul className={LIST}>
+            {left.map((o) => (
+              <li key={`${o.line.ref}:${o.line.sku}`}>
+                {o.title} {o.why ? WHY[o.why] : ''}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        {slug !== '' ? (
+          <a
+            href={`/plan/${slug}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:opacity-90"
+          >
+            Open the converted plan in a new tab
+          </a>
+        ) : null}
+        <span className="hint">
+          Your plan isn't changed. The new one opens as a shared plan, which you can keep from there.
+        </span>
+      </div>
+    </Dialog>
   );
 }

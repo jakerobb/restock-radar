@@ -11,6 +11,16 @@ interface DialogProps {
 /** A modal dialog (native <dialog>: focus trap, Esc to close). Mount it to open it, unmount to close. An element marked data-autofocus gets the focus. */
 export function Dialog({ title, size = 'normal', onClose, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const before = useRef<Element | null>(null);
+  // Unmounting an open dialog leaves the focus nowhere, so it goes back to what had it, unless something else has it by now.
+  useEffect(() => {
+    before.current ??= document.activeElement;
+    return () => {
+      if (document.activeElement === document.body && before.current instanceof HTMLElement) {
+        before.current.focus({ preventScroll: true });
+      }
+    };
+  }, []);
   useEffect(() => {
     const el = ref.current;
     if (!el || el.open) {

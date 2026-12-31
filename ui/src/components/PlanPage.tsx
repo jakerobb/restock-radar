@@ -56,7 +56,6 @@ import {
 import { activeQty, APP_NAME, HOSTED_ROLES, shadowPair, type HostedRole, type Hosting } from '../lib/roles';
 import { availabilityNotes, statusInfo } from '../lib/status';
 import { MAX_PLANS, nameTaken, uniqueName } from '../lib/planStore';
-import { Dialog } from './Dialog';
 import { TopologyGraph } from './TopologyGraph';
 import { RoleFinder } from './RoleFinder';
 import { NvrFinder } from './NvrFinder';
@@ -76,12 +75,14 @@ import { PlanWatchButton } from './alerts/PlanWatchDialog';
 import { ConvertPlan } from './ConvertPlan';
 import { ImportUnifi } from './ImportUnifi';
 import { NamePlanDialog } from './NamePlanDialog';
+import { PlanSwitcher } from './PlanSwitcher';
 import { SwitchFinder } from './SwitchFinder';
 import { WanSwitchFinder } from './WanSwitchFinder';
 import { RackFinder } from './RackFinder';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
+import { Menu, type MenuItem } from './ui/Menu';
 import { Notice } from './ui/Notice';
 import { Select } from './ui/Select';
 import type { Tone } from './ui/tone';
@@ -697,97 +698,6 @@ function powerChoiceOf(
   };
 }
 
-/** Which plan is being edited, and the ways to start, rename and delete them. */
-function PlanSwitcher() {
-  const { plans, activeId, name, select, create, rename, destroy } = usePlan();
-  const [dialog, setDialog] = useState<'new' | 'rename' | 'delete' | null>(null);
-  // Alphabetical in the list (with numbers in order: Plan 2 before Plan 10); the plans keep the order they were made in.
-  const byName = useMemo(
-    () => [...plans].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })),
-    [plans],
-  );
-  const close = () => setDialog(null);
-  const small = 'cursor-pointer text-sm text-muted underline underline-offset-2 hover:text-ink';
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <Select
-        className="min-w-0 max-w-full py-1 text-sm font-medium"
-        value={activeId}
-        onChange={(e) => select(e.target.value)}
-        aria-label="Which plan"
-      >
-        {byName.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </Select>
-      <button type="button" className={small} onClick={() => setDialog('rename')}>
-        Rename
-      </button>
-      <button type="button" className={small} onClick={() => setDialog('new')} disabled={plans.length >= MAX_PLANS}>
-        New plan
-      </button>
-      <button type="button" className={small} onClick={() => setDialog('delete')}>
-        Delete
-      </button>
-      {dialog === 'rename' && (
-        <NamePlanDialog
-          title="Rename this plan"
-          label="Name"
-          initial={name}
-          submit="Rename"
-          taken={(n) => nameTaken(plans, n, activeId)}
-          onSubmit={(n) => {
-            rename(n);
-            close();
-          }}
-          onClose={close}
-        />
-      )}
-      {dialog === 'new' && (
-        <NamePlanDialog
-          title="New plan"
-          label="Name"
-          initial={uniqueName(plans, `Plan ${plans.length + 1}`)}
-          submit="Create"
-          taken={(n) => nameTaken(plans, n)}
-          onSubmit={(n) => {
-            create(n);
-            close();
-          }}
-          onClose={close}
-        />
-      )}
-      {dialog === 'delete' && (
-        <Dialog title="Delete this plan?" onClose={close}>
-          <p className="mb-4 text-sm">
-            “{name}” will be gone for good
-            {plans.length === 1
-              ? ' (you always have a plan, so it will be emptied and named “' + DEFAULT_PLAN_NAME + '” again)'
-              : ''}
-            .
-          </p>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={close}>
-              Keep it
-            </Button>
-            <Button
-              data-autofocus
-              onClick={() => {
-                destroy();
-                close();
-              }}
-            >
-              Delete
-            </Button>
-          </div>
-        </Dialog>
-      )}
-    </div>
-  );
-}
-
 /** /plan?open=<id> opens one of this device's plans by its id, as a plan watch's alert does. */
 export function validatePlanSearch(search: Record<string, unknown>): { open?: string } {
   return typeof search.open === 'string' && search.open !== '' ? { open: search.open } : {};
@@ -814,7 +724,7 @@ export default function PlanPage() {
   const { region, setRegion } = useRegion();
   // What can be added is what the chosen store sells; the plan itself may hold lines from any.
   const offered = useMemo(() => inRegion(productData?.products ?? [], region), [productData?.products, region]);
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const shared = slug !== undefined;
@@ -975,6 +885,7 @@ export default function PlanPage() {
   const wanShortfall = checks.some((c) => c.wanShortfall);
   // Something goes in a rack, or there is a rack: a rack can be looked for whether or not the plan's fits.
   const racking = checks.some((c) => c.id === 'rack' || c.id === 'rack-fit');
+  const rackShortfall = checks.some((c) => c.id === 'rack-fit' && (c.verdict === 'bad' || c.verdict === 'warn'));
   const missingRoles = checks.flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []));
   const roleShortfall = missingRoles.length > 0;
   const roleLabel = missingRoles.includes('gateway')
@@ -982,36 +893,49 @@ export default function PlanPage() {
       ? 'a gateway or controller'
       : 'a gateway'
     : 'a controller';
-  const clearControl = confirmClear ? (
-    <div className="flex items-center gap-3">
-      <span>Remove every line?</span>
-      <Button
-        variant="secondary"
-        className="py-1 text-sm"
-        onClick={() => {
-          mine.replace([]);
-          setConfirmClear(false);
-        }}
-      >
-        Yes, clear the plan
-      </Button>
-      <button
-        type="button"
-        className="cursor-pointer underline underline-offset-2"
-        onClick={() => setConfirmClear(false)}
-      >
-        Keep it
-      </button>
-    </div>
-  ) : (
-    <button
-      type="button"
-      className="cursor-pointer text-muted underline underline-offset-2 hover:text-ink"
-      onClick={() => setConfirmClear(true)}
-    >
-      Clear the plan
-    </button>
-  );
+  const closeFinders = () => {
+    setFinding(false);
+    setFindingNvr(false);
+    setFindingRack(false);
+    setFindingInjector(false);
+    setFindingRoles(false);
+    setFindingWan(false);
+    setFindingDevice(null);
+  };
+  // A finder opened from the Add menu, at the top of the page, appears well below it, so the page goes to it. Counted, so
+  // that asking for it again goes there again.
+  const findersArea = useRef<HTMLDivElement>(null);
+  const [asked, setAsked] = useState(0);
+  useEffect(() => {
+    if (asked > 0) {
+      findersArea.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  }, [asked]);
+  const findFromMenu = (label: string, open: () => void): MenuItem => ({
+    label,
+    onSelect: () => {
+      closeFinders();
+      setReplacing(null);
+      open();
+      setAsked((n) => n + 1);
+    },
+  });
+  const conversion = productData && {
+    name: shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name,
+    lines,
+    hosting,
+    powering,
+    devices,
+    keepDays,
+    ispMbps,
+    ispPort,
+    plugs,
+    products: productData.products,
+    regions: productData.regions,
+    suggested: lines.some((l) => !l.ref.startsWith(`${region}/`))
+      ? region
+      : (productData.regions.find((r) => r !== region) ?? region),
+  };
   const leaveShared = () => void navigate({ to: '/plan', replace: true });
   // A finder's button stays where it is while the finder is open, shown pressed; pressing it again closes the finder.
   const findButton = (label: string, open: boolean, setOpen: (open: boolean) => void) => (
@@ -1062,69 +986,55 @@ export default function PlanPage() {
         What you intend to use, with current prices and whether it adds up. Nothing is bought here. Your plans are kept
         in this browser.
       </p>
-      {!shared && (
-        <div className="mt-3">
-          <PlanSwitcher />
-        </div>
-      )}
-
-      {productData && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          {!shared && (
-            <Button variant="secondary" className="py-1 text-sm" onClick={() => setSearching(true)}>
-              Add product
-            </Button>
-          )}
-          {!shared && (
-            <Button
-              variant="secondary"
-              className="py-1 text-sm"
-              onClick={() => setEditingDevice('new-device')}
-              disabled={mine.devices.length >= MAX_DEVICES}
-            >
-              Add device or drop
-            </Button>
-          )}
-          {!shared && (
-            <Button
-              variant="secondary"
-              className="py-1 text-sm"
-              onClick={() => setEditingDevice('new-gear')}
-              disabled={mine.devices.length >= MAX_DEVICES}
-            >
-              Add third-party gear
-            </Button>
-          )}
-          {!shared && <ImportUnifi products={offered} region={region} />}
-          <ConvertPlan
-            name={shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name}
-            lines={lines}
-            hosting={hosting}
-            powering={powering}
-            devices={devices}
-            keepDays={keepDays}
-            ispMbps={ispMbps}
-            ispPort={ispPort}
-            plugs={plugs}
-            products={productData.products}
-            regions={productData.regions}
-            suggested={
-              lines.some((l) => !l.ref.startsWith(`${region}/`))
-                ? region
-                : (productData.regions.find((r) => r !== region) ?? region)
-            }
-          />
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+        {!shared && <PlanSwitcher conversion={conversion} empty={empty} />}
+        {productData && !shared && (
+          <Menu
+            label="Add to the plan"
+            variant="primary"
+            groups={[
+              [
+                { label: 'Add product', onSelect: () => setSearching(true) },
+                {
+                  label: 'Add device or drop',
+                  onSelect: () => setEditingDevice('new-device'),
+                  disabled: mine.devices.length >= MAX_DEVICES,
+                },
+                {
+                  label: 'Add third-party gear',
+                  onSelect: () => setEditingDevice('new-gear'),
+                  disabled: mine.devices.length >= MAX_DEVICES,
+                },
+              ],
+              [
+                findFromMenu('Find an access point', () => setFindingDevice('ap')),
+                findFromMenu('Find a camera', () => setFindingDevice('camera')),
+                // Whether or not one is short, to leave ports free for devices not in the plan yet.
+                ...(empty ? [] : [findFromMenu('Find a switch', () => setFinding(true))]),
+                ...(racking ? [findFromMenu('Find a rack', () => setFindingRack(true))] : []),
+              ],
+              [{ label: 'Import from UniFi', onSelect: () => setImporting(true) }],
+            ]}
+          >
+            Add <span aria-hidden>▾</span>
+          </Menu>
+        )}
+        {shared && conversion && <ConvertPlan {...conversion} />}
+        {productData && (
           <AddToStoreCart
             name={shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name}
             views={views}
             region={region}
           />
-          {PUBLIC && !shared && (
-            <PlanWatchButton plan={{ id: mine.activeId, name: mine.name, lines: mine.lines }} products={products} />
-          )}
-          {shareSlug !== '' && <ShareLink what="plan" url={`${window.location.origin}/plan/${shareSlug}`} />}
-        </div>
-      )}
+        )}
+        {productData && PUBLIC && !shared && (
+          <PlanWatchButton plan={{ id: mine.activeId, name: mine.name, lines: mine.lines }} products={products} />
+        )}
+        {productData && shareSlug !== '' && (
+          <ShareLink what="plan" url={`${window.location.origin}/plan/${shareSlug}`} />
+        )}
+      </div>
+      {importing && <ImportUnifi products={offered} region={region} onClose={() => setImporting(false)} />}
       {productData && regionState.kind !== 'none' && regionState.kind !== 'match' && (
         <RegionBanner
           actions={
@@ -1134,21 +1044,7 @@ export default function PlanPage() {
                   Switch region to {regionName(regionState.region)}
                 </Button>
               )}
-              <ConvertPlan
-                cta
-                name={shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name}
-                lines={lines}
-                hosting={hosting}
-                powering={powering}
-                devices={devices}
-                keepDays={keepDays}
-                ispMbps={ispMbps}
-                ispPort={ispPort}
-                plugs={plugs}
-                products={productData.products}
-                regions={productData.regions}
-                suggested={region}
-              />
+              {conversion && <ConvertPlan {...conversion} suggested={region} cta />}
             </>
           }
         >
@@ -1254,7 +1150,9 @@ export default function PlanPage() {
       {productData && empty && !shared && (
         <>
           <div className="flex flex-wrap gap-2">{deviceButtons}</div>
-          {deviceFinder}
+          <div ref={findersArea} className="scroll-mt-16">
+            {deviceFinder}
+          </div>
         </>
       )}
 
@@ -1358,12 +1256,7 @@ export default function PlanPage() {
                       onReplace={
                         replaceFinders({ view: v, derived: d }, derivedLines, hosting).length > 0
                           ? () => {
-                              setFinding(false);
-                              setFindingNvr(false);
-                              setFindingInjector(false);
-                              setFindingRoles(false);
-                              setFindingWan(false);
-                              setFindingDevice(null);
+                              closeFinders();
                               setReplacing({ plan: mine.activeId, key: lineKey(v.line) });
                             }
                           : undefined
@@ -1411,11 +1304,6 @@ export default function PlanPage() {
                 {totals.unpriced > 0 && (
                   <div className="hint">
                     {totals.unpriced === 1 ? '1 line has' : `${totals.unpriced} lines have`} no price and isn't counted.
-                  </div>
-                )}
-                {!shared && (
-                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 text-sm">
-                    {clearControl}
                   </div>
                 )}
               </div>
@@ -1557,22 +1445,21 @@ export default function PlanPage() {
                 Based on published specifications and any corrections/additions. Unknown stats are labeled as such, not
                 guessed.
               </p>
+              {/* What would fix what falls short. What can be looked for at any time is in the Add menu. */}
               {!shared && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {deviceButtons}
+                <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
                   {roleShortfall && findButton(`Find ${roleLabel}`, findingRoles, setFindingRoles)}
                   {nvrShortfall && findButton('Find an NVR', findingNvr, setFindingNvr)}
-                  {/* Offered even when nothing is short, to leave ports free for devices not in the plan yet. */}
-                  {findButton('Find a switch', finding, setFinding)}
+                  {shortfall && findButton('Find a switch', finding, setFinding)}
                   {wanShortfall && findButton('Find a WAN switch', findingWan, setFindingWan)}
                   {injectorShortfall && findButton('Find a PoE injector', findingInjector, setFindingInjector)}
-                  {racking && findButton('Find a rack', findingRack, setFindingRack)}
+                  {rackShortfall && findButton('Find a rack', findingRack, setFindingRack)}
                 </div>
               )}
             </Card>
           );
           const finders = (
-            <div>
+            <div ref={findersArea} className="scroll-mt-16">
               {!shared && finding && (
                 <SwitchFinder
                   plan={checkLines}

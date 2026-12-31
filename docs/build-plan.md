@@ -6,8 +6,21 @@ is bought here. From the same derived specs it checks that the plan works: PoE,
 ports, rack space, NVR storage and controllers. It can also suggest products
 that fix what falls short.
 
-"Add product" opens a quick search (name, SKU, category; arrow keys and Enter,
-or click) that adds a product straight to the plan.
+## The toolbar
+
+- **Which plan** is being edited, with a "⋯" menu of what can be done to it as a
+  whole: rename it, start another, convert it to another region, clear it or
+  delete it. Clearing and deleting ask first.
+- **"Add"** is everything that puts something in a plan. "Add product" opens a
+  quick search (name, SKU, category; arrow keys and Enter, or click) that adds a
+  product straight to the plan. A device or drop and third-party gear are
+  described instead. [Finders](#the-finders) for an access point, a camera, a
+  switch and a rack are here, whether or not the plan is short of one, and open
+  one at a time. "Import from UniFi" is too, though it makes a new plan.
+- **What is done with a finished plan** has buttons of its own: the UniFi cart,
+  watching it (on the public site) and sharing it.
+
+A shared plan has no menus: it can be converted, put in the cart and shared.
 
 ## The rows
 
@@ -30,7 +43,7 @@ Only the quantity can be changed without opening the row.
 ## Plans and sharing
 
 - You can keep up to 20 plans in the browser. Everyone starts with one called
-  "My Plan"; a switcher on the page renames, adds and deletes them.
+  "My Plan"; the "⋯" menu renames, adds and deletes them.
 - A name is up to 50 characters and unique among your plans (capitals don't
   count). A clash is refused.
 - A short link, `/plan/{slug}`, carries a plan to someone else. The slug holds
@@ -381,7 +394,9 @@ arrangement the checks found, not to scale.
 
 ## The finders
 
-When something falls short, the plan offers to fix it. Each suggestion says how
+When something falls short, the plan offers to fix it, with a button under the
+checks. An access point, a camera, a switch or a rack can also be looked for at
+any time, from the ["Add" menu](#the-toolbar). Each suggestion says how
 a switch is powered, and the full list of what would work can be expanded.
 
 **Find a switch** covers a shortfall of PoE power, ports or SFP uplinks. It

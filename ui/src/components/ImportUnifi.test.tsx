@@ -35,14 +35,14 @@ const found = [
   { model: 'USOLD', shortname: '', sysid: '', type: 'usw' },
 ];
 
+const onClose = vi.fn();
+
 describe('ImportUnifi', () => {
   it('reads the file here, asks the server only for the public device list, and makes a new plan of what matched', async () => {
     vi.mocked(importer.readUnifiFile).mockResolvedValue(found);
     const calls = stubFetch({ 'GET /v1/unifi-devices': { body: { devices } } });
     const user = userEvent.setup();
-    renderWithClient(<ImportUnifi products={products} region="us" />);
-
-    await user.click(screen.getByRole('button', { name: 'Import from UniFi' }));
+    renderWithClient(<ImportUnifi products={products} region="us" onClose={onClose} />);
     await user.upload(screen.getByLabelText('File'), new File(['x'], 'support.tgz'));
 
     expect(await screen.findByText('U7 Pro XGS')).toBeInTheDocument();
@@ -52,6 +52,7 @@ describe('ImportUnifi', () => {
     await user.click(screen.getByRole('button', { name: 'Create a plan of 2 devices' }));
     expect(getPlan()).toEqual([{ ref: 'us/u7-pro-xgs', sku: 'U7-Pro-XGS', qty: 2, addedCents: 19900, owned: 2 }]);
     expect(getPlans().map((p) => p.name)).toContain('UniFi import');
+    expect(onClose).toHaveBeenCalledOnce();
 
     // Nothing of the file went anywhere: the only request is the public list, with no body.
     expect(calls).toEqual([{ key: 'GET /v1/unifi-devices', body: undefined }]);
@@ -61,8 +62,7 @@ describe('ImportUnifi', () => {
     vi.mocked(importer.readUnifiFile).mockResolvedValue(found);
     stubFetch({ 'GET /v1/unifi-devices': { body: { devices } } });
     const user = userEvent.setup();
-    renderWithClient(<ImportUnifi products={products} region="us" />);
-    await user.click(screen.getByRole('button', { name: 'Import from UniFi' }));
+    renderWithClient(<ImportUnifi products={products} region="us" onClose={onClose} />);
     await user.upload(screen.getByLabelText('File'), new File(['x'], 'support.tgz'));
     await user.click(await screen.findByLabelText('Include U7 Pro XGS'));
     expect(screen.getByRole('button', { name: /Create a plan/ })).toBeDisabled();
@@ -74,8 +74,7 @@ describe('ImportUnifi', () => {
     );
     stubFetch({});
     const user = userEvent.setup();
-    renderWithClient(<ImportUnifi products={products} region="us" />);
-    await user.click(screen.getByRole('button', { name: 'Import from UniFi' }));
+    renderWithClient(<ImportUnifi products={products} region="us" onClose={onClose} />);
     await user.upload(screen.getByLabelText('File'), new File(['x'], 'a.unifi'));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('UniFi OS backup'));
   });
