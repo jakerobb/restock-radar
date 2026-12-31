@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { useCopy } from '../hooks/useCopy';
 import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
 import { TextInput } from './ui/TextInput';
@@ -18,31 +19,11 @@ const icon = (children: ReactNode) => (
   </svg>
 );
 
-/** How long the copy button shows a checkmark before it offers to copy again. */
-const COPIED_MS = 2000;
-
 /** A button, at the far end of its row, that offers the link to a plan or a comparison. */
 export function ShareLink({ what, url }: { what: 'plan' | 'comparison'; url: string }) {
   const [open, setOpen] = useState(false);
-  // When the link was last copied, so that copying it again starts the wait over.
-  const [copiedAt, setCopiedAt] = useState<number | null>(null);
-  const copied = copiedAt !== null;
-  useEffect(() => {
-    if (copiedAt === null) {
-      return;
-    }
-    const timer = setTimeout(() => setCopiedAt(null), COPIED_MS);
-    return () => clearTimeout(timer);
-  }, [copiedAt]);
+  const { copied, copy, reset } = useCopy();
   const title = `Share this ${what}`;
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedAt(Date.now());
-    } catch {
-      // The link is in the box to copy by hand.
-    }
-  };
   return (
     <div className="flex flex-1 items-center justify-end">
       <Button variant="secondary" className="px-2 py-1" onClick={() => setOpen(true)} aria-label={title} title={title}>
@@ -59,7 +40,7 @@ export function ShareLink({ what, url }: { what: 'plan' | 'comparison'; url: str
           title={title}
           onClose={() => {
             setOpen(false);
-            setCopiedAt(null);
+            reset();
           }}
         >
           <div className="flex items-center gap-2">
@@ -73,7 +54,7 @@ export function ShareLink({ what, url }: { what: 'plan' | 'comparison'; url: str
             <Button
               variant="secondary"
               className="px-2 py-1"
-              onClick={() => void copy()}
+              onClick={() => void copy(url)}
               aria-label={copied ? 'Copied' : 'Copy link'}
               title={copied ? 'Copied' : 'Copy link'}
             >
