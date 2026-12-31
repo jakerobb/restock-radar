@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { cleanKeepDays, MAX_KEEP_DAYS } from '../lib/plan';
+import { RowOption } from './PlanRow';
 
 /**
  * How many days of footage the plan's NVRs are to keep: empty for no target. Only a whole number from 1 to MAX_KEEP_DAYS
@@ -13,10 +14,11 @@ export function KeepDaysField({
   onChange: (keepDays: number | undefined) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const id = useId();
   return (
-    <label className="mt-1 flex flex-wrap items-center gap-2">
-      Keep footage for
+    <RowOption label="Keep footage for" htmlFor={id}>
       <input
+        id={id}
         type="number"
         min={1}
         max={MAX_KEEP_DAYS}
@@ -34,6 +36,6 @@ export function KeepDaysField({
         onBlur={() => setDraft(null)}
       />
       days
-    </label>
+    </RowOption>
   );
 }

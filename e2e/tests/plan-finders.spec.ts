@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openRow, choose } from './test';
+import { test, expect, openRow, openSettings, choose } from './test';
 
 // The plan page's finders, each suggesting products that would do and adding one. Which they
 // suggest depends on the day's stock, so the tests take the first and check what it did.
@@ -66,6 +66,7 @@ test('a switch is found that leaves the ports asked for free', async ({ page }) 
 
 test('a gateway slower than the internet connection is warned about', async ({ page }) => {
   await planWithGateway(page);
+  await openSettings(page);
   const speed = page.getByRole('spinbutton', { name: 'Internet speed' });
   await speed.fill('100');
   await expect(check(page, 'Internet speed:')).toContainText('enough for your 100 Mbps connection');
@@ -78,6 +79,7 @@ test('a gateway slower than the internet connection is warned about', async ({ p
 
 test('a gateway is checked for a port for the internet connection', async ({ page }) => {
   await planWithGateway(page);
+  await openSettings(page);
   await page.getByRole('combobox', { name: 'Comes in on' }).selectOption('SFP (fiber)');
   await expect(check(page, 'Internet port:')).toContainText('10 GbE SFP+ port for your SFP connection');
 });

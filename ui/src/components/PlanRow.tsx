@@ -4,11 +4,25 @@ import { cn } from '../lib/cn';
 /** How many columns the plan's table has: product, each, quantity, total and stock. */
 const COLUMNS = 5;
 
-/** One choice in a row's options: what it is, and the control beside it. */
-export function RowOption({ label, children }: { label: string; children: ReactNode }) {
+/** One choice in a row's options, or the whole plan's: what it is, and the control beside it. */
+export function RowOption({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  /** The id of the control, when the label is its name. */ htmlFor?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="contents">
-      <span className="hint">{label}</span>
+      {htmlFor ? (
+        <label className="hint" htmlFor={htmlFor}>
+          {label}
+        </label>
+      ) : (
+        <span className="hint">{label}</span>
+      )}
       <div className="flex min-w-0 items-center gap-1">{children}</div>
     </div>
   );
@@ -24,6 +38,50 @@ export function RowAction({ label, onClick, children }: { label: string; onClick
       onClick={onClick}
     >
       {children}
+    </button>
+  );
+}
+
+/** What is chosen, in words, as a button that opens the choices themselves. */
+export function OptionsToggle({
+  name,
+  words,
+  open,
+  panel,
+  onToggle,
+  buttonRef,
+}: {
+  /** What the choices are for, for the button's accessible name. */ name: string;
+  words: string;
+  open: boolean;
+  /** The id of the element with the choices. */ panel: string;
+  onToggle: () => void;
+  buttonRef?: Ref<HTMLButtonElement>;
+}) {
+  return (
+    // Relative, so the text for screen readers stays in the scroll area of a table it is in.
+    <button
+      ref={buttonRef}
+      type="button"
+      className="focus-ring relative flex cursor-pointer items-baseline gap-1.5 rounded text-left text-xs text-muted hover:text-ink"
+      aria-expanded={open}
+      aria-controls={open ? panel : undefined}
+      onClick={onToggle}
+    >
+      <svg
+        aria-hidden
+        viewBox="0 0 24 24"
+        className={cn('size-3 shrink-0 translate-y-0.5 transition-transform', open && 'rotate-90')}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M9 5l7 7-7 7" />
+      </svg>
+      <span className="underline decoration-dotted underline-offset-2">{words}</span>
+      <span className="sr-only">, options for {name}</span>
     </button>
   );
 }
@@ -75,30 +133,14 @@ export function PlanRow({
           {above}
           {title}
           {editable ? (
-            // Relative, so the text for screen readers stays in the table's scroll area.
-            <button
-              ref={toggleRef}
-              type="button"
-              className="focus-ring relative flex cursor-pointer items-baseline gap-1.5 rounded text-left text-xs text-muted hover:text-ink"
-              aria-expanded={open}
-              aria-controls={open ? panel : undefined}
-              onClick={onToggle}
-            >
-              <svg
-                aria-hidden
-                viewBox="0 0 24 24"
-                className={cn('size-3 shrink-0 translate-y-0.5 transition-transform', open && 'rotate-90')}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M9 5l7 7-7 7" />
-              </svg>
-              <span className="underline decoration-dotted underline-offset-2">{words}</span>
-              <span className="sr-only">, options for {name}</span>
-            </button>
+            <OptionsToggle
+              name={name}
+              words={words}
+              open={open}
+              panel={panel}
+              onToggle={onToggle}
+              buttonRef={toggleRef}
+            />
           ) : (
             <div className="text-xs text-muted">{words}</div>
           )}

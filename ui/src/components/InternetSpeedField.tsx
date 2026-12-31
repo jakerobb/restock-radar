@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { cleanIspMbps } from '../lib/plan';
+import { RowOption } from './PlanRow';
 import { Select } from './ui/Select';
 
 /** The units a speed can be given in, and what each is in Mbps. */
@@ -21,6 +22,7 @@ export function InternetSpeedField({
   ispMbps: number | undefined;
   onChange: (ispMbps: number | undefined) => void;
 }) {
+  const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
   // The unit stays as it was while a number is typed, which passes through others (1, 10, 100, 1000) on its way.
   const [picked, setPicked] = useState<Unit | null>(null);
@@ -28,14 +30,14 @@ export function InternetSpeedField({
   const text = draft ?? (ispMbps === undefined ? '' : String(ispMbps / UNITS[unit]));
   const invalid = text !== '' && toMbps(text, unit) === undefined;
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-2">
-      <label className="flex items-center gap-2">
-        Internet speed
+    <RowOption label="Internet speed" htmlFor={id}>
+      <div className="flex flex-wrap items-center gap-1">
         <input
+          id={id}
           type="number"
           min={0}
           step="any"
-          className="w-24 rounded-lg border border-line bg-surface px-2 py-1 text-right text-ink"
+          className="w-20 rounded-lg border border-line bg-surface px-2 py-1 text-right text-ink"
           aria-invalid={invalid}
           value={text}
           onChange={(e) => {
@@ -49,31 +51,31 @@ export function InternetSpeedField({
             }
           }}
         />
-      </label>
-      <Select
-        className="px-2 py-1"
-        aria-label="Unit of the internet speed"
-        value={unit}
-        onChange={(e) => {
-          const next = e.target.value as Unit;
-          setPicked(next);
-          // The number stays and means the new unit, unless that is no speed a plan can have (500 Gbps): then the speed stays.
-          const speed = toMbps(text, next) ?? ispMbps;
-          if (speed !== undefined) {
-            setDraft(null);
-            onChange(speed);
-          }
-        }}
-      >
-        {Object.keys(UNITS).map((u) => (
-          <option key={u}>{u}</option>
-        ))}
-      </Select>
-      {invalid && (
-        <span role="alert" className="text-sm text-bad">
-          Give a whole number of Mbps, up to 100 Gbps.
-        </span>
-      )}
-    </div>
+        <Select
+          className="px-2 py-1"
+          aria-label="Unit of the internet speed"
+          value={unit}
+          onChange={(e) => {
+            const next = e.target.value as Unit;
+            setPicked(next);
+            // The number stays and means the new unit, unless that is no speed a plan can have (500 Gbps): then the speed stays.
+            const speed = toMbps(text, next) ?? ispMbps;
+            if (speed !== undefined) {
+              setDraft(null);
+              onChange(speed);
+            }
+          }}
+        >
+          {Object.keys(UNITS).map((u) => (
+            <option key={u}>{u}</option>
+          ))}
+        </Select>
+        {invalid && (
+          <span role="alert" className="text-sm text-bad">
+            Give a whole number of Mbps, up to 100 Gbps.
+          </span>
+        )}
+      </div>
+    </RowOption>
   );
 }
