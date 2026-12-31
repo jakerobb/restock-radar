@@ -318,7 +318,7 @@ export function SubscribeDialog({ product, onClose, ...start }: SubscribeDialogP
             <select
               value={sku ?? ''}
               onChange={(e) => setSku(e.target.value || null)}
-              className="w-full rounded-lg border border-line bg-canvas px-3 py-2"
+              className="select-chevron w-full rounded-lg border border-line bg-canvas px-3 py-2 pr-7"
             >
               <option value="">Any of its {product.variants.length} variants</option>
               {product.variants.map((v) => {
