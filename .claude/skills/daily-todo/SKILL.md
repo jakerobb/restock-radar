@@ -162,8 +162,8 @@ This routine watches its own checks; don't hand that to the app or schedule anyt
 2. `gh pr checks <n> --watch --interval 30`, as a background command. It normally takes under 10 minutes, but
    `preview-e2e` may wait 20 for its preview to come up.
 3. When it ends, look for yourself: run `gh pr checks <n>` again, and check that `gh pr view <n> --json
-   headRefOid,mergeable` shows your last commit and no conflict. Green means every check passed or was skipped
-   (`release-age` always is), and both `e2e` and `preview-e2e` ran.
+   headRefOid,mergeable` shows your last commit and no conflict. Green means every check passed or was skipped,
+   and both `e2e` and `preview-e2e` ran.
 
 If a check fails, read its log (`gh run view <run> --log-failed`; for the end-to-end tests, also the `playwright-report`
 artifact) and find the cause before changing anything:
