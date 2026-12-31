@@ -73,7 +73,8 @@ test('the plan fits on a phone, its table scrolling by itself', async ({ page })
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(await over(), `at ${width} px`).toBeLessThanOrEqual(0);
+    // Polled, since the page is still in two columns for a moment after it gets narrow.
+    await expect.poll(over, `at ${width} px`).toBeLessThanOrEqual(0);
     // The share button takes a line of its own rather than cover the last of the others (the site has one more).
     const share = page.getByRole('button', { name: 'Share this plan' });
     const box = (await share.boundingBox())!;
