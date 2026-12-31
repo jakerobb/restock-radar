@@ -67,6 +67,9 @@ export async function choose(page: Page, menu: 'Add to the plan' | 'Plan actions
   await page.getByRole('menuitem', { name: item }).click();
 }
 
+/** Opens the build plan's settings that go for the whole of it: the internet connection and the footage to keep. */
+export const openSettings = (page: Page) => page.getByRole('button', { name: ', options for the whole plan' }).click();
+
 /** Opens the options of a row of the build plan, where its choices are and the ways to replace or remove it. */
 export const openRow = (page: Page, title: string | RegExp) =>
   page

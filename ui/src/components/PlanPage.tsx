@@ -76,6 +76,7 @@ import { ConvertPlan } from './ConvertPlan';
 import { ImportUnifi } from './ImportUnifi';
 import { NamePlanDialog } from './NamePlanDialog';
 import { OwnedSelect } from './OwnedSelect';
+import { PlanSettings } from './PlanSettings';
 import { PlanSwitcher } from './PlanSwitcher';
 import { SwitchFinder } from './SwitchFinder';
 import { WanSwitchFinder } from './WanSwitchFinder';
@@ -720,6 +721,7 @@ export default function PlanPage() {
   const { region, setRegion } = useRegion();
   // What can be added is what the chosen store sells; the plan itself may hold lines from any.
   const offered = useMemo(() => inRegion(productData?.products ?? [], region), [productData?.products, region]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -878,6 +880,8 @@ export default function PlanPage() {
   const shortfall = checks.some((c) => c.shortfall);
   const injectorShortfall = checks.some((c) => c.injectorShortfall);
   const nvrShortfall = checks.some((c) => c.nvrShortfall);
+  const asksInternet = checks.some((c) => c.id === 'role-gateway');
+  const asksFootage = checks.some((c) => c.id === 'nvr');
   const wanShortfall = checks.some((c) => c.wanShortfall);
   // Something goes in a rack, or there is a rack: a rack can be looked for whether or not the plan's fits.
   const racking = checks.some((c) => c.id === 'rack' || c.id === 'rack-fit');
@@ -1315,6 +1319,28 @@ export default function PlanPage() {
                   {answer.word} <span aria-hidden>{answer.emoji}</span>
                 </p>
               )}
+              <PlanSettings
+                internet={internet}
+                keepDays={keepDays}
+                asksInternet={asksInternet}
+                asksFootage={asksFootage}
+                open={settingsOpen}
+                onToggle={() => setSettingsOpen(!settingsOpen)}
+              >
+                {!shared && (
+                  <>
+                    {(asksInternet || ispMbps !== undefined || ispPort !== undefined) && (
+                      <>
+                        <InternetSpeedField key={mine.activeId} ispMbps={ispMbps} onChange={mine.setIspMbps} />
+                        <InternetPortField ispPort={ispPort} onChange={mine.setIspPort} />
+                      </>
+                    )}
+                    {(asksFootage || keepDays !== undefined) && (
+                      <KeepDaysField keepDays={keepDays} onChange={mine.setKeepDays} />
+                    )}
+                  </>
+                )}
+              </PlanSettings>
               {groupChecks(checks).map((g) => (
                 <section key={g.title ?? 'general'} className="mt-3 first:mt-0" aria-label={g.title ?? undefined}>
                   {g.title && <h3 className="eyebrow mt-3 mb-1 text-sm font-semibold">{g.title}</h3>}
@@ -1421,15 +1447,6 @@ export default function PlanPage() {
                               <span className="font-medium">{c.label}: </span>
                               {c.text}
                             </>
-                          )}
-                          {!shared && c.id === 'nvr' && (
-                            <KeepDaysField keepDays={keepDays} onChange={mine.setKeepDays} />
-                          )}
-                          {!shared && c.id === 'role-gateway' && (
-                            <div className="flex flex-wrap gap-x-6">
-                              <InternetSpeedField key={mine.activeId} ispMbps={ispMbps} onChange={mine.setIspMbps} />
-                              <InternetPortField ispPort={ispPort} onChange={mine.setIspPort} />
-                            </div>
                           )}
                         </div>
                       </li>

@@ -71,6 +71,20 @@ the cart and a watch count only what is left to buy.
 Converting a plan to another region and importing one from a UniFi console are
 described in the [README](../README.md#web-ui).
 
+## Settings for the whole plan
+
+The internet connection (its speed, and what it comes in on) and how many days of
+footage to keep concern the plan and not one thing in it. They are in one place,
+under the answer to "Does it add up?", since the checks and the finders are what
+go by them.
+
+- They read as words, as the rows do: "1 Gbps internet on SFP · 30 days of
+  footage". The words are a button that opens the fields.
+- **Each is asked only when it matters**: the internet connection once the plan
+  needs a gateway, the footage once it has cameras or an NVR. Until it is given,
+  the words say so. One that was given stays there, whatever is in the plan.
+- **A shared plan** shows only the words, and only what was given.
+
 ## The checks
 
 Every check says "can't tell" where a number isn't known, rather than guessing.
@@ -310,7 +324,8 @@ NVR's choice follows. For each NVR the check then gives:
   camera can record about twice as much, so the check says that footage may last
   only half as long.
 
-"Keep footage for … days", under the check, sets how long the plan's footage
+"Keep footage for … days", among the
+[plan's settings](#settings-for-the-whole-plan), sets how long the plan's footage
 should be kept (1 to 365 days, or empty for no target). An NVR whose storage
 holds fewer days than that is a warning, since the days are an estimate, and the
 warning names the smallest drives that would hold enough with every bay filled.
@@ -357,12 +372,13 @@ A role filled only by something that can't be bought now counts as missing.
   gateways, as does any product stating an IDS/IPS throughput. A gateway is
   always a product. More than one thing running UniFi Network is a warning (a
   site has one; the extras probably belong to another site).
-- **Internet speed.** Under the gateway's check you can give the speed of your
-  internet connection, in Mbps or Gbps (up to 100 Gbps). A gateway whose IDS/IPS
-  throughput is lower is a warning, since it still routes faster than that with
-  IDS/IPS off, and one that doesn't state its throughput is "can't tell". With
-  several gateways the fastest counts. The speed is kept with the plan, carried
-  in its share link, and stays when the plan is converted to another region.
+- **Internet speed.** The [plan's settings](#settings-for-the-whole-plan) can
+  give the speed of your internet connection, in Mbps or Gbps (up to 100 Gbps).
+  A gateway whose IDS/IPS throughput is lower is a warning, since it still routes
+  faster than that with IDS/IPS off, and one that doesn't state its throughput is
+  "can't tell". With several gateways the fastest counts. The speed is kept with
+  the plan, carried in its share link, and stays when the plan is converted to
+  another region.
 - **Internet port.** Beside the speed you can say what the connection comes in on:
   RJ45 (copper, as from most modems) or SFP (fiber). A gateway with no port of
   that kind, or only slower ones than the connection, is a warning, and "Find a

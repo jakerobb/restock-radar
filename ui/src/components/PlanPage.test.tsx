@@ -71,6 +71,9 @@ const choose = async (menu: 'Add to the plan' | 'Plan actions', item: string) =>
   await userEvent.click(await screen.findByRole('button', { name: menu }));
   await userEvent.click(screen.getByRole('menuitem', { name: item }));
 };
+/** Opens the settings that go for the whole plan. */
+const openSettings = async () =>
+  userEvent.click(await screen.findByRole('button', { name: /, options for the whole plan$/ }));
 const rowButton = (title: string) => (name: string) => name.endsWith(`, options for ${title}`);
 /** Opens (or closes) a row of the plan's options. */
 const openRow = async (title: string) => userEvent.click(await screen.findByRole('button', { name: rowButton(title) }));
@@ -877,6 +880,7 @@ describe('PlanPage', () => {
     setPlan(lines);
     const user = userEvent.setup();
     const { unmount } = renderRoute('/plan');
+    await openSettings();
     const box = await screen.findByLabelText('Internet speed');
     const checks = screen.getByLabelText('Does it add up?');
     expect(checks).not.toHaveTextContent('Internet speed: ');
@@ -885,6 +889,7 @@ describe('PlanPage', () => {
     expect(checks).toHaveTextContent('enough for your 2 Mbps connection');
     await user.selectOptions(screen.getByLabelText('Unit of the internet speed'), 'Gbps');
     expect(stored('ispMbps')).toBe(2000);
+    expect(screen.getByRole('button', { name: '2 Gbps internet, options for the whole plan' })).toBeInTheDocument();
     expect(checks).toHaveTextContent('up to 1 Gbps, slower than your 2 Gbps connection');
 
     await user.click(screen.getByRole('button', { name: 'Find a gateway' }));
@@ -898,9 +903,11 @@ describe('PlanPage', () => {
     expect(checks).toHaveTextContent('enough for your 2 Gbps connection');
     unmount();
 
-    // Somebody else's plan says its speed in the check, with no box to change it.
+    // Somebody else's plan says its speed, with no way to change it.
     renderRoute(`/plan/${encodePlan(lines, ps, {}, {}, '', [], undefined, 2000)}`);
     expect(await screen.findByText(/slower than your 2 Gbps connection/)).toBeInTheDocument();
+    expect(screen.getByText('2 Gbps internet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /options for the whole plan/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Internet speed')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Comes in on')).not.toBeInTheDocument();
   });
@@ -934,6 +941,7 @@ describe('PlanPage', () => {
     setPlan(lines);
     const user = userEvent.setup();
     const { unmount } = renderRoute('/plan');
+    await openSettings();
     const field = await screen.findByLabelText('Comes in on');
     const checks = screen.getByLabelText('Does it add up?');
     expect(checks).not.toHaveTextContent('Internet port: ');
@@ -984,6 +992,7 @@ describe('PlanPage', () => {
     setPlan(lines);
     const user = userEvent.setup();
     const { unmount } = renderRoute('/plan');
+    await openSettings();
     const box = await screen.findByLabelText('Days of footage to keep');
     const checks = screen.getByLabelText('Does it add up?');
     expect(checks).not.toHaveTextContent('Days of footage:');
