@@ -512,9 +512,11 @@ that would once back.
   - **What the plan has** counts first: its access points, and gateways with Wi-Fi
     built in. Nothing says which floor they are on, so they are taken to be where
     they help most. Outdoor ones don't count toward an indoor area, nor indoor
-    ones toward an outdoor one.
+    ones toward an outdoor one. A third-party access point is described with
+    whether it is outdoors and, if known, what one covers, and counts the same.
   - **Unknown coverage.** An access point the store gives no coverage for is
-    listed last and not suggested, and one in the plan is named as not counted.
+    listed last and not suggested. One in the plan whose coverage isn't known is
+    named as not counted.
   - This is a rough guide: walls and placement aren't counted.
 
 The finders can be narrowed to:

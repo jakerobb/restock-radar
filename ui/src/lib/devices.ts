@@ -8,7 +8,8 @@ import { POE_CLASSES } from './requirements';
  *   - devices and drops (a desktop, a TV, a NAS, wall drops to rooms): the port each needs;
  *   - third-party switches and gateways (a MikroTik switch, an OPNsense router): their ports and PoE, and what a switch
  *     that runs on PoE takes;
- *   - third-party racks: their height, width, posts and depth.
+ *   - third-party racks: their height, width, posts and depth;
+ *   - third-party access points: the port each needs, whether it is outdoors, and how much one covers.
  * Each counts in every check, finder and the topology like a product would, but has no price or stock, is never bought,
  * and is never offered by a finder.
  */
@@ -38,10 +39,10 @@ export const POE_CLASS_WATTS: Record<(typeof POE_CLASSES)[number], number> = {
 };
 
 /** The kinds of thing that can be described. */
-export const DEVICE_KINDS = ['device', 'switch', 'gateway', 'rack'] as const;
+export const DEVICE_KINDS = ['device', 'switch', 'gateway', 'rack', 'ap'] as const;
 export type DeviceKind = (typeof DEVICE_KINDS)[number];
-/** The kinds of third-party equipment, as opposed to devices that plug into it. */
-export const GEAR_KINDS = ['switch', 'gateway', 'rack'] as const;
+/** The kinds of third-party equipment, as opposed to devices of any other sort. A share link gives a kind by its position here. */
+export const GEAR_KINDS = ['switch', 'gateway', 'rack', 'ap'] as const;
 export type GearKind = (typeof GEAR_KINDS)[number];
 
 export const KIND_LABEL: Record<DeviceKind, string> = {
@@ -49,7 +50,14 @@ export const KIND_LABEL: Record<DeviceKind, string> = {
   switch: 'Switch',
   gateway: 'Gateway',
   rack: 'Rack',
+  ap: 'Access point',
 };
+
+/** The metrics that say how much floor area one access point covers, each in a unit of its own. */
+export const AREA_METRICS = ['coverage_sqft', 'coverage_m2'] as const;
+export type AreaMetric = (typeof AREA_METRICS)[number];
+export const AREA_UNIT: Record<AreaMetric, string> = { coverage_sqft: 'ft²', coverage_m2: 'm²' };
+const M2_PER_SQFT = 0.09290304;
 
 interface Described {
   /** Tells them apart in this browser; not part of a share link. */
@@ -109,7 +117,21 @@ export interface RackGear extends Described {
   depthMm?: number;
 }
 
-export type PlanDevice = EndDevice | NetGear | RackGear;
+/** A third-party access point, on one copper port. */
+export interface ApGear extends Described {
+  kind: 'ap';
+  speedMbps: number;
+  /** The PoE class it is powered by; '' for one that runs on mains. */
+  poe: DevicePoe;
+  /** What one draws over PoE, in watts; absent for the class's maximum. */
+  watts?: number;
+  /** Set for one that is outdoors, which covers no indoor area. */
+  outdoor?: true;
+  /** The floor area one covers, in the unit it was given in; absent when not known. */
+  coverage?: { size: number; metric: AreaMetric };
+}
+
+export type PlanDevice = EndDevice | NetGear | RackGear | ApGear;
 
 export const MAX_DEVICES = 20;
 export const MAX_DEVICE_COUNT = 99;
@@ -120,6 +142,8 @@ export const MAX_GROUP_PORTS = 64;
 export const MAX_RACK_UNITS = 60;
 export const MAX_DEPTH_MM = 2000;
 export const MAX_BUDGET_W = 9999;
+/** The most floor area one access point can be said to cover, in either unit. */
+export const MAX_COVERAGE = 99999;
 
 /** Starting points for the device form: they fill the fields, and the device is kept as those fields. */
 export const DEVICE_PRESETS: readonly { label: string; device: Omit<EndDevice, 'id' | 'count'> }[] = [
@@ -182,6 +206,13 @@ export const maxPassedOn = (cls: (typeof POE_CLASSES)[number], drawW = 0): numbe
 const inputGroup = (ports: readonly PortGroup[]): PortGroup | undefined =>
   ports.find((g) => g.media === 'rj45' && !g.poe) ?? ports.find((g) => g.media === 'rj45');
 const idOf = (raw: unknown): string => (typeof raw === 'string' && /^[a-z0-9]{1,16}$/.test(raw) ? raw : newDeviceId());
+
+function cleanCoverage(raw: unknown): ApGear['coverage'] {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const size = positive(r.size, MAX_COVERAGE);
+  const unit = AREA_METRICS.find((m) => m === r.metric);
+  return size !== undefined && unit ? { size, metric: unit } : undefined;
+}
 
 function cleanGroup(raw: unknown): PortGroup | null {
   if (!raw || typeof raw !== 'object') {
@@ -265,6 +296,20 @@ export function cleanDevice(raw: unknown): PlanDevice | null {
         posts: r.posts === 2 ? 2 : 4,
         ...(depthMm !== undefined ? { depthMm } : {}),
       };
+    case 'ap': {
+      const poe = poeFor('rj45', r.poe);
+      const watts = poe ? drawFor(poe, r.watts) : undefined;
+      const coverage = cleanCoverage(r.coverage);
+      return {
+        ...base,
+        kind,
+        speedMbps: speedFor('rj45', r.speedMbps),
+        poe,
+        ...(watts !== undefined ? { watts } : {}),
+        ...(r.outdoor === true ? { outdoor: true as const } : {}),
+        ...(coverage ? { coverage } : {}),
+      };
+    }
     default:
       return null;
   }
@@ -328,6 +373,14 @@ export function deviceSummary(d: PlanDevice): string {
     }
     case 'rack':
       return `${d.units}U, ${d.widthIn ? '10-inch, ' : ''}${d.posts}-post${d.depthMm !== undefined ? `, up to ${d.depthMm} mm deep` : ''}`;
+    case 'ap':
+      return [
+        portSummary({ ...d, media: 'rj45' }),
+        d.outdoor ? 'outdoor' : 'indoor',
+        d.coverage
+          ? `covers ${d.coverage.size.toLocaleString()} ${AREA_UNIT[d.coverage.metric]}`
+          : 'coverage not given',
+      ].join('; ');
   }
 }
 
@@ -345,6 +398,8 @@ export function deviceTitle(d: PlanDevice): string {
       return 'Gateway';
     case 'rack':
       return `${d.units}U rack`;
+    case 'ap':
+      return 'Access point';
   }
 }
 
@@ -359,6 +414,19 @@ export const isDescribed = (l: DerivedLine): boolean => l.view.line.ref.startsWi
 const metric = (name: string, value: number, unit = ''): Metric => ({ name, value, unit, at_least: false, raw: '' });
 /** The width of rack that something described is, or goes in. */
 const widthMetric = (d: NetGear | RackGear): Metric => metric('rack_width_in', d.widthIn ?? 19, 'in');
+
+/** What an access point covers, in both units, since the area to cover is given in the region's. */
+function coverageMetrics({ coverage }: ApGear): Metric[] {
+  if (!coverage) {
+    return [];
+  }
+  const { size } = coverage;
+  const inSqft = coverage.metric === 'coverage_sqft';
+  return [
+    metric('coverage_sqft', inSqft ? size : size / M2_PER_SQFT, 'ft²'),
+    metric('coverage_m2', inSqft ? size * M2_PER_SQFT : size, 'm²'),
+  ];
+}
 
 const portOf = (
   media: DeviceMedia,
@@ -411,14 +479,18 @@ function derivedOf(d: PlanDevice): Derived {
     overridden: { ports: false, poe_budget: false, radios: false, rack: false, dims: false, metrics: [] },
   };
   switch (d.kind) {
-    case 'device': {
+    case 'device':
+    case 'ap': {
       const watts = d.poe ? (d.watts ?? POE_CLASS_WATTS[d.poe]) : null;
       return {
         ...base,
-        ports: [portOf(d.media, d.speedMbps, 1, d.poe, 'in')],
+        ports: [portOf(d.kind === 'ap' ? 'rj45' : d.media, d.speedMbps, 1, d.poe, 'in')],
         // Mains power is left out: a device's plug isn't the plan's to count, any more than its price.
         power: d.poe ? [{ kind: 'poe', poe_class: d.poe, detail: '' }] : [],
-        metrics: watts === null ? [] : [metric('power_draw_max_w', watts, 'W')],
+        metrics: [
+          ...(watts === null ? [] : [metric('power_draw_max_w', watts, 'W')]),
+          ...(d.kind === 'ap' ? coverageMetrics(d) : []),
+        ],
         known: { ...base.known, ports: true, poe: true },
       };
     }
@@ -474,6 +546,7 @@ export function deviceLine(d: PlanDevice): DerivedLine {
     derived: derivedOf(d),
     label: deviceTitle(d),
     ...(d.kind === 'switch' || d.kind === 'gateway' ? { stands: d.kind } : {}),
+    ...(d.kind === 'ap' ? { ap: d.outdoor ? ('outdoor' as const) : ('indoor' as const) } : {}),
   };
 }
 

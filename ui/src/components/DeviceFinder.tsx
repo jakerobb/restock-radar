@@ -6,7 +6,6 @@ import {
   acceptsAp,
   acceptsCamera,
   areaLeft,
-  AREA_UNIT,
   CAMERA_FORM_CATEGORY,
   CAMERA_FORM_LABEL,
   coverageMetric,
@@ -23,6 +22,7 @@ import {
   type CameraForm,
   type ListedDevice,
 } from '../lib/deviceFinder';
+import { AREA_UNIT } from '../lib/devices';
 import { cameraClass, CLASS_LABEL } from '../lib/nvrChecks';
 import { lineFor, MAX_QTY, type PlanLine } from '../lib/plan';
 import type { DerivedLine } from '../lib/planChecks';
@@ -172,7 +172,10 @@ function areaOf(text: string, metricName: Area['metric']): Area | undefined {
 
 const lineNames = (ls: DerivedLine[]): string =>
   ls
-    .map((l) => `${l.view.line.qty > 1 ? `${l.view.line.qty} × ` : ''}${l.view.product?.title ?? l.view.line.ref}`)
+    .map(
+      (l) =>
+        `${l.view.line.qty > 1 ? `${l.view.line.qty} × ` : ''}${l.label ?? l.view.product?.title ?? l.view.line.ref}`,
+    )
     .join(', ');
 
 /** What the plan already has toward the area, and what that leaves. */
@@ -190,7 +193,7 @@ function PlanCoverage({ area }: { area: AreaLeft }) {
       )}
       {area.unknown.length > 0 && (
         <p className="mt-3 text-sm">
-          Not counted from the plan, as the store doesn’t say what one covers: {lineNames(area.unknown)}.
+          Not counted from the plan, as what one covers isn’t known: {lineNames(area.unknown)}.
         </p>
       )}
     </>

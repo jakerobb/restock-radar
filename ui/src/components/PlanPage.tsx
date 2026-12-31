@@ -5,6 +5,7 @@ import { PUBLIC } from '../api/site';
 import type { Derived, Product } from '../api/types';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { usePlan } from '../hooks/usePlan';
+import { coverageMetric } from '../lib/deviceFinder';
 import { deviceKey, deviceLines, MAX_DEVICES, type PlanDevice } from '../lib/devices';
 import { DeviceDialog, DeviceRow, GearDialog } from './PlanDevices';
 import { useRegion } from '../hooks/useRegion';
@@ -1061,12 +1062,12 @@ export default function PlanPage() {
             return <DeviceDialog onSave={save} onClose={close} />;
           }
           if (editingDevice === 'new-gear') {
-            return <GearDialog onSave={save} onClose={close} />;
+            return <GearDialog areaMetric={coverageMetric(region)} onSave={save} onClose={close} />;
           }
           return editingDevice.kind === 'device' ? (
             <DeviceDialog initial={editingDevice} onSave={save} onClose={close} />
           ) : (
-            <GearDialog initial={editingDevice} onSave={save} onClose={close} />
+            <GearDialog initial={editingDevice} areaMetric={coverageMetric(region)} onSave={save} onClose={close} />
           );
         })()}
       {searching && productData && (

@@ -64,7 +64,7 @@ export function prunePlugs(plugs: Plugs, lines: readonly PlanLine[], devices: re
     return plugs;
   }
   const products = lines.map(lineKey);
-  const from = new Set([...products, ...devices.filter((d) => d.kind === 'device').map(deviceKey)]);
+  const from = new Set([...products, ...devices.filter((d) => d.kind === 'device' || d.kind === 'ap').map(deviceKey)]);
   const to = new Set([
     ...products,
     ...devices.filter((d) => d.kind === 'switch' || d.kind === 'gateway').map(deviceKey),

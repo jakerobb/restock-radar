@@ -1,6 +1,7 @@
 import type { Derived, Product } from '../api/types';
 import type { CatalogRow } from './catalog';
 import { CAMERA_CATEGORIES, cameraClass, type CameraClass } from './nvrChecks';
+import type { AreaMetric } from './devices';
 import { lineFor, MAX_QTY, viewLine } from './plan';
 import type { Internet } from './ispPort';
 import { planChecks, type DerivedLine, type PlanCheck } from './planChecks';
@@ -100,12 +101,11 @@ export function acceptsAp(row: CatalogRow, f: ApFilters): boolean {
 /** A floor area, in the unit of the metric that says how much of it one access point covers. */
 export interface Area {
   size: number;
-  metric: 'coverage_sqft' | 'coverage_m2';
+  metric: AreaMetric;
 }
 
 /** The metric a region's areas are given in: square feet in the US, square metres elsewhere. */
 export const coverageMetric = (region: string): Area['metric'] => (region === 'us' ? 'coverage_sqft' : 'coverage_m2');
-export const AREA_UNIT: Record<Area['metric'], string> = { coverage_sqft: 'ft²', coverage_m2: 'm²' };
 
 /**
  * How much of its stated coverage each access point is counted for when it takes more than one: the rest overlaps its neighbours'.
@@ -128,7 +128,7 @@ export interface AreaLeft {
   floors: FloorLeft[];
   /** The plan's lines that were counted toward it. */
   counted: DerivedLine[];
-  /** The plan's access points the store gives no coverage for, which weren't. */
+  /** The plan's access points whose coverage isn't known, which weren't. */
   unknown: DerivedLine[];
 }
 
@@ -137,6 +137,9 @@ const WIFI_GATEWAYS = 'cloud-gateways-wifi-integrated';
 
 /** Whether a line of the plan gives Wi-Fi where the area is: outdoor access points don't count indoors, nor the rest outdoors. */
 function coversPlace(l: DerivedLine, place: ApPlace): boolean {
+  if (l.ap) {
+    return place === 'any' || (place === 'outdoor') === (l.ap === 'outdoor');
+  }
   const cat = l.view.product?.category ?? '';
   if (!AP_CATEGORIES.has(cat) && cat !== WIFI_GATEWAYS) {
     return false;
