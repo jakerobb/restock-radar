@@ -63,6 +63,12 @@ export function usePlan() {
   const remove = useCallback((key: string) => setPlan(removeLine(getPlan(), key)), []);
   const changeQty = useCallback((key: string, qty: number) => setPlan(setQty(getPlan(), key, qty)), []);
   const changeOwned = useCallback((key: string, owned: number) => setPlan(setOwned(getPlan(), key, owned)), []);
+  /** Sets how many are owned of several lines at once, by their keys. */
+  const markOwned = useCallback(
+    (owned: Record<string, number>) =>
+      setPlan(Object.entries(owned).reduce((plan, [key, n]) => setOwned(plan, key, n), getPlan())),
+    [],
+  );
   /** Puts a line in another's place, with its choice of what it plugs into and those of what plugs into it. */
   const become = useCallback(
     (key: string, next: PlanLine[], to: string) => setPlanMoving(next, [key], { row: to, host: to }),
@@ -207,6 +213,7 @@ export function usePlan() {
     remove,
     changeQty,
     changeOwned,
+    markOwned,
     switchVariant,
     addOn,
     setDrives,

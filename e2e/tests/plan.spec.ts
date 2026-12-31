@@ -65,6 +65,23 @@ test('the plan menus work from the keyboard, and take the focus back', async ({ 
   await expect(actions).toBeFocused();
 });
 
+test('what is owned is marked for the whole plan, and leaves the total', async ({ page }) => {
+  await page.goto('/p/us/ucg-fiber');
+  await page.getByRole('button', { name: 'Add Cloud Gateway Fiber to the plan' }).click();
+  await page.getByRole('link', { name: 'In plan (1)' }).click();
+  const totals = page.getByLabel('Totals');
+  await expect(totals).toContainText(/Total \$[1-9]/);
+  await choose(page, 'Plan actions', 'Mark what I own');
+  const dialog = page.getByRole('dialog', { name: 'Mark what you own' });
+  await dialog.getByRole('checkbox', { name: 'Everything' }).check();
+  await expect(dialog.getByRole('checkbox', { name: /^Cloud Gateway Fiber/ })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(totals).toContainText('Total $0');
+  await page.reload();
+  await expect(totals).toContainText('Total $0');
+});
+
 test('the third-party gear form fits on a phone', async ({ page }) => {
   await page.goto('/plan');
   await choose(page, 'Add to the plan', 'Add third-party gear');

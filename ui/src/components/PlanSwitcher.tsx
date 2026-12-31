@@ -1,26 +1,30 @@
 import { useMemo, useState } from 'react';
 import { usePlan } from '../hooks/usePlan';
-import { DEFAULT_PLAN_NAME } from '../lib/plan';
+import { DEFAULT_PLAN_NAME, type LineView } from '../lib/plan';
 import { MAX_PLANS, nameTaken, uniqueName } from '../lib/planStore';
 import { canConvert, ConvertPlanDialog, type ConvertPlanProps } from './ConvertPlan';
 import { Dialog } from './Dialog';
+import { MarkOwnedDialog } from './MarkOwnedDialog';
 import { NamePlanDialog } from './NamePlanDialog';
 import { Button } from './ui/Button';
 import { Menu } from './ui/Menu';
 import { Select } from './ui/Select';
 
-/** Which plan is being edited, and a menu of what can be done to it as a whole: start, rename, convert, clear or delete one. */
+/** Which plan is being edited, and a menu of what can be done to it as a whole: start, rename, mark as owned, convert, clear or delete one. */
 export function PlanSwitcher({
   conversion,
+  views,
   empty,
 }: {
   /** The plan, as converting it to another region takes it; absent until the catalog is here. */
   conversion?: ConvertPlanProps;
+  /** The plan's lines, as the catalog has them. */
+  views: LineView[];
   /** Whether there is nothing in the plan to clear. */
   empty: boolean;
 }) {
-  const { plans, activeId, name, select, create, rename, replace, destroy } = usePlan();
-  const [dialog, setDialog] = useState<'new' | 'rename' | 'convert' | 'clear' | 'delete' | null>(null);
+  const { plans, activeId, name, select, create, rename, markOwned, replace, destroy } = usePlan();
+  const [dialog, setDialog] = useState<'new' | 'rename' | 'owned' | 'convert' | 'clear' | 'delete' | null>(null);
   // Alphabetical in the list (with numbers in order: Plan 2 before Plan 10); the plans keep the order they were made in.
   const byName = useMemo(
     () => [...plans].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })),
@@ -48,6 +52,13 @@ export function PlanSwitcher({
           [
             { label: 'Rename', onSelect: () => setDialog('rename') },
             { label: 'New plan', onSelect: () => setDialog('new'), disabled: plans.length >= MAX_PLANS },
+          ],
+          [
+            {
+              label: 'Mark what I own',
+              onSelect: () => setDialog('owned'),
+              disabled: !conversion || views.length === 0,
+            },
             ...(conversion && canConvert(conversion)
               ? [{ label: 'Convert to another region', onSelect: () => setDialog('convert') }]
               : []),
@@ -83,6 +94,16 @@ export function PlanSwitcher({
           taken={(n) => nameTaken(plans, n)}
           onSubmit={(n) => {
             create(n);
+            close();
+          }}
+          onClose={close}
+        />
+      )}
+      {dialog === 'owned' && (
+        <MarkOwnedDialog
+          views={views}
+          onSave={(owned) => {
+            markOwned(owned);
             close();
           }}
           onClose={close}
