@@ -103,7 +103,10 @@ its ports. The plan is wired the way a network builder would:
   cable is both its power and its uplink, and takes one port upstream. When
   another uplink would be faster (it has an SFP+ port, say, and there is a free
   cage upstream), it has both, and takes two. It is never the root when another
-  switch powers it. The same goes for one powered by an
+  switch powers it, so when the switch with the most cages runs on PoE, the
+  gateway powers it if it has the port and the power. Another switch does if a
+  device would otherwise have no power or run slower, because it needs the
+  gateway's port, say. The same goes for one powered by an
   [injector](#poe-injectors): its uplink runs through the injector, which then
   takes no port of its own. When it has a faster uplink as well, the injector is
   plugged in upstream of it, never into the switch it powers.
@@ -112,7 +115,8 @@ its ports. The plan is wired the way a network builder would:
 where it is in the building: two cameras in the garage are on the garage's
 switch. Once the plan has two or more switches and gateways to choose from, third-party
 ones included, each row that needs a port has "Plugs into": "Automatic", which
-is all of the above, or one of them.
+is all of the above, or one of them. They are listed in the order the plan is
+wired: the switches, those with the most SFP-style cages first, then the gateway.
 
 - **It is firm.** The device goes there or nowhere. When that has no port or
   power left for it, the check fails and names the switch, however much room

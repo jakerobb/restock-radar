@@ -41,7 +41,7 @@ import {
   type PowerOption,
   type Powering,
 } from '../lib/powering';
-import { takesPort } from '../lib/netPorts';
+import { rankHosts, takesPort } from '../lib/netPorts';
 import { hostsOf, isHost, withPlugs } from '../lib/plugs';
 import { buildTopology, type TopoNode } from '../lib/topology';
 import {
@@ -813,7 +813,7 @@ export default function PlanPage() {
     () => withPlugs([...derivedLines, ...deviceLines(devices)], plugs),
     [derivedLines, devices, plugs],
   );
-  const hosts = useMemo(() => hostsOf(checkLines), [checkLines]);
+  const hosts = useMemo(() => rankHosts(hostsOf(checkLines)), [checkLines]);
   /** What a row plugs into, for one that needs a port. */
   const plugsIntoOf = (key: string) => {
     const l = checkLines.find((x) => lineKey(x.view.line) === key);

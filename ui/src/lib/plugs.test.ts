@@ -4,6 +4,7 @@ import { convertPlan } from './convertPlan';
 import { deviceLine, type PlanDevice } from './devices';
 import { lineKey, viewLine, type PlanLine } from './plan';
 import { planChecks, type DerivedLine, type Trace } from './planChecks';
+import { rankHosts } from './netPorts';
 import { hostsOf, movePlugs, planWith } from './plugs';
 import { findSwitches } from './switchFinder';
 import { derived, port, product, variant } from '../test/fixtures';
@@ -184,6 +185,29 @@ describe('hostsOf', () => {
     };
     const lines = [sw('main', [out(8)]), cam(1), injector(1), deviceLine(gear)];
     expect(hostsOf(lines).map(key)).toEqual(['us/main:main', '/device-g:device']);
+  });
+});
+
+describe('rankHosts', () => {
+  it('lists switches as the checks wire them, by cages and then ports, third-party ones among them, and gateways last', () => {
+    const cages = (count: number) => port({ count, media: 'sfp+', max_speed_mbps: 10000 });
+    const gw = item('gw', 1, 'Gateways', { ports: [port({ count: 4 }), cages(8)] });
+    const blank = item('blank', 1, 'Switches', { known: { ...known, ports: false } });
+    const theirs = deviceLine({
+      kind: 'switch',
+      id: 'crs',
+      name: 'CRS',
+      ports: [{ count: 4, media: 'sfp+', speedMbps: 10000, poe: '' }],
+      rackUnits: 0,
+      count: 1,
+    });
+    const plan = [gw, blank, sw('small', [out(8)]), sw('big', [out(24)]), sw('two', [out(8), cages(2)], 0, 2), theirs];
+    const names = (lines: DerivedLine[]) => rankHosts(hostsOf(lines)).map((l) => l.view.line.sku);
+    expect(names(plan)).toEqual(['device', 'two', 'big', 'small', 'blank', 'gw']);
+    // The first is the one the checks make the root.
+    const trace: Trace = {};
+    planChecks(plan, {}, {}, trace);
+    expect(trace.uplinks!.find((l) => l.parent?.line === gw)!.unit.line).toBe(theirs);
   });
 });
 

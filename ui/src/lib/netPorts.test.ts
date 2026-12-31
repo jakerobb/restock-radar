@@ -325,6 +325,58 @@ describe('switch ports: devices that aren’t PoE-powered, and the switches’ u
         ]);
       });
 
+      describe('when it has the most SFP cages', () => {
+        const make = (slug: string, type: string, ports: P[], metrics: ReturnType<typeof metric>[]) =>
+          item(slug, 1, type, { ports: ports.map((p) => port(p)), metrics });
+        const out = (count: number, poe_class = 'PoE+', max_speed_mbps = 1000): P => ({
+          count,
+          poe_class,
+          poe_direction: 'out',
+          max_speed_mbps,
+        });
+        // The plain copper port is the internet connection's.
+        const gateway = (poe: P, watts = 60) =>
+          make('gw', 'Gateways', [{ count: 1 }, poe, sfp(2)], [metric('poe_budget_w', watts)]);
+        const other = make('other', 'Switches', [out(8), sfp(2)], [metric('poe_budget_w', 100)]);
+        const big = make(
+          'big',
+          'Switches',
+          [{ count: 4 }, { poe_class: 'PoE+', poe_direction: 'in' }, sfp(4)],
+          [metric('power_draw_max_w', 10)],
+        );
+        const ap = (speed: number) =>
+          item('ap', 1, 'WiFi', {
+            ports: [port({ poe_class: 'PoE+', poe_direction: 'in', max_speed_mbps: speed })],
+            metrics: [metric('power_draw_max_w', 15)],
+          });
+        const asRoot = ['big → gw (root): 10 GbE SFP+', 'other → big: 10 GbE SFP+'];
+        const below = ['other → gw (root): 10 GbE SFP+', 'big → other: 10 GbE SFP+'];
+
+        it('is powered by the gateway rather than by another switch, so that it is the root', () => {
+          expect(rows([gateway(out(1)), other, big], 'Uplinks')).toEqual(asRoot);
+          expect(rows([big, other, gateway(out(1))], 'Uplinks')).toEqual(asRoot);
+          const poe = planChecks([gateway(out(1)), other, big]).find((c) => c.id === 'poe-layout');
+          expect(JSON.stringify(poe?.detail?.find((d) => d.title.startsWith('gw')))).toContain('1 × big');
+        });
+
+        it('is powered by the other switch when the gateway has no port or power for it', () => {
+          expect(rows([gw([{ count: 2 }, sfp(2)]), other, big], 'Uplinks')).toEqual(below);
+          expect(rows([gateway(out(1, 'PoE')), other, big], 'Uplinks')).toEqual(below);
+          expect(rows([gateway(out(1), 5), other, big], 'Uplinks')).toEqual(below);
+        });
+
+        it('leaves the gateway’s port to a device that would be slower or have no power without it', () => {
+          const fast = gateway(out(1, 'PoE+', 2500));
+          expect(rows([fast, other, big, ap(1000)], 'Uplinks')).toEqual(asRoot);
+          expect(rows([fast, other, big, ap(2500)], 'Uplinks')).toEqual(below);
+          const plusPlus = item('heavy', 1, 'WiFi', {
+            ports: [port({ poe_class: 'PoE++', poe_direction: 'in' })],
+            metrics: [metric('power_draw_max_w', 15)],
+          });
+          expect(rows([gateway(out(1, 'PoE++')), other, big, plusPlus], 'Uplinks')).toEqual(below);
+        });
+      });
+
       it('has an uplink of its own too when that is faster, and takes two ports', () => {
         const lines = [poeSwitch([poeOut(8), sfp(2)]), small([{ count: 4 }, sfp(1)])];
         expect(rows(lines, 'Uplinks')).toEqual([

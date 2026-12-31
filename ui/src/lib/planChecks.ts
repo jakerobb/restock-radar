@@ -2,7 +2,7 @@ import type { Derived, Port } from '../api/types';
 import { lineKey, type LineView } from './plan';
 import { chosenHosts } from './plugs';
 import type { Internet, IspPort } from './ispPort';
-import { netPortCheck, unitDepths, type NetStats, type PoeHost, type TiedInjector } from './netPorts';
+import { netPortCheck, topSwitch, unitDepths, type NetStats, type PoeHost, type TiedInjector } from './netPorts';
 import { nvrCheck, type NvrStats } from './nvrChecks';
 import { panelUnits, RACK_MOUNTS, RACK_PANELS, RACK_UNITS, NEEDS_RACK_MOUNT } from './rackMounts';
 import { isRack, rackFitCheck, type RackFitOptions, type RackFitStats, type RackItem } from './rackFit';
@@ -448,6 +448,8 @@ function poeCheck(
   links: InjectorLinks = new Map(),
   internet: Internet = {},
   held: Held = new Map(),
+  /** A switch to power from a gateway if one can, ahead of the devices that have no choice. */
+  feedFirst?: UnitRef,
 ): PlanCheck[] {
   const budget = (l: DerivedLine) => budgetOf(l, powering);
   const needs = new Map(lines.map((l) => [l, needOf(l, powering)] as const));
@@ -687,6 +689,12 @@ function poeCheck(
           .slice(0, n),
       );
       open = open.filter((x) => !keep.has(x));
+    }
+    if (feedFirst) {
+      const i = placing.findIndex((d) => d.line === feedFirst.line) + feedFirst.n;
+      if (placing[i]?.line === feedFirst.line && result[i] === null) {
+        fill([i], (x) => x.gateway);
+      }
     }
     // Everything else goes on the switches, and what they can't power on whatever injectors are left.
     fill(
@@ -1416,7 +1424,20 @@ export function planChecks(
   ispPort?: IspPort,
 ): PlanCheck[] {
   const internet: Internet = { mbps: ispMbps, port: ispPort };
-  const first = layout(lines, powering, internet, new Map());
+  let first = layout(lines, powering, internet, new Map());
+  // A switch that another powers can't be the root, so the one that should be is powered by a gateway where one can, unless that leaves a device
+  // stranded or slower: one that needed the gateway's port, or that the switch has less power for on it.
+  const top = topSwitch(lines);
+  if (
+    top &&
+    isPoePowered(top.line, powering) &&
+    lines.some((l) => isGatewayLine(l) && l.derived && poePortsOut(l.derived).length > 0)
+  ) {
+    const fed = layout(lines, powering, internet, new Map(), undefined, top);
+    if (lex(fed.score.slice(0, 3), first.score.slice(0, 3)) <= 0) {
+      first = fed;
+    }
+  }
   let best = first;
   // The checks above put each device where its own port and power are best and use an injector only for what is left over. An injector
   // already in the plan is also a way to run a device at the speed of the port it is plugged into, so where the plan has devices stranded or
@@ -1434,7 +1455,7 @@ export function planChecks(
           return;
         }
         tried++;
-        const r = layout(lines, powering, internet, pins);
+        const r = layout(lines, powering, internet, pins, undefined, first.feedFirst);
         if (lex(r.score, best.score) < 0) {
           best = r;
         }
@@ -1451,7 +1472,7 @@ export function planChecks(
     };
     walk(0, injectors, new Map());
   }
-  const run = best === first && !trace ? best : layout(lines, powering, internet, best.pins, trace);
+  const run = best === first && !trace ? best : layout(lines, powering, internet, best.pins, trace, best.feedFirst);
   const all = [
     ...specsCheck(lines),
     ...run.poe,
@@ -1523,16 +1544,24 @@ const lex = (a: number[], b: number[]): number => a.reduce((d, x, i) => d || x -
 /**
  * One way of putting the plan's devices on ports: the PoE check and the ports check, the first working out which injectors carry something
  * and how fast their links are for the second and the second saying how fast the first's devices end up. `pins` are devices put on
- * injectors by choice. The score says how well it came out, lower being better: devices with no port or power, devices below 1 GbE,
- * Mbps lost to slow ports, devices on a gateway's ports, and devices put on injectors.
+ * injectors by choice, and `feedFirst` a switch to power from a gateway if one can. The score says how well it came out, lower being
+ * better: devices with no port or power, devices below 1 GbE, Mbps lost to slow ports, devices on a gateway's ports, and devices put on
+ * injectors.
  */
-function layout(lines: DerivedLine[], powering: Powering, internet: Internet, pins: Pins, trace?: Trace) {
+function layout(
+  lines: DerivedLine[],
+  powering: Powering,
+  internet: Internet,
+  pins: Pins,
+  trace?: Trace,
+  feedFirst?: UnitRef,
+) {
   let held: Held = new Map();
   if (chosenHosts(lines).size > 0) {
     // The PoE check comes first, so devices it placed automatically can have the ports of a switch that others are to plug into without
     // PoE. Where one of those finds no port, one is kept from the automatic ones, until all have theirs or there are none to be had.
     for (let round = 0; round < MAX_HOLDS; round++) {
-      const { hosted, chosenLost } = arrange(lines, powering, internet, pins, held);
+      const { hosted, chosenLost } = arrange(lines, powering, internet, pins, held, undefined, feedFirst);
       const next = new Map(held);
       for (const into of new Set(chosenLost.map((x) => x.into))) {
         const lost = chosenLost.filter((x) => x.into === into && x.copper).length;
@@ -1547,11 +1576,19 @@ function layout(lines: DerivedLine[], powering: Powering, internet: Internet, pi
       held = next;
     }
   }
-  return arrange(lines, powering, internet, pins, held, trace);
+  return arrange(lines, powering, internet, pins, held, trace, feedFirst);
 }
 
 /** One round of `layout`, with so many PoE ports held back. */
-function arrange(lines: DerivedLine[], powering: Powering, internet: Internet, pins: Pins, held: Held, trace?: Trace) {
+function arrange(
+  lines: DerivedLine[],
+  powering: Powering,
+  internet: Internet,
+  pins: Pins,
+  held: Held,
+  trace?: Trace,
+  feedFirst?: UnitRef,
+) {
   const outcome: PoeOutcome = {
     onSwitches: null,
     hosted: [],
@@ -1564,7 +1601,17 @@ function arrange(lines: DerivedLine[], powering: Powering, internet: Internet, p
     lostMbps: 0,
   };
   const hasInjector = lines.some((l) => isInjector(l.derived));
-  let poe = poeCheck(lines, powering, hasInjector ? undefined : trace, outcome, pins, undefined, internet, held);
+  let poe = poeCheck(
+    lines,
+    powering,
+    hasInjector ? undefined : trace,
+    outcome,
+    pins,
+    undefined,
+    internet,
+    held,
+    feedFirst,
+  );
   // Only the devices on a switch's PoE port take one of its ports: those on an injector take its (which is a device with a port of its own), and those with nothing take none.
   let hosted = outcome.hosted;
   const scratch: Trace = trace ?? {};
@@ -1608,7 +1655,7 @@ function arrange(lines: DerivedLine[], powering: Powering, internet: Internet, p
         }
       }
       const before = fed();
-      poe = poeCheck(lines, powering, trace, outcome, pins, links, internet, held);
+      poe = poeCheck(lines, powering, trace, outcome, pins, links, internet, held, feedFirst);
       if (fed() === before) {
         break;
       }
@@ -1648,7 +1695,7 @@ function arrange(lines: DerivedLine[], powering: Powering, internet: Internet, p
     stats?.onGateways ?? 0,
     [...pins.values()].reduce((a, b) => a + b, 0),
   ];
-  return { poe, net, score, pins, onPrimary, hosted, chosenLost: scratch.chosenLost ?? [] };
+  return { poe, net, score, pins, feedFirst, onPrimary, hosted, chosenLost: scratch.chosenLost ?? [] };
 }
 
 /** The sections the checks are shown in, in order. */

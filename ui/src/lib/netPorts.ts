@@ -324,15 +324,11 @@ function throughInjector(child: Unit, h: PoeHost, parents: Unit[] | null): Uplin
   return found ? { ...found, unit: child, group, powers: true, via: { line: h.line, n: h.n } } : null;
 }
 
-/**
- * The network as wired: the units of every switch and gateway with known ports, and how the switches uplink. A switch in
- * `poeHosted` is powered by the switch or gateway it is on there, and that cable is its uplink too, unless another would be faster.
- * So is the cable through the injector for one in `injected`, which can come from any switch or gateway.
- */
-function wire(lines: DerivedLine[], internet: Internet, poeHosted: PoeHost[] = [], injected: PoeHost[] = []) {
+/** Every unit of the switches and gateways with known ports, with nothing plugged in yet. */
+function unitsOf(lines: DerivedLine[], internet: Internet): Unit[] {
   const pair = shadowPair(lines);
   const incoming = internetAtGateways(lines, internet);
-  const units: Unit[] = lines
+  return lines
     .filter((l) => isSwitch(l) || isGateway(l))
     .flatMap((l) =>
       l.derived?.known.ports
@@ -353,7 +349,39 @@ function wire(lines: DerivedLine[], internet: Internet, poeHosted: PoeHost[] = [
           })
         : [],
     );
+}
+
+const freePorts = (u: Unit) => u.groups.reduce((n, g) => n + g.free, 0);
+/** The order switches are wired in, the first being the root: most SFP-style cages first, then most ports free. */
+const bySize = (a: Unit, b: Unit): number => b.cages - a.cages || freePorts(b) - freePorts(a);
+
+/** The switch that is the root unless another switch powers it; undefined when no switch has known ports. */
+export function topSwitch(lines: DerivedLine[]): UnitRef | undefined {
+  const top = unitsOf(lines.filter(isSwitch), {}).sort(bySize)[0];
+  return top && { line: top.line, n: top.n };
+}
+
+/**
+ * Switches and gateways in the order the checks turn to them: the switches as they are wired, then the gateways, whose ports are the
+ * last resort. A switch whose ports aren't known comes after the others, and those that are alike stay in the plan's order.
+ */
+export function rankHosts(hosts: DerivedLine[]): DerivedLine[] {
+  const ranked = unitsOf(hosts.filter(isSwitch), {})
+    .sort(bySize)
+    .map((u) => u.line);
+  const known = new Set(ranked);
+  return [...known, ...hosts.filter((l) => isSwitch(l) && !known.has(l)), ...hosts.filter((l) => !isSwitch(l))];
+}
+
+/**
+ * The network as wired: the units of every switch and gateway with known ports, and how the switches uplink. A switch in
+ * `poeHosted` is powered by the switch or gateway it is on there, and that cable is its uplink too, unless another would be faster.
+ * So is the cable through the injector for one in `injected`, which can come from any switch or gateway.
+ */
+function wire(lines: DerivedLine[], internet: Internet, poeHosted: PoeHost[] = [], injected: PoeHost[] = []) {
+  const units = unitsOf(lines, internet);
   const switches = units.filter((u) => u.kind === 'switch');
+  const ranked = [...switches].sort(bySize); // before any port is taken, so the order is that of `topSwitch` and `rankHosts`
   const gateways = units.filter((u) => u.kind === 'gateway' && u.pair !== 'shadow');
   const shadow = units.find((u) => u.pair === 'shadow');
 
@@ -415,9 +443,6 @@ function wire(lines: DerivedLine[], internet: Internet, poeHosted: PoeHost[] = [
       }
     }
   };
-  const ranked = [...switches].sort(
-    (a, b) => b.cages - a.cages || b.groups.reduce((n, g) => n + g.free, 0) - a.groups.reduce((n, g) => n + g.free, 0),
-  );
   const root = ranked.find((u) => !feeder(u)) ?? ranked[0];
   if (root) {
     attach(
