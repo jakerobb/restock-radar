@@ -28,6 +28,8 @@
   --stock-preorder: #ccccff;
   --chart-empty: #ffffff;
   --chart-ink: #1c2330;
+  /* In the muted color, which an image can't take from its variable. */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23667085' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
 }
 
 @media (prefers-color-scheme: dark) {
@@ -47,6 +49,7 @@
     --warn-soft: #36290a;
     --info: #b9a6ff;
     --info-soft: #261d42;
+    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2398a2b3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
   }
 }
 
@@ -102,6 +105,17 @@
   /* A small heading over a group, such as a finder option's "Cheapest that fits". */
   .eyebrow {
     @apply text-xs font-medium tracking-wide text-muted uppercase;
+  }
+
+  /*
+   * A dropdown's arrow, in place of the browser's own, which sits against the edge whatever the padding. Goes with
+   * pr-7, which keeps the text clear of it.
+   */
+  .select-chevron {
+    @apply appearance-none bg-no-repeat;
+    background-image: var(--select-chevron);
+    background-position: right 0.625rem center;
+    background-size: 0.75rem;
   }
 
   /*

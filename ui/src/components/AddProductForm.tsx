@@ -42,7 +42,7 @@ export function AddProductForm({ regions }: { regions: string[] }) {
         />
         {regions.length > 1 && (
           <select
-            className="rounded-lg border border-line bg-surface px-3 py-2 text-ink"
+            className="select-chevron rounded-lg border border-line bg-surface px-3 py-2 pr-7 text-ink"
             aria-label="Region"
             value={region}
             onChange={(e) => setRegion(e.target.value)}

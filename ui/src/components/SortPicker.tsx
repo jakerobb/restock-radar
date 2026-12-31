@@ -13,7 +13,7 @@ export function SortPicker({ sort, onChange }: SortPickerProps) {
       <select
         value={sort}
         onChange={(e) => isSortKey(e.target.value) && onChange(e.target.value)}
-        className="focus-ring-flush cursor-pointer rounded-lg border border-line bg-surface px-3 py-1 text-ink"
+        className="select-chevron focus-ring-flush cursor-pointer rounded-lg border border-line bg-surface px-3 py-1 pr-7 text-ink"
       >
         {SORT_OPTIONS.map((o) => (
           <option key={o.value} value={o.value}>
