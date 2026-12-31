@@ -11,19 +11,20 @@ merged or closed:
 - `https://pr<N>-restock-radar-dev.jakerobb.org`: the public site, as at
   `restock-radar.dev`.
 
-Both are behind Authelia. A comment on the PR has the links. A preview's page
-heading says "PR #<N>" in place of the logo and name, and its tab title starts
-with it, so it can't be mistaken for the real site. On the home page, that
-badge opens a menu with links to the preview's other site and to the PR.
+Both are behind Authelia. A comment on the PR has the links, once they work.
+A preview's page heading says "PR #<N>" in place of the logo and name, and its
+tab title starts with it, so it can't be mistaken for the real site. On the
+home page, that badge opens a menu with links to the preview's other site and
+to the PR.
 
 ## How it works
 
 1. [`preview.yml`](../.github/workflows/preview.yml) builds the PR's image on
    each push, to `ghcr.io/jakerobb/restock-radar-preview:pr-<N>-<head sha>`,
-   labels the PR `preview`, and adds or updates its comment. It passes the
-   PR's number to the build as `PREVIEW_PR`, which both UI builds read as
-   `VITE_PREVIEW_PR` for the heading and title, and the commit as `REVISION`,
-   which `/health` reports.
+   labels the PR `preview`, and comments that the preview is on its way. It
+   passes the PR's number to the build as `PREVIEW_PR`, which both UI builds
+   read as `VITE_PREVIEW_PR` for the heading and title, and the commit as
+   `REVISION`, which `/health` reports.
 2. The homelab repo's `restock-radar-preview` ApplicationSet lists the open
    PRs with that label every minute, and deploys each as an Application from
    `manifests/restock-radar-preview/app/`, with that image. A new head commit
@@ -32,8 +33,13 @@ badge opens a menu with links to the preview's other site and to the PR.
 3. The pod copies production's newest nightly backup, makes the public
    snapshot from it with `restock-radar snapshot`, then serves the web UI and
    API from the server and the snapshot from a static file server.
-4. `preview.yml`'s `preview-e2e` job waits until the preview's `/health` reports the
-   PR's head commit, then runs the end-to-end tests against both (see
+4. `preview.yml`'s `preview-ready` job waits until the preview's `/health`
+   reports the PR's head commit and the public site answers, then puts the
+   links in the comment. A new PR's hostnames aren't in DNS until the cluster
+   has deployed it, and a link opened before then keeps failing for a while
+   after, since DNS servers and browsers remember the NXDOMAIN. If the preview
+   isn't up within 20 minutes, the comment says so.
+5. The `preview-e2e` job then runs the end-to-end tests against both sites (see
    [e2e/README.md](../e2e/README.md#against-a-preview)).
 
 The homelab side is described in its `docs/restock-radar-previews.md`.
@@ -51,9 +57,9 @@ The homelab side is described in its `docs/restock-radar-previews.md`.
 - **Subscribing doesn't work on the public site preview.** Its `/api/` has no
   subscriber service behind it, and pointing it at the real one would add
   real subscribers.
-- **Right after a push, the old commit may still be showing** for a few
-  minutes: the cluster notices the new head within a minute, but its image may
-  still be building.
+- **Right after a push, the old commit may still be showing**, or the preview
+  may be down, for a few minutes. The comment keeps its links and says it's
+  updating until the new commit is running.
 
 ## Turning one off
 
