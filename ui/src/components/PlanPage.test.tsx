@@ -869,7 +869,7 @@ describe('PlanPage', () => {
       derived({
         slug,
         known,
-        ports: [port({ count: 4 })],
+        ports: [port({ count: 4, max_speed_mbps: 10000 })],
         metrics: [metric('app_network', 1), metric('ids_ips_throughput_mbps', ids)],
       });
     stubFetch({

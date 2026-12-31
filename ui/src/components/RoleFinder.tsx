@@ -3,7 +3,7 @@ import type { Derived, Product } from '../api/types';
 import { buildCatalog } from '../lib/catalog';
 import { productRef } from '../lib/compare';
 import { isFiltering, mountLines, NO_FILTERS } from '../lib/finderFilters';
-import { fitText, type IspPort } from '../lib/ispPort';
+import { fastestPort, fitText, labelOf, type IspPort } from '../lib/ispPort';
 import { lineFor, type PlanLine } from '../lib/plan';
 import type { DerivedLine } from '../lib/planChecks';
 import { findRoles, type ListedRole } from '../lib/roleFinder';
@@ -77,6 +77,8 @@ function RoleRow({
   /** The name of the line this would take the place of. */ replacing?: string;
   onAdd: (lines: PlanLine[], replacing: PlanLine[]) => void;
 }) {
+  const gateway = o.rows.find((r) => isGatewayProduct(r.product, r.derived)) ?? o.rows[0]!;
+  const fastest = fastestPort(gateway.derived);
   return (
     <FinderOption
       label={label}
@@ -109,7 +111,13 @@ function RoleRow({
           The store doesn't say how many devices it manages, so it can't be shown to manage the plan's.
         </FinderFact>
       )}
-      {o.speed && ispMbps !== undefined && (
+      {/* A port of the right kind that is too slow is said below. */}
+      {o.speed === 'port' && fastest && ispMbps !== undefined && o.port?.fit !== 'slow' && (
+        <FinderFact>
+          Its fastest port is {labelOf(fastest)}, slower than your {formatRate(ispMbps)} connection.
+        </FinderFact>
+      )}
+      {o.speed && o.speed !== 'port' && ispMbps !== undefined && (
         <FinderFact>
           {o.speed === 'slower'
             ? `Its IDS/IPS is slower than your ${formatRate(ispMbps)} connection.`
@@ -117,14 +125,7 @@ function RoleRow({
         </FinderFact>
       )}
       {o.port && ispPort && o.port.fit !== 'ok' && (
-        <FinderFact>
-          {fitText(
-            (o.rows.find((r) => isGatewayProduct(r.product, r.derived)) ?? o.rows[0]!).product.title,
-            o.port,
-            ispPort,
-            connectionName(ispPort, ispMbps),
-          )}
-        </FinderFact>
+        <FinderFact>{fitText(gateway.product.title, o.port, ispPort, connectionName(ispPort, ispMbps))}</FinderFact>
       )}
       <ReplacesFact replaces={o.replaces} why={whyReplaced(o)} />
     </FinderOption>
@@ -179,7 +180,7 @@ export function RoleFinder({
 
   // What the gateways are chosen for, of the internet connection.
   const wanted = [
-    ispMbps !== undefined && `can inspect traffic (IDS/IPS) at your ${formatRate(ispMbps)} or faster`,
+    ispMbps !== undefined && `can carry and inspect traffic (IDS/IPS) at your ${formatRate(ispMbps)} or faster`,
     ispPort && `have a port for your ${connectionName(ispPort, ispMbps)}`,
   ]
     .filter(Boolean)
@@ -242,7 +243,7 @@ export function RoleFinder({
               Nothing we track{isFiltering(filters) ? ' that fits the filters' : ''} fills {what || 'these roles'}
               {found.missing.length > 1 ? ', alone or as a pair' : ''}, without leaving the plan short of switch ports
               {found.onlySuited && ispMbps !== undefined
-                ? ` and with IDS/IPS as fast as your ${formatRate(ispMbps)} connection`
+                ? ` and with a port and IDS/IPS as fast as your ${formatRate(ispMbps)} connection`
                 : ''}
               {found.onlySuited && ispPort ? ` and with a port for your ${connectionName(ispPort, ispMbps)}` : ''}.
             </p>

@@ -12,17 +12,18 @@ import {
   isGatewayProduct,
   hasWanSplit,
   HOSTED_ROLES,
-  idsMbps,
   isWanSwitchLine,
   needers,
   portlessGateways,
   ROLES,
   roleCheck,
   slowGateways,
+  speedFit,
   undersized,
   type HostedRole,
   type Hosting,
   type Role,
+  type SpeedFit,
 } from './roles';
 
 /** One or two products that, added to the plan, fill the roles nothing in it does. */
@@ -52,10 +53,11 @@ export interface RoleOption {
   /** True when the store doesn't say how many devices a controller manages, so it can't be shown to manage the plan's. */
   unverified: boolean;
   /**
-   * How its gateway's IDS/IPS compares with the plan's internet speed: 'slower', or 'unknown' when the store doesn't state it.
+   * How its gateway falls short of the plan's internet speed: 'port' when even its fastest port is slower, 'slower' when its IDS/IPS is,
+   * or 'unknown' when the store doesn't state its IDS/IPS throughput.
    * Null when it is fast enough, or there is nothing to compare (no speed given, or no gateway missing).
    */
-  speed: 'slower' | 'unknown' | null;
+  speed: Exclude<SpeedFit, 'ok'> | null;
   /** How its gateway takes the plan's internet connection. Null when there is nothing to compare (no kind of port given, a WAN switch that takes it, or no gateway missing). */
   port: IspPortFit | null;
   /** True for two products that each fill part of it, rather than one that fills it all. */
@@ -90,7 +92,7 @@ const refOf = (r: CatalogRow) => `${r.product.region}/${r.product.slug}`;
  * plan has, doesn't count, and is replaced. The controllers that are still missing can also be run somewhere
  * else (see `hostable`), which isn't a product. Adding a product mustn't leave the switch ports short.
  *
- * With `ispMbps`, the speed of the internet connection, gateways whose IDS/IPS is at least that fast are preferred: the
+ * With `ispMbps`, the speed of the internet connection, gateways with a port and IDS/IPS at least that fast are preferred: the
  * picks are made among them when there are any. A gateway in the plan that is slower is replaced, and only by one that isn't.
  * `ispPort`, the kind of port the connection comes in on, is treated the same way.
  *
@@ -130,8 +132,10 @@ export function findRoles(
     if (ispMbps === undefined || !missing.includes('gateway')) {
       return null;
     }
-    const most = Math.max(...added.map((r) => idsMbps(r.derived)));
-    return most >= ispMbps ? null : most > 0 ? 'slower' : 'unknown';
+    const fits = added.filter((r) => isGatewayProduct(r.product, r.derived)).map((r) => speedFit(r.derived, ispMbps));
+    return fits.includes('ok')
+      ? null
+      : ((['unknown', 'slower', 'port'] as const).find((f) => fits.includes(f)) ?? 'unknown');
   };
   // The connection goes into the plan's WAN switch, not the gateways, when they are to be a pair.
   const split = hasWanSplit(fullPlan) || (filters.pairs && plan.some(isWanSwitchLine));
