@@ -1,11 +1,11 @@
 name: Preview
 
 # A preview of each pull request, running on the homelab cluster: this builds
-# the PR's image, labels the PR `preview`, and keeps one comment on it with the
-# links. The homelab repo's restock-radar-preview ApplicationSet deploys every
-# open PR with that label, and removes the preview when the PR closes or the
-# label comes off. Then the e2e job runs the end-to-end tests against it. See
-# docs/pr-previews.md.
+# the PR's image and labels the PR `preview`. The homelab repo's
+# restock-radar-preview ApplicationSet deploys every open PR with that label,
+# and removes the preview when the PR closes or the label comes off. The ready
+# job waits for that and puts the links in a comment on the PR, then the e2e
+# job runs the end-to-end tests against it. See docs/pr-previews.md.
 on:
   pull_request:
     types: [opened, reopened, synchronize]
@@ -18,10 +18,19 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  PR: ${{ github.event.pull_request.number }}
+  SHA: ${{ github.event.pull_request.head.sha }}
+  PREVIEW_URL: https://pr${{ github.event.pull_request.number }}-restock-radar.jakerobb.org
+  PREVIEW_SITE_URL: https://pr${{ github.event.pull_request.number }}-restock-radar-dev.jakerobb.org
+  # Whether an earlier push's preview should still be there, for the comment:
+  # not on a PR just opened or reopened, or whose label was taken off.
+  PREVIEW_DEPLOYED: ${{ github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'preview') }}
+
 jobs:
-  # The job names are the check names branch protection requires. They must
-  # differ from every job in ci.yml: a required check matches any check run
-  # with that name, whatever its workflow.
+  # The build and e2e job names are the check names branch protection
+  # requires. They must differ from every job in ci.yml: a required check
+  # matches any check run with that name, whatever its workflow.
   build:
     name: preview-build
     # Not for forks (their token can't push images or label), nor the weekly
@@ -38,10 +47,6 @@ jobs:
       packages: write
       issues: write
       pull-requests: write
-
-    env:
-      PR: ${{ github.event.pull_request.number }}
-      SHA: ${{ github.event.pull_request.head.sha }}
 
     steps:
       - name: Checkout
@@ -89,31 +94,90 @@ jobs:
             --description "Deployed as a preview on the homelab cluster" 2>/dev/null || true
           gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label preview
 
-      # One comment, kept up to date on every push.
+      # The links follow once they work (the ready job).
+      - name: Comment that it's on its way
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/preview_comment.py starting
+
+  # Waits until the cluster runs this commit and both hostnames answer, then
+  # puts the links in the comment. On the in-cluster runners, since the
+  # previews' hostnames resolve to the LAN. Apart from e2e so that the token
+  # that can write to the PR is never in a job that runs npm packages' code.
+  ready:
+    name: preview-ready
+    needs: build
+    runs-on: arc-runner-restock-radar
+    # The cluster picks the image up within a couple of minutes; a new pod
+    # then copies the backup and migrates it.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+
+    env:
+      PREVIEW_E2E_PASSWORD: ${{ secrets.PREVIEW_E2E_PASSWORD }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Wait for the preview to run this commit
+        run: |
+          if [ -z "$PREVIEW_E2E_PASSWORD" ]; then
+            echo "::error::No PREVIEW_E2E_PASSWORD secret (homelab docs/restock-radar-previews.md, Setup)"
+            exit 1
+          fi
+          get() { curl -fsS -m 10 -u "preview-e2e:$PREVIEW_E2E_PASSWORD" "$1" 2>&1; }
+          unresolved=
+          while [ "$SECONDS" -lt 1200 ]; do
+            # Say why each try failed: not in DNS yet (curl's exit code 6),
+            # blocked (a timeout), refused by Authelia (401 or a 302 to its
+            # login page) or not up yet (502, 503).
+            status=0
+            body=$(get "$PREVIEW_URL/health") || status=$?
+            if [ "$status" -eq 0 ]; then
+              revision=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("revision", ""))' <<<"$body" 2>/dev/null || true)
+              if [ "$revision" != "$SHA" ]; then
+                echo "waiting: the preview runs '${revision:-an unknown revision}'"
+              else
+                site=$(get "$PREVIEW_SITE_URL/health") || status=$?
+                if [ "$status" -eq 0 ]; then
+                  echo "the preview runs $SHA"
+                  # The LAN's DNS servers remember that a name doesn't exist
+                  # for up to a minute, and the one that has just answered
+                  # here isn't the only one.
+                  if [ -n "$unresolved" ]; then
+                    echo "letting the DNS servers forget that it wasn't there"
+                    sleep 60
+                  fi
+                  exit 0
+                fi
+                echo "waiting for the public site: $site"
+              fi
+            else
+              echo "waiting: $body"
+            fi
+            if [ "$status" -eq 6 ]; then
+              unresolved=1
+            fi
+            sleep 10
+          done
+          echo "::error::The preview didn't run $SHA within 20 minutes"
+          exit 1
+
       - name: Comment the links
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          marker='<!-- restock-radar-preview -->'
-          body="$marker
-          ### Preview
+        run: python3 .github/scripts/preview_comment.py ready
 
-          | | |
-          |---|---|
-          | Web UI | https://pr${PR}-restock-radar.jakerobb.org |
-          | Public site | https://pr${PR}-restock-radar-dev.jakerobb.org |
-          | Commit | \`${SHA:0:7}\` |
-
-          Both are behind Authelia. The image is built; the cluster picks it up within a couple of minutes, so a page may show the previous commit until then.
-
-          It runs this PR's code on a copy of last night's database backup, offline: it doesn't poll the store, publish, or send alerts, and its changes are thrown away when it restarts. Subscribing doesn't work on the public site preview. It goes away when the PR is merged or closed."
-          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
-            --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty" | head -n1)
-          if [ -n "$id" ]; then
-            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
-          else
-            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$body"
-          fi
+      - name: Comment that it didn't come up
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/preview_comment.py failed
 
   # The end-to-end tests (e2e/), against this preview rather than a local
   # server: the PR's image, on last night's full database, in every region,
@@ -121,26 +185,30 @@ jobs:
   # in-cluster runners, since the previews' hostnames resolve to the LAN; the
   # homelab repo's docs/restock-radar-previews.md says how they get in. A
   # required check, like ci.yml's e2e; where build is skipped, so is this,
-  # and GitHub counts a skipped check as passed.
+  # and GitHub counts a skipped check as passed. So when ready fails, this must
+  # run and fail rather than be skipped.
   e2e:
     name: preview-e2e
-    needs: build
+    needs: [build, ready]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: arc-runner-restock-radar
-    # The cluster picks the image up within a couple of minutes; a new pod
-    # then copies the backup and migrates it.
     timeout-minutes: 30
 
     env:
-      PREVIEW_URL: https://pr${{ github.event.pull_request.number }}-restock-radar.jakerobb.org
-      PREVIEW_SITE_URL: https://pr${{ github.event.pull_request.number }}-restock-radar-dev.jakerobb.org
       PREVIEW_E2E_PASSWORD: ${{ secrets.PREVIEW_E2E_PASSWORD }}
-      SHA: ${{ github.event.pull_request.head.sha }}
 
     defaults:
       run:
         working-directory: e2e
 
     steps:
+      - name: Check that the preview came up
+        if: ${{ needs.ready.result != 'success' }}
+        working-directory: .
+        run: |
+          echo "::error::The preview isn't running this commit (see preview-ready)"
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -157,37 +225,12 @@ jobs:
       - name: Install Chromium
         run: npx playwright install chromium
 
-      # Until then, the preview is still the previous commit's, or not up.
-      - name: Wait for the preview to run this commit
-        run: |
-          if [ -z "$PREVIEW_E2E_PASSWORD" ]; then
-            echo "::error::No PREVIEW_E2E_PASSWORD secret (homelab docs/restock-radar-previews.md, Setup)"
-            exit 1
-          fi
-          for _ in $(seq 1 120); do
-            # Say why each try failed: blocked (a timeout), refused by Authelia
-            # (401 or a 302 to its login page) or not up yet (502, 503).
-            if body=$(curl -fsS -m 10 -u "preview-e2e:$PREVIEW_E2E_PASSWORD" "$PREVIEW_URL/health" 2>&1); then
-              revision=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("revision", ""))' <<<"$body" 2>/dev/null || true)
-              if [ "$revision" = "$SHA" ]; then
-                echo "the preview runs $SHA"
-                exit 0
-              fi
-              echo "waiting: the preview runs '${revision:-an unknown revision}'"
-            else
-              echo "waiting: $body"
-            fi
-            sleep 10
-          done
-          echo "::error::The preview didn't run $SHA within 20 minutes"
-          exit 1
-
       - name: Test
         run: npx playwright test -c playwright.preview.config.ts
 
       # Traces of failed and retried tests: open with `npx playwright show-report`.
       - name: Upload the report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.ready.result == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-preview

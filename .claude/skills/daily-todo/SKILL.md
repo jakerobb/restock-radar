@@ -158,9 +158,9 @@ This routine watches its own checks; don't hand that to the app or schedule anyt
 
 1. Wait for the checks of the commit you just pushed. They take a minute to appear, and until then `gh` may say there are
    none, so first wait until `gh pr checks <n>` lists `go`, `ui`, `worker`, `dockerfile`, `e2e` and `preview-build`.
-   `preview-e2e` appears only once `preview-build` is done.
+   `preview-ready` appears only once `preview-build` is done, and `preview-e2e` once `preview-ready` is.
 2. `gh pr checks <n> --watch --interval 30`, as a background command. It normally takes under 10 minutes, but
-   `preview-e2e` may wait 20 for its preview to come up.
+   `preview-ready` may wait 20 for the preview to come up.
 3. When it ends, look for yourself: run `gh pr checks <n>` again, and check that `gh pr view <n> --json
    headRefOid,mergeable` shows your last commit and no conflict. Green means every check passed or was skipped,
    and both `e2e` and `preview-e2e` ran.
