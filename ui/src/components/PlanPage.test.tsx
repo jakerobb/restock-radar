@@ -66,6 +66,11 @@ const line = (over: Partial<PlanLine>): PlanLine => ({
 });
 const searchOptions = () => within(screen.getByRole('listbox', { name: 'Matching products' })).getAllByRole('option'); // not the plan switcher's
 const rowFor = (name: string) => screen.getByRole('link', { name }).closest('tr')!;
+/** Chooses something from one of the toolbar's menus. */
+const choose = async (menu: 'Add to the plan' | 'Plan actions', item: string) => {
+  await userEvent.click(await screen.findByRole('button', { name: menu }));
+  await userEvent.click(screen.getByRole('menuitem', { name: item }));
+};
 const rowButton = (title: string) => (name: string) => name.endsWith(`, options for ${title}`);
 /** Opens (or closes) a row of the plan's options. */
 const openRow = async (title: string) => userEvent.click(await screen.findByRole('button', { name: rowButton(title) }));
@@ -175,8 +180,6 @@ describe('Find an NVR', () => {
     renderRoute('/plan');
     await screen.findByLabelText('Does it add up?');
     const order = [
-      'Find an access point',
-      'Find a camera',
       'Find a gateway',
       'Find a controller',
       'Find an NVR',
@@ -187,9 +190,7 @@ describe('Find an NVR', () => {
     const rank = (name: string) => order.findIndex((o) => name.startsWith(o));
     const names = () => screen.getAllByRole('button', { name: /^Find / }).map((b) => b.textContent ?? '');
     const shown = names();
-    expect(shown).toEqual(
-      expect.arrayContaining(['Find an access point', 'Find a camera', 'Find an NVR', 'Find a switch']),
-    );
+    expect(shown).toEqual(expect.arrayContaining(['Find an NVR', 'Find a switch']));
     expect(shown.map(rank)).toEqual([...shown.map(rank)].sort((a, b) => a - b));
     expect(shown.map(rank)).not.toContain(-1);
 
@@ -288,9 +289,9 @@ describe('Find an access point or a camera', () => {
     setPlan([line({})]);
     renderRoute('/plan');
     await screen.findByLabelText('Does it add up?');
-    // Nothing falls short: the switch finder is offered regardless, but nothing that only a shortfall brings.
+    // Nothing falls short but what every plan needs, so the checks offer no more than that.
     expect(screen.queryByRole('button', { name: 'Find a PoE injector' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Find an access point' }));
+    await choose('Add to the plan', 'Find an access point');
     const finder = await screen.findByLabelText('Access points to add');
     expect(finder).toHaveTextContent('Cheapest that fits the plan');
     expect(finder).toHaveTextContent('Cheaper, but the plan would need more');
@@ -304,12 +305,62 @@ describe('Find an access point or a camera', () => {
     expect(stored('lines')).toEqual(['us/switch:SW-8:1:20000', 'us/ap:AP-1:3:15000']);
   });
 
+  it('opens one finder at a time from the Add menu, and goes to it', async () => {
+    deviceCatalog();
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    setPlan([line({})]);
+    renderRoute('/plan');
+    await choose('Add to the plan', 'Find an access point');
+    expect(await screen.findByLabelText('Access points to add')).toBeInTheDocument();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    await choose('Add to the plan', 'Find a switch');
+    expect(await screen.findByLabelText('Switches that would cover it')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Access points to add')).not.toBeInTheDocument();
+    expect(scroll).toHaveBeenCalledTimes(2);
+    await choose('Add to the plan', 'Find a switch'); // open already, so it only goes there
+    expect(screen.getByLabelText('Switches that would cover it')).toBeInTheDocument();
+    expect(scroll).toHaveBeenCalledTimes(3);
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+
+  it('offers in the Add menu only what the plan can use', async () => {
+    deviceCatalog();
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Add to the plan' }));
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
+      'Add product',
+      'Add device or drop',
+      'Add third-party gear',
+      'Find an access point',
+      'Find a camera',
+      'Import from UniFi',
+    ]);
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Plan actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Clear the plan' })).toBeDisabled();
+  });
+
+  it('offers a rack beside the checks only when what is in the plan does not fit its own', async () => {
+    deviceCatalog();
+    setDevices([
+      { kind: 'rack', id: 'r', name: 'Small rack', count: 1, units: 1, posts: 4 },
+      { kind: 'switch', id: 's', name: 'Big switch', count: 1, ports: [], rackUnits: 2 },
+    ]);
+    renderRoute('/plan');
+    expect(await screen.findByRole('button', { name: 'Find a rack' })).toBeInTheDocument();
+    act(() => setDevices([{ kind: 'rack', id: 'r', name: 'Big rack', count: 1, units: 12, posts: 4 }]));
+    expect(screen.queryByRole('button', { name: 'Find a rack' })).not.toBeInTheDocument();
+    await choose('Add to the plan', 'Find a rack');
+  });
+
   it('works out how many access points cover an area', async () => {
     deviceCatalog();
     const user = userEvent.setup();
     setPlan([line({})]);
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Find an access point' }));
+    await choose('Add to the plan', 'Find an access point');
     const finder = await screen.findByLabelText('Access points to add');
     const area = within(finder).getByRole('spinbutton', { name: 'Area to cover, in ft²' });
     await user.type(area, '4000');
@@ -325,7 +376,7 @@ describe('Find an access point or a camera', () => {
     await waitFor(() => expect(stored('lines')).toEqual(['us/switch:SW-8:1:20000', 'us/ap:AP-1:4:15000']));
 
     // Those four count toward it now, and a second floor takes some of its own.
-    await user.click(await screen.findByRole('button', { name: 'Find an access point' }));
+    await choose('Add to the plan', 'Find an access point');
     const again = await screen.findByLabelText('Access points to add');
     await user.type(within(again).getByRole('spinbutton', { name: 'Area to cover, in ft²' }), '4000');
     expect(again).toHaveTextContent('Counted from the plan: 4 × Access Point. That covers the area already.');
@@ -340,7 +391,7 @@ describe('Find an access point or a camera', () => {
     const user = userEvent.setup();
     setPlan([line({})]);
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Find a camera' }));
+    await choose('Add to the plan', 'Find a camera');
     const finder = await screen.findByLabelText('Cameras to add');
     expect(finder).toHaveTextContent('4K (8 MP) · Dome or turret · PoE');
     expect(finder).toHaveTextContent('The plan takes it as it is.');
@@ -484,7 +535,7 @@ describe('Add product on the plan page', () => {
     catalog();
     const user = userEvent.setup();
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Add product' }));
+    await choose('Add to the plan', 'Add product');
     expect(screen.getByRole('combobox', { name: 'Search products to add' })).toHaveFocus();
     await user.keyboard('ap-1');
     expect(searchOptions()).toHaveLength(1);
@@ -494,7 +545,7 @@ describe('Add product on the plan page', () => {
     catalog();
     const user = userEvent.setup();
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Add product' }));
+    await choose('Add to the plan', 'Add product');
     await user.type(screen.getByRole('combobox', { name: 'Search products to add' }), 'ap-1');
     const options = searchOptions();
     expect(options).toHaveLength(1);
@@ -508,7 +559,7 @@ describe('Add product on the plan page', () => {
     catalog();
     const user = userEvent.setup();
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Add product' }));
+    await choose('Add to the plan', 'Add product');
     const box = screen.getByRole('combobox', { name: 'Search products to add' });
     await user.type(box, 'o'); // PoE Switch, Access Point, Sold Out Thing: in stock first
     expect(searchOptions().map((o) => o.textContent)).toEqual([
@@ -530,7 +581,7 @@ describe('Add product on the plan page', () => {
     catalog();
     const user = userEvent.setup();
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Add product' }));
+    await choose('Add to the plan', 'Add product');
     await user.type(screen.getByRole('combobox', { name: 'Search products to add' }), 'zzzz');
     expect(screen.getByRole('status')).toHaveTextContent('Nothing matches');
   });
@@ -1408,10 +1459,12 @@ describe('PlanPage', () => {
 
   it('still offers a switch when the plan already has the power and ports, to leave ports free', async () => {
     catalog();
-    const user = userEvent.setup();
     setPlan([line({}), line({ ref: 'us/ap', sku: 'AP-1', qty: 2, addedCents: 15000 })]);
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Find a switch' }));
+    await screen.findByLabelText('Does it add up?');
+    // Nothing is short, so the checks don't offer one.
+    expect(screen.queryByRole('button', { name: 'Find a switch' })).not.toBeInTheDocument();
+    await choose('Add to the plan', 'Find a switch');
     const finder = await screen.findByLabelText('Switches that would cover it');
     expect(finder).toHaveTextContent('The plan already has the PoE power and switch ports its devices need.');
     expect(finder).not.toHaveTextContent('No switch we track');
@@ -1429,10 +1482,10 @@ describe('PlanPage', () => {
     const user = userEvent.setup();
     setPlan([line({})]);
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Clear the plan' }));
+    await choose('Plan actions', 'Clear the plan');
     await user.click(screen.getByRole('button', { name: 'Keep it' }));
     expect(screen.getByRole('link', { name: 'PoE Switch' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Clear the plan' }));
+    await choose('Plan actions', 'Clear the plan');
     await user.click(screen.getByRole('button', { name: 'Yes, clear the plan' }));
     expect(await screen.findByText(/Nothing in the plan yet/)).toBeInTheDocument();
     expect(stored('lines')).toEqual([]);
@@ -1522,7 +1575,7 @@ describe('several plans', () => {
     const user = userEvent.setup();
     renderRoute('/plan');
     expect(await screen.findByRole('combobox', { name: 'Which plan' })).toHaveDisplayValue('My Plan');
-    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    await choose('Plan actions', 'Rename');
     await user.keyboard('Office{Enter}');
     expect(screen.getByRole('combobox', { name: 'Which plan' })).toHaveDisplayValue('Office');
     expect(stored('name')).toBe('Office');
@@ -1533,12 +1586,12 @@ describe('several plans', () => {
     setPlan([line({})]);
     const user = userEvent.setup();
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'New plan' }));
+    await choose('Plan actions', 'New plan');
     await user.keyboard('Second{Enter}');
     expect(await screen.findByText(/Nothing in the plan yet/)).toBeInTheDocument();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Which plan' }), 'My Plan');
     expect(await screen.findByLabelText('Quantity of PoE Switch')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await choose('Plan actions', 'Delete');
     await user.click(
       within(screen.getByRole('dialog', { name: 'Delete this plan?' })).getByRole('button', { name: 'Delete' }),
     );
@@ -1572,7 +1625,7 @@ describe('several plans', () => {
     const user = userEvent.setup();
     renderRoute('/plan');
     for (const n of ['zebra', 'Plan 10', 'Plan 2', 'apple']) {
-      await user.click(await screen.findByRole('button', { name: 'New plan' }));
+      await choose('Plan actions', 'New plan');
       await user.keyboard(`${n}{Enter}`);
     }
     const names = within(screen.getByRole('combobox', { name: 'Which plan' }))
@@ -1584,8 +1637,7 @@ describe('several plans', () => {
   it('keeps a name to 50 characters', async () => {
     catalog();
     renderRoute('/plan');
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Rename' }));
+    await choose('Plan actions', 'Rename');
     expect(screen.getByRole('textbox')).toHaveAttribute('maxlength', '50');
   });
 });
@@ -1602,7 +1654,7 @@ describe('a shared plan', () => {
     expect(screen.queryByRole('link', { name: 'Access Point' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/^Quantity of/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Remove |, options for / })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Clear the plan' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Add to the plan|Plan actions)$/ })).not.toBeInTheDocument();
   });
 
   it('names the plan it carries, which the visitor sees', async () => {
@@ -1695,10 +1747,9 @@ describe('Converting to another region', () => {
       'GET /v1/derived': { body: [] },
     });
     setPlan([line({ qty: 2 }), line({ ref: 'us/ap', sku: 'AP-1', qty: 1, addedCents: 15000 })]);
-    const user = userEvent.setup();
     renderRoute('/plan');
 
-    await user.click(await screen.findByRole('button', { name: 'Convert to another region' }));
+    await choose('Plan actions', 'Convert to another region');
     const dialog = screen.getByRole('dialog', { name: 'Convert this plan' });
     expect(within(dialog).getByRole('combobox')).toHaveValue('eu'); // not the region it is in
     expect(within(dialog).getByText(/1 of 2 lines carry over to Europe/)).toBeInTheDocument();
@@ -1826,7 +1877,7 @@ describe('Adding to a plan from another region than the picked one', () => {
     setPlan([line({ ref: 'eu/switch', sku: 'SW-8-EU', addedCents: null })]);
     const user = userEvent.setup();
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Add product' }));
+    await choose('Add to the plan', 'Add product');
     const dialog = screen.getByRole('dialog', { name: 'Add a product' });
     expect(
       within(dialog).getByText(
@@ -1846,9 +1897,8 @@ describe('Adding to a plan from another region than the picked one', () => {
   it('does not warn when the plan agrees with the picker, or is empty', async () => {
     serve();
     setPlan([]);
-    const user = userEvent.setup();
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Add product' }));
+    await choose('Add to the plan', 'Add product');
     expect(screen.queryByText(/Your region is set to/)).not.toBeInTheDocument();
   });
 
@@ -2180,7 +2230,7 @@ describe('Devices and drops', () => {
     setup();
     const user = userEvent.setup();
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Add device or drop' }));
+    await choose('Add to the plan', 'Add device or drop');
     const dialog = screen.getByRole('dialog', { name: 'Add a device or drop' });
     await user.click(within(dialog).getByRole('button', { name: 'Wall drop' }));
     const count = within(dialog).getByLabelText('How many');
@@ -2222,7 +2272,7 @@ describe('Devices and drops', () => {
     setup();
     const user = userEvent.setup();
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Add device or drop' }));
+    await choose('Add to the plan', 'Add device or drop');
     const dialog = screen.getByRole('dialog', { name: 'Add a device or drop' });
     expect(within(dialog).queryByLabelText(/Draw, watts/)).not.toBeInTheDocument();
     await user.selectOptions(within(dialog).getByLabelText('Powered by PoE'), 'PoE');
@@ -2244,7 +2294,7 @@ describe('Devices and drops', () => {
     expect(await screen.findByLabelText('Plan')).toHaveTextContent('NAS');
     expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('NAS (runs at 1 GbE)');
     expect(screen.queryByRole('button', { name: /Remove NAS/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add device or drop' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add to the plan' })).not.toBeInTheDocument();
   });
 });
 
@@ -2273,7 +2323,7 @@ describe('Third-party gear', () => {
     setPlan([line({ ref: 'us/ap', sku: 'AP-1', qty: 3, addedCents: 15000 })]);
     const user = userEvent.setup();
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Add third-party gear' }));
+    await choose('Add to the plan', 'Add third-party gear');
     const dialog = screen.getByRole('dialog', { name: 'Add third-party gear' });
     await user.type(within(dialog).getByLabelText(/^Name/), 'MikroTik');
     const first = within(dialog).getByRole('group', { name: 'Ports 1' });
@@ -2311,7 +2361,7 @@ describe('Third-party gear', () => {
     setPlan([line({})]);
     const user = userEvent.setup();
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Add third-party gear' }));
+    await choose('Add to the plan', 'Add third-party gear');
     const dialog = screen.getByRole('dialog', { name: 'Add third-party gear' });
     const add = within(dialog).getByRole('button', { name: 'Add' });
     expect(within(dialog).queryByLabelText('Own draw, watts')).not.toBeInTheDocument();
@@ -2341,7 +2391,7 @@ describe('Third-party gear', () => {
     setPlan([line({})]);
     const user = userEvent.setup();
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Add third-party gear' }));
+    await choose('Add to the plan', 'Add third-party gear');
     const dialog = screen.getByRole('dialog', { name: 'Add third-party gear' });
     expect(within(dialog).getByLabelText('Powered by')).toBeInTheDocument();
     await user.selectOptions(within(dialog).getByLabelText('What it is'), 'gateway');
@@ -2353,7 +2403,7 @@ describe('Third-party gear', () => {
     setPlan([line({})]);
     const user = userEvent.setup();
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Add third-party gear' }));
+    await choose('Add to the plan', 'Add third-party gear');
     const dialog = screen.getByRole('dialog', { name: 'Add third-party gear' });
     await user.selectOptions(within(dialog).getByLabelText('What it is'), 'rack');
     expect(within(dialog).queryByRole('group', { name: 'Ports 1' })).not.toBeInTheDocument();

@@ -61,6 +61,12 @@ export const test = base.extend<{
   ],
 });
 
+/** Chooses something from one of the build plan's menus. */
+export async function choose(page: Page, menu: 'Add to the plan' | 'Plan actions', item: string) {
+  await page.getByRole('button', { name: menu, exact: true }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+}
+
 /** Opens the options of a row of the build plan, where its choices are and the ways to replace or remove it. */
 export const openRow = (page: Page, title: string | RegExp) =>
   page

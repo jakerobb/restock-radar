@@ -23,32 +23,25 @@ interface ImportUnifiProps {
   /** The products of the store the plan is for. */
   products: Product[];
   region: string;
+  onClose: () => void;
 }
 
 /**
- * Offers to make a plan from the equipment a UniFi console already has: you give it a support file or a Network
+ * Makes a plan from the equipment a UniFi console already has: you give it a support file or a Network
  * backup from the console, it reads that here in the browser (nothing is sent anywhere, and only each device's model
  * is kept) and lists what it found as products you can add. The result is a new plan; none of yours is changed.
  */
-export function ImportUnifi({ products, region }: ImportUnifiProps) {
-  const [open, setOpen] = useState(false);
+export function ImportUnifi({ products, region, onClose }: ImportUnifiProps) {
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
   const [found, setFound] = useState<FoundDevice[] | null>(null);
   const [left, setLeft] = useState<Set<string>>(new Set());
   const { plans, create } = usePlan();
-  const infos = useUnifiDevices(open && found !== null);
+  const infos = useUnifiDevices(found !== null);
   const rows = useMemo(
     () => (found && infos.data ? matchDevices(found, infos.data.devices, products) : null),
     [found, infos.data, products],
   );
-
-  const close = () => {
-    setOpen(false);
-    setFound(null);
-    setError('');
-    setLeft(new Set());
-  };
 
   const read = async (file: File | undefined) => {
     if (!file) {
@@ -83,98 +76,82 @@ export function ImportUnifi({ products, region }: ImportUnifiProps) {
       setError(`You already have ${MAX_PLANS} plans; delete one first.`);
       return;
     }
-    close();
+    onClose();
   };
 
   return (
-    <>
-      <Button variant="secondary" className="py-1 text-sm" onClick={() => setOpen(true)}>
-        Import from UniFi
-      </Button>
-      {open && (
-        <Dialog title="Import from UniFi" size="wide" onClose={close}>
-          <p className="hint">
-            Make a plan from the equipment a UniFi console already has. Choose a{' '}
-            <strong className="text-ink">support file</strong> (the one with UniFi Network in it is the quickest) or a{' '}
-            <strong className="text-ink">UniFi Network backup</strong> (.unf). The file is read in your browser and
-            isn’t sent anywhere; only the model of each device is kept, and the rest of it (passwords, keys, addresses)
-            is never looked at.
-          </p>
-          <label className="mt-3 flex flex-col gap-1 text-sm">
-            <span className="text-muted">File</span>
-            <input
-              type="file"
-              accept=".tgz,.gz,.unf,.unifi"
-              data-autofocus
-              onChange={(e) => void read(e.target.files?.[0])}
-              className="block w-full cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 text-sm file:mr-3 file:cursor-pointer file:rounded file:border-0 file:bg-accent file:px-3 file:py-1 file:text-on-accent"
-            />
-          </label>
-          {reading && <p className="hint mt-3">Reading…</p>}
-          {error !== '' && (
-            <Notice tone="bad" className="mt-3 text-sm">
-              {error}
-            </Notice>
-          )}
-          {found && infos.isError && (
-            <Notice tone="bad" className="mt-3 text-sm">
-              Couldn’t load Ubiquiti’s list of devices, which is needed to tell what they are. Try again in a little
-              while.
-            </Notice>
-          )}
-          {found && !rows && !infos.isError && <p className="hint mt-3">Matching…</p>}
-          {rows && (
-            <>
-              <p className="mt-3 text-sm">
-                {found?.length} {found?.length === 1 ? 'device' : 'devices'} found,{' '}
-                {matched.reduce((n, r) => n + r.count, 0)} of them sold in the {regionName(region)} store, at its
-                prices.
-              </p>
-              {matched.length > 0 && (
-                <ul className="mt-2 max-h-[18rem] divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm">
-                  {matched.map((r) => (
-                    <MatchedRow
-                      key={r.id}
-                      row={r}
-                      on={!left.has(r.id)}
-                      onToggle={() => setLeft((s) => toggle(s, r.id))}
-                    />
-                  ))}
-                </ul>
-              )}
-              {unmatched.length > 0 && (
-                <div className="hint mt-3">
-                  Not added:
-                  <ul className={LIST}>
-                    {unmatched.map((r) => (
-                      <li key={r.id}>
-                        <span className="text-ink">
-                          {r.count > 1 && `${r.count} × `}
-                          {r.title}
-                        </span>{' '}
-                        {WHY[r.state as keyof typeof WHY]}
-                        {r.title !== r.models[0] && (
-                          <span className="ml-1.5 text-[0.9em]">({r.models.join(', ')})</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-1">You can add these yourself with “Add product” on the Status page.</p>
-                </div>
-              )}
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <Button onClick={make} disabled={chosen.length === 0 || full}>
-                  Create a plan of {devices} {devices === 1 ? 'device' : 'devices'}
-                </Button>
-                <span className="hint">
-                  {full ? `You already have ${MAX_PLANS} plans.` : 'It’s a new plan; the ones you have aren’t changed.'}
-                </span>
-              </div>
-            </>
-          )}
-        </Dialog>
+    <Dialog title="Import from UniFi" size="wide" onClose={onClose}>
+      <p className="hint">
+        Make a plan from the equipment a UniFi console already has. Choose a{' '}
+        <strong className="text-ink">support file</strong> (the one with UniFi Network in it is the quickest) or a{' '}
+        <strong className="text-ink">UniFi Network backup</strong> (.unf). The file is read in your browser and isn’t
+        sent anywhere; only the model of each device is kept, and the rest of it (passwords, keys, addresses) is never
+        looked at.
+      </p>
+      <label className="mt-3 flex flex-col gap-1 text-sm">
+        <span className="text-muted">File</span>
+        <input
+          type="file"
+          accept=".tgz,.gz,.unf,.unifi"
+          data-autofocus
+          onChange={(e) => void read(e.target.files?.[0])}
+          className="block w-full cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 text-sm file:mr-3 file:cursor-pointer file:rounded file:border-0 file:bg-accent file:px-3 file:py-1 file:text-on-accent"
+        />
+      </label>
+      {reading && <p className="hint mt-3">Reading…</p>}
+      {error !== '' && (
+        <Notice tone="bad" className="mt-3 text-sm">
+          {error}
+        </Notice>
       )}
-    </>
+      {found && infos.isError && (
+        <Notice tone="bad" className="mt-3 text-sm">
+          Couldn’t load Ubiquiti’s list of devices, which is needed to tell what they are. Try again in a little while.
+        </Notice>
+      )}
+      {found && !rows && !infos.isError && <p className="hint mt-3">Matching…</p>}
+      {rows && (
+        <>
+          <p className="mt-3 text-sm">
+            {found?.length} {found?.length === 1 ? 'device' : 'devices'} found,{' '}
+            {matched.reduce((n, r) => n + r.count, 0)} of them sold in the {regionName(region)} store, at its prices.
+          </p>
+          {matched.length > 0 && (
+            <ul className="mt-2 max-h-[18rem] divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm">
+              {matched.map((r) => (
+                <MatchedRow key={r.id} row={r} on={!left.has(r.id)} onToggle={() => setLeft((s) => toggle(s, r.id))} />
+              ))}
+            </ul>
+          )}
+          {unmatched.length > 0 && (
+            <div className="hint mt-3">
+              Not added:
+              <ul className={LIST}>
+                {unmatched.map((r) => (
+                  <li key={r.id}>
+                    <span className="text-ink">
+                      {r.count > 1 && `${r.count} × `}
+                      {r.title}
+                    </span>{' '}
+                    {WHY[r.state as keyof typeof WHY]}
+                    {r.title !== r.models[0] && <span className="ml-1.5 text-[0.9em]">({r.models.join(', ')})</span>}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1">You can add these yourself with “Add product” on the Status page.</p>
+            </div>
+          )}
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <Button onClick={make} disabled={chosen.length === 0 || full}>
+              Create a plan of {devices} {devices === 1 ? 'device' : 'devices'}
+            </Button>
+            <span className="hint">
+              {full ? `You already have ${MAX_PLANS} plans.` : 'It’s a new plan; the ones you have aren’t changed.'}
+            </span>
+          </div>
+        </>
+      )}
+    </Dialog>
   );
 }
 

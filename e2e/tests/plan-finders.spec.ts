@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openRow } from './test';
+import { test, expect, openRow, choose } from './test';
 
 // The plan page's finders, each suggesting products that would do and adding one. Which they
 // suggest depends on the day's stock, so the tests take the first and check what it did.
@@ -32,28 +32,28 @@ const check = (page: Page, label: string) =>
 
 test('an access point is found for a plan', async ({ page }) => {
   await planWithGateway(page);
-  await page.getByRole('button', { name: 'Find an access point' }).click();
+  await choose(page, 'Add to the plan', 'Find an access point');
   await takeFirst(page, 'Access points to add');
   await expect(page.getByRole('region', { name: 'Access points to add' })).toHaveCount(0);
 });
 
 test('enough access points are found to cover an area', async ({ page }) => {
   await planWithGateway(page);
-  await page.getByRole('button', { name: 'Find an access point' }).click();
+  await choose(page, 'Add to the plan', 'Find an access point');
   // More than any one access point covers.
   await page.getByRole('spinbutton', { name: 'Area to cover, in ft²' }).fill('20000');
   await takeFirst(page, 'Access points to add');
   await expect.poll(async () => Number(await quantities(page).last().inputValue())).toBeGreaterThan(1);
 
   // Asked again, the plan has enough.
-  await page.getByRole('button', { name: 'Find an access point' }).click();
+  await choose(page, 'Add to the plan', 'Find an access point');
   await page.getByRole('spinbutton', { name: 'Area to cover, in ft²' }).fill('20000');
   await expect(page.getByRole('region', { name: 'Access points to add' })).toContainText('covers the area already');
 });
 
 test('a switch is found that leaves the ports asked for free', async ({ page }) => {
   await planWithGateway(page);
-  await page.getByRole('button', { name: 'Find a switch' }).click();
+  await choose(page, 'Add to the plan', 'Find a switch');
   const finder = page.getByRole('region', { name: 'Switches that would cover it' });
   await expect(finder.getByText(/^The plan already has/)).toBeVisible();
 
@@ -84,7 +84,7 @@ test('a gateway is checked for a port for the internet connection', async ({ pag
 
 test('a camera is found for a plan, then an NVR to record it', async ({ page }) => {
   await planWithGateway(page);
-  await page.getByRole('button', { name: 'Find a camera' }).click();
+  await choose(page, 'Add to the plan', 'Find a camera');
   await takeFirst(page, 'Cameras to add');
   // The gateway was recording it.
   await expect(page.getByRole('button', { name: 'Find an NVR' })).toHaveCount(0);

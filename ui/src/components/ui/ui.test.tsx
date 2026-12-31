@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Badge } from './Badge';
 import { LoadState } from './LoadState';
+import { Menu } from './Menu';
 import { Notice } from './Notice';
 import { Page } from './Page';
 import { Tabs } from './Tabs';
@@ -117,5 +118,72 @@ describe('LoadState', () => {
     rerender(<LoadState queries={[q({ isError: true })]} what="the history" compact />);
     expect(screen.getByRole('alert').tagName).toBe('P');
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the history. Retry");
+  });
+});
+
+describe('Menu', () => {
+  const setup = () => {
+    const picked = vi.fn();
+    render(
+      <>
+        <Menu
+          label="Things to do"
+          groups={[
+            [
+              { label: 'One', onSelect: () => picked('one') },
+              { label: 'Two', onSelect: () => picked('two'), disabled: true },
+            ],
+            [],
+            [{ label: 'Three', onSelect: () => picked('three') }],
+          ]}
+        >
+          Do
+        </Menu>
+        <button type="button">After</button>
+      </>,
+    );
+    return { picked, button: screen.getByRole('button', { name: 'Things to do' }) };
+  };
+  const item = (name: string) => screen.getByRole('menuitem', { name });
+
+  it('opens on its first item, and moves with the arrow keys, Home and End, past what is disabled', async () => {
+    const { button, picked } = setup();
+    const user = userEvent.setup();
+    button.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(item('One')).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(item('Three')).toHaveFocus();
+    await user.keyboard('{ArrowDown}'); // round to the top
+    expect(item('One')).toHaveFocus();
+    await user.keyboard('{ArrowUp}');
+    expect(item('Three')).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(item('One')).toHaveFocus();
+    await user.keyboard('{End}{Enter}');
+    expect(picked.mock.calls).toEqual([['three']]);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
+  it('closes on Escape, Tab, a click elsewhere or a second click, choosing nothing', async () => {
+    const { button, picked } = setup();
+    const user = userEvent.setup();
+    await user.click(button);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    await user.click(button);
+    await user.keyboard('{Tab}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+    await user.click(button);
+    await user.click(document.body);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    await user.click(button);
+    await user.click(button);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(picked).not.toHaveBeenCalled();
   });
 });
