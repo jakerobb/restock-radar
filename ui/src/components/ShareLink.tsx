@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
 import { TextInput } from './ui/TextInput';
@@ -18,15 +18,27 @@ const icon = (children: ReactNode) => (
   </svg>
 );
 
+/** How long the copy button shows a checkmark before it offers to copy again. */
+const COPIED_MS = 2000;
+
 /** A button, at the far end of its row, that offers the link to a plan or a comparison. */
 export function ShareLink({ what, url }: { what: 'plan' | 'comparison'; url: string }) {
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  // When the link was last copied, so that copying it again starts the wait over.
+  const [copiedAt, setCopiedAt] = useState<number | null>(null);
+  const copied = copiedAt !== null;
+  useEffect(() => {
+    if (copiedAt === null) {
+      return;
+    }
+    const timer = setTimeout(() => setCopiedAt(null), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copiedAt]);
   const title = `Share this ${what}`;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(true);
+      setCopiedAt(Date.now());
     } catch {
       // The link is in the box to copy by hand.
     }
@@ -47,7 +59,7 @@ export function ShareLink({ what, url }: { what: 'plan' | 'comparison'; url: str
           title={title}
           onClose={() => {
             setOpen(false);
-            setCopied(false);
+            setCopiedAt(null);
           }}
         >
           <div className="flex items-center gap-2">
