@@ -9,8 +9,9 @@ that fix what falls short.
 ## The toolbar
 
 - **Which plan** is being edited, with a "⋯" menu of what can be done to it as a
-  whole: rename it, start another, convert it to another region, clear it or
-  delete it. Clearing and deleting ask first.
+  whole: rename it, start another, [mark what you own](#what-you-already-own),
+  convert it to another region, clear it or delete it. Clearing and deleting ask
+  first.
 - **"Add"** is everything that puts something in a plan. "Add product" opens a
   quick search (name, SKU, category; arrow keys and Enter, or click) that adds a
   product straight to the plan. A device or drop and third-party gear are
@@ -39,6 +40,19 @@ Only the quantity can be changed without opening the row.
 - **Your own devices and self-hosted controllers** have the same rows, with what
   can be done to them inside.
 - **A shared plan** shows only the words.
+
+## What you already own
+
+A plan is the whole build, so it can hold what you have as well as what you mean
+to buy. Everything about the build counts all of it; the total, the stock check,
+the cart and a watch count only what is left to buy.
+
+- A row's options say how many of it you own.
+- **"Mark what I own"**, in the "⋯" menu, does it for the whole plan: a checkbox
+  for each product, one for everything, and a count where there is more than one
+  of something. It says what would be left to buy, and changes nothing until it
+  is saved.
+- What is imported from a UniFi console is all marked as owned.
 
 ## Plans and sharing
 

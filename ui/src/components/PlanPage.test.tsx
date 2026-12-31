@@ -3,7 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { encodePlan, type PlanLine } from '../lib/plan';
-import { setDevices, setPlan, subscribePlan } from '../lib/planStore';
+import { getPlan, setDevices, setPlan, subscribePlan } from '../lib/planStore';
 import { derived, port, product, productsResponse, stored, variant } from '../test/fixtures';
 import { renderRoute, stubFetch } from '../test/render';
 
@@ -1566,6 +1566,77 @@ describe('the topology', () => {
       ...document.querySelectorAll('[aria-label="Plan"],[aria-label="Topology"],[aria-label="Does it add up?"]'),
     ].map((e) => e.getAttribute('aria-label'));
     expect(labels).toEqual(['Plan', 'Topology', 'Does it add up?']);
+  });
+});
+
+describe('marking what is owned', () => {
+  const owned = () => getPlan().map((l) => [l.sku, l.owned ?? 0]);
+  const box = (name: string | RegExp) => within(screen.getByRole('dialog')).getByRole('checkbox', { name });
+
+  it('marks several lines at once, changing nothing until it is saved', async () => {
+    catalog();
+    const user = userEvent.setup();
+    setPlan([line({ qty: 3 }), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })]);
+    renderRoute('/plan');
+    await choose('Plan actions', 'Mark what I own');
+    const dialog = screen.getByRole('dialog', { name: 'Mark what you own' });
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Left to buy: $750');
+    // Only a line of several has a count.
+    expect(within(dialog).getAllByRole('combobox')).toHaveLength(1);
+
+    await user.selectOptions(within(dialog).getByLabelText('How many of PoE Switch 8 port you already own'), '2');
+    expect(box(/^PoE Switch/)).toBePartiallyChecked();
+    expect(box('Everything')).toBePartiallyChecked();
+    await user.click(box(/^Access Point/));
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Left to buy: $200');
+    expect(owned()).toEqual([
+      ['SW-8', 0],
+      ['AP-1', 0],
+    ]);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(owned()).toEqual([
+      ['SW-8', 2],
+      ['AP-1', 1],
+    ]);
+    expect(screen.getByLabelText('Totals')).toHaveTextContent('Total $200');
+  });
+
+  it('marks everything, or nothing, and forgets it all when cancelled', async () => {
+    catalog();
+    const user = userEvent.setup();
+    setPlan([line({ qty: 3, owned: 1 }), line({ ref: 'us/ap', sku: 'AP-1', addedCents: 15000 })]);
+    renderRoute('/plan');
+    await choose('Plan actions', 'Mark what I own');
+    await user.click(box('Everything'));
+    expect(box(/^PoE Switch/)).toBeChecked();
+    expect(box(/^Access Point/)).toBeChecked();
+    expect(within(screen.getByRole('dialog')).getByRole('status')).toHaveTextContent('Nothing left to buy');
+    await user.click(box('Everything'));
+    expect(box(/^PoE Switch/)).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(owned()).toEqual([
+      ['SW-8', 1],
+      ['AP-1', 0],
+    ]);
+
+    await choose('Plan actions', 'Mark what I own');
+    expect(box(/^PoE Switch/)).toBePartiallyChecked();
+    await user.click(box('Everything'));
+    // A line changed elsewhere meanwhile keeps to its quantity, and one that went stays gone.
+    act(() => setPlan([line({ qty: 2 })]));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(owned()).toEqual([['SW-8', 2]]);
+  });
+
+  it('has nothing to mark in an empty plan', async () => {
+    catalog();
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await screen.findByText(/Nothing in the plan yet/);
+    await user.click(screen.getByRole('button', { name: 'Plan actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Mark what I own' })).toBeDisabled();
   });
 });
 

@@ -75,6 +75,7 @@ import { PlanWatchButton } from './alerts/PlanWatchDialog';
 import { ConvertPlan } from './ConvertPlan';
 import { ImportUnifi } from './ImportUnifi';
 import { NamePlanDialog } from './NamePlanDialog';
+import { OwnedSelect } from './OwnedSelect';
 import { PlanSwitcher } from './PlanSwitcher';
 import { SwitchFinder } from './SwitchFinder';
 import { WanSwitchFinder } from './WanSwitchFinder';
@@ -462,18 +463,13 @@ function LineRow({
       )}
       {plugsInto?.field && <RowOption label="Plugs into">{plugsInto.field}</RowOption>}
       <RowOption label="Already own">
-        <Select
-          className="block w-full min-w-0 py-1 text-sm"
-          aria-label={`How many of ${product?.title ?? line.ref} you already own`}
-          value={line.owned ?? 0}
-          onChange={(e) => changeOwned(key, Number(e.target.value))}
-        >
-          {Array.from({ length: line.qty + 1 }, (_, n) => (
-            <option key={n} value={n}>
-              {n === 0 ? 'None owned' : n === line.qty ? (line.qty === 1 ? 'Owned' : 'All owned') : `${n} owned`}
-            </option>
-          ))}
-        </Select>
+        <OwnedSelect
+          name={name}
+          qty={line.qty}
+          owned={line.owned ?? 0}
+          onChange={(n) => changeOwned(key, n)}
+          className="block w-full min-w-0"
+        />
       </RowOption>
     </>
   );
@@ -987,7 +983,7 @@ export default function PlanPage() {
         in this browser.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        {!shared && <PlanSwitcher conversion={conversion} empty={empty} />}
+        {!shared && <PlanSwitcher conversion={conversion} views={views} empty={empty} />}
         {productData && !shared && (
           <Menu
             label="Add to the plan"
