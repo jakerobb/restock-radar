@@ -1,6 +1,7 @@
 import { derived, port, product, variant } from '../test/fixtures';
 import {
   cleanDevice,
+  deviceKey,
   deviceLine,
   deviceLines,
   deviceSummary,
@@ -8,6 +9,7 @@ import {
   parseDevices,
   portSummary,
   MAX_DEVICES,
+  type ApGear,
   type EndDevice,
   type NetGear,
   type PlanDevice,
@@ -16,6 +18,7 @@ import {
 } from './devices';
 import { decodePlan, encodePlan, MAX_SLUG, viewLine, type PlanLine } from './plan';
 import { planChecks, type DerivedLine } from './planChecks';
+import { prunePlugs } from './plugs';
 import { findSwitches } from './switchFinder';
 import { buildTopology } from './topology';
 import type { CatalogRow } from './catalog';
@@ -238,6 +241,17 @@ describe('third-party equipment', () => {
     count: 1,
     units: 6,
     posts: 2,
+    ...over,
+  });
+  const eap = (over: Partial<ApGear> = {}): ApGear => ({
+    kind: 'ap',
+    id: 'e1',
+    name: 'Omada',
+    count: 1,
+    speedMbps: 2500,
+    poe: 'PoE+',
+    watts: 15,
+    coverage: { size: 1500, metric: 'coverage_sqft' },
     ...over,
   });
   const ap = (qty = 1) =>
@@ -483,11 +497,48 @@ describe('third-party equipment', () => {
       rack({ widthIn: 10, count: 99 }),
       sw({ widthIn: 10 }),
       sw({ widthIn: 10, poeIn: 'PoE+', drawW: 7.5, count: 99 }),
+      eap(),
+      eap({ poe: '', watts: undefined, outdoor: true, coverage: undefined, count: 99 }),
+      eap({ outdoor: true, watts: undefined, coverage: { size: 140, metric: 'coverage_m2' } }),
       sw({ poeIn: 'PoE+++', ports: [{ count: 5, media: 'rj45', speedMbps: 2500, poe: 'PoE' }], budgetW: 50 }),
     ];
     const strip = (ds: PlanDevice[]) => ds.map((d) => ({ ...d, id: undefined }));
     const slug = encodePlan([], [p], {}, {}, '', all);
     expect(strip(decodePlan(slug, [p])!.devices)).toEqual(strip(all));
     expect(decodePlan(slug.slice(0, -3), [p])).toBeNull();
+  });
+
+  it('an access point is cleaned as a device is, with its place and coverage', () => {
+    expect(cleanDevice(eap())).toEqual(eap());
+    const cleaned = (over: object) => cleanDevice({ ...eap(), ...over });
+    expect(cleaned({ watts: 40 })).toMatchObject({ watts: 25.5 });
+    expect(cleaned({ poe: '' })).not.toHaveProperty('watts');
+    expect(cleaned({ speedMbps: 1234 })).toMatchObject({ speedMbps: 1000 });
+    expect(cleaned({ outdoor: 'yes' })).not.toHaveProperty('outdoor');
+    expect(cleaned({ coverage: { size: 0, metric: 'coverage_sqft' } })).not.toHaveProperty('coverage');
+    expect(cleaned({ coverage: { size: 100, metric: 'acres' } })).not.toHaveProperty('coverage');
+    expect(deviceSummary(eap())).toBe('RJ45 2.5 GbE, PoE+ (15 W); indoor; covers 1,500 ft²');
+    expect(deviceSummary(eap({ poe: '', watts: undefined, outdoor: true, coverage: undefined }))).toBe(
+      'RJ45 2.5 GbE; outdoor; coverage not given',
+    );
+    expect(deviceTitle(eap({ name: '' }))).toBe('Access point');
+  });
+
+  it('an access point takes PoE from a switch, and needs a gateway but no Network controller', () => {
+    const poeSwitch = deviceLine(
+      sw({ ports: [{ count: 8, media: 'rj45', speedMbps: 2500, poe: 'PoE+' }], budgetW: 40 }),
+    );
+    const lines = (count: number) => [deviceLine(gw()), poeSwitch, deviceLine(eap({ count }))];
+    expect(check(lines(2), 'poe-power')).toMatchObject({ verdict: 'ok', text: expect.stringContaining('30 W') });
+    expect(check(lines(3), 'poe-power')?.verdict).toBe('bad');
+    expect(check(lines(1), 'role-gateway')?.verdict).toBe('ok');
+    expect(check([deviceLine(eap())], 'role-gateway')?.verdict).toBe('warn');
+    expect(planChecks(lines(1)).some((c) => c.id.startsWith('role-network'))).toBe(false);
+  });
+
+  it('an access point keeps what it is said to plug into', () => {
+    const plugs = { [deviceKey(eap())]: deviceKey(sw()) };
+    expect(prunePlugs(plugs, [], [eap(), sw()])).toEqual(plugs);
+    expect(prunePlugs(plugs, [], [eap()])).toEqual({});
   });
 });

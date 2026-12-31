@@ -51,6 +51,33 @@ test('enough access points are found to cover an area', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Access points to add' })).toContainText('covers the area already');
 });
 
+test('a third-party access point counts toward the area, also for whoever opens the link', async ({ page }) => {
+  await page.goto('/plan');
+  const plan = page.getByRole('region', { name: 'Plan', exact: true });
+  const dialog = page.getByRole('dialog');
+  await choose(page, 'Add to the plan', 'Add third-party gear');
+  await dialog.getByLabel('What it is').selectOption('Access point');
+  await dialog.getByRole('textbox', { name: /^Name/ }).fill('Hall AP');
+  await dialog.getByLabel('One covers, ft²').fill('2000');
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  const summary = 'PoE+ (up to 25.5 W); indoor; covers 2,000 ft²';
+  await expect(plan).toContainText(summary);
+
+  await choose(page, 'Add to the plan', 'Find an access point');
+  const finder = page.getByRole('region', { name: 'Access points to add' });
+  await finder.getByRole('spinbutton', { name: 'Area to cover, in ft²' }).fill('3000');
+  await expect(finder).toContainText('Counted from the plan: Hall AP. That leaves about 1,500 ft² to cover.');
+  await finder.getByLabel('Where it goes').selectOption('Outdoors');
+  await expect(finder).not.toContainText('Counted from the plan');
+
+  await page.getByRole('button', { name: 'Share this plan' }).click();
+  const link = await dialog.getByRole('textbox', { name: 'Link to this plan' }).inputValue();
+  await page.evaluate(() => localStorage.clear()); // as somebody else, with no plan of their own
+  await page.goto(new URL(link).pathname);
+  await expect(page.getByText('This is a plan someone shared with you')).toBeVisible();
+  await expect(plan).toContainText(summary);
+});
+
 test('a switch is found that leaves the ports asked for free', async ({ page }) => {
   await planWithGateway(page);
   await choose(page, 'Add to the plan', 'Find a switch');

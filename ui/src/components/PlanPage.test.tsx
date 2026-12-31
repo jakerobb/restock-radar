@@ -2497,6 +2497,46 @@ describe('Third-party gear', () => {
       expect.objectContaining({ kind: 'rack', units: 9, widthIn: 10, posts: 4, depthMm: 450 }),
     ]);
   });
+
+  it('adds an access point, whose coverage counts toward an area, and changes it', async () => {
+    catalog();
+    setPlan([line({})]);
+    const user = userEvent.setup();
+    renderRoute('/plan');
+    await choose('Add to the plan', 'Add third-party gear');
+    const dialog = screen.getByRole('dialog', { name: 'Add third-party gear' });
+    await user.selectOptions(within(dialog).getByLabelText('What it is'), 'Access point');
+    expect(within(dialog).queryByRole('group', { name: 'Ports 1' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Mounting')).not.toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText(/^Name/), 'Omada');
+    await user.type(within(dialog).getByLabelText('Draw, watts'), '30');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('A PoE+ access point draws at most 25.5 W.');
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled();
+    await user.clear(within(dialog).getByLabelText('Draw, watts'));
+    await user.type(within(dialog).getByLabelText('Draw, watts'), '12.5');
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(screen.getByLabelText('Plan')).toHaveTextContent(
+      'Third-party access point: RJ45 1 GbE, PoE+ (12.5 W); indoor; coverage not given',
+    );
+
+    await choose('Add to the plan', 'Find an access point');
+    const finder = await screen.findByLabelText('Access points to add');
+    await user.type(within(finder).getByRole('spinbutton', { name: 'Area to cover, in ft²' }), '3000');
+    expect(finder).toHaveTextContent('Not counted from the plan, as what one covers isn’t known: Omada.');
+
+    await openRow('Omada');
+    await user.click(screen.getByRole('button', { name: 'Change Omada' }));
+    const edit = screen.getByRole('dialog', { name: 'Change access point' });
+    expect(within(edit).getByLabelText('Draw, watts')).toHaveValue(12.5);
+    await user.type(within(edit).getByLabelText('One covers, ft²'), '2000');
+    await user.click(within(edit).getByRole('button', { name: 'Save' }));
+    expect(stored('devices')).toEqual([
+      expect.objectContaining({ kind: 'ap', watts: 12.5, coverage: { size: 2000, metric: 'coverage_sqft' } }),
+    ]);
+    await waitFor(() =>
+      expect(finder).toHaveTextContent('Counted from the plan: Omada. That leaves about 1,500 ft² to cover.'),
+    );
+  });
 });
 
 describe('a shadow mode pair', () => {

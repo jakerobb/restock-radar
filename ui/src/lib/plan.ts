@@ -6,11 +6,13 @@ import type { Powering } from './powering';
 import { HOSTED_ROLES, type HostedRole, type Hosting } from './roles';
 import { cleanRefs, productRef } from './compare';
 import {
+  AREA_METRICS,
   cleanDevice,
   deviceKey,
   DEVICE_MEDIA,
   GEAR_KINDS,
   MAX_BUDGET_W,
+  MAX_COVERAGE,
   MAX_DEPTH_MM,
   MAX_DEVICE_COUNT,
   MAX_DEVICE_NAME,
@@ -19,6 +21,7 @@ import {
   MAX_PORT_GROUPS,
   MAX_RACK_UNITS,
   POE_CLASS_WATTS,
+  type ApGear,
   type DeviceMedia,
   type DevicePoe,
   type NetGear,
@@ -236,12 +239,14 @@ export function readVarint(bytes: number[], at: number): { value: number; next: 
  *   - DEVICE_BASE + how many, for each device described in the plan, followed by its port's kind (its position in DEVICE_MEDIA),
  *     its speed in Mbps, its PoE class (0 for none, else its position in POE_CLASSES plus one), its draw in tenths of a watt
  *     (0 for the class's maximum), and the length in bytes of its name followed by those bytes of UTF-8;
- *   - GEAR_BASE + 128 × its kind's position in GEAR_KINDS + how many, for each third-party switch, gateway or rack, followed
+ *   - GEAR_BASE + 128 × its kind's position in GEAR_KINDS + how many, for each third-party switch, gateway, rack or access point, followed
  *     for a switch or gateway by its PoE budget in watts (0 for none given), its rack units, its depth in mm (0 for none given),
  *     how many runs of ports it has and, for each, how many ports, their kind, speed in Mbps and PoE class given out; for a rack
  *     by its rack units, its posts and its depth in mm (0 for none given); then its name as a device's is. TEN_INCH more when
  *     it is a 10-inch rack, or goes in one; POE_IN more when it is a switch powered by PoE, and then its PoE class and its own draw
- *     in tenths of a watt (0 for none given) come before the rest;
+ *     in tenths of a watt (0 for none given) come before the rest. For an access point (also in GEAR_KINDS) what follows is its
+ *     speed in Mbps, its PoE class and draw as a device's are, 1 when it is outdoors (else 0), what one covers (0 for not
+ *     given) and, when that is given, its unit (its position in AREA_METRICS);
  *   - NAME_BASE + the length in bytes of the plan's name, first, followed by those bytes of UTF-8 (MAX_NAME characters of up to four bytes each at most).
  */
 const POWER_BASE = 2 ** 29;
@@ -379,10 +384,10 @@ const poeCode = (c: DevicePoe): number => (c ? POE_CLASSES.indexOf(c) + 1 : 0);
 function writeDescribed(out: number[], d: PlanDevice): void {
   const count = Math.min(MAX_DEVICE_COUNT, Math.max(1, d.count));
   const w = (n: number) => writeVarint(out, n);
-  const gearHead = (g: NetGear | RackGear) =>
+  const gearHead = (g: NetGear | RackGear | ApGear) =>
     GEAR_BASE +
-    (g.widthIn ? TEN_INCH : 0) +
-    (g.kind !== 'rack' && g.poeIn ? POE_IN : 0) +
+    ('widthIn' in g && g.widthIn ? TEN_INCH : 0) +
+    ('poeIn' in g && g.poeIn ? POE_IN : 0) +
     128 * GEAR_KINDS.indexOf(g.kind) +
     count;
   switch (d.kind) {
@@ -416,6 +421,17 @@ function writeDescribed(out: number[], d: PlanDevice): void {
       w(d.units);
       w(d.posts);
       w(d.depthMm ?? 0);
+      break;
+    case 'ap':
+      w(gearHead(d));
+      w(d.speedMbps);
+      w(poeCode(d.poe));
+      w(d.poe && d.watts !== undefined ? Math.round(d.watts * 10) : 0);
+      w(d.outdoor ? 1 : 0);
+      w(d.coverage?.size ?? 0);
+      if (d.coverage) {
+        w(AREA_METRICS.indexOf(d.coverage.metric));
+      }
       break;
   }
   const nb = [...new TextEncoder().encode(d.name)];
@@ -484,7 +500,7 @@ function readDescribed(bytes: number[], at: number): { device: PlanDevice; next:
       const kind = GEAR_KINDS[Math.floor(num / 128)];
       const count = within(num % 128, 1, MAX_DEVICE_COUNT);
       const width = narrow ? { widthIn: 10 } : {};
-      if (!kind || (powered && kind !== 'switch')) {
+      if (!kind || (powered && kind !== 'switch') || (narrow && kind === 'ap')) {
         return null;
       }
       if (kind === 'rack') {
@@ -499,6 +515,21 @@ function readDescribed(bytes: number[], at: number): { device: PlanDevice; next:
         if (raw.posts === 3) {
           return null;
         }
+      } else if (kind === 'ap') {
+        const speedMbps = r();
+        const cls = poe(r());
+        const deciwatts = within(r(), 0, cls ? Math.round(POE_CLASS_WATTS[cls] * 10) : 0);
+        const outdoor = within(r(), 0, 1) === 1;
+        const size = within(r(), 0, MAX_COVERAGE);
+        raw = {
+          kind,
+          count,
+          speedMbps,
+          poe: cls,
+          ...(deciwatts > 0 ? { watts: deciwatts / 10 } : {}),
+          outdoor,
+          ...(size > 0 ? { coverage: { size, metric: AREA_METRICS[within(r(), 0, AREA_METRICS.length - 1)] } } : {}),
+        };
       } else {
         const poeIn = powered ? poe(within(r(), 1, POE_CLASSES.length)) : '';
         const deciwatts = poeIn ? within(r(), 0, Math.round(POE_CLASS_WATTS[poeIn] * 10)) : 0;
@@ -534,10 +565,11 @@ function readDescribed(bytes: number[], at: number): { device: PlanDevice; next:
     }
     // A speed or PoE class a port of its kind can't have isn't one we wrote.
     const asRead =
-      raw.kind === 'device'
+      raw.kind === 'device' || raw.kind === 'ap'
         ? [raw as { speedMbps: number; poe: DevicePoe }]
         : ((raw.ports as PortGroup[] | undefined) ?? []);
-    const kept = device.kind === 'device' ? [device] : device.kind === 'rack' ? [] : device.ports;
+    const kept =
+      device.kind === 'device' || device.kind === 'ap' ? [device] : device.kind === 'rack' ? [] : device.ports;
     if (asRead.some((g, i) => g.speedMbps !== kept[i]?.speedMbps || g.poe !== kept[i]?.poe)) {
       return null;
     }
@@ -614,7 +646,7 @@ export function decodePlan(slug: string, products: Iterable<Product>): DecodedPl
       continue;
     }
     if (num && num.value >= DEVICE_BASE && num.value < NAME_BASE) {
-      // Something described in the plan: a device, or a third-party switch, gateway or rack.
+      // Something described in the plan: a device, or third-party equipment.
       const got = readDescribed(bytes, at);
       if (!got) {
         return null;

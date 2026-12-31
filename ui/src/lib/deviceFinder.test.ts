@@ -14,6 +14,7 @@ import {
   type Area,
   type ApPlace,
 } from './deviceFinder';
+import { deviceLine, type ApGear } from './devices';
 import { viewLine, type PlanLine } from './plan';
 import type { DerivedLine, PlanCheck } from './planChecks';
 import { derived, port, product, variant } from '../test/fixtures';
@@ -332,6 +333,23 @@ describe('findDevices', () => {
         expect(a.counted).toEqual([]);
         expect(a.unknown.map((l) => l.view.product!.slug)).toEqual(['wall']);
         expect(sizeLeft(a)).toBe(1000);
+      });
+
+      it('counts a third-party access point described in the plan, by where it is', () => {
+        const eap = (over: Partial<ApGear> = {}) =>
+          deviceLine({ kind: 'ap', id: 'e1', name: 'Omada', count: 2, speedMbps: 1000, poe: 'PoE+', ...over });
+        const coverage = { size: 1000, metric: 'coverage_sqft' as const };
+        const of = (l: DerivedLine, place: ApPlace, area = sqft(4000)) => areaLeft([l], area, 1, place);
+        expect(sizeLeft(of(eap({ coverage }), 'indoor'))).toBe(2500);
+        expect(sizeLeft(of(eap({ coverage }), 'any'))).toBe(2500);
+        expect(of(eap({ coverage }), 'outdoor').counted).toEqual([]);
+        expect(of(eap({ coverage, outdoor: true }), 'indoor').counted).toEqual([]);
+        expect(sizeLeft(of(eap({ coverage, outdoor: true }), 'outdoor'))).toBe(2500);
+        expect(of(eap(), 'indoor').unknown).toHaveLength(1);
+        // Given in square feet, and asked in square metres: 1,000 ft² is 92.9 m².
+        expect(sizeLeft(of(eap({ coverage }), 'indoor', { size: 200, metric: 'coverage_m2' }))).toBeCloseTo(60.6, 1);
+        const metres = eap({ coverage: { size: 100, metric: 'coverage_m2' } });
+        expect(sizeLeft(of(metres, 'indoor', sqft(2000)))).toBeCloseTo(385.4, 1);
       });
 
       it('counts a gateway with Wi-Fi built in', () => {

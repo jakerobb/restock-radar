@@ -162,6 +162,8 @@ export interface DerivedLine {
   label?: string;
   /** For third-party equipment described in the plan: the part of the network it is, which a product's type says otherwise. */
   stands?: 'switch' | 'gateway';
+  /** For a third-party access point described in the plan: where it is, which the store's category says of its own. */
+  ap?: 'indoor' | 'outdoor';
   /** The switch or gateway, by line key, that the plan says the line's devices plug into; absent when they go where there is a port. */
   plugsInto?: string;
 }

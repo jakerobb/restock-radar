@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
+  AREA_UNIT,
   cleanDevice,
   DEVICE_MEDIA,
   DEVICE_PRESETS,
@@ -7,6 +8,7 @@ import {
   deviceTitle,
   KIND_LABEL,
   MAX_BUDGET_W,
+  MAX_COVERAGE,
   MAX_DEPTH_MM,
   MAX_DEVICE_COUNT,
   MAX_DEVICE_NAME,
@@ -19,6 +21,8 @@ import {
   newDeviceId,
   POE_CLASS_WATTS,
   speedLabel,
+  type ApGear,
+  type AreaMetric,
   type DeviceMedia,
   type DevicePoe,
   type EndDevice,
@@ -221,7 +225,7 @@ const isOptional = (s: string, lo: number, hi: number): boolean => s.trim() === 
 const optionalNum = (s: string): number | undefined => (s.trim() === '' ? undefined : Number(s));
 
 const NEW_GROUP: PortGroup = { count: 8, media: 'rj45', speedMbps: 1000, poe: '' };
-const BLANK_GEAR: Record<GearKind, Omit<NetGear, 'id'> | Omit<RackGear, 'id'>> = {
+const BLANK_GEAR: Record<GearKind, Omit<NetGear, 'id'> | Omit<RackGear, 'id'> | Omit<ApGear, 'id'>> = {
   switch: {
     kind: 'switch',
     name: '',
@@ -231,6 +235,13 @@ const BLANK_GEAR: Record<GearKind, Omit<NetGear, 'id'> | Omit<RackGear, 'id'>> =
   },
   gateway: { kind: 'gateway', name: '', count: 1, ports: [{ ...NEW_GROUP, count: 4 }], rackUnits: 0 },
   rack: { kind: 'rack', name: '', count: 1, units: 12, posts: 4 },
+  ap: { kind: 'ap', name: '', count: 1, speedMbps: 1000, poe: 'PoE+' },
+};
+const NAME_EXAMPLE: Record<GearKind, string> = {
+  switch: 'MikroTik CRS326',
+  gateway: 'OPNsense box',
+  rack: 'Wall rack',
+  ap: 'Omada EAP',
 };
 
 /** One run of alike ports in the gear form: how many, their kind and speed, and the PoE they give out. */
@@ -346,16 +357,18 @@ function WidthField({ widthIn, onChange }: { widthIn: 10 | undefined; onChange: 
 }
 
 /**
- * Adds a third-party switch, gateway or rack to the plan, or changes one, with only what the checks need: a switch's or gateway's
- * ports and PoE budget, what powers a switch, and its rack height, width and depth, or a rack's height, width, posts and depth. A gateway is described by its LAN
- * ports; the internet side isn't modelled.
+ * Adds a third-party switch, gateway, rack or access point to the plan, or changes one, with only what the checks and finders need: a
+ * switch's or gateway's ports and PoE budget, what powers a switch, and its rack height, width and depth; a rack's height, width, posts
+ * and depth; or an access point's port, PoE, place and coverage. A gateway is described by its LAN ports; the internet side isn't modelled.
  */
 export function GearDialog({
   initial,
+  areaMetric,
   onSave,
   onClose,
 }: {
-  /** The equipment to change; absent to add some. */ initial?: NetGear | RackGear;
+  /** The equipment to change; absent to add some. */ initial?: NetGear | RackGear | ApGear;
+  /** The unit a new access point's coverage is given in. */ areaMetric: AreaMetric;
   onSave: (d: PlanDevice) => void;
   onClose: () => void;
 }) {
@@ -363,29 +376,44 @@ export function GearDialog({
   const start = (k: GearKind) => (initial?.kind === k ? initial : BLANK_GEAR[k]);
   const net = (k: GearKind) => start(k) as Omit<NetGear, 'id'>;
   const rack = (k: GearKind) => start(k) as Omit<RackGear, 'id'>;
+  const isNet = kind === 'switch' || kind === 'gateway';
   const [name, setName] = useState(initial?.name ?? '');
   const [count, setCount] = useState(String(initial?.count ?? 1));
   const [groups, setGroups] = useState(() =>
-    (kind === 'rack' ? (BLANK_GEAR.switch as Omit<NetGear, 'id'>) : net(kind)).ports.map((g) => ({
+    (isNet ? net(kind) : (BLANK_GEAR.switch as Omit<NetGear, 'id'>)).ports.map((g) => ({
       ...g,
       count: String(g.count),
     })),
   );
   const [budget, setBudget] = useState(
-    initial?.kind !== 'rack' && initial?.budgetW !== undefined ? String(initial.budgetW) : '',
+    initial && 'budgetW' in initial && initial.budgetW !== undefined ? String(initial.budgetW) : '',
   );
   const [poeIn, setPoeIn] = useState<DevicePoe>((initial?.kind === 'switch' && initial.poeIn) || '');
   const [draw, setDraw] = useState(
     initial?.kind === 'switch' && initial.drawW !== undefined ? String(initial.drawW) : '',
   );
-  const [rackUnits, setRackUnits] = useState(kind === 'rack' ? 1 : net(kind).rackUnits);
+  const [rackUnits, setRackUnits] = useState(isNet ? net(kind).rackUnits : 1);
   const [units, setUnits] = useState(String(kind === 'rack' ? rack(kind).units : 12));
-  const [widthIn, setWidthIn] = useState<10 | undefined>(initial?.widthIn);
+  const [widthIn, setWidthIn] = useState<10 | undefined>(initial?.kind === 'ap' ? undefined : initial?.widthIn);
   const [posts, setPosts] = useState<2 | 4>(kind === 'rack' ? rack(kind).posts : 4);
-  const [depth, setDepth] = useState(initial?.depthMm !== undefined ? String(initial.depthMm) : '');
+  const [depth, setDepth] = useState(
+    initial && initial.kind !== 'ap' && initial.depthMm !== undefined ? String(initial.depthMm) : '',
+  );
+  const [ap, setAp] = useState(() => {
+    const a = start('ap') as Omit<ApGear, 'id'>;
+    return {
+      speedMbps: a.speedMbps,
+      poe: a.poe,
+      watts: a.watts !== undefined ? String(a.watts) : '',
+      outdoor: !!a.outdoor,
+      coverage: a.coverage ? String(a.coverage.size) : '',
+      // One that has a coverage keeps the unit it was given in.
+      metric: a.coverage?.metric ?? areaMetric,
+    };
+  });
   const switchKind = (k: GearKind) => {
     setKind(k);
-    if (k !== 'rack') {
+    if (k === 'switch' || k === 'gateway') {
       setGroups(net(k).ports.map((g) => ({ ...g, count: String(g.count) })));
       setRackUnits(net(k).rackUnits);
     }
@@ -398,13 +426,17 @@ export function GearDialog({
   const drawBad = input !== '' && drawNum !== undefined && !(drawNum > 0 && drawNum <= POE_CLASS_WATTS[input]);
   // What it passes on comes out of what its class allows.
   const maxBudget = input ? Math.max(0, maxPassedOn(input, drawBad ? 0 : drawNum)) : MAX_BUDGET_W;
+  const apWatts = ap.poe ? optionalNum(ap.watts) : undefined;
   const bad = {
+    apWatts:
+      kind === 'ap' && ap.poe !== '' && apWatts !== undefined && !(apWatts > 0 && apWatts <= POE_CLASS_WATTS[ap.poe]),
+    coverage: kind === 'ap' && !isOptional(ap.coverage, 1, MAX_COVERAGE),
     draw: drawBad,
     count: !isWhole(count, 1, MAX_DEVICE_COUNT),
-    groups: kind !== 'rack' && groups.some((g) => !isWhole(g.count, 1, MAX_GROUP_PORTS)),
-    budget: kind !== 'rack' && poe && !isOptional(budget, 1, maxBudget),
+    groups: isNet && groups.some((g) => !isWhole(g.count, 1, MAX_GROUP_PORTS)),
+    budget: isNet && poe && !isOptional(budget, 1, maxBudget),
     units: kind === 'rack' && !isWhole(units, 1, MAX_RACK_UNITS),
-    depth: !isOptional(depth, 1, MAX_DEPTH_MM),
+    depth: kind !== 'ap' && !isOptional(depth, 1, MAX_DEPTH_MM),
   };
   const invalid = Object.values(bad).some(Boolean);
   const id = initial?.id ?? newDeviceId();
@@ -413,25 +445,37 @@ export function GearDialog({
     : cleanDevice(
         kind === 'rack'
           ? { kind, id, name, count: Number(count), units: Number(units), widthIn, posts, depthMm: optionalNum(depth) }
-          : {
-              kind,
-              id,
-              name,
-              count: Number(count),
-              ports: groups.map((g) => ({ ...g, count: Number(g.count) })),
-              budgetW: optionalNum(budget),
-              ...(input ? { poeIn: input, drawW: drawNum } : {}),
-              rackUnits,
-              widthIn,
-              depthMm: optionalNum(depth),
-            },
+          : kind === 'ap'
+            ? {
+                kind,
+                id,
+                name,
+                count: Number(count),
+                speedMbps: ap.speedMbps,
+                poe: ap.poe,
+                watts: apWatts,
+                outdoor: ap.outdoor,
+                coverage: { size: optionalNum(ap.coverage), metric: ap.metric },
+              }
+            : {
+                kind,
+                id,
+                name,
+                count: Number(count),
+                ports: groups.map((g) => ({ ...g, count: Number(g.count) })),
+                budgetW: optionalNum(budget),
+                ...(input ? { poeIn: input, drawW: drawNum } : {}),
+                rackUnits,
+                widthIn,
+                depthMm: optionalNum(depth),
+              },
       );
   const title = initial ? `Change ${KIND_LABEL[initial.kind].toLowerCase()}` : 'Add third-party gear';
   return (
     <Dialog title={title} size="wide" onClose={onClose}>
       <p className="hint mb-3">
-        A switch, gateway or rack that isn't from the UniFi store. Describe only what the checks need; it has no price
-        and isn't in the store cart.
+        A switch, gateway, rack or access point that isn't from the UniFi store. Describe only what the checks need; it
+        has no price and isn't in the store cart.
       </p>
       <form
         className="flex flex-col gap-3"
@@ -449,6 +493,7 @@ export function GearDialog({
               <option value="switch">Switch</option>
               <option value="gateway">Gateway (router)</option>
               <option value="rack">Rack</option>
+              <option value="ap">Access point</option>
             </Select>
           </label>
         )}
@@ -459,7 +504,7 @@ export function GearDialog({
               data-autofocus
               autoFocus
               maxLength={MAX_DEVICE_NAME}
-              placeholder={kind === 'switch' ? 'MikroTik CRS326' : kind === 'gateway' ? 'OPNsense box' : 'Wall rack'}
+              placeholder={NAME_EXAMPLE[kind]}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
@@ -477,7 +522,7 @@ export function GearDialog({
             />
           </label>
         </div>
-        {kind !== 'rack' && (
+        {isNet && (
           <>
             <div className="flex flex-col gap-2">
               <span className="text-sm">{kind === 'gateway' ? "LAN ports (the WAN side isn't counted)" : 'Ports'}</span>
@@ -596,6 +641,81 @@ export function GearDialog({
                 </label>
               )}
             </div>
+          </>
+        )}
+        {kind === 'ap' && (
+          <>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <label className="flex flex-col gap-1 text-sm">
+                Port speed
+                <Select value={ap.speedMbps} onChange={(e) => setAp({ ...ap, speedMbps: Number(e.target.value) })}>
+                  {MEDIA_SPEEDS.rj45.map((s) => (
+                    <option key={s} value={s}>
+                      {speedLabel(s)}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                Powered by
+                <Select value={ap.poe} onChange={(e) => setAp({ ...ap, poe: e.target.value as DevicePoe })}>
+                  <option value="">Mains</option>
+                  {POE_CLASSES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              {ap.poe && (
+                <label className="flex flex-col gap-1 text-sm">
+                  Draw, watts
+                  <TextInput
+                    type="number"
+                    inputMode="decimal"
+                    min={0.1}
+                    max={POE_CLASS_WATTS[ap.poe]}
+                    step={0.1}
+                    placeholder={`up to ${POE_CLASS_WATTS[ap.poe]}`}
+                    value={ap.watts}
+                    onChange={(e) => setAp({ ...ap, watts: e.target.value })}
+                    aria-invalid={bad.apWatts}
+                    aria-describedby={bad.apWatts ? 'gear-ap-watts-bad' : undefined}
+                  />
+                </label>
+              )}
+              <label className="flex flex-col gap-1 text-sm">
+                Where it goes
+                <Select
+                  value={ap.outdoor ? 'outdoor' : 'indoor'}
+                  onChange={(e) => setAp({ ...ap, outdoor: e.target.value === 'outdoor' })}
+                >
+                  <option value="indoor">Indoors</option>
+                  <option value="outdoor">Outdoors</option>
+                </Select>
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                One covers, {AREA_UNIT[ap.metric]}
+                <TextInput
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={MAX_COVERAGE}
+                  placeholder="not known"
+                  value={ap.coverage}
+                  onChange={(e) => setAp({ ...ap, coverage: e.target.value })}
+                  aria-invalid={bad.coverage}
+                />
+              </label>
+            </div>
+            {ap.poe && bad.apWatts && (
+              <p id="gear-ap-watts-bad" role="alert" className="text-sm text-bad">
+                A {ap.poe} access point draws at most {POE_CLASS_WATTS[ap.poe]} W.
+              </p>
+            )}
+            <p className="hint">
+              What one covers counts toward the area in “Find an access point”. Leave it blank if you don't know.
+            </p>
           </>
         )}
         {kind === 'rack' && (
