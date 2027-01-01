@@ -4,6 +4,7 @@ import { formatSpeed } from './requirements';
 import { lineKey } from './plan';
 import { chosenHosts } from './plugs';
 import { isInjector } from './injectors';
+import type { ModuleLink } from './modules';
 import { isGatewayLine, isSwitchLine, isWanSwitchLine, shadowPair } from './roles';
 import type { Internet } from './ispPort';
 import { internetAtGateways, openPorts, unitLabel } from './shadow';
@@ -178,6 +179,9 @@ function deviceOf(l: DerivedLine): Omit<Device, 'n'> | null {
 /** Whether what a line plugs into can be chosen, as far as its ports go: a device with a network port, not a switch or gateway. An injector goes where what it powers does. */
 export const takesPort = (l: DerivedLine): boolean =>
   !isSwitch(l) && !isGateway(l) && !isInjector(l.derived) && deviceOf(l) !== null;
+
+/** What a link's port is called when it is a copper one in a cage. */
+export const MODULE_MEDIA = 'RJ45 via SFP module';
 
 type LinkKind = 'sfp' | 'copper' | 'module';
 const KIND_RANK: Record<LinkKind, number> = { sfp: 0, copper: 1, module: 2 };
@@ -690,7 +694,7 @@ export function netPortCheck(
         speed: l.speed,
         media:
           l.kind === 'module'
-            ? 'RJ45 via SFP module'
+            ? MODULE_MEDIA
             : media(
                 l.group.cage || l.parentGroup?.cage || '',
                 l.kind === 'copper' || (l.kind === 'external' && l.group.media === 'rj45'),
@@ -705,11 +709,25 @@ export function netPortCheck(
       }
       const link: Link = {
         speed: at.speed,
-        media: at.module ? 'RJ45 via SFP module' : media(at.group.cage, !at.cage),
+        media: at.module ? MODULE_MEDIA : media(at.group.cage, !at.cage),
         capable: Math.max(d.rj45 ?? 0, d.sfp ?? 0),
       };
       return [{ line: d.line, n: d.n, host: ref(at.group.unit), link }];
     });
+    trace.moduleLinks = [
+      ...links.flatMap((l): ModuleLink[] => {
+        const cage = [l.group, l.parentGroup].find((g) => g?.media === 'sfp')?.cage;
+        return l.kind === 'module' && l.parent && cage
+          ? [{ what: `${unitName(l.unit)} → ${unitName(l.parent)}`, speed: l.speed, cage }]
+          : [];
+      }),
+      ...devices.flatMap((d, i): ModuleLink[] => {
+        const at = placed[i];
+        return at?.module
+          ? [{ what: `${deviceName(d)} → ${unitName(at.group.unit)}`, speed: at.speed, cage: at.group.cage }]
+          : [];
+      }),
+    ];
     trace.sfpMisses = misses.map((l) => ref(l.unit));
     trace.spare = working.map((u) => ({
       unit: ref(u),

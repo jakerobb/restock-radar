@@ -197,6 +197,23 @@ A switch with SFP cages that has to be uplinked over copper for want of a free
 cage upstream gets a warning recommending something with more SFP connections
 (usually an aggregation switch; a Pro HD with four SFP+ can act as a small one).
 
+### RJ45 modules
+
+A copper cable that goes into an SFP-style port needs an RJ45 module in that
+port. The plan counts the links that do, and whether it has a module for each:
+
+- **What is counted.** Devices and uplinks that are
+  [wired that way](#ports-and-placement), and the internet connection when the
+  plan says it is copper and only an SFP-style port will do. Both gateways of a
+  [shadow mode](#shadow-mode) pair need one for it, unless a WAN switch takes it.
+- **Which module.** The store sells two: one for links up to 1 Gbps, which goes
+  in any SFP-style port, and one for 1 to 10 Gbps, which doesn't go in a plain SFP
+  one. A link that either would do for takes the slower, if the plan has one to
+  spare. The details list each link with its speed and port.
+- **Missing modules are a warning,** and "Find RJ45 modules" adds them.
+- Modules and cables for links between two SFP-style ports aren't checked: which
+  one is right depends on the distance.
+
 ### Shadow mode
 
 Some gateways support shadow mode: two of the same model, one working and one
@@ -460,6 +477,11 @@ slower injector is offered only when no other would do. It suggests the
 cheapest in stock, a cheaper one that isn't, and, where no one model does or two
 kinds cost less (a PoE+ one for the cameras and a PoE++ one for the access
 point), a pair.
+
+**Find RJ45 modules** is offered when copper links go into SFP-style ports and the
+plan has too few [modules](#rj45-modules) for them. It adds one for each link that
+has none. Where either of the store's modules would do for a link, it offers both
+ways, those in stock first and then the cheaper.
 
 **Find a WAN switch** is offered for a [shadow mode](#shadow-mode) pair without
 one. It lists every WAN switch we track, those in stock first, with the speed

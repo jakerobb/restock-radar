@@ -111,6 +111,26 @@ test('a gateway is checked for a port for the internet connection', async ({ pag
   await expect(check(page, 'Internet port:')).toContainText('10 GbE SFP+ port for your SFP connection');
 });
 
+test('RJ45 modules are found for copper devices on an SFP+ switch', async ({ page }) => {
+  await page.goto('/p/us/usw-aggregation');
+  await page.getByRole('button', { name: 'Add Switch Aggregation to the plan' }).click();
+  await page.getByRole('link', { name: 'In plan (1)' }).click();
+  await expect(check(page, 'RJ45 modules:')).toHaveCount(0);
+
+  const dialog = page.getByRole('dialog');
+  await choose(page, 'Add to the plan', 'Add device or drop');
+  await dialog.getByRole('button', { name: 'NAS' }).click();
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(check(page, 'RJ45 modules:')).toContainText('the plan has none');
+
+  await page.getByRole('button', { name: 'Find RJ45 modules' }).click();
+  await takeFirst(page, 'RJ45 modules');
+  await expect(check(page, 'RJ45 modules:')).toContainText('the plan has one');
+  await expect(page.getByRole('button', { name: 'Find RJ45 modules' })).toHaveCount(0);
+  // The store's specs for a module give the checks nothing to read, which is no reason to be unsure.
+  await expect(check(page, 'Tech specs:')).toHaveCount(0);
+});
+
 test('a camera is found for a plan, then an NVR to record it', async ({ page }) => {
   await planWithGateway(page);
   await choose(page, 'Add to the plan', 'Find a camera');

@@ -74,8 +74,10 @@ the answers into requirements:
   to-do skill should ignore it.
 - Curated rules the specs don't contain kept as data, not code. What a
   rack-mount accessory holds, an open frame's posts and the hosted controller's
-  applications are stated in the code today, and SFP modules and cables aren't
-  matched: the plan notes a link that needs a module but doesn't add one.
+  applications are stated in the code today, as are the RJ45 modules.
+- Modules and cables for links between two SFP-style ports (a DAC, or fiber and
+  a module at each end), which the plan doesn't match: which one is right
+  depends on the distance, which it doesn't ask.
 
 Roles (gateway, switches, APs, NVR) are mostly independent, so a greedy or
 brute-force pick per role is enough; no solver. Every pick explains itself and
