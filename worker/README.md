@@ -142,7 +142,7 @@ change, in order:
 {
   "changes": [
     { "seq": 41, "kind": "target", "id": "...", "target": { "subscriber": "...", "kind": "webpush", "endpoint": "...", "keys": { "p256dh": "...", "auth": "..." } } },
-    { "seq": 42, "kind": "subscription", "id": "...", "subscription": { "subscriber": "...", "product": "...", "sku": null, "region": "us", "events": { ... }, "price_drop_min": null, "paused": false } },
+    { "seq": 42, "kind": "subscription", "id": "...", "subscription": { "subscriber": "...", "product": "...", "sku": null, "region": "us", "events": { ... }, "price_drop_min": null, "paused": false, "created_at": "..." } },
     { "seq": 43, "kind": "subscription", "id": "...", "subscription": null }
   ],
   "next": 43,
@@ -151,8 +151,8 @@ change, in order:
 ```
 
 A plan watch comes as `{ "kind": "plan", "plan": { "subscriber", "key",
-"name", "lines", "events", "paused" } }`, and new-product alerts as
-`{ "kind": "new_products", "new_products": { "subscriber", "region" } }`. A
+"name", "lines", "events", "paused", "created_at" } }`, and new-product alerts as
+`{ "kind": "new_products", "new_products": { "subscriber", "region", "created_at" } }`. A
 `null` target, subscription, plan or new-product alerts was deleted. Keep `next` and ask from it; ask
 again at once while `more` is true. `subscriber` is the subscriber's own key,
 not its ID or hash: alerts are grouped by it, and rotating an ID doesn't change

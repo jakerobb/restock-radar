@@ -303,12 +303,15 @@ the design assumes failure is normal and loud (see Failure handling).
   rename doesn't create a new product.
 - A product can have several variants (colors, regional SKUs). State and
   events are per variant.
-- **Region is part of every key and every API call.** Eight storefronts
+- **Region is part of every key and every API call.** Thirteen storefronts
   answer with product data and are built in (`us`, `ca`, `eu`, `uk`, `jp`, `br`,
-  `tw`, `sg`; each on its own host, and each read in English, as in `jp/en`,
+  `tw`, `sg`, `in`, `me`, which is the United Arab Emirates, `za`, `cn`, `mx`;
+  each on its own host, and each read in English, as in `jp/en`,
   even where the store defaults to another language: the English pages have
-  the same products, stock and local prices, and the spec parsers read English). The store lists six more (`in`, `me`, `za`, `cn`, `mx`,
-  `ph`) that only redirect, so they aren't built in. Regions are config
+  the same products, stock and local prices, and the spec parsers read English).
+  The store lists one more, `ph`, that redirects to the US store when asked from
+  the US, so it isn't built in. (`in`, `me`, `za`, `cn` and `mx` only redirected
+  too in November 2026; by January 2027 they answered.) Regions are config
   (`id`, `base_url`, `path`), stock does not sync across them (the same product
   can be in stock in one and coming soon in another), and an empty `?region=`
   means all.
@@ -475,7 +478,7 @@ A product page lists what could be bought in its place (`ui/src/lib/alternatives
 | `GET /v1/products` | products with variants grouped, last sync time, pending items. Each variant's `last_change` says what last changed, and `last_change_context` whether a price change was notable (see Event context); `restocks` and `region_restocks` are what the UI says of stock from (see Stock summary) |
 | `POST /v1/items` | add a product: `{"item": slug-or-URL, "region": optional}` |
 | `GET /v1/debug/poller` | the poller's own state, which the metrics don't hold: when the process started, cycles finished, whether one is running and since when, the last one's duration and whether the store blocked it, the backoff factor, how long the store asked us to wait (`last_retry_after_seconds`), when the next is due, the hot reads between cycles (`hot_passes`, `last_hot_pass`, and the pages the last one read, `hot_read`, and found changed, `hot_changed`), and `failing`: every item with a failed fetch since its last success, including before a restart (most failures first) with the consecutive count, whether the alert has gone out, the last error (cut to 500 bytes) and its `fetches_total` result. Needs no permission, like the other reads: it names products and store error text, not people |
-| `GET /v1/status` | counts for the `/status` page: products, categories, specs and techspecs URL coverage, stock, activity, and `by_region`: each configured region's products, variants, in-stock count, ingested categories, newest and stalest check, how often it is read, and how many variants are overdue (unchecked for three read intervals) |
+| `GET /v1/status` | counts for the `/status` page: products, categories, specs and techspecs URL coverage, stock, activity, and `by_region`: each configured region's products, variants, in-stock count, ingested categories, newest and stalest check, how often it is read, and how many variants are overdue (unchecked for three read intervals). `watches` counts what public subscribers are alerted about (products, plans and new-product alerts, paused ones included): `total`, `new_24h` (made in the last 24 hours and still there) and `by_region`, whose `region` is null for watches on any region and plans with lines in several. It is left out of the public snapshot |
 | `GET /health` | liveness; includes time of last completed poll |
 | `GET /v1/history?days=` | the status and price timelines over the last `days` (default 30, max 365) of the listed variants that changed in that window, rebuilt from the window's `events` by undoing them from the current state. A variant that didn't change is left out, since all there is to draw is its current state, which `/v1/products` has with `first_seen` and `last_checked`; the UI draws it from there, from its last change on if that came after the history was read. That keeps the response to the few hundred variants that moved rather than every one (in December 2026, the 30-day window went from 1.66 MB, 184 KB gzipped, to 435 KB, 41 KB). There's no region filter: the UI reads one response for all regions, which suits the fixed files of the [static publish](docs/static-publish.md); a price change carries `price_reason` (sale started or ended, surcharge added or removed) where one applies. The window (`since`, `until`) ends at the latest variant check, not the time of the request, so the response, and its ETag, stay the same until the poller reads something; the UI keeps the window's length and ends it at its own clock, so the chart still moves with time |
 | `GET /v1/variants?region=` | latest state of every variant |
@@ -661,6 +664,9 @@ reasons. It is off unless the `push:` section enables it.
   number to ask from next, in one transaction. A 410 means the service has
   forgotten deletions since then, so the whole feed is read again and the
   copy made exactly that; devices that stay keep their queued alerts.
+  Each watch's `created_at` is copied too, only to count new ones on the
+  status page; for those copied before the service sent it, the server reads
+  the feed once more for the times alone.
   Subscribers are known by the service's own key for them, never their ID.
 - **Matching.** Every 5 seconds, events after the last one matched are
   matched against the copy: subscriptions for the product (by its id, the
@@ -873,8 +879,8 @@ The click URL is always the product page, never a cart link.
 Removing products from the UI, alerts on anything but a tracked product,
 variant or plan (saved searches, new products), APNs/FCM tokens for store apps,
 anti-scalper measures (jitter, rate limits, device attestation), Live
-Activities, trend analysis, and the six regions that only redirect. The event
-history already stores what trend analysis would need. Saved-search alerts
+Activities, trend analysis, and the Philippine store, which only redirects. The
+event history already stores what trend analysis would need. Saved-search alerts
 are described in [docs/todo/ui-roadmap.md](docs/todo/ui-roadmap.md).
 
 ## Open questions

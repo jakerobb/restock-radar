@@ -56,16 +56,19 @@ type PushPlan struct {
 	LineBack      bool
 	LinePriceDrop bool
 	Paused        bool
+	// CreatedAt is when the subscriber made it; zero if the service didn't say.
+	CreatedAt time.Time
 }
 
 func upsertPushPlan(ctx context.Context, tx *sql.Tx, p PushPlan) error {
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO push_plans (id, subscriber, key, name, buyable_event, line_back, line_price_drop, paused)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO push_plans (id, subscriber, key, name, buyable_event, line_back, line_price_drop, paused, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET subscriber = excluded.subscriber, key = excluded.key, name = excluded.name,
 			buyable_event = excluded.buyable_event, line_back = excluded.line_back,
-			line_price_drop = excluded.line_price_drop, paused = excluded.paused, buyable = NULL`,
-		p.ID, p.Subscriber, p.Key, p.Name, p.Buyable, p.LineBack, p.LinePriceDrop, p.Paused); err != nil {
+			line_price_drop = excluded.line_price_drop, paused = excluded.paused, buyable = NULL,
+			created_at = `+keepCreated("push_plans"),
+		p.ID, p.Subscriber, p.Key, p.Name, p.Buyable, p.LineBack, p.LinePriceDrop, p.Paused, tsOrEmpty(p.CreatedAt)); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM push_plan_lines WHERE plan = ?`, p.ID); err != nil {

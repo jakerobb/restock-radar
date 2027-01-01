@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useCan, useDerived, usePinCategory, useSetSpecsNotExpected, useSpecsGaps, useStatus } from '../api/queries';
 import { PUBLIC } from '../api/site';
-import type { Presence, StatusCategory, StatusRegion, StatusResponse } from '../api/types';
+import type { Presence, StatusCategory, StatusRegion, StatusResponse, StatusWatches } from '../api/types';
 import { baseSlug } from '../lib/convertPlan';
 import { cn } from '../lib/cn';
 import { formatExact } from '../lib/format';
@@ -145,6 +145,46 @@ function RegionsCard({ regions }: { regions: StatusRegion[] }) {
       <p className="mt-2 text-xs text-muted">
         A variant is overdue when it has gone unchecked for three of its region's read intervals. A product the store
         has dropped from a region can stay overdue for good.
+      </p>
+    </Card>
+  );
+}
+
+/** How many watches public subscribers have, and how many are new, by region with the most watched first. */
+function WatchesCard({ watches }: { watches: StatusWatches }) {
+  const rows = watches.by_region
+    .map((r) => ({ ...r, name: r.region === null ? 'Any or several' : regionName(r.region) }))
+    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  return (
+    <Card title="Watches">
+      <dl className="mt-2 grid grid-cols-2 gap-3">
+        <Stat label="Total">{nf.format(watches.total)}</Stat>
+        <Stat label="New, 24 hours">{nf.format(watches.new_24h)}</Stat>
+      </dl>
+      {rows.length > 0 && (
+        <table className="data-table flush mt-3">
+          <thead>
+            <tr>
+              <th>Region</th>
+              <th className="text-right">Watches</th>
+              <th className="text-right">New, 24 hours</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.region ?? ''} className="border-b border-line">
+                <th scope="row" className="text-left font-medium">
+                  {r.name}
+                </th>
+                <td className="num">{nf.format(r.total)}</td>
+                <td className="num">{nf.format(r.new_24h)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="mt-2 text-xs text-muted">
+        Product alerts, watched plans and new-product alerts, paused ones included.
       </p>
     </Card>
   );
@@ -496,6 +536,8 @@ function StatsTab({ s }: { s: StatusResponse }) {
           Latest change: {s.latest_event ? <RelativeTime iso={s.latest_event} /> : 'none yet'}
         </p>
       </Card>
+
+      {s.watches && <WatchesCard watches={s.watches} />}
 
       <Card title="Catalog" aside={canAdd && <AddProductDialog regions={s.by_region.map((r) => r.region)} />}>
         <dl className="mt-2 grid grid-cols-2 gap-3">

@@ -180,6 +180,7 @@ describe('a product the store sells separately in each region', () => {
 
   it('is found by its slug bar the region, and its SKU follows', () => {
     expect(baseSlug('ups-tower-eu')).toBe('ups-tower');
+    expect(baseSlug('umr-ultra-mx')).toBe('umr-ultra');
     expect(baseSlug('usw-pro-hd-24-poe')).toBe('usw-pro-hd-24-poe');
     const c = convertPlan(
       [{ ref: 'us/ups-tower-us', sku: 'UPS-Tower-US', qty: 2, addedCents: null }],

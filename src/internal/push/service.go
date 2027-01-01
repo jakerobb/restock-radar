@@ -64,6 +64,8 @@ type Service struct {
 	ownerAPI     OwnerAPI
 	ownerKey     string
 	ownerRetryAt time.Time
+	// dateRetryAt is when to ask again when the undated watches were made; only Sync's loop touches it.
+	dateRetryAt time.Time
 }
 
 // New sets up the push sender from cfg, telling owner about alerts it drops.
@@ -124,6 +126,9 @@ func (s *Service) Sync(ctx context.Context) {
 		slog.Warn("push: " + err.Error())
 		result = metrics.PushSyncResync
 		err = s.resync(ctx)
+	}
+	if err == nil {
+		err = s.dateWatches(ctx)
 	}
 	if err == nil {
 		err = s.report(ctx)
@@ -214,6 +219,49 @@ func (s *Service) resync(ctx context.Context) error {
 	}
 	slog.Info("push: read the subscriber service's copy again", "targets", len(ts), "subscriptions", len(ss), "plans", len(ps), "new_products", len(ns))
 	return s.store.ReplacePushCopy(ctx, ts, ss, ps, ns, since)
+}
+
+// dateRetry is how long to wait before asking again when watches were made, for
+// a subscriber service that doesn't say yet.
+const dateRetry = 15 * time.Minute
+
+// dateWatches fills in when watches were made, for those copied before the
+// subscriber service said. Only what it serves as changed is otherwise read, so
+// this reads the whole feed, for the times alone.
+func (s *Service) dateWatches(ctx context.Context) error {
+	now := s.now()
+	if now.Before(s.dateRetryAt) {
+		return nil
+	}
+	undated, err := s.store.UndatedWatches(ctx)
+	if err != nil || !undated {
+		return err
+	}
+	s.dateRetryAt = now.Add(dateRetry)
+	created := map[string]time.Time{}
+	var since int64
+	for more := true; more; {
+		var changes []store.PushChange
+		if changes, since, more, err = s.feed.Changes(ctx, since); err != nil {
+			return err
+		}
+		for _, c := range changes {
+			var at time.Time
+			switch {
+			case c.Subscription != nil:
+				at = c.Subscription.CreatedAt
+			case c.Plan != nil:
+				at = c.Plan.CreatedAt
+			case c.NewProducts != nil:
+				at = c.NewProducts.CreatedAt
+			}
+			if !at.IsZero() {
+				created[c.ID] = at
+			}
+		}
+	}
+	slog.Info("push: asked the subscriber service when watches were made", "watches", len(created))
+	return s.store.DateWatches(ctx, created)
 }
 
 func (s *Service) report(ctx context.Context) error {

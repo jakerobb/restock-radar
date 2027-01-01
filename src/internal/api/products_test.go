@@ -449,6 +449,17 @@ func TestStatus(t *testing.T) {
 	if got.Categories == nil || got.Regions["us"] != 2 || got.Specs.Without != 2 || got.TechSpecsURL.Without != 2 {
 		t.Errorf("breakdowns wrong: %+v", got)
 	}
+	if got.Watches.Total != 0 || got.Watches.ByRegion == nil {
+		t.Errorf("watches with no subscribers: %+v", got.Watches)
+	}
+}
+
+func TestWatchesOf(t *testing.T) {
+	got, err := json.Marshal(watchesOf([]store.WatchCount{{Region: "", Total: 2, New: 2}, {Region: "us", Total: 11, New: 3}}))
+	want := `{"total":13,"new_24h":5,"by_region":[{"region":null,"total":2,"new_24h":2},{"region":"us","total":11,"new_24h":3}]}`
+	if err != nil || string(got) != want {
+		t.Errorf("got %s, %v; want %s", got, err, want)
+	}
 }
 
 func TestRefreshProduct(t *testing.T) {

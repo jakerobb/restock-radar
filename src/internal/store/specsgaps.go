@@ -11,7 +11,7 @@ import (
 
 // regionSuffix is the region some product slugs end with ("ups-tower-eu"): the store sells a few products
 // as a separate product in each region, with the region in the slug.
-var regionSuffix = regexp.MustCompile(`-(us|ca|eu|uk|gb|jp|br|tw|sg)$`)
+var regionSuffix = regexp.MustCompile(`-(us|ca|eu|uk|gb|jp|br|tw|sg|in|me|za|cn|mx)$`)
 
 // BaseSlug is a slug without its region suffix, in lower case: "ups-tower-eu" is "ups-tower". It is how a
 // product is recognised as the same one in another region.

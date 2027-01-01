@@ -181,6 +181,23 @@ disabled lint rules or changed workflows, unless the piece of work itself calls 
 the PR into a draft (`gh pr ready <n> --undo`), and comment on it with what fails, why, what you tried, and what you would
 try next.
 
+### Make links that show the change
+
+Once the checks are green, when the change is something people can see, make one to three links into the PR's preview
+that open on it, for the report. Do it now, while the worktree is still there. Skip it when there is nothing to see: tests,
+refactoring, or something the preview can't do (it doesn't poll the store, send alerts or take subscriptions).
+
+- **Which preview:** the public site, `https://pr<n>-restock-radar-dev.jakerobb.org`. For what only the owner's UI has, such
+  as corrections, `https://pr<n>-restock-radar.jakerobb.org`. The PR's "Preview" comment gives both.
+- **A build plan:** choose the smallest plan that shows the change, in the state before the user does anything about it (a
+  shortfall the new finder fixes, say). Describe it in a JSON file in your scratchpad, and run
+  `node .claude/skills/daily-todo/plan-link.mjs <n> <file>`; the top of [plan-link.mjs](plan-link.mjs) gives the format. It
+  prints the link and what the branch's checks say of the plan. See that they show what you mean to show, and little else.
+- **Any other page:** its address, with the search, filters or products that show the change (`ui/src/router.tsx` has the
+  routes). Use products that the public site has now, since the fixture's can be older.
+- **Know what the link opens.** The previews are behind Authelia, so don't try to open them or sign in. Open the same path
+  on the built server, if the fixture has what it needs, and otherwise say in the report that you haven't seen it.
+
 ## 6. Clean up
 
 Remove this run's worktree, however the run went. The app would otherwise keep it, with hundreds of megabytes of
@@ -214,6 +231,9 @@ Be brief, and start with the to-do, so Jake knows what the run was about before 
   finishes it or what is left of it. If the run went on with an earlier PR, or stopped because of one, name that PR's
   to-do. If nothing was eligible, say that instead, and which tests you improved and the bugs you found.
 - The PR: a link, what it does in a sentence or two, and whether its checks are green. If you gave up, say so first.
+- Try it, if you made links: each link, what it opens on, and the few clicks that show the change, with what to expect. A
+  shared plan is read-only, so anything that changes it, the finders included, starts with "Save as a new plan". The links
+  work until the PR is merged or closed.
 - Choices to check, and steps to take after merging, if any.
 - What is left in `docs/todo/`: how many eligible pieces remain, and for each piece waiting on a decision, the question
   Jake could answer to unblock it. Leave out what is marked deferred.

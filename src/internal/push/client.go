@@ -39,8 +39,9 @@ type feedChange struct {
 }
 
 type feedNewProducts struct {
-	Subscriber string  `json:"subscriber"`
-	Region     *string `json:"region"`
+	Subscriber string    `json:"subscriber"`
+	Region     *string   `json:"region"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 type feedPlan struct {
@@ -58,7 +59,8 @@ type feedPlan struct {
 		LineBack      bool `json:"line_back"`
 		LinePriceDrop bool `json:"line_price_drop"`
 	} `json:"events"`
-	Paused bool `json:"paused"`
+	Paused    bool      `json:"paused"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type feedTarget struct {
@@ -88,7 +90,8 @@ type feedSubscription struct {
 		Percent *float64 `json:"percent"`
 		Below   *int64   `json:"below"`
 	} `json:"price_drop_min"`
-	Paused bool `json:"paused"`
+	Paused    bool      `json:"paused"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 func (c feedChange) toStore() store.PushChange {
@@ -102,7 +105,7 @@ func (c feedChange) toStore() store.PushChange {
 			ID: c.ID, Subscriber: s.Subscriber, Product: s.Product,
 			Restock: s.Events.Restock, PriceDrop: s.Events.PriceDrop, SoldOut: s.Events.SoldOut,
 			OtherStatus: s.Events.OtherStatus, PriceIncrease: s.Events.PriceIncrease, DateChange: s.Events.DateChange,
-			Paused: s.Paused,
+			Paused: s.Paused, CreatedAt: s.CreatedAt,
 		}
 		if s.SKU != nil {
 			p.SKU = *s.SKU
@@ -119,6 +122,7 @@ func (c feedChange) toStore() store.PushChange {
 		plan := &store.PushPlan{
 			ID: c.ID, Subscriber: p.Subscriber, Key: p.Key, Name: p.Name,
 			Buyable: p.Events.Buyable, LineBack: p.Events.LineBack, LinePriceDrop: p.Events.LinePriceDrop, Paused: p.Paused,
+			CreatedAt: p.CreatedAt,
 		}
 		for _, l := range p.Lines {
 			plan.Lines = append(plan.Lines, store.PushPlanLine{Product: l.Product, SKU: l.SKU, Region: l.Region, Qty: l.Qty})
@@ -126,7 +130,7 @@ func (c feedChange) toStore() store.PushChange {
 		out.Plan = plan
 	}
 	if n := c.NewProducts; n != nil {
-		out.NewProducts = &store.PushNewProducts{ID: c.ID, Subscriber: n.Subscriber}
+		out.NewProducts = &store.PushNewProducts{ID: c.ID, Subscriber: n.Subscriber, CreatedAt: n.CreatedAt}
 		if n.Region != nil {
 			out.NewProducts.Region = *n.Region
 		}

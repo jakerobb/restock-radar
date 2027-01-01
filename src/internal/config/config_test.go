@@ -194,6 +194,7 @@ ntfy: {url: "https://n", topic: t}
 regions:
   - {id: us}
   - {id: jp}
+  - {id: me}
   - {id: eu, path: eu/de}
   - {id: x, base_url: "https://x.example", path: x/en}
 items:
@@ -205,6 +206,7 @@ items:
 	want := map[string][2]string{
 		"us": {"https://store.ui.com", "us/en"},
 		"jp": {"https://jp.store.ui.com", "jp/en"},
+		"me": {"https://me.store.ui.com", "me/en"},
 		"eu": {"https://eu.store.ui.com", "eu/de"},
 		"x":  {"https://x.example", "x/en"},
 	}
@@ -228,8 +230,8 @@ func TestEveryKnownRegionIsValid(t *testing.T) {
 		}
 		seen[r.ID] = true
 	}
-	if len(KnownRegions) != 8 {
-		t.Errorf("got %d known regions, want 8", len(KnownRegions))
+	if len(KnownRegions) != 13 {
+		t.Errorf("got %d known regions, want 13", len(KnownRegions))
 	}
 }
 

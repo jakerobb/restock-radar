@@ -58,7 +58,7 @@ func money(cents *int64, currency string) string {
 	}
 	digits := minorUnits(currency)
 	amount := float64(*cents) / math.Pow10(digits)
-	sym := map[string]string{"USD": "$", "CAD": "CA$", "GBP": "£", "EUR": "€", "AUD": "A$", "JPY": "¥", "BRL": "R$", "SGD": "S$", "TWD": "NT$"}[currency]
+	sym := map[string]string{"USD": "$", "CAD": "CA$", "GBP": "£", "EUR": "€", "AUD": "A$", "JPY": "¥", "BRL": "R$", "SGD": "S$", "TWD": "NT$", "INR": "₹", "CNY": "CN¥", "MXN": "MX$", "ZAR": "R"}[currency]
 	if sym == "" {
 		return fmt.Sprintf("%.*f %s", digits, amount, currency)
 	}
