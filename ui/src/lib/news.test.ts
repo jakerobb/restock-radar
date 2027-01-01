@@ -175,6 +175,30 @@ describe('news', () => {
     ]);
   });
 
+  it('tells a price drop wholly undone from one partly undone', () => {
+    const at = (price_cents: number | null) =>
+      events(
+        product({
+          variants: [variant({ price_cents, price_drops: [{ at: hoursAgo(1), from_cents: 32900, to_cents: 29900 }] })],
+        }),
+      ).map((i) => [i.current, i.over])[0];
+    expect(at(29900)).toEqual([true, false]);
+    expect(at(30900)).toEqual([false, false]);
+    expect(at(32900)).toEqual([false, true]);
+    expect(at(35000)).toEqual([false, true]);
+    expect(at(null)).toEqual([false, true]);
+  });
+
+  it('goes by a variant it still holds for when several did the same at the same moment', () => {
+    const drop = (id: string, price_cents: number) =>
+      variant({ id, price_cents, price_drops: [{ at: hoursAgo(1), from_cents: 200, to_cents: 100 }] });
+    const shown = (...variants: ReturnType<typeof variant>[]) => events(product({ variants })).map((i) => i.variant.id);
+    expect(shown(drop('over', 200), drop('partly', 150), drop('holds', 100), drop('holds-too', 100))).toEqual([
+      'holds',
+    ]);
+    expect(shown(drop('partly', 150), drop('over', 200))).toEqual(['partly']);
+  });
+
   it('says only the last pre-order opening still holds', () => {
     const p = product({
       variants: [variant({ status: 'PreOrderRegister', preorders_opened: [hoursAgo(50), hoursAgo(4)] })],
