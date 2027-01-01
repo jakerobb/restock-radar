@@ -62,7 +62,7 @@ const rows = (day: string) => within(screen.getByRole('region', { name: day })).
 
 describe('EventsPage', () => {
   it("lists the last 30 days' events by day, newest first, saying what no longer holds", async () => {
-    await setup();
+    await setup('/events?over=true');
     expect(screen.getByRole('heading', { level: 1, name: 'Events' })).toBeInTheDocument();
     const [g6, flex] = rows('Today');
     expect(g6).toHaveTextContent('New');
@@ -76,15 +76,61 @@ describe('EventsPage', () => {
   });
 
   it('shows only the kinds of event picked, kept in the address', async () => {
-    const { user, router } = await setup();
+    const { user, router } = await setup('/events?over=true');
     const chip = (name: RegExp) => screen.getByRole('button', { name });
     expect(chip(/^In stock 1/)).toHaveAttribute('aria-pressed', 'true');
     await user.click(chip(/^New products/));
     await user.click(chip(/^In stock/));
-    expect(router.state.location.search).toEqual({ show: 'sale,drop,preorder' });
+    expect(router.state.location.search).toEqual({ show: 'sale,drop,preorder', over: true });
     expect(chip(/^New products/)).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByRole('region', { name: 'Today' })).toBeNull();
     expect(rows('Yesterday')).toHaveLength(1);
+  });
+
+  it('leaves out what no longer holds until the checkbox asks for it, kept in the address', async () => {
+    const { user, router } = await setup();
+    const box = screen.getByRole('checkbox', { name: /^Show events that no longer hold.* 1$/ });
+    expect(box).not.toBeChecked();
+    expect(rows('Today')).toHaveLength(1);
+    expect(screen.queryByText('Switch Flex')).toBeNull();
+    expect(screen.getByRole('button', { name: /^In stock 0/ })).toBeInTheDocument();
+    await user.click(box);
+    expect(box).toBeChecked();
+    expect(router.state.location.search).toEqual({ over: true });
+    expect(rows('Today')[1]).toHaveTextContent('Switch Flex');
+    expect(screen.getByRole('button', { name: /^In stock 1/ })).toBeInTheDocument();
+    await user.click(box);
+    expect(router.state.location.search).toEqual({});
+    expect(screen.queryByText('Switch Flex')).toBeNull();
+  });
+
+  it('keeps a price drop only partly undone, saying what the price is now', async () => {
+    const dropped = (slug: string, price_cents: number) =>
+      product({
+        id: slug,
+        slug,
+        title: slug,
+        variants: [
+          variant({ id: slug, price_cents, price_drops: [{ at: hoursAgo(1), from_cents: 32900, to_cents: 29900 }] }),
+        ],
+      });
+    stubFetch({
+      'GET /v1/products': {
+        body: productsResponse({ products: [dropped('partly', 30900), dropped('undone', 35000)] }),
+      },
+    });
+    renderRoute('/events');
+    const today = await screen.findByRole('region', { name: 'Today' });
+    expect(today).toHaveTextContent('Now $309, still below $329');
+    expect(today).not.toHaveTextContent('undone');
+    await userEvent.setup().click(screen.getByRole('checkbox'));
+    expect(today).toHaveTextContent('Price back up to $350');
+  });
+
+  it('says so when nothing that matches still holds', async () => {
+    stubFetch({ 'GET /v1/products': { body: productsResponse({ products: products() }) } });
+    renderRoute('/events?show=back');
+    expect(await screen.findByText('Nothing that matches your event filter still holds.')).toBeInTheDocument();
   });
 
   it('lists each time a product came back, and how each time ended', async () => {
@@ -100,7 +146,7 @@ describe('EventsPage', () => {
       ],
     });
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products: [often] }) } });
-    renderRoute('/events');
+    renderRoute('/events?over=true');
     expect(await screen.findByRole('region', { name: 'Today' })).not.toHaveTextContent('Sold out');
     expect(rows('Monday, Nov 30')[0]).toHaveTextContent('Sold out after about 5 hours');
     expect(screen.getByRole('button', { name: /^In stock 2/ })).toBeInTheDocument();
@@ -117,7 +163,7 @@ describe('EventsPage', () => {
 
   it('starts with the kinds the address names', async () => {
     stubFetch({ 'GET /v1/products': { body: productsResponse({ products: products() }) } });
-    renderRoute('/events?show=back');
+    renderRoute('/events?show=back&over=true');
     expect(await screen.findByRole('region', { name: 'Today' })).toHaveTextContent('Switch Flex');
     expect(rows('Today')).toHaveLength(1);
     expect(screen.queryByRole('region', { name: 'Yesterday' })).toBeNull();

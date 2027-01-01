@@ -17,6 +17,8 @@ import { Page, PageMessage } from './ui/Page';
 export interface EventsSearch {
   /** The kinds of event shown, comma-separated ("new,sale"); absent for all of them. */
   show?: string;
+  /** Whether events that no longer hold are shown too. */
+  over?: true;
 }
 
 /** The kinds a search shows: those it names that are known, or all when it names none. */
@@ -29,27 +31,39 @@ function shownKinds(search: EventsSearch): NewsKind[] {
 }
 
 export function validateEventsSearch(raw: Record<string, unknown>): EventsSearch {
+  const over: EventsSearch = raw.over === true ? { over: true } : {};
   if (typeof raw.show !== 'string') {
-    return {};
+    return over;
   }
-  const kinds = shownKinds({ show: raw.show });
-  return kinds.length === NEWS_KINDS.length ? {} : { show: kinds.join(',') };
+  return { ...showing(shownKinds({ show: raw.show })), ...over };
 }
 
-/** What has become of an item that no longer holds: "Sold out after about 2 hours", "Price back up to $99". */
+/** The search that shows these kinds. */
+function showing(kinds: NewsKind[]): EventsSearch {
+  return kinds.length === NEWS_KINDS.length ? {} : { show: NEWS_KINDS.filter((k) => kinds.includes(k)).join(',') };
+}
+
+/**
+ * What has become of an item that no longer holds, or not fully: "Sold out after about 2 hours", "Price back up to $99",
+ * "Now $89, still below $99".
+ */
 function since(item: NewsItem): string | null {
   if (item.current) {
     return null;
   }
-  const { variant } = item;
+  const { variant, drop } = item;
   switch (item.kind) {
     case 'back':
       return item.endedAt
         ? `${statusInfo(item.endedStatus ?? variant.status).label} after ${about(Date.parse(item.endedAt) - Date.parse(item.at))}`
         : 'No longer in stock';
     case 'sale':
-    case 'drop':
-      return `Price back up to ${formatPrice(totalCents(variant), variant.currency)}`;
+    case 'drop': {
+      const price = formatPrice(totalCents(variant), variant.currency);
+      return item.over || !drop
+        ? `Price back up to ${price}`
+        : `Now ${price}, still below ${formatPrice(drop.from_cents, variant.currency)}`;
+    }
     case 'preorder':
       return variant.status === 'PreOrderRegister'
         ? 'Closed and opened again since'
@@ -71,7 +85,10 @@ function dayLabel(at: number, now: number): string {
   return new Date(at).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 }
 
-/** The last 30 days' events in the picked region, newest first and by day, narrowed to the kinds chosen. */
+/**
+ * The last 30 days' events in the picked region, newest first and by day, narrowed to the kinds chosen and, unless asked
+ * for, without those that no longer hold.
+ */
 export default function EventsPage() {
   const products = useProducts();
   const { region } = useRegion();
@@ -84,8 +101,11 @@ export default function EventsPage() {
     () => news(inRegion(products.data?.products ?? [], region), now, EVENTS_WINDOW),
     [products.data, region, now],
   );
-  const items = all.filter((i) => shown.includes(i.kind));
-  const counts = (kind: NewsKind) => all.filter((i) => i.kind === kind).length;
+  const ofKinds = all.filter((i) => shown.includes(i.kind));
+  const overCount = ofKinds.filter((i) => i.over).length;
+  const listed = (i: NewsItem) => search.over || !i.over;
+  const items = ofKinds.filter(listed);
+  const counts = (kind: NewsKind) => all.filter((i) => i.kind === kind && listed(i)).length;
   const days: { label: string; items: NewsItem[] }[] = [];
   for (const item of items) {
     const label = dayLabel(Date.parse(item.at), now);
@@ -95,22 +115,16 @@ export default function EventsPage() {
     days.at(-1)!.items.push(item);
   }
 
+  // Replace, not push: each tweak of a filter isn't a page to go "back" to.
+  const filter = (next: EventsSearch) => void navigate({ to: '/events', search: next, replace: true });
   const toggle = (kind: NewsKind) => {
     const next = shown.includes(kind) ? shown.filter((k) => k !== kind) : [...shown, kind];
-    // Replace, not push: each tweak of a filter isn't a page to go "back" to.
-    void navigate({
-      to: '/events',
-      search: next.length === NEWS_KINDS.length ? {} : { show: NEWS_KINDS.filter((k) => next.includes(k)).join(',') },
-      replace: true,
-    });
+    filter({ ...showing(next), ...(search.over && { over: true }) });
   };
 
   return (
     <Page title="Events" width="4xl">
-      <p className="mt-1 text-sm text-muted md:mt-0">
-        What happened in the last 30 days, newest first. Something that no longer holds, such as a restock that sold out
-        again, is dimmed and says so.
-      </p>
+      <p className="mt-1 text-sm text-muted md:mt-0">What happened in the last 30 days, newest first.</p>
       <div role="group" aria-label="Kinds of event" className="mt-4 flex flex-wrap gap-2">
         {NEWS_KINDS.map((kind) => {
           const on = shown.includes(kind);
@@ -130,6 +144,16 @@ export default function EventsPage() {
           );
         })}
       </div>
+      <label className="mt-3 flex w-fit cursor-pointer items-center gap-1.5 text-sm">
+        <input
+          type="checkbox"
+          checked={search.over ?? false}
+          onChange={(e) => filter({ ...showing(shown), ...(e.target.checked && { over: true }) })}
+        />
+        <span>
+          Show events that no longer hold, like a restock that sold out <span className="text-muted">{overCount}</span>
+        </span>
+      </label>
       <LoadState queries={[products]} what="products" className="mt-4" />
       {products.data &&
         (days.length === 0 ? (
@@ -138,7 +162,9 @@ export default function EventsPage() {
               ? 'All event types are filtered out.'
               : all.length === 0
                 ? 'Nothing happened in the last 30 days.'
-                : 'Nothing happened in the last 30 days that matches your event filter.'}
+                : overCount > 0
+                  ? 'Nothing that matches your event filter still holds.'
+                  : 'Nothing happened in the last 30 days that matches your event filter.'}
           </PageMessage>
         ) : (
           days.map((day) => (
@@ -161,9 +187,9 @@ export default function EventsPage() {
 
 function EventRow({ item }: { item: NewsItem }) {
   const { product, variant, kind, at, drop, productIsNew } = item;
-  const over = since(item);
+  const note = since(item);
   return (
-    <li className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2.5 text-sm', over && 'opacity-60')}>
+    <li className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2.5 text-sm', item.over && 'opacity-60')}>
       <time dateTime={at} title={formatExact(at)} className="w-16 shrink-0 text-xs text-muted tabular-nums">
         {new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
       </time>
@@ -192,7 +218,7 @@ function EventRow({ item }: { item: NewsItem }) {
       </span>
       <span className="flex flex-col items-end gap-0.5 text-right">
         <NewsPrice item={item} />
-        {over && <span className="text-xs text-muted">{over}</span>}
+        {note && <span className="text-xs text-muted">{note}</span>}
       </span>
     </li>
   );

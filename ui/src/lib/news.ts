@@ -37,6 +37,11 @@ export interface NewsItem {
   drop?: PriceDrop;
   /** Whether it still holds: still in stock, the price no higher, still taking pre-orders. A new product always is. */
   current: boolean;
+  /**
+   * Whether nothing is left of it: sold out again, pre-orders closed, the price back to what it was or higher. A drop
+   * only partly undone is neither this nor current.
+   */
+  over: boolean;
   /** For an arrival in stock, whether the variant went on sale then rather than coming back. */
   launched?: boolean;
   /** When it stopped holding, if that is known (a restock's end). */
@@ -54,7 +59,7 @@ const keyOf = (p: Product) => (p.collection ? `${p.region}/${p.collection}/${p.g
  * Everything that happened in the last `window` ms, the latest first: products found new to the store, restocks, sales
  * and price drops, and pre-orders opening, each saying whether it still holds. When several variants of a product (or
  * products of a store collection) did the same thing at the same moment, as when one read of the store finds them all
- * back, that is one item.
+ * back, that is one item, shown by one it still holds for if there is any.
  */
 export function news(products: readonly Product[], now: number, window: number): NewsItem[] {
   const within = (iso: string | undefined, ms: number): iso is string => {
@@ -62,9 +67,13 @@ export function news(products: readonly Product[], now: number, window: number):
     return at > now - ms && at <= now;
   };
   const items = new Map<string, NewsItem>();
-  const offer = (item: NewsItem) => {
+  const holds = (item: NewsItem) => (item.current ? 2 : item.over ? 0 : 1);
+  // An item that isn't current is over, unless it says otherwise.
+  const offer = (offered: Omit<NewsItem, 'over'> & { over?: boolean }) => {
+    const item: NewsItem = { ...offered, over: offered.over ?? !offered.current };
     const key = `${keyOf(item.product)}#${item.kind}#${Date.parse(item.at)}`;
-    if (within(item.at, window) && !items.has(key)) {
+    const had = items.get(key);
+    if (within(item.at, window) && (!had || holds(item) > holds(had))) {
       items.set(key, item);
     }
   };
@@ -97,6 +106,7 @@ export function news(products: readonly Product[], now: number, window: number):
           at: drop.at,
           drop,
           current: price !== null && price <= drop.to_cents,
+          over: price === null || price >= drop.from_cents,
           productIsNew,
         });
       }
