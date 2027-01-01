@@ -40,6 +40,18 @@ export default function FaqTab() {
         </p>
       </Card>
 
+      <Card title="Why isn't Restock Radar available in my region?">
+        <p>
+          Restock Radar doesn&apos;t work with the Philippines store. When my server (which runs in the US) attempts to
+          visit that store, it gets redirected to the US store instead.
+        </p>
+        <p>
+          To fix this, I would need to run an additional server in another region, which would add complexity and
+          increase my costs. Before I can take that on, I need Restock Radar to generate some income. As of this
+          writing, it&apos;s very new and hasn&apos;t made any money yet.
+        </p>
+      </Card>
+
       <Card title="Is it open source?">
         <p>
           It sure is! Check it out here:{' '}
