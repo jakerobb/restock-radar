@@ -18,7 +18,8 @@ import (
 // either listed here or named in that test as private.
 //
 // Left out on purpose (see docs/static-publish.md): an override's note,
-// source_url and reason, and created_by/updated_by wherever they appear.
+// source_url and reason, created_by/updated_by wherever they appear, and the
+// status page's counts of subscribers' watches.
 // Effective values stay public: an effective spec entry keeps the published
 // value beside an overridden one, and its note, which is the footnote shown
 // with the entry (an override's note replaces the store's footnote there).
@@ -188,7 +189,7 @@ var gapsDoc = Object{
 	"not_expected": listOf(Object{"slug": String, "reason": String, "created_at": Time}),
 }
 
-// GET /v1/status
+// GET /v1/status. watches, how many watches subscribers have, is private.
 var (
 	presenceShape = Object{"with": Number, "without": Number, "not_checked": Number}
 	statusDoc     = Object{

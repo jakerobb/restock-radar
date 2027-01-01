@@ -268,7 +268,8 @@ func decode(t *testing.T, b []byte) any {
 // privateFields are what the allowlist leaves out of each document an
 // anonymous visitor is shown, by the export's path notation.
 var privateFields = map[string][]string{
-	"specs": {"overrides[].note", "overrides[].reason", "overrides[].source_url"},
+	"specs":          {"overrides[].note", "overrides[].reason", "overrides[].source_url"},
+	"v1/status.json": {"watches"},
 }
 
 func TestSnapshotMatchesLiveAPI(t *testing.T) {
@@ -319,6 +320,7 @@ func TestSnapshotMatchesLiveAPI(t *testing.T) {
 			gv, lv := decode(t, got).(map[string]any), decode(t, liveBody).(map[string]any)
 			delete(gv, "now")
 			delete(lv, "now")
+			strip(lv, privateFields[path])
 			if !reflect.DeepEqual(gv, lv) {
 				t.Errorf("%s differs from the live response:\n got %s\nwant %s", path, got, liveBody)
 			}

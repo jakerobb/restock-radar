@@ -12,7 +12,7 @@ async function subscribe(id: string, body: Record<string, unknown> = {}) {
     id,
     body: { product: PRODUCT, region: 'us', ...body },
   });
-  return res.json<{ id: string }>();
+  return res.json<{ id: string; created_at: string }>();
 }
 
 async function addTarget(id: string, n: number) {
@@ -60,6 +60,7 @@ describe('the change feed', () => {
     const sub = page.changes[1]?.subscription as Record<string, unknown>;
     expect(sub).toMatchObject({ product: PRODUCT, sku: null, region: 'us', paused: true });
     expect(sub.events).toMatchObject({ restock: true, date_change: true });
+    expect(sub.created_at).toBe(s.created_at);
     expect(sub.subscriber).toBe(target.subscriber);
     // The subscriber is its stable key, never the ID or its hash.
     expect(JSON.stringify(page)).not.toContain(id);

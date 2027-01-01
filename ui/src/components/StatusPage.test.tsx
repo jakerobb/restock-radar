@@ -51,6 +51,40 @@ describe('StatusPage', () => {
     expect(screen.getAllByText('never').length).toBeGreaterThan(0);
   });
 
+  it('counts the watches, in all and by region, the most watched first', async () => {
+    const watches = {
+      total: 13,
+      new_24h: 5,
+      by_region: [
+        { region: null, total: 2, new_24h: 2 },
+        { region: 'eu', total: 3, new_24h: 1 },
+        { region: 'us', total: 8, new_24h: 2 },
+      ],
+    };
+    stubFetch({ 'GET /v1/status': { body: status({ watches }) } });
+    renderWithClient(<StatusPage />);
+    const card = await screen.findByRole('region', { name: 'Watches' });
+    expect(within(card).getByText('Total').nextSibling).toHaveTextContent('13');
+    expect(within(card).getByText('New, 24 hours', { selector: 'dt' }).nextSibling).toHaveTextContent('5');
+    expect(
+      within(card)
+        .getAllByRole('row')
+        .slice(1)
+        .map((r) => [...r.children].map((c) => c.textContent)),
+    ).toEqual([
+      ['United States', '8', '2'],
+      ['Europe', '3', '1'],
+      ['Any or several', '2', '2'],
+    ]);
+  });
+
+  it('has no watches card where the counts are left out, as on the public site', async () => {
+    stubFetch({ 'GET /v1/status': { body: status() } });
+    renderWithClient(<StatusPage />);
+    await screen.findByRole('region', { name: 'Overview' });
+    expect(screen.queryByRole('region', { name: 'Watches' })).not.toBeInTheDocument();
+  });
+
   it('offers a retry when the API is down', async () => {
     stubFetch({ 'GET /v1/status': { status: 500, body: { error: 'boom' } } });
     renderWithClient(<StatusPage />);

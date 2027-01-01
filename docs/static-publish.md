@@ -86,7 +86,7 @@ SPA needs no new response shapes.
 | `v1/products.json` | `GET /v1/products` | |
 | `v1/derived.json` | `GET /v1/derived` | |
 | `v1/specs/gaps.json` | `GET /v1/specs/gaps` | the plan page reads it |
-| `v1/status.json` | `GET /v1/status` | |
+| `v1/status.json` | `GET /v1/status` | without `watches`, the counts of subscribers' watches |
 | `v1/unifi-devices.json` | `GET /v1/unifi-devices` | the plan's UniFi import |
 | `v1/history-{7,30,90,365}.json` | `GET /v1/history?days=` | the UI's windows |
 | `v1/products/{region}/{slug}/specs.json` | `GET .../specs` | per product |
