@@ -943,12 +943,22 @@ export default function PlanPage() {
   };
   const leaveShared = () => void navigate({ to: '/plan', replace: true });
   // A finder's button stays where it is while the finder is open, shown pressed; pressing it again closes the finder. One is open at a time.
-  const findButton = (label: string, open: boolean, setOpen: (open: boolean) => void) => (
+  // One that fixes a check is filled in until its finder is open.
+  const findButton = (
+    label: string,
+    open: boolean,
+    setOpen: (open: boolean) => void,
+    variant: 'primary' | 'secondary' = 'primary',
+  ) => (
     <Button
       key={label}
-      variant="secondary"
+      variant={open ? 'secondary' : variant}
       aria-pressed={open}
-      className={cn('py-1 text-sm', open && 'border-accent bg-accent/10')}
+      className={cn(
+        'py-1 text-sm',
+        variant === 'primary' && 'border border-accent', // as tall filled in as when outlined
+        open && 'border-accent! bg-accent/10!', // over the outlined button's own
+      )}
       onClick={() => {
         closeFinders();
         if (!open) {
@@ -976,8 +986,11 @@ export default function PlanPage() {
     </>
   );
   const deviceButtons = (['ap', 'camera'] as const).map((k) =>
-    findButton(k === 'ap' ? 'Find an access point' : 'Find a camera', findingDevice === k, (open) =>
-      setFindingDevice(open ? k : null),
+    findButton(
+      k === 'ap' ? 'Find an access point' : 'Find a camera',
+      findingDevice === k,
+      (open) => setFindingDevice(open ? k : null),
+      'secondary',
     ),
   );
   const deviceFinder = !shared && findingDevice && (
