@@ -230,6 +230,11 @@ func TestMoneyUsesTheCurrencysOwnUnits(t *testing.T) {
 		{769900, "TWD", "NT$7699.00"},
 		{169900, "BRL", "R$1699.00"},
 		{30900, "SGD", "S$309.00"},
+		{1990000, "INR", "₹19900.00"},
+		{139900, "CNY", "CN¥1399.00"},
+		{399900, "MXN", "MX$3999.00"},
+		{349900, "ZAR", "R3499.00"},
+		{79900, "AED", "799.00 AED"},
 		{1250, "XYZ", "12.50 XYZ"},
 	}
 	for _, c := range cases {

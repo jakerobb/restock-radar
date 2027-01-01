@@ -70,9 +70,10 @@ ntfy:
   token: ${NTFY_TOKEN}     # optional
 
 # Optional; defaults to the US store. The store's other regions are built in, so a
-# bare id is enough: us, ca, eu, uk, jp, br, tw, sg. (An entry may still give
-# `base_url` and `path` to point somewhere else.) Stock and prices don't sync
-# across regions. The first region is the default for items that name none.
+# bare id is enough: us, ca, eu, uk, jp, br, tw, sg, in, me (the United Arab
+# Emirates), za, cn, mx. (An entry may still give `base_url` and `path` to point
+# somewhere else.) Stock and prices don't sync across regions. The first region is
+# the default for items that name none.
 #
 # Every region is asked about every category any region has, so what each one
 # sells is tracked without listing it. `poll_every` rolls a region instead of
@@ -87,6 +88,11 @@ regions:
   - {id: br, poll_every: 1h}
   - {id: tw, poll_every: 1h}
   - {id: sg, poll_every: 1h}
+  - {id: in, poll_every: 1h}
+  - {id: me, poll_every: 1h}
+  - {id: za, poll_every: 1h}
+  - {id: cn, poll_every: 1h}
+  - {id: mx, poll_every: 1h}
 
 # Items are the product slug from the store URL (store.ui.com/us/en/.../products/<slug>).
 # Every variant of a product is watched. Old slugs that the store redirects also work.

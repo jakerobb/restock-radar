@@ -18,9 +18,17 @@ describe('regionForLanguage', () => {
     ['ja', 'jp'],
     ['pt', 'br'],
     ['zh-Hant', 'tw'],
+    ['en-IN', 'in'],
+    ['hi-IN', 'in'],
+    ['ar-AE', 'me'],
+    ['en-ZA', 'za'],
+    ['zh-CN', 'cn'],
+    ['zh-Hans-CN', 'cn'],
+    ['zh-Hans', 'cn'],
+    ['es-MX', 'mx'],
   ])('%s is %s', (tag, want) => expect(regionForLanguage(tag)).toBe(want));
 
-  it.each(['en', 'fr', 'de', 'zh-CN', 'es-MX', 'en-AU', ''])('has nothing to say about %j', (tag) =>
+  it.each(['en', 'fr', 'de', 'zh', 'zh-HK', 'es-AR', 'ar-SA', 'en-AU', ''])('has nothing to say about %j', (tag) =>
     expect(regionForLanguage(tag)).toBeUndefined(),
   );
 });

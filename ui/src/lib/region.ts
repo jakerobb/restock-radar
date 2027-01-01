@@ -10,6 +10,11 @@ export const REGIONS: Record<string, { name: string; flag: string }> = {
   br: { name: 'Brazil', flag: 'br' },
   tw: { name: 'Taiwan', flag: 'tw' },
   sg: { name: 'Singapore', flag: 'sg' },
+  in: { name: 'India', flag: 'in' },
+  me: { name: 'United Arab Emirates', flag: 'ae' },
+  za: { name: 'South Africa', flag: 'za' },
+  cn: { name: 'China', flag: 'cn' },
+  mx: { name: 'Mexico', flag: 'mx' },
 };
 
 /** The name to show for a region id, which for one we don't know is the id itself. */
@@ -52,7 +57,20 @@ const EU_COUNTRIES = new Set([
   'SK',
 ]);
 
-const COUNTRY_REGION: Record<string, string> = { US: 'us', CA: 'ca', GB: 'uk', JP: 'jp', BR: 'br', TW: 'tw', SG: 'sg' };
+const COUNTRY_REGION: Record<string, string> = {
+  US: 'us',
+  CA: 'ca',
+  GB: 'uk',
+  JP: 'jp',
+  BR: 'br',
+  TW: 'tw',
+  SG: 'sg',
+  IN: 'in',
+  AE: 'me',
+  ZA: 'za',
+  CN: 'cn',
+  MX: 'mx',
+};
 const LANGUAGE_REGION: Record<string, string> = { ja: 'jp' };
 
 /** The region a browser language tag ("en-GB", "ja", "zh-Hant-TW") points at, if any. */
@@ -74,6 +92,9 @@ export function regionForLanguage(tag: string): string | undefined {
   }
   if (language === 'zh' && /hant/i.test(tag)) {
     return 'tw';
+  }
+  if (language === 'zh' && /hans/i.test(tag)) {
+    return 'cn';
   }
   // Brazil is the only region that speaks Portuguese without a country to say otherwise.
   return LANGUAGE_REGION[language] ?? (language === 'pt' ? 'br' : undefined);

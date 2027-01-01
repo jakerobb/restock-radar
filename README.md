@@ -78,7 +78,7 @@ by that user (in Kubernetes, `fsGroup: 65532`). Run a single replica.
 | `ntfy.url`, `ntfy.topic`, `ntfy.token` | | `${ENV_VAR}` is expanded |
 | `publish.*` | off | publish a public snapshot of the read API to an S3-compatible bucket; see [Public site](#public-site) and [`config.example.yaml`](config.example.yaml) |
 | `push.*` | off | send public subscribers their alerts as web push; see [Push alerts](#push-alerts) |
-| `regions[]` | US | `id`, optional `poll_every` (see below), and for a region the store doesn't list, `base_url` and `path` (e.g. `us/en`). Built in: `us`, `ca`, `eu`, `uk`, `jp`, `br`, `tw`, `sg`; a bare `{id: eu}` is enough |
+| `regions[]` | US | `id`, optional `poll_every` (see below), and for a region the store doesn't list, `base_url` and `path` (e.g. `us/en`). Built in: `us`, `ca`, `eu`, `uk`, `jp`, `br`, `tw`, `sg`, `in`, `me` (the United Arab Emirates), `za`, `cn`, `mx`; a bare `{id: eu}` is enough |
 | `items[]` | | `slug`, optional `region`; may be empty if you add products in the UI |
 | `offline` | `false` | never contact anything outside: no polling, refreshing or adding products, and the watch list stays as the database has it rather than following `items[]`. For a copy of the database beside the real server; refused with `publish` or `push` on, and `ntfy` isn't needed. See [PR previews](docs/pr-previews.md) |
 
