@@ -23,7 +23,7 @@ const feedJSON = `{
     { "seq": 44, "kind": "subscription", "id": "c", "subscription": null },
     { "seq": 45, "kind": "target", "id": "t2", "target": null },
     { "seq": 46, "kind": "target", "id": "t3", "target": { "subscriber": "s1", "kind": "apns", "endpoint": "", "keys": { "p256dh": "", "auth": "" } } },
-    { "seq": 47, "kind": "new_products", "id": "n1", "new_products": { "subscriber": "s1", "region": "eu" } },
+    { "seq": 47, "kind": "new_products", "id": "n1", "new_products": { "subscriber": "s1", "region": "eu", "created_at": "2027-01-01T07:49:26.000Z" } },
     { "seq": 48, "kind": "new_products", "id": "n2", "new_products": { "subscriber": "s2", "region": null } },
     { "seq": 49, "kind": "new_products", "id": "n3", "new_products": null }
   ],
@@ -71,7 +71,7 @@ func TestClientChanges(t *testing.T) {
 	if changes[5].Target != nil {
 		t.Errorf("a target of a kind this server can't send to should read as deleted: %+v", changes[5].Target)
 	}
-	if n := changes[6].NewProducts; n == nil || *n != (store.PushNewProducts{ID: "n1", Subscriber: "s1", Region: "eu"}) {
+	if n := changes[6].NewProducts; n == nil || *n != (store.PushNewProducts{ID: "n1", Subscriber: "s1", Region: "eu", CreatedAt: time.Date(2027, 1, 1, 7, 49, 26, 0, time.UTC)}) {
 		t.Errorf("new products n1 %+v", n)
 	}
 	if n := changes[7].NewProducts; n == nil || *n != (store.PushNewProducts{ID: "n2", Subscriber: "s2"}) {

@@ -208,6 +208,18 @@ export interface StatusRegion {
   overdue_variants: number;
 }
 
+/** How many watches there are, and how many of them were made in the last 24 hours. */
+export interface WatchCount {
+  total: number;
+  new_24h: number;
+}
+
+/** What public subscribers are alerted about (products, plans and new-product alerts), counted, paused ones included. */
+export interface StatusWatches extends WatchCount {
+  /** The regions with any. Null is watches on any region, and plans with lines in several. */
+  by_region: (WatchCount & { region: string | null })[];
+}
+
 export interface StatusResponse {
   now: string;
   products: number;
@@ -236,6 +248,8 @@ export interface StatusResponse {
   events_7d: number;
   pending_events: number;
   latest_event: string | null;
+  /** Left out on the public site. */
+  watches?: StatusWatches;
   db_bytes: number | null;
 }
 

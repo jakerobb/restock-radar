@@ -61,6 +61,9 @@ type Status struct {
 	Events7d      int
 	PendingEvents int // not yet matched by the push sender
 	LatestEvent   *time.Time
+
+	// Watches counts subscribers' watches by region; a region with none isn't listed.
+	Watches []WatchCount
 }
 
 // RegionStat is what one region holds and how fresh it is.
@@ -185,6 +188,9 @@ func (s *Store) Status(ctx context.Context, now time.Time) (Status, error) {
 		return st, err
 	}
 	st.LatestEvent = parseTS(latestEvent)
+	if st.Watches, err = s.watchCounts(ctx, now); err != nil {
+		return st, err
+	}
 
 	if err := s.groupCounts(ctx, `SELECT region, COUNT(*) FROM products GROUP BY region`, st.ProductsByRegion); err != nil {
 		return st, err

@@ -57,6 +57,7 @@ interface FeedRow {
   price_increase: number | null;
   date_change: number | null;
   paused: number | null;
+  s_created: number | null;
   p_sid: string | null;
   p_key: string | null;
   p_name: string | null;
@@ -65,8 +66,10 @@ interface FeedRow {
   p_line_back: number | null;
   p_line_price_drop: number | null;
   p_paused: number | null;
+  p_created: number | null;
   n_sid: string | null;
   n_region: string | null;
+  n_created: number | null;
 }
 
 // Each changed row once, under its latest change, in order. A row's state is
@@ -79,10 +82,10 @@ WITH latest AS (
 SELECT l.last AS seq, l.kind, l.key,
   t.sid AS t_sid, t.kind AS t_kind, t.endpoint, t.p256dh, t.auth,
   s.sid AS s_sid, s.product, s.sku, s.region, s.restock, s.price_drop, s.price_drop_percent, s.price_below,
-  s.sold_out, s.other_status, s.price_increase, s.date_change, s.paused,
+  s.sold_out, s.other_status, s.price_increase, s.date_change, s.paused, s.created_at AS s_created,
   p.sid AS p_sid, p.key AS p_key, p.name AS p_name, p.lines AS p_lines, p.buyable AS p_buyable,
   p.line_back AS p_line_back, p.line_price_drop AS p_line_price_drop, p.paused AS p_paused,
-  n.sid AS n_sid, n.region AS n_region
+  p.created_at AS p_created, n.sid AS n_sid, n.region AS n_region, n.created_at AS n_created
 FROM latest l
 LEFT JOIN targets t ON l.kind = 'target' AND t.id = l.key
 LEFT JOIN subscriptions s ON l.kind = 'subscription' AND s.id = l.key
@@ -107,7 +110,14 @@ function feedEntry(r: FeedRow) {
       seq: r.seq,
       kind: r.kind,
       id: r.key,
-      new_products: r.n_sid === null ? null : { subscriber: r.n_sid, region: r.n_region === '' ? null : r.n_region },
+      new_products:
+        r.n_sid === null
+          ? null
+          : {
+              subscriber: r.n_sid,
+              region: r.n_region === '' ? null : r.n_region,
+              created_at: iso(r.n_created!),
+            },
     };
   }
   if (r.kind === 'plan') {
@@ -126,6 +136,7 @@ function feedEntry(r: FeedRow) {
         lines: planLinesOf({ lines: r.p_lines! }),
         events: planEventsOf(events),
         paused: r.p_paused === 1,
+        created_at: iso(r.p_created!),
       },
     };
   }
@@ -145,6 +156,7 @@ function feedEntry(r: FeedRow) {
       events: eventsOf(row),
       price_drop_min: priceDropMinOf(row),
       paused: r.paused === 1,
+      created_at: iso(r.s_created!),
     },
   };
 }

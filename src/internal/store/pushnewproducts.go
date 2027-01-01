@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"time"
 )
 
 // New-product alerts: a subscriber's alert for every product the radar finds
@@ -24,13 +25,16 @@ type PushNewProducts struct {
 	Subscriber string
 	// Region is a region id; empty for any.
 	Region string
+	// CreatedAt is when the subscriber turned them on; zero if the service didn't say.
+	CreatedAt time.Time
 }
 
 func upsertPushNewProducts(ctx context.Context, tx *sql.Tx, n PushNewProducts) error {
 	_, err := tx.ExecContext(ctx, `
-		INSERT INTO push_new_products (id, subscriber, region) VALUES (?, ?, ?)
-		ON CONFLICT (id) DO UPDATE SET subscriber = excluded.subscriber, region = excluded.region`,
-		n.ID, n.Subscriber, n.Region)
+		INSERT INTO push_new_products (id, subscriber, region, created_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET subscriber = excluded.subscriber, region = excluded.region,
+			created_at = `+keepCreated("push_new_products"),
+		n.ID, n.Subscriber, n.Region, tsOrEmpty(n.CreatedAt))
 	return err
 }
 

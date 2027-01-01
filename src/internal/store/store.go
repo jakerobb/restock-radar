@@ -468,6 +468,8 @@ var migrations = []string{
 	pushHealthMigration,
 	// Whether a subscription alerts on a restock or launch date set or moved (push.go).
 	`ALTER TABLE push_subscriptions ADD COLUMN date_change INTEGER NOT NULL DEFAULT 0;`,
+	// When each watch was made (watches.go).
+	watchesMigration,
 }
 
 type Store struct {

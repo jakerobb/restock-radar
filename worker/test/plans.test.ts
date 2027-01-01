@@ -28,6 +28,7 @@ async function watch(id: string, body: Record<string, unknown> = {}) {
 
 interface Plan {
   id: string;
+  created_at: string;
   key: string;
   name: string;
   lines: unknown[];
@@ -158,6 +159,7 @@ describe('plan watches', () => {
           key: 'abc123',
           name: 'Office',
           lines: plan().lines,
+          created_at: p.created_at,
           events: { buyable: true, line_back: true, line_price_drop: false },
           paused: false,
         },

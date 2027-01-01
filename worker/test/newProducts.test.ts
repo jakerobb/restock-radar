@@ -78,7 +78,9 @@ describe('new-product alerts', () => {
     const id = await registered();
     const on = await (await turnOn(id, { region: 'eu' })).json<NewProducts>();
     const page = await feed(start);
-    expect(page.changes).toMatchObject([{ kind: 'new_products', id: on.id, new_products: { region: 'eu' } }]);
+    expect(page.changes).toMatchObject([
+      { kind: 'new_products', id: on.id, new_products: { region: 'eu', created_at: on.created_at } },
+    ]);
     expect(typeof page.changes[0]?.new_products?.subscriber).toBe('string');
     expect(JSON.stringify(page)).not.toContain(id);
 

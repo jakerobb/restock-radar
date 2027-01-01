@@ -44,6 +44,27 @@ type statusRegionJSON struct {
 	OverdueVariants     int `json:"overdue_variants"`
 }
 
+// watchCountJSON is how many watches there are: everything public subscribers
+// are alerted about (products, plans and new-product alerts), paused or not.
+type watchCountJSON struct {
+	Total int `json:"total"`
+	// New24h are those made in the last 24 hours and still there.
+	New24h int `json:"new_24h"`
+}
+
+// regionWatchesJSON is one region's share of the watches.
+type regionWatchesJSON struct {
+	// Region is null for watches on any region, and for plans with lines in several.
+	Region *string `json:"region"`
+	watchCountJSON
+}
+
+type watchesJSON struct {
+	watchCountJSON
+	// ByRegion lists the regions that have any.
+	ByRegion []regionWatchesJSON `json:"by_region"`
+}
+
 // overdueFactor is how many read intervals a variant may go unchecked before it is called overdue.
 const overdueFactor = 3
 
@@ -79,6 +100,9 @@ type statusResponse struct {
 	PendingEvents int        `json:"pending_events"`
 	LatestEvent   *time.Time `json:"latest_event"`
 
+	// Watches stays out of the public snapshot (publish's allowlist).
+	Watches watchesJSON `json:"watches"`
+
 	// DBBytes is the size of the database file; null when it can't be read.
 	DBBytes *int64 `json:"db_bytes"`
 }
@@ -102,6 +126,7 @@ func (srv *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		WatchedFromConfig: st.WatchedFromConfig, WatchedFromUI: st.WatchedFromUI, PendingItems: st.PendingItems,
 		Events24h: st.Events24h, Events7d: st.Events7d, PendingEvents: st.PendingEvents,
 		LatestEvent: st.LatestEvent,
+		Watches:     watchesOf(st.Watches),
 	}
 	resp.ByRegion, err = srv.regionStatus(r.Context(), now)
 	if err != nil {
@@ -120,6 +145,20 @@ func (srv *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		resp.DBBytes = &n
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+func watchesOf(counts []store.WatchCount) watchesJSON {
+	out := watchesJSON{ByRegion: []regionWatchesJSON{}}
+	for _, c := range counts {
+		r := regionWatchesJSON{watchCountJSON: watchCountJSON{Total: c.Total, New24h: c.New}}
+		if c.Region != "" {
+			r.Region = &c.Region
+		}
+		out.Total += c.Total
+		out.New24h += c.New
+		out.ByRegion = append(out.ByRegion, r)
+	}
+	return out
 }
 
 // readEvery is how often a region is read in full.

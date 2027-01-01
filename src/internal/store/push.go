@@ -51,6 +51,8 @@ type PushSubscription struct {
 	PriceDropPercent *float64
 	PriceDropBelow   *int64
 	Paused           bool
+	// CreatedAt is when the subscriber made it; zero if the service didn't say.
+	CreatedAt time.Time
 }
 
 // PushChange is one entry of the subscriber service's change feed: a target or
@@ -163,15 +165,16 @@ func upsertPushTarget(ctx context.Context, tx *sql.Tx, t PushTarget) error {
 func upsertPushSubscription(ctx context.Context, tx *sql.Tx, p PushSubscription) error {
 	_, err := tx.ExecContext(ctx, `
 		INSERT INTO push_subscriptions (id, subscriber, product, sku, region, restock, price_drop, price_drop_percent,
-			price_drop_below, sold_out, other_status, price_increase, date_change, paused)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			price_drop_below, sold_out, other_status, price_increase, date_change, paused, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET subscriber = excluded.subscriber, product = excluded.product, sku = excluded.sku,
 			region = excluded.region, restock = excluded.restock, price_drop = excluded.price_drop,
 			price_drop_percent = excluded.price_drop_percent, price_drop_below = excluded.price_drop_below,
 			sold_out = excluded.sold_out, other_status = excluded.other_status,
-			price_increase = excluded.price_increase, date_change = excluded.date_change, paused = excluded.paused`,
+			price_increase = excluded.price_increase, date_change = excluded.date_change, paused = excluded.paused,
+			created_at = `+keepCreated("push_subscriptions"),
 		p.ID, p.Subscriber, p.Product, p.SKU, p.Region, p.Restock, p.PriceDrop, p.PriceDropPercent,
-		p.PriceDropBelow, p.SoldOut, p.OtherStatus, p.PriceIncrease, p.DateChange, p.Paused)
+		p.PriceDropBelow, p.SoldOut, p.OtherStatus, p.PriceIncrease, p.DateChange, p.Paused, tsOrEmpty(p.CreatedAt))
 	return err
 }
 
