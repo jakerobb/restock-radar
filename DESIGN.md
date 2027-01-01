@@ -303,12 +303,15 @@ the design assumes failure is normal and loud (see Failure handling).
   rename doesn't create a new product.
 - A product can have several variants (colors, regional SKUs). State and
   events are per variant.
-- **Region is part of every key and every API call.** Eight storefronts
+- **Region is part of every key and every API call.** Thirteen storefronts
   answer with product data and are built in (`us`, `ca`, `eu`, `uk`, `jp`, `br`,
-  `tw`, `sg`; each on its own host, and each read in English, as in `jp/en`,
+  `tw`, `sg`, `in`, `me`, which is the United Arab Emirates, `za`, `cn`, `mx`;
+  each on its own host, and each read in English, as in `jp/en`,
   even where the store defaults to another language: the English pages have
-  the same products, stock and local prices, and the spec parsers read English). The store lists six more (`in`, `me`, `za`, `cn`, `mx`,
-  `ph`) that only redirect, so they aren't built in. Regions are config
+  the same products, stock and local prices, and the spec parsers read English).
+  The store lists one more, `ph`, that redirects to the US store when asked from
+  the US, so it isn't built in. (`in`, `me`, `za`, `cn` and `mx` only redirected
+  too in November 2026; by January 2027 they answered.) Regions are config
   (`id`, `base_url`, `path`), stock does not sync across them (the same product
   can be in stock in one and coming soon in another), and an empty `?region=`
   means all.
@@ -873,8 +876,8 @@ The click URL is always the product page, never a cart link.
 Removing products from the UI, alerts on anything but a tracked product,
 variant or plan (saved searches, new products), APNs/FCM tokens for store apps,
 anti-scalper measures (jitter, rate limits, device attestation), Live
-Activities, trend analysis, and the six regions that only redirect. The event
-history already stores what trend analysis would need. Saved-search alerts
+Activities, trend analysis, and the Philippine store, which only redirects. The
+event history already stores what trend analysis would need. Saved-search alerts
 are described in [docs/todo/ui-roadmap.md](docs/todo/ui-roadmap.md).
 
 ## Open questions

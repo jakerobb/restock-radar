@@ -20,7 +20,16 @@ const MIN_WIDTH = 600;
 const HEIGHT = 120;
 /** The most the drawing is enlarged. A chart wider than that gets a longer time axis, not a taller one with bigger text. */
 const MAX_SCALE = 1.5;
+/** `left` is the least room for the price labels; a longer one ("AED 1,833.00") gets more. */
 const PLOT = { left: 52, right: 8, top: 8, bottom: 20 };
+/** The gap between a price label and the plot. */
+const LABEL_GAP = 4;
+
+/** About how wide a price label is, a little generously, in the drawing's units: its text is 10 of them high. */
+function labelWidth(text: string): number {
+  return [...text].reduce((sum, c) => sum + (/[\s.,]/.test(c) ? 3 : /\p{L}/u.test(c) ? 8 : 6), 0);
+}
+
 /** Events closer together than this share a marker, so each stays hoverable. */
 const MARKER_SPACING = 8;
 
@@ -79,9 +88,15 @@ export function HistoryChart({ model, currency, label }: HistoryChartProps) {
   const [activeTime, setActiveTime] = useState<number | null>(null);
   const { start, end, bands, runs, events, priceRange } = model;
   const [frame, width] = useDrawingWidth();
-  const plotWidth = width - PLOT.left - PLOT.right;
+  const left = priceRange
+    ? Math.max(
+        PLOT.left,
+        LABEL_GAP + Math.max(...[priceRange.min, priceRange.max].map((c) => labelWidth(formatMoney(c, currency)))),
+      )
+    : PLOT.left;
+  const plotWidth = width - left - PLOT.right;
   const plotHeight = HEIGHT - PLOT.top - PLOT.bottom;
-  const x = (ms: number) => PLOT.left + ((ms - start) / (end - start)) * plotWidth;
+  const x = (ms: number) => left + ((ms - start) / (end - start)) * plotWidth;
 
   // Pad the price range so the line doesn't graze the edges; a flat price gets a band of its own.
   const span = priceRange ? priceRange.max - priceRange.min : 0;
@@ -110,7 +125,7 @@ export function HistoryChart({ model, currency, label }: HistoryChartProps) {
   return (
     <div ref={frame} className="relative">
       <svg viewBox={`0 0 ${width} ${HEIGHT}`} role="group" aria-label={label} className="block w-full text-[10px]">
-        <rect x={PLOT.left} y={PLOT.top} width={plotWidth} height={plotHeight} className="fill-chart-empty" />
+        <rect x={left} y={PLOT.top} width={plotWidth} height={plotHeight} className="fill-chart-empty" />
         {bands.map((band) => (
           <rect
             key={band.start}
@@ -123,10 +138,10 @@ export function HistoryChart({ model, currency, label }: HistoryChartProps) {
             <title>{`${statusInfo(band.status).label}, ${exactTime(band.start)} to ${exactTime(band.end)}`}</title>
           </rect>
         ))}
-        <rect x={PLOT.left} y={PLOT.top} width={plotWidth} height={plotHeight} className="fill-none stroke-line" />
+        <rect x={left} y={PLOT.top} width={plotWidth} height={plotHeight} className="fill-none stroke-line" />
 
         {bands.length === 0 && (
-          <text x={PLOT.left + plotWidth / 2} y={PLOT.top + plotHeight / 2} textAnchor="middle" className="fill-muted">
+          <text x={left + plotWidth / 2} y={PLOT.top + plotHeight / 2} textAnchor="middle" className="fill-muted">
             No data
           </text>
         )}
@@ -157,11 +172,11 @@ export function HistoryChart({ model, currency, label }: HistoryChartProps) {
 
         {priceRange && (
           <g className="fill-muted" textAnchor="end">
-            <text x={PLOT.left - 4} y={y(priceRange.max) + 3}>
+            <text x={left - LABEL_GAP} y={y(priceRange.max) + 3}>
               {formatMoney(priceRange.max, currency)}
             </text>
             {priceRange.min !== priceRange.max && (
-              <text x={PLOT.left - 4} y={y(priceRange.min) + 3}>
+              <text x={left - LABEL_GAP} y={y(priceRange.min) + 3}>
                 {formatMoney(priceRange.min, currency)}
               </text>
             )}

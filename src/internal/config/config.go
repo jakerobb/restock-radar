@@ -201,6 +201,11 @@ var KnownRegions = []Region{
 	{ID: "br", BaseURL: "https://br.store.ui.com", Path: "br/en"},
 	{ID: "tw", BaseURL: "https://tw.store.ui.com", Path: "tw/en"},
 	{ID: "sg", BaseURL: "https://sg.store.ui.com", Path: "sg/en"},
+	{ID: "in", BaseURL: "https://in.store.ui.com", Path: "in/en"},
+	{ID: "me", BaseURL: "https://me.store.ui.com", Path: "me/en"}, // the United Arab Emirates
+	{ID: "za", BaseURL: "https://za.store.ui.com", Path: "za/en"},
+	{ID: "cn", BaseURL: "https://cn.store.ui.com", Path: "cn/en"},
+	{ID: "mx", BaseURL: "https://mx.store.ui.com", Path: "mx/en"},
 }
 
 // knownRegion returns the built-in storefront with the given id.

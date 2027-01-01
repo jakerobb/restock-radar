@@ -71,7 +71,7 @@ export function matchVariant(from: Variant, source: Product, to: Product, region
   return undefined;
 }
 
-const SLUG_REGION = /-(us|ca|eu|uk|gb|jp|br|tw|sg)$/;
+const SLUG_REGION = /-(us|ca|eu|uk|gb|jp|br|tw|sg|in|me|za|cn|mx)$/;
 
 /** A slug without the region it is sold in: "ups-tower-eu" is "ups-tower". */
 export const baseSlug = (slug: string): string => slug.replace(SLUG_REGION, '');

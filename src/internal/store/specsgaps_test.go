@@ -17,7 +17,7 @@ func plainProduct(region, id, slug string, specs []unistore.Spec) *unistore.Prod
 }
 
 func TestBaseSlugDropsTheRegion(t *testing.T) {
-	for in, want := range map[string]string{"ups-tower-eu": "ups-tower", "UPS-Tower-US": "ups-tower", "unvr": "unvr", "usw-flex-mini": "usw-flex-mini", "cable-uk": "cable"} {
+	for in, want := range map[string]string{"ups-tower-eu": "ups-tower", "UPS-Tower-US": "ups-tower", "unvr": "unvr", "usw-flex-mini": "usw-flex-mini", "cable-uk": "cable", "umr-ultra-mx": "umr-ultra"} {
 		if got := BaseSlug(in); got != want {
 			t.Errorf("BaseSlug(%q) = %q, want %q", in, got, want)
 		}
