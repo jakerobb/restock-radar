@@ -61,6 +61,7 @@ import { TopologyGraph } from './TopologyGraph';
 import { RoleFinder } from './RoleFinder';
 import { NvrFinder } from './NvrFinder';
 import { InjectorFinder } from './InjectorFinder';
+import { ModuleFinder } from './ModuleFinder';
 import { InternetPortField } from './InternetPortField';
 import { InternetSpeedField } from './InternetSpeedField';
 import { KeepDaysField } from './KeepDaysField';
@@ -839,6 +840,7 @@ export default function PlanPage() {
   const [findingNvr, setFindingNvr] = useState(false);
   const [findingRack, setFindingRack] = useState(false);
   const [findingInjector, setFindingInjector] = useState(false);
+  const [findingModules, setFindingModules] = useState(false);
   const [findingRoles, setFindingRoles] = useState(false);
   const [findingWan, setFindingWan] = useState(false);
   // Access points and cameras can be looked for whatever the plan holds: wanting one is no shortfall.
@@ -880,6 +882,7 @@ export default function PlanPage() {
   const stopReplacing = () => setReplacing(null);
   const shortfall = checks.some((c) => c.shortfall);
   const injectorShortfall = checks.some((c) => c.injectorShortfall);
+  const modulesShort = checks.find((c) => c.modulesShort)?.modulesShort;
   const nvrShortfall = checks.some((c) => c.nvrShortfall);
   const asksInternet = checks.some((c) => c.id === 'role-gateway');
   const asksFootage = checks.some((c) => c.id === 'nvr');
@@ -899,6 +902,7 @@ export default function PlanPage() {
     setFindingNvr(false);
     setFindingRack(false);
     setFindingInjector(false);
+    setFindingModules(false);
     setFindingRoles(false);
     setFindingWan(false);
     setFindingDevice(null);
@@ -1467,6 +1471,7 @@ export default function PlanPage() {
                   {shortfall && findButton('Find a switch', finding, setFinding)}
                   {wanShortfall && findButton('Find a WAN switch', findingWan, setFindingWan)}
                   {injectorShortfall && findButton('Find a PoE injector', findingInjector, setFindingInjector)}
+                  {modulesShort && findButton('Find RJ45 modules', findingModules, setFindingModules)}
                   {rackShortfall && findButton('Find a rack', findingRack, setFindingRack)}
                 </div>
               )}
@@ -1595,6 +1600,18 @@ export default function PlanPage() {
                     swapIn(added, replacing);
                   }}
                   onClose={() => setFindingInjector(false)}
+                />
+              )}
+              {modulesShort && !shared && findingModules && (
+                <ModuleFinder
+                  plan={checkLines}
+                  short={modulesShort}
+                  products={offered}
+                  onAdd={(added) => {
+                    swapIn(added, []);
+                    setFindingModules(false);
+                  }}
+                  onClose={() => setFindingModules(false)}
                 />
               )}
               {roleShortfall && !shared && findingRoles && (

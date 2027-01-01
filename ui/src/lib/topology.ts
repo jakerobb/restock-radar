@@ -4,6 +4,7 @@ import type { Internet } from './ispPort';
 import { planChecks, type DerivedLine, type Link, type Trace, type UnitRef } from './planChecks';
 import type { Hosting } from './roles';
 import { isGatewayLine, isSwitchLine, isWanSwitchLine, shadowPair } from './roles';
+import { MODULE_MEDIA } from './netPorts';
 import { pairRole } from './shadow';
 import type { Powering } from './powering';
 
@@ -142,7 +143,7 @@ export function buildTopology(
   // Devices on the same switch that are the same product share a box, unless they are plugged in differently, which would otherwise be hidden.
   const groups = new Map<
     string,
-    { host: UnitRef; line: DerivedLine; units: number[]; uplink: TopoNode['uplink']; poe: boolean }
+    { host: UnitRef; line: DerivedLine; units: number[]; uplink: TopoNode['uplink']; poe: boolean; module: boolean }
   >();
   const hosted = [
     ...(trace.portHosts ?? []).map((h) => ({ ...h, poe: false })),
@@ -155,7 +156,14 @@ export function buildTopology(
     if (g) {
       g.units.push(h.n);
     } else {
-      groups.set(key, { host: h.host, line: h.line, units: [h.n], uplink, poe: h.poe });
+      groups.set(key, {
+        host: h.host,
+        line: h.line,
+        units: [h.n],
+        uplink,
+        poe: h.poe,
+        module: h.link.media === MODULE_MEDIA,
+      });
     }
   }
   const devices = [...groups.entries()].sort((a, b) => name(a[1].line).localeCompare(name(b[1].line)));
@@ -175,7 +183,7 @@ export function buildTopology(
       uplink: g.uplink,
       ...(isDescribed(g.line) ? { described: true as const } : {}),
       ...rest,
-      checks: [...(g.poe ? POE_CHECKS : ['net-ports']), ...checks],
+      checks: [...(g.poe ? POE_CHECKS : ['net-ports']), ...(g.module ? ['net-modules'] : []), ...checks],
       children: [],
     };
     add(g.host, node);
@@ -201,6 +209,7 @@ export function buildTopology(
         ...(pairRole(u.ref, pair) ? ['net-shadow'] : []),
         ...(poe || poweredOf.has(k) ? POE_CHECKS : []),
         ...(sfpMissed.has(k) ? ['net-sfp'] : []),
+        ...(uplinks.some((l) => l.link.media === MODULE_MEDIA && unitKey(l.unit) === k) ? ['net-modules'] : []),
         ...checks,
       ],
       children: [],

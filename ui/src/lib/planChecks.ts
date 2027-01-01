@@ -22,6 +22,7 @@ import {
 import { internetAtGateways, openPorts, pairRole, shadowChecks, unitLabel } from './shadow';
 import { formatSpeed, POE_CLASSES } from './requirements';
 import { isInjector } from './injectors';
+import { internetModules, moduleCheck, moduleSlug, type ModuleLink } from './modules';
 
 /** What a check found. 'info' is a fact with nothing to judge it against; 'warn' works, but not as well as it could. */
 export type CheckVerdict = 'ok' | 'bad' | 'warn' | 'unknown' | 'info';
@@ -70,6 +71,8 @@ export interface Trace {
   spare?: { unit: UnitRef; spare: number }[];
   /** The same, by group of alike ports: how many of each are free (a combo position lists both of its ports, and is one free port). */
   freePorts?: { unit: UnitRef; groups: { ports: Port[]; free: number }[] }[];
+  /** The copper links that go into an SFP-style port, which each take an RJ45 module. */
+  moduleLinks?: ModuleLink[];
   /** Switches uplinked over copper for want of a free SFP cage upstream. */
   sfpMisses?: UnitRef[];
   /** What each PoE switch carries: watts drawn of its budget (null when not known), and PoE ports left. */
@@ -107,6 +110,8 @@ export interface PlanCheck {
   nvrShortfall?: boolean;
   /** True when the plan has a shadow mode pair and no WAN switch to split the internet connection between its gateways. */
   wanShortfall?: boolean;
+  /** On the RJ45 module check: the links the plan has no module for, when there are any. */
+  modulesShort?: ModuleLink[];
   /** On a role check: the role (a gateway, a Network controller...) nothing in the plan that can be had fills, which a product could fix. */
   roleShortfall?: Role;
   /** On a role check: the controller the owner has chosen to run elsewhere (cloud hosting, or self-hosted), which can be undone. */
@@ -1364,9 +1369,9 @@ function powerInputCheck(lines: DerivedLine[], powering: Powering): PlanCheck[] 
   return [{ id: 'power-adapter', label: 'Power adapter', verdict: 'warn', text: `${[...new Set(short)].join('; ')}.` }];
 }
 
-/** True when nothing could be read from a product's specification: it has none yet (newly announced, or not collected yet), or none of it is usable. Not for a product none are expected for. */
+/** True when nothing could be read from a product's specification: it has none yet (newly announced, or not collected yet), or none of it is usable. Not for a product none are expected for, nor for an RJ45 module, whose are stated in the code. */
 export function lacksSpecs(l: DerivedLine): boolean {
-  if (l.gap === 'not-expected') {
+  if (l.gap === 'not-expected' || moduleSlug(l.view.product?.slug)) {
     return false;
   }
   const d = l.derived;
@@ -1480,6 +1485,7 @@ export function planChecks(
     ...run.poe,
     ...powerInputCheck(lines, powering),
     ...run.net,
+    ...moduleCheck(lines, [...internetModules(lines, internet), ...run.moduleLinks]),
     ...shadowChecks(lines, run.onPrimary, ispMbps, ispPort),
     ...nvrCheck(withoutShadow(lines), keepDays),
     ...roleCheck(lines, hosting, ispMbps, ispPort),
@@ -1697,7 +1703,17 @@ function arrange(
     stats?.onGateways ?? 0,
     [...pins.values()].reduce((a, b) => a + b, 0),
   ];
-  return { poe, net, score, pins, feedFirst, onPrimary, hosted, chosenLost: scratch.chosenLost ?? [] };
+  return {
+    poe,
+    net,
+    score,
+    pins,
+    feedFirst,
+    onPrimary,
+    hosted,
+    chosenLost: scratch.chosenLost ?? [],
+    moduleLinks: scratch.moduleLinks ?? [],
+  };
 }
 
 /** The sections the checks are shown in, in order. */

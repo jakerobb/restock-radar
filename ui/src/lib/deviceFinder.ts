@@ -222,10 +222,14 @@ const problemKey = (c: PlanCheck) => `${c.id}\u0000${c.label}`;
 
 /**
  * Checks that aren't about the device chosen: stock (whether it can be bought now is shown beside it), and a missing gateway, controller
- * or NVR, which any such device would need and which has a finder of its own. A controller or NVR too small for the devices still counts.
+ * or NVR, which any such device would need and which has a finder of its own. So has an RJ45 module, a small thing to add.
+ * A controller or NVR too small for the devices still counts.
  */
 const notAboutTheDevice = (c: PlanCheck): boolean =>
-  c.id === 'stock' || (c.id.startsWith('role-') && !c.id.endsWith('-capacity')) || (c.id === 'nvr' && !c.nvr);
+  c.id === 'stock' ||
+  c.id === 'net-modules' ||
+  (c.id.startsWith('role-') && !c.id.endsWith('-capacity')) ||
+  (c.id === 'nvr' && !c.nvr);
 
 /** The checks that fall short with the devices added and didn't before. */
 export function newProblems(before: PlanCheck[], after: PlanCheck[]): PlanCheck[] {
