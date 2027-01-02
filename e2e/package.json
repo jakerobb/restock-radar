@@ -6,14 +6,17 @@
     "build:server": "./build-server.sh",
     "test": "playwright test",
     "test:ui": "playwright test --ui",
+    "test:monitor": "node --test monitor/*.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
+  "dependencies": {
+    "@playwright/test": "^1.66.1"
+  },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",

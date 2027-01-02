@@ -1,0 +1,8 @@
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!playwright.monitor.config.ts
+!tests/
+!monitor/
+monitor/*.test.ts

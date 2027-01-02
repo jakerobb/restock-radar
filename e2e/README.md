@@ -78,6 +78,13 @@ config reads `PREVIEW_URL`, `PREVIEW_SITE_URL` and `PREVIEW_E2E_PASSWORD`;
 pointed at a local server in `open` mode and a `restock-radar snapshot`
 served with an `index.html` fallback, it runs without a cluster.
 
+## Against the live site
+
+The tests tagged `@monitor` also run against the public site every hour, to
+say when it breaks: see [monitor/README.md](monitor/README.md). Tag a test that
+way only if a failure is worth an alert, and it holds for a visitor to
+production. Keep them few and quick.
+
 ## Writing tests
 
 - Import `test` and `expect` from [tests/test.ts](tests/test.ts), not from

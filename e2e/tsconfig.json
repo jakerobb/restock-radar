@@ -8,8 +8,9 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "skipLibCheck": true
   },
-  "include": ["*.ts", "tests"]
+  "include": ["*.ts", "monitor", "tests"]
 }
