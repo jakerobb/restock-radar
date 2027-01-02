@@ -91,6 +91,11 @@ type Poller struct {
 	// detailFailed's counterpart.
 	techSpecs       TechSpecs
 	techSpecsFailed map[string]time.Time
+	// hiddenFailed is detailFailed's counterpart for the search for hidden
+	// products, and hiddenAlerted whether the alert that there are too many has
+	// gone out in this run.
+	hiddenFailed  map[string]time.Time
+	hiddenAlerted bool
 	// categories lists the store's categories; nil disables looking for new
 	// ones. discoverAt is when each region is next due, and sourceAlerted the
 	// empty sources already reported.
@@ -158,6 +163,8 @@ func New(cfg *config.Config, f Fetcher, s *store.Store, n notify.Notifier) *Poll
 		sourceAlerted: make(map[string]bool),
 
 		techSpecsFailed: make(map[string]time.Time),
+
+		hiddenFailed: make(map[string]time.Time),
 
 		hotEvery:    hotEvery,
 		hotRecorded: make(map[string]*hotRecord),
@@ -264,7 +271,9 @@ func (p *Poller) loadState(ctx context.Context) {
 	p.diag.mu.Unlock()
 
 	since := time.Now().Add(-fetchSkipFor)
-	for kind, m := range map[string]map[string]time.Time{store.SkipDetails: p.detailFailed, store.SkipTechSpecs: p.techSpecsFailed} {
+	for kind, m := range map[string]map[string]time.Time{
+		store.SkipDetails: p.detailFailed, store.SkipTechSpecs: p.techSpecsFailed, store.SkipHidden: p.hiddenFailed,
+	} {
 		skips, err := p.store.FetchSkips(ctx, kind, since)
 		if err != nil {
 			slog.Error("failed to load fetch skips", "kind", kind, "err", err)
@@ -414,7 +423,7 @@ func (p *Poller) dueItems(items []store.Item) []store.Item {
 // Items whose category is known are refreshed together: one category page lists
 // every product in its family, so a single request covers them all. Items
 // without a known category, or missing from their category's page, get their
-// own request.
+// own request, as do hidden ones, which no category page lists.
 func (p *Poller) cycle(ctx context.Context) (blocked bool) {
 	p.retryAfter = 0
 	p.flush(ctx) // retry announcements a previous cycle failed to send
@@ -434,7 +443,10 @@ func (p *Poller) cycle(ctx context.Context) (blocked bool) {
 			slog.Warn("skipping item from a region no longer in config", "item", itemKey(it))
 			continue
 		}
-		if it.Category == "" {
+		if it.Source == store.SourceHidden && it.Dropped {
+			continue // read only when its details are due, like any dropped product
+		}
+		if it.Category == "" || it.Source == store.SourceHidden {
 			singles = append(singles, it)
 			continue
 		}
@@ -517,7 +529,12 @@ func (p *Poller) cycle(ctx context.Context) (blocked bool) {
 			}
 		}
 	}
-	fallback = append(fallback, singles...)
+	for _, it := range singles {
+		// A hidden product may have just turned up on a category page.
+		if it.Source != store.SourceHidden || !isCovered(it) {
+			fallback = append(fallback, it)
+		}
+	}
 
 	for _, it := range fallback {
 		if !pace() {
@@ -530,6 +547,9 @@ func (p *Poller) cycle(ctx context.Context) (blocked bool) {
 	}
 
 	if p.backfillDetails(ctx, pace, blockedBy) {
+		return true
+	}
+	if p.searchHidden(ctx, items, pace, blockedBy) {
 		return true
 	}
 	p.checkTechSpecs(ctx, pace)
@@ -685,6 +705,7 @@ func (p *Poller) readCategory(ctx context.Context, fetch func(context.Context, c
 	}
 
 	now := time.Now()
+	listed := make([]string, 0, len(cat.Products))
 	for i := range cat.Products {
 		prod := &cat.Products[i]
 		key := region.ID + "/" + prod.Slug
@@ -710,6 +731,10 @@ func (p *Poller) readCategory(ctx context.Context, fetch func(context.Context, c
 			}
 		}
 		covered[region.ID+"/"+prod.ID] = true
+		listed = append(listed, prod.ID)
+	}
+	if err := p.store.MarkListed(ctx, region.ID, listed); err != nil {
+		slog.Warn("failed to record that products are listed", "err", err)
 	}
 	for _, sub := range cat.Subcategories {
 		coveredCats[region.ID+"/"+sub] = true
@@ -893,7 +918,7 @@ func (p *Poller) Add(ctx context.Context, input, regionID string) (*AddResult, e
 		if err != nil {
 			return nil, err
 		}
-		// Discovered products don't count: they come from category pages, not from anyone's choice.
+		// Discovered products don't count: they come from the store, not from anyone's choice.
 		listed := len(items) - countDiscovered(items)
 		if listed >= p.cfg.MaxItems {
 			return nil, &UserError{fmt.Sprintf("the watch list is full (%d products); remove one from the config first", p.cfg.MaxItems)}
@@ -937,7 +962,7 @@ func (p *Poller) Add(ctx context.Context, input, regionID string) (*AddResult, e
 func countDiscovered(items []store.Item) int {
 	n := 0
 	for _, it := range items {
-		if it.Source == store.SourceDiscovered {
+		if it.Source == store.SourceDiscovered || it.Source == store.SourceHidden {
 			n++
 		}
 	}

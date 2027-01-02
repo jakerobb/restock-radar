@@ -12,7 +12,7 @@ import (
 )
 
 // CategoryIDs are the category ids a region's store mentions, from two places,
-// and the collections its home page links to. Neither place is an official list,
+// and the collections and products its home page links to. Neither place is an official list,
 // so each is reported separately: an empty one means the store changed shape and
 // that source needs another look.
 type CategoryIDs struct {
@@ -26,6 +26,9 @@ type CategoryIDs struct {
 	// are tracked under ("collection:apparel"). Most belong to a category, whose
 	// page already lists their products; a region may link none.
 	Collections []string
+	// Products are the slugs of the products the home page links to. Some are on
+	// no category page, and some have no page of their own.
+	Products []string
 }
 
 var (
@@ -61,6 +64,15 @@ func (c *Client) FetchCategoryIDs(ctx context.Context, region config.Region) (Ca
 	}
 	slices.Sort(out.Collections)
 	out.Collections = slices.Compact(out.Collections)
+
+	// Under the region's own path, since the store's image addresses have
+	// /products/ in them too.
+	productLinkRe := regexp.MustCompile(`"/` + regexp.QuoteMeta(region.Path) + `/(?:[a-z0-9-]+/)*products/([a-z0-9]+(?:-[a-z0-9]+)*)["?#]`)
+	for _, m := range productLinkRe.FindAllSubmatch(home, -1) {
+		out.Products = append(out.Products, string(m[1]))
+	}
+	slices.Sort(out.Products)
+	out.Products = slices.Compact(out.Products)
 
 	js, err := c.appBundle(ctx, page, home)
 	if err != nil {

@@ -86,6 +86,27 @@ the design assumes failure is normal and loud (see Failure handling).
   a new category, else each as a new subcategory, and a collection as a new
   collection), as are their products. Announcements wait in `categories.notice`
   until sent.
+- **Hidden products.** Some products a region sells are on none of its category
+  pages: the store leaves them off with a tag (`exclude-from-store-grid:za`), or
+  the region has no page for their category at all (the UAE sells the UNAS Pro
+  without a network storage page). Only the product's own page says it exists,
+  so each cycle asks for up to five pages worth trying (`searchHidden`): those
+  a region's home page links to (read along with its categories), and those of
+  products any other region has. One for sale, or linked from the home page, is
+  tracked (`source = hidden`) and, as no category page covers it, requested
+  individually at its region's rate. One that is sold out is left alone: most
+  of what the store hides is discontinued (in January 2027, 16 of the 24 such
+  products found in Canada were sold out). Whatever had nothing to track is
+  asked for again after a week (`hidden_checks`). A page that fails is left for
+  a day (`fetch_skips`), and a block ends the cycle. At 13 regions the first
+  look takes about three days. It is silent, region by region: once everything
+  worth trying in one has been tried (`hidden_baselines`), finds are announced
+  as new, except a product an earlier look found sold out. A region isn't
+  searched before its categories and collections have a baseline. If a category
+  page comes to list a hidden product, it becomes `discovered`. At 100 hidden
+  products the search stops, with an alert, since each costs requests of its
+  own. A product that is hidden everywhere and that no home page links to isn't
+  found.
 - **Regions.** Category ids are the same in every region, but each sells a
   different range (Japan has a handful of products in a category the US has 37 in).
   Each cycle, every region gets a group for every category any region's products
@@ -452,6 +473,7 @@ The watch list is the `items` table, not the config. Each row has a `source`:
 `config` rows are reconciled with the config's `items` at startup (added, or
 removed if no longer listed) and `ui` rows are added through the web UI and
 never touched by the reconcile; `discovered` rows come from category pages and
+`hidden` ones from the search for products no category page lists, and both
 are likewise left alone. Once a poll resolves an item, its row records
 the product ID, which is how the UI tells "tracked, waiting for first check"
 from "tracked and seen".
