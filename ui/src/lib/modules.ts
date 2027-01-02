@@ -1,28 +1,15 @@
 import { baseSlug } from './convertPlan';
 import { wanPort, type Internet } from './ispPort';
 import type { DerivedLine, PlanCheck } from './planChecks';
+import { factBySlug } from './productFacts';
 import { formatSpeed } from './requirements';
 import { isGatewayLine, isWanSwitchLine, shadowPair } from './roles';
 import { internetAtGateways, unitLabel, wanPortFit, withoutSlowestCopper } from './shadow';
 
-/** An RJ45 module: what turns an SFP-style port into a copper one. */
-export interface Rj45Module {
-  /** The port it is made for. An SFP module also goes in a faster cage; an SFP+ one doesn't go in an SFP cage. */
-  form: 'sfp' | 'sfp+';
-  /** The slowest and the fastest link it makes, in Mbps. */
-  min: number;
-  max: number;
-}
-
-/**
- * The RJ45 modules the store sells, by slug, slowest first. Their specs say this only in words the derivation doesn't read, so it is
- * stated here.
- */
-export const RJ45_MODULES: Record<string, Rj45Module> = {
-  'rj45-to-sfp-module': { form: 'sfp', min: 10, max: 1000 },
-  'uacc-cm-rj45-mg': { form: 'sfp+', min: 1000, max: 10_000 },
-};
-export const MODULE_SLUGS = Object.keys(RJ45_MODULES);
+/** The RJ45 modules the store sells, by slug. */
+const RJ45_MODULES = factBySlug('rj45Module');
+/** Their slugs, slowest first. */
+export const MODULE_SLUGS = Object.keys(RJ45_MODULES).sort((a, b) => RJ45_MODULES[a]!.max - RJ45_MODULES[b]!.max);
 
 /** The module a product is (by its slug in any region), if it is one. */
 export const moduleSlug = (slug: string | undefined): string | undefined =>

@@ -1,4 +1,5 @@
 import type { Derived } from '../api/types';
+import { factBySlug } from './productFacts';
 
 /** The drive sizes (TB) the plan offers an NVR's bays: what the store sells, less the 8 TB one. */
 export const DRIVE_SIZES_TB: readonly number[] = [1, 4, 10, 16, 24];
@@ -29,7 +30,7 @@ export function fixedStorageTb(d: Derived | null): number {
 }
 
 /** The recorders sold with a drive already in a bay, by slug, and its size in TB. The specs' figures don't say so. */
-export const INCLUDED_DRIVE_TB: Record<string, number> = { 'unvr-instant-kit': 1 };
+export const INCLUDED_DRIVE_TB = factBySlug('includedDriveTb');
 
 /** One way to protect a set of drives, and how many drives' worth of data it leaves room for. */
 export interface RaidOption {

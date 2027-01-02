@@ -1,0 +1,41 @@
+{
+  "uacc-ai-port-rm": { "rackMount": { "fits": ["up-ai-port"], "capacity": 6, "units": 1 } },
+  "uacc-ai-key-rm": { "rackMount": { "fits": ["ai-key"], "capacity": 3, "units": 1 } },
+  "ckg2-rack-mount": { "rackMount": { "fits": ["uck-g2-ssd"], "capacity": 1, "units": 1 } },
+  "uacc-pro-max-16-rm": {
+    "rackMount": { "fits": ["usw-pro-max-16", "usw-pro-max-16-poe"], "capacity": 1, "units": 1 }
+  },
+  "uacc-ucg-industrial-rm": { "rackMount": { "fits": ["ucg-industrial"], "capacity": 1, "units": 1 } },
+
+  "toolless-mini-rack": { "openFramePosts": 4 },
+  "uacc-rack-vmb": {
+    "comment": "A bracket that holds equipment flat against a wall, by its ears alone.",
+    "openFramePosts": 2
+  },
+  "uacc-rack-panel-patch-blank-24": { "rackUnits": 1, "shallow": true },
+  "uacc-rack-panel-ocd": { "unitsInSku": true, "shallow": true },
+
+  "usp-pdu-pro": { "rackUnits": 2, "acSockets": { "kind": "pdu", "sockets": 16, "rack": true } },
+  "usp-pdu-hd": {
+    "comment": "Mounts vertically on the side of a rack rail, so it is in the rack but takes no rack units.",
+    "rackUnits": 0,
+    "shallow": true,
+    "acSockets": { "kind": "pdu", "sockets": 24, "rack": true }
+  },
+  "ups-tower": { "acSockets": { "kind": "ups", "sockets": 8, "rack": false } },
+  "ups-2u": { "acSockets": { "kind": "ups", "sockets": 8, "rack": true } },
+  "ups-2u-pro": { "acSockets": { "kind": "ups", "sockets": 8, "rack": true } },
+  "uacc-adapter-ac-210w": { "acAdapterWatts": 210 },
+
+  "rj45-to-sfp-module": { "rj45Module": { "form": "sfp", "min": 10, "max": 1000 } },
+  "uacc-cm-rj45-mg": { "rj45Module": { "form": "sfp+", "min": 1000, "max": 10000 } },
+
+  "unifi-hosting": {
+    "hostedController": {
+      "roles": ["network"],
+      "managedDevices": 1000,
+      "note": "A monthly subscription: the price is per month."
+    }
+  },
+  "unvr-instant-kit": { "includedDriveTb": 1 }
+}

@@ -1,6 +1,7 @@
 import type { Derived, PoEScenario } from '../api/types';
 import { lineKey } from './plan';
 import type { DerivedLine } from './planChecks';
+import { factBySlug } from './productFacts';
 import { POE_CLASSES } from './requirements';
 
 /**
@@ -23,7 +24,9 @@ export function scenarioCode(name: string): number {
  * The AC adapters the store sells separately, by their watts, as products. The store gives no list of which
  * adapter a switch takes, so the scenarios' names ("210W AC adapter input") are matched to these.
  */
-export const ADAPTER_PRODUCTS: Record<number, string> = { 210: 'uacc-adapter-ac-210w' };
+const ADAPTER_PRODUCTS: Record<number, string> = Object.fromEntries(
+  Object.entries(factBySlug('acAdapterWatts')).map(([slug, watts]) => [watts, slug]),
+);
 
 const ADAPTER = /(\d+)\s*W\s+(?:AC|PoE)?\s*adapter/i;
 
