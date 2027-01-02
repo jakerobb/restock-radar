@@ -1,4 +1,4 @@
-import { test, expect, amount, openRow, choose } from './test';
+import { test, expect, amount, openRow, choose, openAdd, closeAdd } from './test';
 
 test('a product added to the plan is priced there, and can be removed', async ({ page }) => {
   await page.goto('/p/us/ucg-fiber');
@@ -35,7 +35,7 @@ test('a third-party switch powered by PoE needs a PoE port in the plan, and take
   await page.goto('/plan');
   const checks = page.getByRole('region', { name: 'Does it add up?' });
   const dialog = page.getByRole('dialog');
-  await choose(page, 'Add to the plan', 'Add third-party gear');
+  await openAdd(page, 'Third-party gear');
   await dialog.getByRole('textbox', { name: /^Name/ }).fill('Desk switch');
   await dialog.getByLabel('Powered by').selectOption('PoE');
   await dialog.getByLabel('Own draw, watts').fill('4');
@@ -44,8 +44,12 @@ test('a third-party switch powered by PoE needs a PoE port in the plan, and take
   await expect(page.getByRole('region', { name: 'Plan' })).toContainText('powered by PoE (4 W)');
   await expect(checks).toContainText('nothing in the plan supplies PoE');
 
-  await choose(page, 'Add to the plan', 'Add third-party gear');
+  // The form is ready for another, its name empty and the rest as it was.
+  await expect(dialog.getByRole('textbox', { name: /^Name/ })).toBeFocused();
+  await expect(dialog.getByRole('textbox', { name: /^Name/ })).toHaveValue('');
   await dialog.getByRole('textbox', { name: /^Name/ }).fill('Closet switch');
+  await dialog.getByLabel('Powered by').selectOption('Mains');
+  await dialog.getByLabel('Mounting').selectOption('1U rack-mount');
   await dialog.getByRole('group', { name: 'Ports 1' }).getByLabel('PoE out').selectOption('PoE+');
   await dialog.getByLabel('PoE budget, watts').fill('60');
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
@@ -71,7 +75,7 @@ test('what is owned is marked for the whole plan, and leaves the total', async (
   await page.getByRole('link', { name: 'In plan (1)' }).click();
   const totals = page.getByLabel('Totals');
   await expect(totals).toContainText(/Total \$[1-9]/);
-  await choose(page, 'Plan actions', 'Mark what I own');
+  await choose(page, 'Mark what I own');
   const dialog = page.getByRole('dialog', { name: 'Mark what you own' });
   await dialog.getByRole('checkbox', { name: 'Everything' }).check();
   await expect(dialog.getByRole('checkbox', { name: /^Cloud Gateway Fiber/ })).toBeChecked();
@@ -82,16 +86,50 @@ test('what is owned is marked for the whole plan, and leaves the total', async (
   await expect(totals).toContainText('Total $0');
 });
 
-test('the third-party gear form fits on a phone', async ({ page }) => {
+test('several products are added in a row from the keyboard, in a plan just started', async ({ page }) => {
   await page.goto('/plan');
-  await choose(page, 'Add to the plan', 'Add third-party gear');
+  await choose(page, 'New plan');
+  await page.keyboard.press('Enter'); // the name suggested
+  const dialog = page.getByRole('dialog', { name: 'Add to the plan' });
+  const added = dialog.getByRole('status', { name: 'Last added' });
+  await expect(dialog.getByRole('combobox', { name: 'Search products to add' })).toBeFocused();
+  await page.keyboard.type('Cloud Gateway Fiber');
+  await page.keyboard.press('Enter');
+  await expect(added).toHaveText('Added Cloud Gateway Fiber');
+  await page.keyboard.type('Switch Aggregation'); // in place of what was typed before
+  await page.keyboard.press('Enter');
+  await expect(added).toHaveText('Added Switch Aggregation');
+  await page.keyboard.press('Enter');
+  await expect(added).toHaveText('Added Switch Aggregation (2 in the plan)');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  const plan = page.getByRole('region', { name: 'Plan', exact: true });
+  await expect(plan.getByRole('spinbutton')).toHaveCount(2);
+  await expect(plan.getByRole('spinbutton', { name: 'Quantity of Switch Aggregation' })).toHaveValue('2');
+});
+
+test('the Add dialog fits on a phone, with its way out at the top', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/plan');
+  await page.getByRole('button', { name: 'Add to the plan', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('group', { name: 'Ports 1' })).toBeVisible();
   // An ordinary phone, and about the narrowest there is.
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 });
-    expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth), `at ${width} px`).toBe(0);
+    for (const tab of ['Products', 'Devices', 'Third-party', 'APs', 'Cameras']) {
+      await dialog.getByRole('tab', { name: tab }).click();
+      const panel = dialog.getByRole('tabpanel').locator('> :not([hidden])');
+      expect(await panel.evaluate((d) => d.scrollWidth - d.clientWidth), `${tab} at ${width} px`).toBe(0);
+    }
+    const box = (await dialog.boundingBox())!;
+    // All of the screen, but for the room this browser leaves for the page's scrollbar and a phone doesn't.
+    expect(box).toMatchObject({ x: 0, y: 0, height: 800 });
+    expect(width - box.width).toBeLessThan(20);
+    const out = (await dialog.getByRole('button', { name: 'Done' }).boundingBox())!;
+    expect(out.y + out.height).toBeLessThan(80);
   }
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(dialog).toHaveCount(0);
 });
 
 test('the plan fits on a phone, its table scrolling by itself', async ({ page }) => {
@@ -121,8 +159,8 @@ test('a device goes on the switch it is said to plug into, also for whoever open
   const checks = page.getByRole('region', { name: 'Does it add up?' });
   const dialog = page.getByRole('dialog');
   // The house switch gives PoE and the garage one doesn't.
-  for (const name of ['House switch', 'Garage switch']) {
-    await choose(page, 'Add to the plan', 'Add third-party gear');
+  await openAdd(page, 'Third-party gear');
+  for (const name of ['Garage switch', 'House switch']) {
     await dialog.getByRole('textbox', { name: /^Name/ }).fill(name);
     if (name === 'House switch') {
       await dialog.getByRole('group', { name: 'Ports 1' }).getByLabel('PoE out').selectOption('PoE+');
@@ -130,9 +168,10 @@ test('a device goes on the switch it is said to plug into, also for whoever open
     }
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
   }
-  await choose(page, 'Add to the plan', 'Add device or drop');
+  await page.getByRole('tab', { name: 'Devices & drops' }).click();
   await dialog.getByRole('button', { name: 'PoE camera or phone' }).click();
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await closeAdd(page);
 
   const pick = plan.getByRole('combobox', { name: 'What PoE device plugs into' });
   await openRow(page, 'PoE device');

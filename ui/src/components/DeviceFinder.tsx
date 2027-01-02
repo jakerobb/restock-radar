@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Derived, Product } from '../api/types';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { buildCatalog, type CatalogRow } from '../lib/catalog';
 import { productRef } from '../lib/compare';
 import {
@@ -30,7 +31,8 @@ import type { Internet } from '../lib/ispPort';
 import type { Powering } from '../lib/powering';
 import { formatSpeed } from '../lib/requirements';
 import type { Hosting } from '../lib/roles';
-import { FinderCard, FinderFact, FinderOption, MoreOptions, OptionList } from './Finder';
+import { FinderFact, FinderOption, MoreOptions, OptionList } from './Finder';
+import { PlanRegionNotice } from './PlanRegionNotice';
 import { Select } from './ui/Select';
 
 export type DeviceKind = 'ap' | 'camera';
@@ -100,7 +102,7 @@ function DeviceRow({
   o: ListedDevice;
   kind: DeviceKind;
   label?: string;
-  onAdd: (lines: PlanLine[]) => void;
+  onAdd: (line: PlanLine) => void;
 }) {
   return (
     <FinderOption
@@ -112,7 +114,7 @@ function DeviceRow({
       onAdd={() => {
         const line = lineFor(o.row.product, o.qty);
         if (line) {
-          onAdd([line]);
+          onAdd(line);
         }
       }}
     >
@@ -136,11 +138,13 @@ function CountInput({
   value,
   label,
   max = MAX_QTY,
+  autoFocus,
   onChange,
 }: {
   value: number;
   label: string;
   max?: number;
+  /** Whether a dialog it is in puts the focus here. */ autoFocus?: true;
   onChange: (n: number) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -151,6 +155,7 @@ function CountInput({
       max={max}
       className="w-16 rounded-lg border border-line bg-surface px-2 py-1 text-right text-ink"
       aria-label={label}
+      data-autofocus={autoFocus}
       value={draft ?? value}
       onChange={(e) => {
         setDraft(e.target.value);
@@ -216,7 +221,6 @@ export function DeviceFinder({
   keepDays,
   internet,
   onAdd,
-  onClose,
 }: {
   kind: DeviceKind;
   plan: DerivedLine[];
@@ -228,8 +232,7 @@ export function DeviceFinder({
   keepDays?: number;
   /** The plan's internet connection, which takes a port of its gateway. */
   internet?: Internet;
-  onAdd: (lines: PlanLine[]) => void;
-  onClose: () => void;
+  onAdd: (line: PlanLine) => void;
 }) {
   const [qty, setQty] = useState(1);
   const [areaText, setAreaText] = useState('');
@@ -256,6 +259,8 @@ export function DeviceFinder({
       internet,
     });
   }, [kind, plan, products, derived, qty, area, inStock, ap, cam, hosting, powering, keepDays, internet]);
+  // What is typed in first. Not on a touch screen, where the keyboard would come up over the suggestions.
+  const autoFocus = useMediaQuery('(pointer: coarse)') ? undefined : true;
   const noun = NOUN[kind];
   const filtering =
     inStock ||
@@ -264,8 +269,9 @@ export function DeviceFinder({
   const heading = `${kind === 'ap' ? 'Access points' : 'Cameras'} to add`;
 
   return (
-    <FinderCard title={heading} plan={plan} onClose={onClose}>
-      <p className="hint mt-1">
+    <section aria-label={heading}>
+      <PlanRegionNotice refs={plan.map((l) => l.view.line.ref)} />
+      <p className="hint">
         Each is tried in the plan, as many as you ask for, and says whether the plan takes{' '}
         {qty === 1 && !area ? 'it' : 'them'} as it is or what it would then fall short on
         {kind === 'ap'
@@ -280,7 +286,12 @@ export function DeviceFinder({
         <legend className="sr-only">Narrow the suggestions</legend>
         <label className="inline-flex items-center gap-1.5">
           <span className="text-muted">{area ? 'At least:' : 'How many:'}</span>
-          <CountInput value={qty} label={`How many ${noun.many}`} onChange={setQty} />
+          <CountInput
+            value={qty}
+            label={`How many ${noun.many}`}
+            autoFocus={kind === 'camera' ? autoFocus : undefined}
+            onChange={setQty}
+          />
         </label>
         {kind === 'ap' && (
           <label className="inline-flex items-center gap-1.5">
@@ -290,6 +301,7 @@ export function DeviceFinder({
               min={1}
               step="any"
               placeholder="Any"
+              data-autofocus={autoFocus}
               className="w-24 rounded-lg border border-line bg-surface px-2 py-1 text-right text-ink"
               aria-label={`Area to cover, in ${AREA_UNIT[areaMetric]}`}
               value={areaText}
@@ -425,6 +437,6 @@ export function DeviceFinder({
           ))}
         </MoreOptions>
       )}
-    </FinderCard>
+    </section>
   );
 }

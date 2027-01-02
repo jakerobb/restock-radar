@@ -12,16 +12,33 @@ that fix what falls short.
   whole: rename it, start another, [mark what you own](#what-you-already-own),
   convert it to another region, clear it or delete it. Clearing and deleting ask
   first.
-- **"Add"** is everything that puts something in a plan. "Add product" opens a
-  quick search (name, SKU, category; arrow keys and Enter, or click) that adds a
-  product straight to the plan. A device or drop and third-party gear are
-  described instead. [Finders](#the-finders) for an access point, a camera, a
-  switch and a rack are here, whether or not the plan is short of one, and open
-  one at a time. "Import from UniFi" is too, though it makes a new plan.
+- **"Add"** opens a dialog with [everything that puts something in a plan](#adding-to-a-plan).
 - **What is done with a finished plan** has buttons of its own: the UniFi cart,
   watching it (on the public site) and sharing it.
 
-A shared plan has no menus: it can be converted, put in the cart and shared.
+A shared plan has none of the first two: it can be converted, put in the cart and
+shared.
+
+## Adding to a plan
+
+The "Add" dialog has a tab for each way to add something. It stays open, so
+several things can be added in a row, and says what the last one was. Starting a
+new plan opens it.
+
+- **UniFi products** is a quick search (name, SKU, category; arrow keys and
+  Enter, or click). What was typed stays, selected: typing starts another search,
+  and Enter adds another of the same.
+- **Devices & drops** and **Third-party gear** are described instead. After one is
+  added, the name and the number start again and the rest is kept, for another
+  like it.
+- **Access points** and **Cameras** are [finders](#the-finders). What they suggest
+  is worked out again after each one added.
+- **The focus** goes to the first thing to type in on each tab. On a touch screen
+  the finders don't take it, since the keyboard would cover what they suggest. A
+  tab keeps what was typed in it while another is shown.
+- **"Import from UniFi"** is in the corner and not a tab, since it makes a new plan.
+- **On a phone** the dialog fills the screen, with "Done" and what was last added
+  at the top, where the keyboard doesn't cover them.
 
 ## The rows
 
@@ -459,10 +476,14 @@ arrangement the checks found, not to scale.
 
 When something falls short, the plan offers to fix it, with a button under the
 check that says so. When one finder could fix several checks, each has its
-button. Finders open one at a time, and the page scrolls to the one opened. An
-access point, a camera, a switch or a rack can also be looked for at any time,
-from the ["Add" menu](#the-toolbar). Each suggestion says how a switch is
-powered, and the full list of what would work can be expanded.
+button. Finders open one at a time, and the page scrolls to the one opened. Each
+suggestion says how a switch is powered, and the full list of what would work can
+be expanded.
+
+Some can be used when nothing falls short too. A switch or a rack has its button
+at the foot of the checks' "Network" or "Physical Space" section when no check
+offers it, and access points and cameras are in the
+["Add" dialog](#adding-to-a-plan).
 
 **Find a switch** covers a shortfall of PoE power, ports or SFP uplinks. It
 tries every PoE switch we track added to the plan (and a few of the same) and

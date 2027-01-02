@@ -11,7 +11,7 @@ import { Button } from './ui/Button';
 import { Card } from './ui/Card';
 
 /**
- * The frame every plan finder shares: a card under the plan's checks, titled with what it looks for, with a way to close
+ * The frame the finders under the plan's checks share (those in the Add dialog have its tabs instead): a card under the plan's checks, titled with what it looks for, with a way to close
  * it and a note when the plan mixes store regions. What it asks and what it finds are the finder's own.
  */
 export function FinderCard({

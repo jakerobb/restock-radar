@@ -24,7 +24,8 @@ interface TabsProps<Id extends string> {
   label: string;
   tabs: readonly Tab<Id>[];
   selected: Id;
-  onSelect: (id: Id) => void;
+  /** Called with the tab chosen, and whether the arrow keys chose it, which leaves the focus on the tab. */
+  onSelect: (id: Id, byArrow: boolean) => void;
   /** Classes for the tab row, such as its top margin. */
   className?: string;
   /** Classes for the panel below the row. */
@@ -66,7 +67,7 @@ export function Tabs<Id extends string>({
     }
     e.preventDefault();
     const t = tabs[(next + tabs.length) % tabs.length]!;
-    onSelect(t.id);
+    onSelect(t.id, true);
     document.getElementById(tabId(t.id))?.focus();
   };
 
@@ -82,7 +83,7 @@ export function Tabs<Id extends string>({
             aria-selected={selected === t.id}
             aria-controls={panelId(t.id)}
             tabIndex={selected === t.id ? 0 : -1}
-            onClick={() => onSelect(t.id)}
+            onClick={() => onSelect(t.id, false)}
             onKeyDown={(e) => move(e, i)}
             className={tabClasses(selected === t.id)}
           >

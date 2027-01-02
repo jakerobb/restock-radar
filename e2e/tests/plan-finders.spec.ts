@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openRow, openSettings, choose } from './test';
+import { test, expect, openRow, openSettings, openAdd, closeAdd } from './test';
 
 // The plan page's finders, each suggesting products that would do and adding one. Which they
 // suggest depends on the day's stock, so the tests take the first and check what it did.
@@ -32,22 +32,22 @@ const check = (page: Page, label: string) =>
 
 test('an access point is found for a plan', async ({ page }) => {
   await planWithGateway(page);
-  await choose(page, 'Add to the plan', 'Find an access point');
+  await openAdd(page, 'Access points');
   await takeFirst(page, 'Access points to add');
+  await expect(page.getByRole('status', { name: 'Last added' })).toContainText('Added ');
+  await closeAdd(page);
   await expect(page.getByRole('region', { name: 'Access points to add' })).toHaveCount(0);
 });
 
 test('enough access points are found to cover an area', async ({ page }) => {
   await planWithGateway(page);
-  await choose(page, 'Add to the plan', 'Find an access point');
+  await openAdd(page, 'Access points');
   // More than any one access point covers.
   await page.getByRole('spinbutton', { name: 'Area to cover, in ft²' }).fill('20000');
   await takeFirst(page, 'Access points to add');
   await expect.poll(async () => Number(await quantities(page).last().inputValue())).toBeGreaterThan(1);
 
-  // Asked again, the plan has enough.
-  await choose(page, 'Add to the plan', 'Find an access point');
-  await page.getByRole('spinbutton', { name: 'Area to cover, in ft²' }).fill('20000');
+  // Now the plan has enough.
   await expect(page.getByRole('region', { name: 'Access points to add' })).toContainText('covers the area already');
 });
 
@@ -55,7 +55,7 @@ test('a third-party access point counts toward the area, also for whoever opens 
   await page.goto('/plan');
   const plan = page.getByRole('region', { name: 'Plan', exact: true });
   const dialog = page.getByRole('dialog');
-  await choose(page, 'Add to the plan', 'Add third-party gear');
+  await openAdd(page, 'Third-party gear');
   await dialog.getByLabel('What it is').selectOption('Access point');
   await dialog.getByRole('textbox', { name: /^Name/ }).fill('Hall AP');
   await dialog.getByLabel('One covers, ft²').fill('2000');
@@ -63,12 +63,13 @@ test('a third-party access point counts toward the area, also for whoever opens 
   const summary = 'PoE+ (up to 25.5 W); indoor; covers 2,000 ft²';
   await expect(plan).toContainText(summary);
 
-  await choose(page, 'Add to the plan', 'Find an access point');
+  await page.getByRole('tab', { name: 'Access points' }).click();
   const finder = page.getByRole('region', { name: 'Access points to add' });
   await finder.getByRole('spinbutton', { name: 'Area to cover, in ft²' }).fill('3000');
   await expect(finder).toContainText('Counted from the plan: Hall AP. That leaves about 1,500 ft² to cover.');
   await finder.getByLabel('Where it goes').selectOption('Outdoors');
   await expect(finder).not.toContainText('Counted from the plan');
+  await closeAdd(page);
 
   await page.getByRole('button', { name: 'Share this plan' }).click();
   const link = await dialog.getByRole('textbox', { name: 'Link to this plan' }).inputValue();
@@ -80,7 +81,7 @@ test('a third-party access point counts toward the area, also for whoever opens 
 
 test('a switch is found that leaves the ports asked for free', async ({ page }) => {
   await planWithGateway(page);
-  await choose(page, 'Add to the plan', 'Find a switch');
+  await page.getByRole('button', { name: 'Find a switch' }).click();
   const finder = page.getByRole('region', { name: 'Switches that would cover it' });
   await expect(finder.getByText(/^The plan already has/)).toBeVisible();
 
@@ -118,9 +119,10 @@ test('RJ45 modules are found for copper devices on an SFP+ switch', async ({ pag
   await expect(check(page, 'RJ45 modules:')).toHaveCount(0);
 
   const dialog = page.getByRole('dialog');
-  await choose(page, 'Add to the plan', 'Add device or drop');
+  await openAdd(page, 'Devices & drops');
   await dialog.getByRole('button', { name: 'NAS' }).click();
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await closeAdd(page);
   await expect(check(page, 'RJ45 modules:')).toContainText('the plan has none');
 
   await check(page, 'RJ45 modules:').getByRole('button', { name: 'Find RJ45 modules' }).click();
@@ -134,8 +136,9 @@ test('RJ45 modules are found for copper devices on an SFP+ switch', async ({ pag
 
 test('a camera is found for a plan, then an NVR to record it', async ({ page }) => {
   await planWithGateway(page);
-  await choose(page, 'Add to the plan', 'Find a camera');
+  await openAdd(page, 'Cameras');
   await takeFirst(page, 'Cameras to add');
+  await closeAdd(page);
   // The gateway was recording it.
   await expect(page.getByRole('button', { name: 'Find an NVR' })).toHaveCount(0);
 

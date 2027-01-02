@@ -61,11 +61,23 @@ export const test = base.extend<{
   ],
 });
 
-/** Chooses something from one of the build plan's menus. */
-export async function choose(page: Page, menu: 'Add to the plan' | 'Plan actions', item: string) {
-  await page.getByRole('button', { name: menu, exact: true }).click();
+/** Chooses something from the build plan's "⋯" menu. */
+export async function choose(page: Page, item: string) {
+  await page.getByRole('button', { name: 'Plan actions', exact: true }).click();
   await page.getByRole('menuitem', { name: item }).click();
 }
+
+/** Opens the build plan's Add dialog on one of its tabs. */
+export async function openAdd(
+  page: Page,
+  tab: 'UniFi products' | 'Devices & drops' | 'Third-party gear' | 'Access points' | 'Cameras',
+) {
+  await page.getByRole('button', { name: 'Add to the plan', exact: true }).click();
+  await page.getByRole('tab', { name: tab }).click();
+}
+
+/** Closes the Add dialog, which stays open as things are added. */
+export const closeAdd = (page: Page) => page.getByRole('button', { name: 'Done', exact: true }).click();
 
 /** Opens the build plan's settings that go for the whole of it: the internet connection and the footage to keep. */
 export const openSettings = (page: Page) => page.getByRole('button', { name: ', options for the whole plan' }).click();

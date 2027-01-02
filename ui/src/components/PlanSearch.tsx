@@ -4,7 +4,6 @@ import { suggestionClasses, useCombobox } from '../hooks/useCombobox';
 import { productRef } from '../lib/compare';
 import { matchesQuery } from '../lib/filter';
 import { lineFor, type PlanLine } from '../lib/plan';
-import { Dialog } from './Dialog';
 import { PlanRegionNotice } from './PlanRegionNotice';
 import { ProductSuggestion } from './ProductSuggestion';
 import { TextInput } from './ui/TextInput';
@@ -27,22 +26,22 @@ export function searchProducts(products: Product[], query: string): Product[] {
     .map((x) => x.p);
 }
 
-/** A quick search over the catalog; picking a result (click, or arrows and Enter) adds it to the plan. Esc closes it. */
+/**
+ * A quick search over the catalog; picking a result (click, or arrows and Enter) adds it to the plan. What was typed stays,
+ * selected, so that typing starts another search and Enter adds another of the same.
+ */
 export function PlanSearch({
   products,
   inPlan,
   refs,
   onAdd,
-  onClose,
 }: {
   products: Product[];
   inPlan: (ref: string) => number;
   /** What the plan holds, "region/slug" each. */ refs: string[];
   onAdd: (line: PlanLine) => void;
-  onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
-  const [added, setAdded] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const matches = useMemo(() => searchProducts(products, query), [products, query]);
   const shown = matches.slice(0, MAX_RESULTS);
@@ -53,12 +52,14 @@ export function PlanSearch({
       return;
     }
     onAdd(line);
-    setAdded(p.title);
+    if (document.activeElement === inputRef.current) {
+      inputRef.current?.select();
+    }
   };
   const combo = useCombobox({ items: shown, onPick: pick });
 
   return (
-    <Dialog title="Add a product" onClose={onClose}>
+    <div className="flex h-full flex-col">
       <PlanRegionNotice refs={refs} onSwitched={() => inputRef.current?.focus()} />
       <TextInput
         ref={inputRef}
@@ -71,20 +72,15 @@ export function PlanSearch({
         onChange={(e) => {
           setQuery(e.target.value);
           combo.setActive(0);
-          setAdded(null);
         }}
       />
       <p className="hint mt-2 min-h-5" role="status">
-        {added
-          ? `Added ${added}.`
-          : query.trim() && shown.length === 0
-            ? 'Nothing matches.'
-            : 'Click a result, or use ↑ ↓ and Enter, to add it.'}
+        {query.trim() && shown.length === 0 ? 'Nothing matches.' : 'Click a result, or use ↑ ↓ and Enter, to add it.'}
       </p>
       <ul
         {...combo.listProps}
         aria-label="Matching products"
-        className="mt-1 max-h-80 divide-y divide-line overflow-y-auto"
+        className="mt-1 min-h-40 flex-1 divide-y divide-line overflow-y-auto"
       >
         {shown.map((p, i) => {
           const count = inPlan(productRef(p));
@@ -93,6 +89,7 @@ export function PlanSearch({
               key={productRef(p)}
               {...combo.optionProps(i)}
               className={suggestionClasses(i === combo.current)}
+              onMouseDown={(e) => e.preventDefault()} // leaves the focus in the box
               onClick={() => pick(p)}
             >
               <ProductSuggestion product={p} note={count > 0 ? `in plan (${count})` : undefined} />
@@ -103,6 +100,6 @@ export function PlanSearch({
       {matches.length > shown.length && (
         <p className="mt-2 text-xs text-muted">{matches.length - shown.length} more; type more to narrow it down.</p>
       )}
-    </Dialog>
+    </div>
   );
 }
