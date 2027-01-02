@@ -176,36 +176,63 @@ describe('Find an NVR', () => {
     expect(screen.queryByRole('button', { name: 'Find an NVR' })).not.toBeInTheDocument();
   });
 
-  it("orders the Find buttons, and shows an open finder's button pressed rather than hiding it", async () => {
+  it('has each Find button under the checks it could fix, pressed while its finder is open', async () => {
     nvrCatalog();
     const user = userEvent.setup();
     setPlan([line({ ref: 'us/cam', sku: 'CAM-1', qty: 4, addedCents: 15000 })]);
     renderRoute('/plan');
-    await screen.findByLabelText('Does it add up?');
-    const order = [
-      'Find a gateway',
-      'Find a controller',
-      'Find an NVR',
-      'Find a switch',
-      'Find a PoE injector',
-      'Find a rack',
-    ];
-    const rank = (name: string) => order.findIndex((o) => name.startsWith(o));
-    const names = () => screen.getAllByRole('button', { name: /^Find / }).map((b) => b.textContent ?? '');
-    const shown = names();
-    expect(shown).toEqual(expect.arrayContaining(['Find an NVR', 'Find a switch']));
-    expect(shown.map(rank)).toEqual([...shown.map(rank)].sort((a, b) => a - b));
-    expect(shown.map(rank)).not.toContain(-1);
+    const card = await screen.findByLabelText('Does it add up?');
+    /** The buttons of each check that has any, by the check's name. */
+    const offers = () =>
+      Object.fromEntries(
+        within(card)
+          .getAllByRole('listitem')
+          .map((li) => [
+            li.textContent?.replace(/^\W*/, '').split(':')[0],
+            within(li)
+              .queryAllByRole('button', { name: /^Find / })
+              .map((b) => b.textContent),
+          ])
+          .filter(([, names]) => names!.length > 0),
+      );
+    const shown = offers();
+    expect(shown).toEqual({
+      'Protect controller (NVR)': ['Find an NVR'],
+      'PoE power': ['Find a switch'],
+    });
 
-    const nvr = screen.getByRole('button', { name: 'Find an NVR' });
-    expect(nvr).toHaveAttribute('aria-pressed', 'false');
-    await user.click(nvr);
+    const nvr = () => within(card).getByRole('button', { name: 'Find an NVR' });
+    expect(nvr()).toHaveAttribute('aria-pressed', 'false');
+    await user.click(nvr());
     expect(await screen.findByLabelText('NVRs that would cover it')).toHaveTextContent('Cheapest that fits');
-    expect(screen.getByRole('button', { name: 'Find an NVR' })).toHaveAttribute('aria-pressed', 'true');
-    expect(names()).toEqual(shown);
+    expect(nvr()).toHaveAttribute('aria-pressed', 'true');
+    expect(offers()).toEqual(shown);
+
+    // Another finder takes its place, so the one asked for is the one the page goes to.
+    await user.click(within(card).getByRole('button', { name: 'Find a switch' }));
+    expect(screen.queryByLabelText('NVRs that would cover it')).not.toBeInTheDocument();
+    expect(nvr()).toHaveAttribute('aria-pressed', 'false');
+    await user.click(nvr());
+    await user.click(nvr());
+    expect(screen.queryByLabelText('NVRs that would cover it')).not.toBeInTheDocument();
+    expect(nvr()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('brings a finder into view when its button opens it, and not when it closes it', async () => {
+    nvrCatalog();
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    });
+    const user = userEvent.setup();
+    setPlan([line({ ref: 'us/cam', sku: 'CAM-1', qty: 4, addedCents: 15000 })]);
+    renderRoute('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Find an NVR' }));
+    expect(scroll.mock.calls).toEqual([[{ behavior: 'smooth', block: 'nearest' }]]);
+    expect(scroll.mock.contexts[0]).toContainElement(screen.getByLabelText('NVRs that would cover it'));
     await user.click(screen.getByRole('button', { name: 'Find an NVR' }));
-    await waitFor(() => expect(screen.queryByText('Cheapest that fits')).not.toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'Find an NVR' })).toHaveAttribute('aria-pressed', 'false');
+    expect(scroll).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -345,14 +372,14 @@ describe('Find an access point or a camera', () => {
     expect(screen.getByRole('menuitem', { name: 'Clear the plan' })).toBeDisabled();
   });
 
-  it('offers a rack beside the checks only when what is in the plan does not fit its own', async () => {
+  it('offers a rack under the rack fit check only when what is in the plan does not fit its own', async () => {
     deviceCatalog();
     setDevices([
       { kind: 'rack', id: 'r', name: 'Small rack', count: 1, units: 1, posts: 4 },
       { kind: 'switch', id: 's', name: 'Big switch', count: 1, ports: [], rackUnits: 2 },
     ]);
     renderRoute('/plan');
-    expect(await screen.findByRole('button', { name: 'Find a rack' })).toBeInTheDocument();
+    expect((await screen.findByRole('button', { name: 'Find a rack' })).closest('li')).toHaveTextContent('Rack fit');
     act(() => setDevices([{ kind: 'rack', id: 'r', name: 'Big rack', count: 1, units: 12, posts: 4 }]));
     expect(screen.queryByRole('button', { name: 'Find a rack' })).not.toBeInTheDocument();
     await choose('Add to the plan', 'Find a rack');
@@ -439,7 +466,14 @@ describe('Find a gateway or controller', () => {
     renderRoute('/plan');
     expect(await screen.findByLabelText('Does it add up?')).toHaveTextContent('No gateway in the plan');
     expect(screen.getByLabelText('Does it add up?')).toHaveTextContent('No Network controller in the plan');
-    await user.click(screen.getByRole('button', { name: 'Find a gateway or controller' }));
+    // One finder fills both, so it is offered under both.
+    const buttons = screen.getAllByRole('button', { name: 'Find a gateway or controller' });
+    expect(buttons.map((b) => b.closest('li')?.textContent)).toEqual([
+      expect.stringContaining('No Network controller in the plan'),
+      expect.stringContaining('No gateway in the plan'),
+    ]);
+    await user.click(buttons[0]!);
+    buttons.forEach((b) => expect(b).toHaveAttribute('aria-pressed', 'true'));
     const finder = await screen.findByLabelText(/^What would fill /);
     await user.click(within(finder).getByRole('button', { name: 'Add The Gateway to the plan' }));
     await waitFor(() =>
@@ -488,7 +522,7 @@ describe('Running a controller elsewhere', () => {
     setup();
     const user = userEvent.setup();
     renderRoute('/plan');
-    await user.click(await screen.findByRole('button', { name: 'Find a gateway or controller' }));
+    await user.click((await screen.findAllByRole('button', { name: 'Find a gateway or controller' }))[0]!);
     const finder = await screen.findByLabelText(/^What would fill /);
     // The product's name is in the link, not repeated in the gray line under it.
     expect(within(finder).getAllByText(/The Gateway/)).toHaveLength(1);

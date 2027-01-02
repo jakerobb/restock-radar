@@ -445,9 +445,11 @@ arrangement the checks found, not to scale.
 ## The finders
 
 When something falls short, the plan offers to fix it, with a button under the
-checks. An access point, a camera, a switch or a rack can also be looked for at
-any time, from the ["Add" menu](#the-toolbar). Each suggestion says how
-a switch is powered, and the full list of what would work can be expanded.
+check that says so. When one finder could fix several checks, each has its
+button. Finders open one at a time, and the page scrolls to the one opened. An
+access point, a camera, a switch or a rack can also be looked for at any time,
+from the ["Add" menu](#the-toolbar). Each suggestion says how a switch is
+powered, and the full list of what would work can be expanded.
 
 **Find a switch** covers a shortfall of PoE power, ports or SFP uplinks. It
 tries every PoE switch we track added to the plan (and a few of the same) and

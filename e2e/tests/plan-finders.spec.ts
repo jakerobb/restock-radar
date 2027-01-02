@@ -123,7 +123,8 @@ test('RJ45 modules are found for copper devices on an SFP+ switch', async ({ pag
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(check(page, 'RJ45 modules:')).toContainText('the plan has none');
 
-  await page.getByRole('button', { name: 'Find RJ45 modules' }).click();
+  await check(page, 'RJ45 modules:').getByRole('button', { name: 'Find RJ45 modules' }).click();
+  await expect(page.getByRole('region', { name: 'RJ45 modules' }).getByRole('heading')).toBeInViewport();
   await takeFirst(page, 'RJ45 modules');
   await expect(check(page, 'RJ45 modules:')).toContainText('the plan has one');
   await expect(page.getByRole('button', { name: 'Find RJ45 modules' })).toHaveCount(0);

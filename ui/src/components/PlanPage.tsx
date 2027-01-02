@@ -53,6 +53,7 @@ import {
   type CheckVerdict,
   type DerivedLine,
   type TreeNode,
+  type PlanCheck,
 } from '../lib/planChecks';
 import { activeQty, APP_NAME, HOSTED_ROLES, shadowPair, type HostedRole, type Hosting } from '../lib/roles';
 import { availabilityNotes, statusInfo } from '../lib/status';
@@ -889,7 +890,6 @@ export default function PlanPage() {
   const wanShortfall = checks.some((c) => c.wanShortfall);
   // Something goes in a rack, or there is a rack: a rack can be looked for whether or not the plan's fits.
   const racking = checks.some((c) => c.id === 'rack' || c.id === 'rack-fit');
-  const rackShortfall = checks.some((c) => c.id === 'rack-fit' && (c.verdict === 'bad' || c.verdict === 'warn'));
   const missingRoles = checks.flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []));
   const roleShortfall = missingRoles.length > 0;
   const roleLabel = missingRoles.includes('gateway')
@@ -907,13 +907,13 @@ export default function PlanPage() {
     setFindingWan(false);
     setFindingDevice(null);
   };
-  // A finder opened from the Add menu, at the top of the page, appears well below it, so the page goes to it. Counted, so
-  // that asking for it again goes there again.
+  // A finder can appear well away from the button or menu that opened it, so the page goes to it: all the way from the Add
+  // menu, and only as far as it takes to see it from a button. A new object each time, so asking again goes there again.
   const findersArea = useRef<HTMLDivElement>(null);
-  const [asked, setAsked] = useState(0);
+  const [asked, setAsked] = useState<{ block: ScrollLogicalPosition } | null>(null);
   useEffect(() => {
-    if (asked > 0) {
-      findersArea.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    if (asked) {
+      findersArea.current?.scrollIntoView?.({ behavior: 'smooth', block: asked.block });
     }
   }, [asked]);
   const findFromMenu = (label: string, open: () => void): MenuItem => ({
@@ -922,7 +922,7 @@ export default function PlanPage() {
       closeFinders();
       setReplacing(null);
       open();
-      setAsked((n) => n + 1);
+      setAsked({ block: 'start' });
     },
   });
   const conversion = productData && {
@@ -942,26 +942,55 @@ export default function PlanPage() {
       : (productData.regions.find((r) => r !== region) ?? region),
   };
   const leaveShared = () => void navigate({ to: '/plan', replace: true });
-  // A finder's button stays where it is while the finder is open, shown pressed; pressing it again closes the finder.
-  const findButton = (label: string, open: boolean, setOpen: (open: boolean) => void) => (
+  // A finder's button stays where it is while the finder is open, shown pressed; pressing it again closes the finder. One is open at a time.
+  // One that fixes a check is filled in until its finder is open.
+  const findButton = (
+    label: string,
+    open: boolean,
+    setOpen: (open: boolean) => void,
+    variant: 'primary' | 'secondary' = 'primary',
+  ) => (
     <Button
       key={label}
-      variant="secondary"
+      variant={open ? 'secondary' : variant}
       aria-pressed={open}
-      className={cn('py-1 text-sm', open && 'border-accent bg-accent/10')}
+      className={cn(
+        'py-1 text-sm',
+        variant === 'primary' && 'border border-accent', // as tall filled in as when outlined
+        open && 'border-accent! bg-accent/10!', // over the outlined button's own
+      )}
       onClick={() => {
+        closeFinders();
         if (!open) {
           setReplacing(null);
+          setOpen(true);
+          setAsked({ block: 'nearest' });
         }
-        setOpen(!open);
       }}
     >
       {label}
     </Button>
   );
+  /** The finders that could fix what a check falls short on, which are offered under it. What can be looked for at any time is in the Add menu. */
+  const fixesFor = (c: PlanCheck) => (
+    <>
+      {c.roleShortfall && findButton(`Find ${roleLabel}`, findingRoles, setFindingRoles)}
+      {c.nvrShortfall && findButton('Find an NVR', findingNvr, setFindingNvr)}
+      {c.shortfall && findButton('Find a switch', finding, setFinding)}
+      {c.wanShortfall && findButton('Find a WAN switch', findingWan, setFindingWan)}
+      {c.injectorShortfall && findButton('Find a PoE injector', findingInjector, setFindingInjector)}
+      {c.modulesShort && findButton('Find RJ45 modules', findingModules, setFindingModules)}
+      {c.id === 'rack-fit' &&
+        (c.verdict === 'bad' || c.verdict === 'warn') &&
+        findButton('Find a rack', findingRack, setFindingRack)}
+    </>
+  );
   const deviceButtons = (['ap', 'camera'] as const).map((k) =>
-    findButton(k === 'ap' ? 'Find an access point' : 'Find a camera', findingDevice === k, (open) =>
-      setFindingDevice(open ? k : null),
+    findButton(
+      k === 'ap' ? 'Find an access point' : 'Find a camera',
+      findingDevice === k,
+      (open) => setFindingDevice(open ? k : null),
+      'secondary',
     ),
   );
   const deviceFinder = !shared && findingDevice && (
@@ -1453,6 +1482,7 @@ export default function PlanPage() {
                               {c.text}
                             </>
                           )}
+                          {!shared && <div className="mt-1.5 flex flex-wrap gap-2 empty:hidden">{fixesFor(c)}</div>}
                         </div>
                       </li>
                     ))}
@@ -1463,18 +1493,6 @@ export default function PlanPage() {
                 Based on published specifications and any corrections/additions. Unknown stats are labeled as such, not
                 guessed.
               </p>
-              {/* What would fix what falls short. What can be looked for at any time is in the Add menu. */}
-              {!shared && (
-                <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
-                  {roleShortfall && findButton(`Find ${roleLabel}`, findingRoles, setFindingRoles)}
-                  {nvrShortfall && findButton('Find an NVR', findingNvr, setFindingNvr)}
-                  {shortfall && findButton('Find a switch', finding, setFinding)}
-                  {wanShortfall && findButton('Find a WAN switch', findingWan, setFindingWan)}
-                  {injectorShortfall && findButton('Find a PoE injector', findingInjector, setFindingInjector)}
-                  {modulesShort && findButton('Find RJ45 modules', findingModules, setFindingModules)}
-                  {rackShortfall && findButton('Find a rack', findingRack, setFindingRack)}
-                </div>
-              )}
             </Card>
           );
           const finders = (
