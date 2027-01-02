@@ -1,0 +1,117 @@
+name: Monitor Publish
+
+# The public site's monitor (e2e/monitor/), which the homelab cluster runs. A
+# pull request that changes it builds the image and checks the live site with
+# it; merging publishes it. Apart from docker-publish.yml because the server
+# and the monitor change separately.
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/monitor-publish.yml
+      - e2e/monitor/**
+      - e2e/package.json
+      - e2e/package-lock.json
+      - e2e/playwright.monitor.config.ts
+      # The tests it runs are among these.
+      - e2e/tests/**
+      - e2e/tsconfig.json
+  push:
+    branches:
+      - main
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor-publish-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  image:
+    name: monitor-image
+    # Docker builds need a GitHub-hosted runner: the ARC pods have no daemon.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      published: ${{ steps.push.outcome == 'success' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # amd64 only: installing Chromium's libraries for arm64 would need slow
+      # emulation here, and the CronJobs pin amd64 nodes.
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: e2e
+          file: e2e/monitor/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: monitor:test
+          cache-from: type=gha,scope=monitor
+          cache-to: type=gha,mode=max,scope=monitor
+
+      # As the cluster runs it: no root, no capabilities, nothing writable but
+      # /tmp. Both at once, since neither depends on the other.
+      - name: Check the live site with it
+        run: |
+          check() {
+            docker run --rm --read-only --tmpfs /tmp --cap-drop ALL \
+              --security-opt no-new-privileges -e DRY_RUN=true monitor:test "$1"
+          }
+          check quick > quick.log 2>&1 & quick=$!
+          check browser > browser.log 2>&1 & browser=$!
+          status=0
+          wait "$quick" || status=1
+          wait "$browser" || status=1
+          tail -n +1 quick.log browser.log
+          exit "$status"
+
+      - name: Log in to Docker Hub
+        if: ${{ github.ref == 'refs/heads/main' }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Get date tag
+        id: date
+        run: echo "tag=$(date -u +%Y%m%d%H%M%S)" >> "$GITHUB_OUTPUT"
+
+      - name: Push
+        id: push
+        if: ${{ github.ref == 'refs/heads/main' }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: e2e
+          file: e2e/monitor/Dockerfile
+          platforms: linux/amd64
+          push: true
+          cache-from: type=gha,scope=monitor
+          tags: |
+            jakerobb/restock-radar-monitor:latest
+            jakerobb/restock-radar-monitor:${{ steps.date.outputs.tag }}
+
+      - name: Summarize image reference
+        if: ${{ github.ref == 'refs/heads/main' }}
+        env:
+          IMAGE: docker.io/jakerobb/restock-radar-monitor:${{ steps.date.outputs.tag }}@${{ steps.push.outputs.digest }}
+        run: echo "Published \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # As docker-publish.yml's: the homelab's Renovate opens the bump right away.
+  notify-homelab:
+    needs: image
+    if: ${{ needs.image.outputs.published == 'true' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Dispatch homelab's renovate-on-publish workflow
+        env:
+          GH_TOKEN: ${{ secrets.HOMELAB_DISPATCH_TOKEN }}
+        run: gh workflow run renovate-on-publish.yml --repo jakerobb/homelab --ref main

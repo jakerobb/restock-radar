@@ -294,6 +294,9 @@ it uploaded) or `publish failed; the previous snapshot is still served`, and
 was made. A failed publish is retried after a minute, doubling to 15, and
 never holds up the poller.
 
+The homelab cluster checks it from outside the service, as a visitor sees it,
+and alerts the owner: see [the site monitor](e2e/monitor/README.md).
+
 ## Push alerts
 
 With `push.enabled`, the service keeps a copy of the public subscribers, their

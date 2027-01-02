@@ -9,7 +9,7 @@ async function stat(card: Locator, label: string): Promise<number> {
   return number(await term.locator('xpath=following-sibling::dd[1]').innerText());
 }
 
-test("the status page's numbers agree with each other", async ({ page }) => {
+test("the status page's numbers agree with each other", { tag: '@monitor' }, async ({ page }) => {
   await page.goto('/status');
   const overview = page.getByRole('region', { name: 'Overview' });
   const products = await stat(overview, 'Tracked products');

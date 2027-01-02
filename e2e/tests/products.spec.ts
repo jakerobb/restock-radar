@@ -14,7 +14,7 @@ function productHeadings(page: Page) {
   return page.getByRole('main').getByRole('heading', { level: 2 });
 }
 
-test('the product list shows the products it counts', async ({ page }) => {
+test('the product list shows the products it counts', { tag: '@monitor' }, async ({ page }) => {
   await page.goto('/catalog');
   const all = await typeCount(page, 'All');
   expect(all).toBeGreaterThan(50);
@@ -39,7 +39,7 @@ test('the search box narrows the list', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: /^Alarm Control/ })).toHaveCount(0);
 });
 
-test('a product page shows its price and specs', async ({ page }) => {
+test('a product page shows its price and specs', { tag: '@monitor' }, async ({ page }) => {
   await page.goto('/p/us/ucg-fiber');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cloud Gateway Fiber');
 
@@ -62,7 +62,7 @@ test('searching from the navigation bar opens the product', async ({ page }) => 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cloud Gateway Fiber');
 });
 
-test('the home page searches as soon as you type', async ({ page }) => {
+test('the home page searches as soon as you type', { tag: '@monitor' }, async ({ page }) => {
   await page.goto('/');
   const box = page.getByRole('combobox', { name: 'Search products' });
   await expect(box).toBeFocused();
