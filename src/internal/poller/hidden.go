@@ -25,18 +25,20 @@ const (
 // maxHidden is how many hidden products are tracked before the search stops.
 // Each costs a request whenever its region is read, where a category page
 // covers dozens, so a store that stopped listing its products must not turn
-// them all into requests of their own. A sample in January 2027 suggested there
-// were about 60 for sale across 13 regions.
-const maxHidden = 100
+// them all into requests of their own. In January 2027 about 300 pages read in
+// five regions turned up five.
+const maxHidden = 30
 
 // searchHidden asks for the pages of up to hiddenBatch products that a region
 // may sell without listing them (store.HiddenDue), and tracks those it finds.
 // They are announced as new once the region has been looked through (its
-// baseline), unless an earlier look had found the product sold out.
+// baseline), unless an earlier look had found the product and left it alone.
 //
-// One that is sold out is left alone, and looked at again after hiddenRecheck:
-// most of what the store hides is discontinued. The home page linking to it is
-// reason enough to track it all the same.
+// One the store keeps off the region's category pages on purpose
+// (Product.Unlisted) is left alone, whether or not it is in stock or on the
+// home page, and looked at again after hiddenRecheck: nearly all of those are
+// old models, some with stock left over. What remains is missing only because
+// the region has no page for its category, and is tracked even when sold out.
 //
 // A region is searched only once its categories and collections have a
 // baseline, since until then a product may be untracked just because its
@@ -143,7 +145,7 @@ func (p *Poller) checkHidden(ctx context.Context, c store.HiddenCandidate, basel
 	if err != nil {
 		return false, err
 	}
-	if !known && (c.Linked || forSale(prod)) {
+	if !known && !prod.Unlisted(c.Region) && soldIn(prod) {
 		announce := baselined && !c.Seen
 		ev, err := p.store.DiscoverHidden(ctx, c.Region, prod, announce, now)
 		if err != nil {
@@ -160,10 +162,11 @@ func (p *Poller) checkHidden(ctx context.Context, c store.HiddenCandidate, basel
 	return found, p.store.RecordHiddenCheck(ctx, c.Region, c.Slug, !known, now)
 }
 
-// forSale says whether any variant is, or is going to be, for sale.
-func forSale(prod *unistore.Product) bool {
+// soldIn says whether the region whose page this is sells any variant, in stock
+// or not.
+func soldIn(prod *unistore.Product) bool {
 	return slices.ContainsFunc(prod.Variants, func(v unistore.Variant) bool {
-		return v.Status != unistore.StatusSoldOut && v.Status != unistore.StatusRegionNotAvailable
+		return v.Status != unistore.StatusRegionNotAvailable
 	})
 }
 

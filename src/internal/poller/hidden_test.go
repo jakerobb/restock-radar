@@ -140,41 +140,55 @@ func TestFindsAndPollsAProductNoCategoryPageLists(t *testing.T) {
 	}
 }
 
-func TestHiddenProductsThatAreSoldOut(t *testing.T) {
+func TestLeavesAloneWhatTheStoreKeepsOffItsPages(t *testing.T) {
 	p, f, n, l := hiddenSetup(t)
 	ctx := context.Background()
-	f.products["me/nas"] = listing("nas", "nas", "storage", "SoldOut")
-	// Sold out too, and sold nowhere else, but the home page links to it. Its
-	// other link leads nowhere.
-	f.products["me/router"] = listing("router", "router", "routers", "SoldOut")
+	tagged := func(pr unistore.Product, region string) unistore.Product {
+		pr.Tags = []string{"exclude-from-store-grid:" + region}
+		return pr
+	}
+	// The US lists an old camera that the UAE keeps off its pages. The UAE's home
+	// page still links to an old router, in stock, and to a page that has gone.
+	old := tagged(listing("old", "old", "cameras", "Available"), "me")
+	f.pages["us/cameras"].Products = append(f.pages["us/cameras"].Products, old)
+	f.products["us/old"], f.products["me/old"] = old, old
+	f.products["me/router"] = tagged(listing("router", "router", "routers", "Available"), "me")
+	// One kept off another region's pages is as good as any here.
+	f.products["me/hub"] = tagged(listing("hub", "hub", "hubs", "SoldOut"), "us")
+	// The UAE's store has a page for the NAS, but sells it only through distributors.
+	f.products["me/nas"] = listing("nas", "nas", "storage", unistore.StatusRegionNotAvailable)
 	ids := l["me"]
-	ids.Products = []string{"cam", "gone", "router"}
+	ids.Products = []string{"cam", "gone", "hub", "router"}
 	l["me"] = ids
 
 	p.cycle(ctx)
 	got := sources(t, p)
-	if got["me/router"] != store.SourceHidden {
-		t.Errorf("a linked product should be tracked even when sold out: %v", got)
+	if got["me/hub"] != store.SourceHidden {
+		t.Errorf("a sold-out product should be tracked: %v", got)
 	}
-	if got["me/nas"] != "" || got["me/gone"] != "" {
-		t.Errorf("tracked %v", got)
+	for _, k := range []string{"me/gone", "me/nas", "me/old", "me/router"} {
+		if got[k] != "" {
+			t.Errorf("%s shouldn't be tracked", k)
+		}
+	}
+	if asked := f.take(); strings.Contains(asked, "me/old") || !strings.Contains(asked, "me/router") {
+		t.Errorf("only a product whose tags we don't know needs asking for, asked for %q", asked)
 	}
 
-	// The router is polled, and now that the UAE is known to have it, looked for
-	// in the US. The others aren't asked for again until their week is up.
-	f.take()
+	// The hub is polled, but not looked for in the US, whose tag it has. The
+	// others aren't asked for again until their week is up.
 	p.cycle(ctx)
-	if got := f.take(); got != "me/router us/router" {
+	if got := f.take(); got != "me/hub" {
 		t.Errorf("asked for %q", got)
 	}
 
-	// Back on sale, it is tracked, but it isn't new to the store.
-	f.products["me/nas"] = listing("nas", "nas", "storage", "Available")
-	if err := p.store.RecordHiddenCheck(ctx, "me", "nas", true, time.Now().Add(-hiddenRecheck-time.Hour)); err != nil {
+	// Without its tag the router is tracked, but it isn't new to the store.
+	f.products["me/router"] = listing("router", "router", "routers", "Available")
+	if err := p.store.RecordHiddenCheck(ctx, "me", "router", true, time.Now().Add(-hiddenRecheck-time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	p.cycle(ctx)
-	if got := sources(t, p)["me/nas"]; got != store.SourceHidden {
+	if got := sources(t, p)["me/router"]; got != store.SourceHidden {
 		t.Errorf("source is %q", got)
 	}
 	if got := titles(t, p, n); got != "" {
