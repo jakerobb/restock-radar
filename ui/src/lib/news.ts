@@ -1,10 +1,10 @@
-import type { PriceDrop, Product, Variant } from '../api/types';
+import type { PriceChange, Product, Variant } from '../api/types';
 import { totalCents } from './format';
 import { defaultVariant } from './plan';
 
 const DAY = 24 * 60 * 60_000;
 
-/** How far back the Events page goes. The server sends price drops and pre-order openings for as long (newsLookback). */
+/** How far back the Events page goes. The server sends price changes and pre-order openings for as long (newsLookback). */
 export const EVENTS_WINDOW = 30 * DAY;
 /** How far back the home page's "What's new" goes. */
 export const WHATS_NEW_WINDOW = 7 * DAY;
@@ -14,7 +14,7 @@ const NEW_FOR = 7 * DAY;
 export const MAX_WHATS_NEW = 8;
 
 /** The kinds of news ("back" is any arrival in stock, a launch included), in the order they are offered as filters. */
-export const NEWS_KINDS = ['new', 'back', 'sale', 'drop', 'preorder'] as const;
+export const NEWS_KINDS = ['new', 'back', 'sale', 'drop', 'increase', 'preorder'] as const;
 export type NewsKind = (typeof NEWS_KINDS)[number];
 
 /** What each kind is called: as a filter, and as the badge on an item. */
@@ -23,6 +23,7 @@ export const KIND_LABELS: Record<NewsKind, { filter: string; badge: string }> = 
   back: { filter: 'In stock', badge: 'Back in stock' },
   sale: { filter: 'Sales', badge: 'Sale' },
   drop: { filter: 'Price drops', badge: 'Price drop' },
+  increase: { filter: 'Price increases', badge: 'Price increase' },
   preorder: { filter: 'Pre-orders', badge: 'Pre-orders open' },
 };
 
@@ -33,13 +34,16 @@ export interface NewsItem {
   kind: NewsKind;
   /** When it happened. */
   at: string;
-  /** For a sale or price drop, the prices before and after. */
-  drop?: PriceDrop;
-  /** Whether it still holds: still in stock, the price no higher, still taking pre-orders. A new product always is. */
+  /** For a sale, price drop or price increase, the prices before and after. */
+  change?: PriceChange;
+  /**
+   * Whether it still holds: still in stock, the price no higher (for an increase, no lower), still taking pre-orders. A
+   * new product always is.
+   */
   current: boolean;
   /**
-   * Whether nothing is left of it: sold out again, pre-orders closed, the price back to what it was or higher. A drop
-   * only partly undone is neither this nor current.
+   * Whether nothing is left of it: sold out again, pre-orders closed, the price back to what it was or higher (for an
+   * increase, or lower). A price change only partly undone is neither this nor current.
    */
   over: boolean;
   /** For an arrival in stock, whether the variant went on sale then rather than coming back. */
@@ -57,7 +61,7 @@ const keyOf = (p: Product) => (p.collection ? `${p.region}/${p.collection}/${p.g
 
 /**
  * Everything that happened in the last `window` ms, the latest first: products found new to the store, restocks, sales
- * and price drops, and pre-orders opening, each saying whether it still holds. When several variants of a product (or
+ * and price changes, and pre-orders opening, each saying whether it still holds. When several variants of a product (or
  * products of a store collection) did the same thing at the same moment, as when one read of the store finds them all
  * back, that is one item, shown by one it still holds for if there is any.
  */
@@ -104,9 +108,21 @@ export function news(products: readonly Product[], now: number, window: number):
           variant,
           kind: drop.sale ? 'sale' : 'drop',
           at: drop.at,
-          drop,
+          change: drop,
           current: price !== null && price <= drop.to_cents,
           over: price === null || price >= drop.from_cents,
+          productIsNew,
+        });
+      }
+      for (const increase of variant.price_increases ?? []) {
+        offer({
+          product,
+          variant,
+          kind: 'increase',
+          at: increase.at,
+          change: increase,
+          current: price !== null && price >= increase.to_cents,
+          over: price === null || price <= increase.from_cents,
           productIsNew,
         });
       }
@@ -128,13 +144,16 @@ export function news(products: readonly Product[], now: number, window: number):
 /**
  * For the home page: the week's news that still holds, the latest first, one item per product (or store collection).
  * Only the latest of each kind counts: a price that has gone back up since its last drop is no news, though it may
- * still be below what an earlier drop brought it to.
+ * still be below what an earlier drop brought it to. Price increases are left to the Events page.
  */
 export function whatsNew(products: readonly Product[], now: number, max = MAX_WHATS_NEW): NewsItem[] {
   const seenKinds = new Set<string>();
   const seen = new Set<string>();
   const out: NewsItem[] = [];
   for (const item of news(products, now, WHATS_NEW_WINDOW)) {
+    if (item.kind === 'increase') {
+      continue;
+    }
     const key = keyOf(item.product);
     const kindKey = `${key}#${item.kind}`;
     if (seenKinds.has(kindKey)) {

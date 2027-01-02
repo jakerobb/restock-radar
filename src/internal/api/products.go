@@ -53,7 +53,9 @@ type variantJSON struct {
 	// as of when it is read (store.StockSummary).
 	Restocks []store.Restock `json:"restocks,omitempty"`
 	// PriceDrops are its price drops of the last 30 days, oldest first (store.RecentNews).
-	PriceDrops []store.PriceDrop `json:"price_drops,omitempty"`
+	PriceDrops []store.PriceChange `json:"price_drops,omitempty"`
+	// PriceIncreases are its price increases of the last 30 days, oldest first; a sale ending is one.
+	PriceIncreases []store.PriceChange `json:"price_increases,omitempty"`
 	// PreordersOpened are when the store started taking pre-orders for it in the last 30 days, oldest first.
 	PreordersOpened []time.Time `json:"preorders_opened,omitempty"`
 }
@@ -142,7 +144,7 @@ func (srv *Server) handleProducts(w http.ResponseWriter, r *http.Request) {
 		serverError(w, "failed to list new products", err)
 		return
 	}
-	drops, preorders, err := srv.store.RecentNews(r.Context(), time.Now())
+	recent, err := srv.store.RecentNews(r.Context(), time.Now())
 	if err != nil {
 		serverError(w, "failed to list recent news", err)
 		return
@@ -178,14 +180,16 @@ func (srv *Server) handleProducts(w http.ResponseWriter, r *http.Request) {
 			resp.Products[i].Retired = append(resp.Products[i].Retired, retiredJSON{Num: v.Num, SKU: v.SKU})
 			continue
 		}
+		news := recent[[2]string{v.Region, v.VariantID}]
 		resp.Products[i].Variants = append(resp.Products[i].Variants, variantJSON{
 			ID: v.VariantID, Num: v.Num, SKU: v.SKU, Title: v.VariantTitle, Status: v.Status,
 			PriceCents: v.PriceCents, RegularPriceCents: v.RegularPriceCents,
 			PriceWithSurchargesCents: v.PriceWithSurchargesCents, SurchargeTypes: v.SurchargeTypes, Currency: v.Currency,
 			RestockETA: v.RestockETA, PreOrder: v.PreOrder, AvailableFrom: unistore.AvailableFrom(v.ProductTags, v.Region, v.SKU), LastChecked: v.LastChecked, LastChanged: v.LastChanged, LastChange: v.LastChange, LastChangeContext: v.LastChangeContext, FirstSeen: v.FirstSeen,
 			Restocks:        restocks[[2]string{v.Region, v.VariantID}],
-			PriceDrops:      drops[[2]string{v.Region, v.VariantID}],
-			PreordersOpened: preorders[[2]string{v.Region, v.VariantID}],
+			PriceDrops:      news.PriceDrops,
+			PriceIncreases:  news.PriceIncreases,
+			PreordersOpened: news.PreordersOpened,
 		})
 	}
 	linked, none, err := srv.store.Linked(r.Context())

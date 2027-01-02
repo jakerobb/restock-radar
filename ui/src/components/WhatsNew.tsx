@@ -37,7 +37,7 @@ export function WhatsNew() {
       </div>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {items.map((item) => {
-          const { product, variant, kind, at, drop, productIsNew } = item;
+          const { product, variant, kind, at, change, productIsNew } = item;
           return (
             <li key={`${product.region}/${product.slug}`}>
               <Link
@@ -61,7 +61,7 @@ export function WhatsNew() {
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
-                {drop?.context && <span className="text-xs text-ok">{drop.context}</span>}
+                {change?.context && <span className="text-xs text-ok">{change.context}</span>}
                 <span className="mt-auto flex items-baseline justify-between gap-2 pt-1">
                   <NewsPrice item={item} />
                   <span className={kind === 'back' ? 'shrink-0 text-xs text-ok' : 'shrink-0 text-xs text-muted'}>
