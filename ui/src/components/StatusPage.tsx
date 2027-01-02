@@ -465,7 +465,8 @@ function StatsTab({ s }: { s: StatusResponse }) {
   const variantStatuses = Object.entries(s.variants_by_status).sort(([, a], [, b]) => b - a);
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    // grid-cols-1 keeps a phone's one column to the screen's width; without it, the widest card sets it.
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <Card aria-label="Overview" className="sm:col-span-2">
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Stat label="Tracked products">{nf.format(s.products)}</Stat>

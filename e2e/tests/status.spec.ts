@@ -47,3 +47,20 @@ test('the other status tabs open', async ({ page }) => {
     await expect(page.getByRole('tabpanel', { name })).not.toBeEmpty();
   }
 });
+
+test('every status tab fits on a phone', async ({ page }) => {
+  await page.goto('/status');
+  const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const tabs = page.getByRole('tab');
+  // all() doesn't wait for the page to load.
+  await expect(tabs).not.toHaveCount(0);
+  for (const tab of await tabs.all()) {
+    await tab.click();
+    const name = await tab.innerText();
+    await expect(page.getByRole('tabpanel', { name })).not.toBeEmpty();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(over, `${name} at ${width} px`).toBeLessThanOrEqual(0);
+    }
+  }
+});
