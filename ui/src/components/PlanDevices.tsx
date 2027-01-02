@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   AREA_UNIT,
   cleanDevice,
@@ -12,6 +12,7 @@ import {
   MAX_DEPTH_MM,
   MAX_DEVICE_COUNT,
   MAX_DEVICE_NAME,
+  MAX_DEVICES,
   MAX_GROUP_PORTS,
   MAX_PORT_GROUPS,
   MAX_RACK_UNITS,
@@ -32,28 +33,83 @@ import {
   type PortGroup,
   type RackGear,
 } from '../lib/devices';
+import { cn } from '../lib/cn';
 import { POE_CLASSES } from '../lib/requirements';
 import { Dialog } from './Dialog';
 import { PlanRow, RowAction, RowOption } from './PlanRow';
 import { Button } from './ui/Button';
+import { Notice } from './ui/Notice';
 import { Select } from './ui/Select';
 import { TextInput } from './ui/TextInput';
 
 const BLANK: Omit<EndDevice, 'id'> = { kind: 'device', name: '', media: 'rj45', speedMbps: 1000, poe: '', count: 1 };
 
+interface FormProps<T extends PlanDevice> {
+  /** What to change; absent to add one. */
+  initial?: T;
+  onSave: (d: PlanDevice) => void;
+  /** Leaves without saving, for a form that has a button for it. */
+  onCancel?: () => void;
+  /** The plan holds no more, so nothing can be added. */
+  full?: boolean;
+}
+
+/** Why a form can't add anything. */
+const FullNotice = () => (
+  <Notice tone="warn" className="mb-3 text-sm">
+    A plan holds up to {MAX_DEVICES} devices, drops and pieces of third-party gear, and this one is full.
+  </Notice>
+);
+
 /**
- * Adds a device or drop that isn't a store product to the plan, or changes one: what its port is (kind and speed), its PoE
- * if it takes any, and how many. A preset fills the fields in.
+ * A form's buttons: one that saves, and one that doesn't if it can be left from here. In the Add dialog (`adding`), whose
+ * content scrolls, they stay in sight at its foot.
  */
-export function DeviceDialog({
-  initial,
+function FormButtons({ adding, disabled, onCancel }: { adding: boolean; disabled: boolean; onCancel?: () => void }) {
+  return (
+    <div className={cn('flex justify-end gap-2', adding && 'sticky -bottom-4 -mb-4 bg-surface py-3')}>
+      {onCancel && (
+        <Button type="button" variant="secondary" onClick={onCancel}>
+          Cancel
+        </Button>
+      )}
+      <Button type="submit" disabled={disabled}>
+        {adding ? 'Add' : 'Save'}
+      </Button>
+    </div>
+  );
+}
+
+/** Changes something described in the plan. What it is can't be changed, only its facts. */
+export function EditDeviceDialog({
+  device,
+  areaMetric,
   onSave,
   onClose,
 }: {
-  /** The device to change; absent to add one. */ initial?: EndDevice;
+  device: PlanDevice;
+  areaMetric: AreaMetric;
   onSave: (d: PlanDevice) => void;
   onClose: () => void;
 }) {
+  return device.kind === 'device' ? (
+    <Dialog title="Change device" onClose={onClose}>
+      <DeviceForm initial={device} onSave={onSave} onCancel={onClose} />
+    </Dialog>
+  ) : (
+    <Dialog title={`Change ${KIND_LABEL[device.kind].toLowerCase()}`} size="wide" onClose={onClose}>
+      <GearForm initial={device} areaMetric={areaMetric} onSave={onSave} onCancel={onClose} />
+    </Dialog>
+  );
+}
+
+/**
+ * Adds a device or drop that isn't a store product to the plan, or changes one: what its port is (kind and speed), its PoE
+ * if it takes any, and how many. A preset fills the fields in. Once one is added the form is ready for another like it:
+ * only the name and how many start again.
+ */
+export function DeviceForm({ initial, onSave, onCancel, full = false }: FormProps<EndDevice>) {
+  const nameRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<Omit<EndDevice, 'id'>>(initial ?? BLANK);
   const [count, setCount] = useState(String((initial ?? BLANK).count));
   const [watts, setWatts] = useState(initial?.watts !== undefined ? String(initial.watts) : '');
@@ -71,7 +127,8 @@ export function DeviceDialog({
     ...(form.poe && wattsNum !== undefined ? { watts: wattsNum } : {}),
   });
   return (
-    <Dialog title={initial ? 'Change device' : 'Add a device or drop'} onClose={onClose}>
+    <>
+      {full && <FullNotice />}
       <p className="hint mb-3">
         Something that needs a port but isn't bought from the store: a desktop, a TV, a NAS, wall drops to rooms. It
         counts towards the plan's ports and PoE, and has no price.
@@ -97,8 +154,14 @@ export function DeviceDialog({
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (device && !countBad && !wattsBad) {
-            onSave(device);
+          if (!device || countBad || wattsBad || full) {
+            return;
+          }
+          onSave(device);
+          if (!initial) {
+            set({ name: '' });
+            setCount('1');
+            nameRef.current?.focus();
           }
         }}
       >
@@ -106,8 +169,8 @@ export function DeviceDialog({
           <label className="flex flex-col gap-1 text-sm">
             Name <span className="sr-only">(optional)</span>
             <TextInput
+              ref={nameRef}
               data-autofocus
-              autoFocus
               maxLength={MAX_DEVICE_NAME}
               placeholder="Office drops"
               value={form.name}
@@ -205,16 +268,9 @@ export function DeviceDialog({
             A {form.poe} device draws at most {max} W.
           </p>
         )}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={!device || countBad || wattsBad}>
-            {initial ? 'Save' : 'Add'}
-          </Button>
-        </div>
+        <FormButtons adding={!initial} disabled={!device || countBad || wattsBad || full} onCancel={onCancel} />
       </form>
-    </Dialog>
+    </>
   );
 }
 
@@ -360,18 +416,18 @@ function WidthField({ widthIn, onChange }: { widthIn: 10 | undefined; onChange: 
  * Adds a third-party switch, gateway, rack or access point to the plan, or changes one, with only what the checks and finders need: a
  * switch's or gateway's ports and PoE budget, what powers a switch, and its rack height, width and depth; a rack's height, width, posts
  * and depth; or an access point's port, PoE, place and coverage. A gateway is described by its LAN ports; the internet side isn't modelled.
+ * Like DeviceForm, it is ready for another once one is added.
  */
-export function GearDialog({
+export function GearForm({
   initial,
   areaMetric,
   onSave,
-  onClose,
-}: {
-  /** The equipment to change; absent to add some. */ initial?: NetGear | RackGear | ApGear;
+  onCancel,
+  full = false,
+}: FormProps<NetGear | RackGear | ApGear> & {
   /** The unit a new access point's coverage is given in. */ areaMetric: AreaMetric;
-  onSave: (d: PlanDevice) => void;
-  onClose: () => void;
 }) {
+  const nameRef = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<GearKind>(initial?.kind ?? 'switch');
   const start = (k: GearKind) => (initial?.kind === k ? initial : BLANK_GEAR[k]);
   const net = (k: GearKind) => start(k) as Omit<NetGear, 'id'>;
@@ -470,9 +526,9 @@ export function GearDialog({
                 depthMm: optionalNum(depth),
               },
       );
-  const title = initial ? `Change ${KIND_LABEL[initial.kind].toLowerCase()}` : 'Add third-party gear';
   return (
-    <Dialog title={title} size="wide" onClose={onClose}>
+    <>
+      {full && <FullNotice />}
       <p className="hint mb-3">
         A switch, gateway, rack or access point that isn't from the UniFi store. Describe only what the checks need; it
         has no price and isn't in the store cart.
@@ -481,8 +537,14 @@ export function GearDialog({
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (device) {
-            onSave(device);
+          if (!device || full) {
+            return;
+          }
+          onSave(device);
+          if (!initial) {
+            setName('');
+            setCount('1');
+            nameRef.current?.focus();
           }
         }}
       >
@@ -501,8 +563,8 @@ export function GearDialog({
           <label className="flex flex-col gap-1 text-sm">
             Name <span className="sr-only">(optional)</span>
             <TextInput
+              ref={nameRef}
               data-autofocus
-              autoFocus
               maxLength={MAX_DEVICE_NAME}
               placeholder={NAME_EXAMPLE[kind]}
               value={name}
@@ -714,7 +776,7 @@ export function GearDialog({
               </p>
             )}
             <p className="hint">
-              What one covers counts toward the area in “Find an access point”. Leave it blank if you don't know.
+              What one covers counts toward the area on the “Access points” tab. Leave it blank if you don't know.
             </p>
           </>
         )}
@@ -755,16 +817,9 @@ export function GearDialog({
             </label>
           </div>
         )}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={!device}>
-            {initial ? 'Save' : 'Add'}
-          </Button>
-        </div>
+        <FormButtons adding={!initial} disabled={!device || full} onCancel={onCancel} />
       </form>
-    </Dialog>
+    </>
   );
 }
 

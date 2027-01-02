@@ -6,8 +6,8 @@ import type { Derived, Product } from '../api/types';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { usePlan } from '../hooks/usePlan';
 import { coverageMetric } from '../lib/deviceFinder';
-import { deviceKey, deviceLines, MAX_DEVICES, type PlanDevice } from '../lib/devices';
-import { DeviceDialog, DeviceRow, GearDialog } from './PlanDevices';
+import { deviceKey, deviceLines, deviceTitle, MAX_DEVICES, type PlanDevice } from '../lib/devices';
+import { DeviceForm, DeviceRow, EditDeviceDialog, GearForm } from './PlanDevices';
 import { useRegion } from '../hooks/useRegion';
 import { inRegion, regionName } from '../lib/region';
 import { planRegionState, refRegion } from '../lib/regionMismatch';
@@ -27,6 +27,7 @@ import {
   encodePlan,
   lineFor,
   lineKey,
+  MAX_LINES,
   MAX_QTY,
   planTotals,
   viewLine,
@@ -50,6 +51,7 @@ import {
   isPoePowered,
   overall,
   planChecks,
+  type CheckSection,
   type CheckVerdict,
   type DerivedLine,
   type TreeNode,
@@ -66,7 +68,8 @@ import { ModuleFinder } from './ModuleFinder';
 import { InternetPortField } from './InternetPortField';
 import { InternetSpeedField } from './InternetSpeedField';
 import { KeepDaysField } from './KeepDaysField';
-import { DeviceFinder, type DeviceKind } from './DeviceFinder';
+import { DeviceFinder } from './DeviceFinder';
+import { PlanAddDialog, type AddOutcome, type AddTab } from './PlanAddDialog';
 import { PlanSearch } from './PlanSearch';
 import { PlanRow, RowAction, RowOption } from './PlanRow';
 import { PlugsIntoField, plugsIntoName } from './PlugsIntoField';
@@ -87,7 +90,6 @@ import { RackFinder } from './RackFinder';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
-import { Menu, type MenuItem } from './ui/Menu';
 import { Notice } from './ui/Notice';
 import { Select } from './ui/Select';
 import type { Tone } from './ui/tone';
@@ -698,6 +700,8 @@ function powerChoiceOf(
   };
 }
 
+const addedText = (n: number, title: string) => `Added ${n > 1 ? `${n} × ` : ''}${title}`;
+
 /** /plan?open=<id> opens one of this device's plans by its id, as a plan watch's alert does. */
 export function validatePlanSearch(search: Record<string, unknown>): { open?: string } {
   return typeof search.open === 'string' && search.open !== '' ? { open: search.open } : {};
@@ -805,7 +809,7 @@ export default function PlanPage() {
       rows.has(from) ? new Set([...rows].flatMap((k) => (k !== from ? [k] : to === null ? [] : [to]))) : rows,
     );
   const empty = lines.length === 0 && devices.length === 0;
-  const [editingDevice, setEditingDevice] = useState<PlanDevice | 'new-device' | 'new-gear' | null>(null);
+  const [editingDevice, setEditingDevice] = useState<PlanDevice | null>(null);
   const keepDays = shared ? decoded?.keepDays : mine.keepDays;
   const ispMbps = shared ? decoded?.ispMbps : mine.ispMbps;
   const ispPort = shared ? decoded?.ispPort : mine.ispPort;
@@ -844,9 +848,8 @@ export default function PlanPage() {
   const [findingModules, setFindingModules] = useState(false);
   const [findingRoles, setFindingRoles] = useState(false);
   const [findingWan, setFindingWan] = useState(false);
-  // Access points and cameras can be looked for whatever the plan holds: wanting one is no shortfall.
-  const [findingDevice, setFindingDevice] = useState<DeviceKind | null>(null);
-  const [searching, setSearching] = useState(false);
+  // The tab the Add dialog opens on, while it is open.
+  const [adding, setAdding] = useState<AddTab | null>(null);
   const replacingLine =
     !shared && replacing?.plan === mine.activeId
       ? derivedLines.find((l) => lineKey(l.view.line) === replacing.key)
@@ -888,8 +891,9 @@ export default function PlanPage() {
   const asksInternet = checks.some((c) => c.id === 'role-gateway');
   const asksFootage = checks.some((c) => c.id === 'nvr');
   const wanShortfall = checks.some((c) => c.wanShortfall);
-  // Something goes in a rack, or there is a rack: a rack can be looked for whether or not the plan's fits.
+  // Something goes in a rack, or there is a rack.
   const racking = checks.some((c) => c.id === 'rack' || c.id === 'rack-fit');
+  const rackMisfit = checks.find((c) => c.id === 'rack-fit' && (c.verdict === 'bad' || c.verdict === 'warn'));
   const missingRoles = checks.flatMap((c) => (c.roleShortfall ? [c.roleShortfall] : []));
   const roleShortfall = missingRoles.length > 0;
   const roleLabel = missingRoles.includes('gateway')
@@ -905,26 +909,16 @@ export default function PlanPage() {
     setFindingModules(false);
     setFindingRoles(false);
     setFindingWan(false);
-    setFindingDevice(null);
   };
-  // A finder can appear well away from the button or menu that opened it, so the page goes to it: all the way from the Add
-  // menu, and only as far as it takes to see it from a button. A new object each time, so asking again goes there again.
+  // A finder can appear well away from the button that opened it, so the page goes as far as it takes to see it. A new
+  // object each time, so asking again goes there again.
   const findersArea = useRef<HTMLDivElement>(null);
-  const [asked, setAsked] = useState<{ block: ScrollLogicalPosition } | null>(null);
+  const [asked, setAsked] = useState<object | null>(null);
   useEffect(() => {
     if (asked) {
-      findersArea.current?.scrollIntoView?.({ behavior: 'smooth', block: asked.block });
+      findersArea.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
     }
   }, [asked]);
-  const findFromMenu = (label: string, open: () => void): MenuItem => ({
-    label,
-    onSelect: () => {
-      closeFinders();
-      setReplacing(null);
-      open();
-      setAsked({ block: 'start' });
-    },
-  });
   const conversion = productData && {
     name: shared ? (decoded?.name ?? DEFAULT_PLAN_NAME) : mine.name,
     lines,
@@ -964,14 +958,14 @@ export default function PlanPage() {
         if (!open) {
           setReplacing(null);
           setOpen(true);
-          setAsked({ block: 'nearest' });
+          setAsked({});
         }
       }}
     >
       {label}
     </Button>
   );
-  /** The finders that could fix what a check falls short on, which are offered under it. What can be looked for at any time is in the Add menu. */
+  /** The finders that could fix what a check falls short on, which are offered under it. */
   const fixesFor = (c: PlanCheck) => (
     <>
       {c.roleShortfall && findButton(`Find ${roleLabel}`, findingRoles, setFindingRoles)}
@@ -980,39 +974,69 @@ export default function PlanPage() {
       {c.wanShortfall && findButton('Find a WAN switch', findingWan, setFindingWan)}
       {c.injectorShortfall && findButton('Find a PoE injector', findingInjector, setFindingInjector)}
       {c.modulesShort && findButton('Find RJ45 modules', findingModules, setFindingModules)}
-      {c.id === 'rack-fit' &&
-        (c.verdict === 'bad' || c.verdict === 'warn') &&
-        findButton('Find a rack', findingRack, setFindingRack)}
+      {c === rackMisfit && findButton('Find a rack', findingRack, setFindingRack)}
     </>
   );
-  const deviceButtons = (['ap', 'camera'] as const).map((k) =>
-    findButton(
-      k === 'ap' ? 'Find an access point' : 'Find a camera',
-      findingDevice === k,
-      (open) => setFindingDevice(open ? k : null),
-      'secondary',
-    ),
-  );
-  const deviceFinder = !shared && findingDevice && (
-    <DeviceFinder
-      key={findingDevice}
-      kind={findingDevice}
-      plan={checkLines}
-      products={offered}
-      derived={derived ?? []}
-      hosting={hosting}
-      powering={powering}
-      internet={internet}
-      keepDays={keepDays}
-      onAdd={(added) => {
-        for (const l of added) {
-          mine.add(l);
-        }
-        setFindingDevice(null);
-      }}
-      onClose={() => setFindingDevice(null)}
-    />
-  );
+  /** The finders offered at the foot of a section when none of the checks asks for them: wanting another switch or rack is no shortfall. */
+  const extrasFor = (section: CheckSection | null) =>
+    section === 'Network' && !shortfall
+      ? findButton('Find a switch', finding, setFinding, 'secondary')
+      : section === 'Physical Space' && racking && !rackMisfit
+        ? findButton('Find a rack', findingRack, setFindingRack, 'secondary')
+        : null;
+  /** Adds a product from the Add dialog, and says what came of it. */
+  const addProduct = (l: PlanLine): AddOutcome => {
+    const title = products.get(l.ref)?.title ?? l.ref;
+    const has = mine.lines.find((x) => lineKey(x) === lineKey(l))?.qty ?? 0;
+    if (has === 0 && mine.lines.length >= MAX_LINES) {
+      return { ok: false, text: `${title} wasn’t added: a plan holds up to ${MAX_LINES} products.` };
+    }
+    const now = Math.min(MAX_QTY, has + l.qty);
+    if (now === has) {
+      return { ok: false, text: `${title} wasn’t added: the plan has ${has}, the most it can.` };
+    }
+    mine.add(l);
+    return { ok: true, text: addedText(now - has, title), note: has > 0 ? `${now} in the plan` : undefined };
+  };
+  const addPanel = (tab: AddTab, onAdded: (outcome: AddOutcome) => void) => {
+    const described = {
+      full: mine.devices.length >= MAX_DEVICES,
+      onSave: (d: PlanDevice) => {
+        mine.putDevice(d);
+        onAdded({ ok: true, text: addedText(d.count, deviceTitle(d)) });
+      },
+    };
+    switch (tab) {
+      case 'products':
+        return (
+          <PlanSearch
+            products={offered}
+            refs={lines.map((l) => l.ref)}
+            inPlan={(ref) => mine.lines.filter((l) => l.ref === ref).reduce((n, l) => n + l.qty, 0)}
+            onAdd={(l) => onAdded(addProduct(l))}
+          />
+        );
+      case 'devices':
+        return <DeviceForm {...described} />;
+      case 'gear':
+        return <GearForm {...described} areaMetric={coverageMetric(region)} />;
+      case 'ap':
+      case 'camera':
+        return (
+          <DeviceFinder
+            kind={tab}
+            plan={checkLines}
+            products={offered}
+            derived={derived ?? []}
+            hosting={hosting}
+            powering={powering}
+            internet={internet}
+            keepDays={keepDays}
+            onAdd={(l) => onAdded(addProduct(l))}
+          />
+        );
+    }
+  };
 
   return (
     <Page title="Build plan" width="4xl" className="xl:max-w-[88rem]">
@@ -1021,37 +1045,19 @@ export default function PlanPage() {
         in this browser.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        {!shared && <PlanSwitcher conversion={conversion} views={views} empty={empty} />}
+        {!shared && (
+          <PlanSwitcher conversion={conversion} views={views} empty={empty} onCreated={() => setAdding('products')} />
+        )}
         {productData && !shared && (
-          <Menu
-            label="Add to the plan"
-            variant="primary"
-            groups={[
-              [
-                { label: 'Add product', onSelect: () => setSearching(true) },
-                {
-                  label: 'Add device or drop',
-                  onSelect: () => setEditingDevice('new-device'),
-                  disabled: mine.devices.length >= MAX_DEVICES,
-                },
-                {
-                  label: 'Add third-party gear',
-                  onSelect: () => setEditingDevice('new-gear'),
-                  disabled: mine.devices.length >= MAX_DEVICES,
-                },
-              ],
-              [
-                findFromMenu('Find an access point', () => setFindingDevice('ap')),
-                findFromMenu('Find a camera', () => setFindingDevice('camera')),
-                // Whether or not one is short, to leave ports free for devices not in the plan yet.
-                ...(empty ? [] : [findFromMenu('Find a switch', () => setFinding(true))]),
-                ...(racking ? [findFromMenu('Find a rack', () => setFindingRack(true))] : []),
-              ],
-              [{ label: 'Import from UniFi', onSelect: () => setImporting(true) }],
-            ]}
+          <Button
+            className="py-1 text-sm"
+            aria-label="Add to the plan"
+            title="Add to the plan"
+            aria-haspopup="dialog"
+            onClick={() => setAdding('products')}
           >
-            Add <span aria-hidden>▾</span>
-          </Menu>
+            Add
+          </Button>
         )}
         {shared && conversion && <ConvertPlan {...conversion} />}
         {productData && (
@@ -1087,33 +1093,26 @@ export default function PlanPage() {
             : `This plan mixes stores: ${regionState.counts.map((c) => `${c.count} ${c.count === 1 ? 'line' : 'lines'} from ${regionName(c.region)}`).join(', ')}. Each store has its own prices, currency and cart.`}
         </RegionBanner>
       )}
-      {editingDevice &&
-        !shared &&
-        (() => {
-          const save = (d: PlanDevice) => {
+      {editingDevice && !shared && (
+        <EditDeviceDialog
+          device={editingDevice}
+          areaMetric={coverageMetric(region)}
+          onSave={(d) => {
             mine.putDevice(d);
             setEditingDevice(null);
-          };
-          const close = () => setEditingDevice(null);
-          if (editingDevice === 'new-device') {
-            return <DeviceDialog onSave={save} onClose={close} />;
-          }
-          if (editingDevice === 'new-gear') {
-            return <GearDialog areaMetric={coverageMetric(region)} onSave={save} onClose={close} />;
-          }
-          return editingDevice.kind === 'device' ? (
-            <DeviceDialog initial={editingDevice} onSave={save} onClose={close} />
-          ) : (
-            <GearDialog initial={editingDevice} areaMetric={coverageMetric(region)} onSave={save} onClose={close} />
-          );
-        })()}
-      {searching && productData && (
-        <PlanSearch
-          products={offered}
-          refs={lines.map((l) => l.ref)}
-          inPlan={(ref) => mine.lines.filter((l) => l.ref === ref).reduce((n, l) => n + l.qty, 0)}
-          onAdd={mine.add}
-          onClose={() => setSearching(false)}
+          }}
+          onClose={() => setEditingDevice(null)}
+        />
+      )}
+      {adding && productData && !shared && (
+        <PlanAddDialog
+          start={adding}
+          panel={addPanel}
+          onImport={() => {
+            setAdding(null);
+            setImporting(true);
+          }}
+          onClose={() => setAdding(null)}
         />
       )}
 
@@ -1182,12 +1181,14 @@ export default function PlanPage() {
         </p>
       )}
       {productData && empty && !shared && (
-        <>
-          <div className="flex flex-wrap gap-2">{deviceButtons}</div>
-          <div ref={findersArea} className="scroll-mt-16">
-            {deviceFinder}
-          </div>
-        </>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" className="py-1 text-sm" onClick={() => setAdding('ap')}>
+            Find an access point
+          </Button>
+          <Button variant="secondary" className="py-1 text-sm" onClick={() => setAdding('camera')}>
+            Find a camera
+          </Button>
+        </div>
       )}
 
       {productData &&
@@ -1487,6 +1488,7 @@ export default function PlanPage() {
                       </li>
                     ))}
                   </ul>
+                  {!shared && <div className="mt-1.5 pl-6 empty:hidden">{extrasFor(g.title)}</div>}
                 </section>
               ))}
               <p className="mt-2 text-xs text-muted">
@@ -1647,7 +1649,6 @@ export default function PlanPage() {
                   onClose={() => setFindingRoles(false)}
                 />
               )}
-              {deviceFinder}
               {nvrShortfall && !shared && findingNvr && (
                 <NvrFinder
                   plan={checkLines}

@@ -15,6 +15,7 @@ export function PlanSwitcher({
   conversion,
   views,
   empty,
+  onCreated,
 }: {
   /** The plan, as converting it to another region takes it; absent until the catalog is here. */
   conversion?: ConvertPlanProps;
@@ -22,6 +23,8 @@ export function PlanSwitcher({
   views: LineView[];
   /** Whether there is nothing in the plan to clear. */
   empty: boolean;
+  /** Called when a new plan has been started, which is then the one being edited. */
+  onCreated: () => void;
 }) {
   const { plans, activeId, name, select, create, rename, markOwned, replace, destroy } = usePlan();
   const [dialog, setDialog] = useState<'new' | 'rename' | 'owned' | 'convert' | 'clear' | 'delete' | null>(null);
@@ -93,8 +96,10 @@ export function PlanSwitcher({
           submit="Create"
           taken={(n) => nameTaken(plans, n)}
           onSubmit={(n) => {
-            create(n);
             close();
+            if (create(n) !== null) {
+              onCreated();
+            }
           }}
           onClose={close}
         />
