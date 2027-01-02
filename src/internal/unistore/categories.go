@@ -62,24 +62,30 @@ func (c *Client) FetchCategoryIDs(ctx context.Context, region config.Region) (Ca
 	slices.Sort(out.Collections)
 	out.Collections = slices.Compact(out.Collections)
 
-	m := appBundleRe.FindSubmatch(home)
-	if m == nil {
-		return out, nil
-	}
-	base, err := url.Parse(page)
-	if err != nil {
-		return out, err
-	}
-	ref, err := url.Parse(string(m[1]))
-	if err != nil {
-		return out, nil
-	}
-	js, err := c.getOK(ctx, base.ResolveReference(ref).String(), "*/*")
+	js, err := c.appBundle(ctx, page, home)
 	if err != nil {
 		return out, err
 	}
 	out.Listed = categoryEnum(js)
 	return out, nil
+}
+
+// appBundle returns the JavaScript bundle that home, the HTML of the page at
+// pageURL, loads on every page, or nil when it names none.
+func (c *Client) appBundle(ctx context.Context, pageURL string, home []byte) ([]byte, error) {
+	m := appBundleRe.FindSubmatch(home)
+	if m == nil {
+		return nil, nil
+	}
+	base, err := url.Parse(pageURL)
+	if err != nil {
+		return nil, err
+	}
+	ref, err := url.Parse(string(m[1]))
+	if err != nil {
+		return nil, nil
+	}
+	return c.getOK(ctx, base.ResolveReference(ref).String(), "*/*")
 }
 
 func (c *Client) getOK(ctx context.Context, u, accept string) ([]byte, error) {

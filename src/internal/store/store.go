@@ -470,6 +470,8 @@ var migrations = []string{
 	`ALTER TABLE push_subscriptions ADD COLUMN date_change INTEGER NOT NULL DEFAULT 0;`,
 	// When each watch was made (watches.go).
 	watchesMigration,
+	// The regional stores the store lists, and which are open (storefronts.go).
+	storefrontsMigration,
 }
 
 type Store struct {

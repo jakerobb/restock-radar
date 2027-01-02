@@ -97,6 +97,10 @@ type Poller struct {
 	categories    CategoryLister
 	discoverAt    map[string]time.Time
 	sourceAlerted map[string]bool
+	// storefronts lists the store's regional stores; nil disables watching
+	// them. storefrontsAt is when they are next due a look.
+	storefronts   StorefrontLister
+	storefrontsAt time.Time
 
 	// lastPolled is when a request last covered a category page ("cat:region/id")
 	// or a product ("item:region/slug"); rolling regions read what has waited
@@ -475,6 +479,9 @@ func (p *Poller) cycle(ctx context.Context) (blocked bool) {
 	covered := map[string]bool{}     // region/productID refreshed by a category page this cycle
 	coveredCats := map[string]bool{} // region/categoryID whose page was read this cycle, as part of a family
 	isCovered := func(it store.Item) bool { return it.ProductID != "" && covered[it.Region+"/"+it.ProductID] }
+	if p.checkStorefronts(ctx, pace, blockedBy) {
+		return true
+	}
 	if p.discoverCategories(ctx, items, covered, coveredCats, pace, blockedBy) {
 		return true
 	}

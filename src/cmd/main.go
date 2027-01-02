@@ -125,6 +125,7 @@ func main() {
 	ntfy := notify.NewNtfy(cfg.Ntfy.URL, cfg.Ntfy.Topic, cfg.Ntfy.Token)
 	p := poller.New(cfg, client, st, ntfy)
 	p.SetCategoryLister(client)
+	p.SetStorefrontLister(client)
 	p.SetTechSpecs(techspecs.New(cfg.UserAgent))
 	srv := api.New(st, p, cfg)
 
