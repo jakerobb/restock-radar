@@ -97,6 +97,15 @@ the design assumes failure is normal and loud (see Failure handling).
   groups (and category-less products) whose last read is oldest, never-read
   first. A page's whole family counts as read, so a family is read once however
   many of its categories are due. The read times are in memory only.
+- **Store regions.** Once a day (hourly after a failure) the poller reads the
+  list of regional stores in the `_app-*.js` bundle, and asks each one's address,
+  without a language (`ph.store.ui.com/ph`), where it leads. An open store sends
+  you to its own pages; one that is listed but not open sends you to the US
+  store. One ntfy message says what changed: a region listed or dropped, opened
+  or closed. The `storefronts` table keeps what was last seen. It is updated only
+  once the message is sent, so a failed one is tried again, and the first look
+  is silent. A store that answers with an error is left as it was. An empty list
+  raises an alert, since it means the bundle changed shape.
 - **Hot pages.** Restocks cluster right after sell-outs: in the 30 days to
   December 3, 2026, 46% of US restocks came within half an hour of the product
   selling out, and 77% within a day. Some last only minutes, less than the time between cycles. So
@@ -309,9 +318,12 @@ the design assumes failure is normal and loud (see Failure handling).
   each on its own host, and each read in English, as in `jp/en`,
   even where the store defaults to another language: the English pages have
   the same products, stock and local prices, and the spec parsers read English).
-  The store lists one more, `ph`, that redirects to the US store when asked from
-  the US, so it isn't built in. (`in`, `me`, `za`, `cn` and `mx` only redirected
-  too in November 2026; by January 2027 they answered.) Regions are config
+  The store lists one more, `ph`, that isn't built in because it isn't open: in
+  January 2027 its address redirected to the US store from everywhere tried,
+  the Philippines included, as the address of a region that doesn't exist does.
+  (`in`, `me`, `za`, `cn` and `mx` only redirected too in November 2026; by
+  January 2027 they answered, from the US.) The server watches for it opening
+  (see Store regions, under [Behaviour](#behaviour)). Regions are config
   (`id`, `base_url`, `path`), stock does not sync across them (the same product
   can be in stock in one and coming soon in another), and an empty `?region=`
   means all.
@@ -569,10 +581,10 @@ cleared only after ntfy accepts it. A transient failure (network error, 5xx,
 wrong or expired token, or a topic we may not publish to, is fixed in
 configuration. A permanent rejection (any other 4xx) can never succeed, so the
 announcement is counted as `dropped` and skipped. The owner's warnings are
-sent once, and those that must not be lost (an unknown status, a failing item)
-are tried again at the next chance. Message headers are built from
-store-supplied titles, so control characters are stripped and the length
-capped before sending.
+sent once, and those that must not be lost (an unknown status, a failing item,
+a change in the store's regions) are tried again at the next chance. Message
+headers are built from store-supplied titles, so control characters are
+stripped and the length capped before sending.
 
 `pending_events` counts the events the push sender hasn't matched yet; it
 matches every 5 seconds, so a count that stays up means it is stuck or off.
@@ -885,7 +897,7 @@ The click URL is always the product page, never a cart link.
 Removing products from the UI, alerts on anything but a tracked product,
 variant or plan (saved searches, new products), APNs/FCM tokens for store apps,
 anti-scalper measures (jitter, rate limits, device attestation), Live
-Activities, trend analysis, and the Philippine store, which only redirects. The
+Activities, trend analysis, and the Philippine store, which isn't open yet. The
 event history already stores what trend analysis would need. Saved-search alerts
 are described in [docs/todo/ui-roadmap.md](docs/todo/ui-roadmap.md).
 

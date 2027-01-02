@@ -42,13 +42,13 @@ export default function FaqTab() {
 
       <Card title="Why isn't Restock Radar available in my region?">
         <p>
-          Restock Radar doesn&apos;t work with the Philippines store. When my server (which runs in the US) attempts to
-          visit that store, it gets redirected to the US store instead.
+          Restock Radar covers every regional store that Ubiquiti has open. If you don&apos;t see your country, it may
+          be part of a larger region, like Europe. Otherwise, Ubiquiti doesn&apos;t have a store there yet, so
+          there&apos;s no stock or pricing for me to track.
         </p>
         <p>
-          To fix this, I would need to run an additional server in another region, which would add complexity and
-          increase my costs. Before I can take that on, I need Restock Radar to generate some income. As of this
-          writing, it&apos;s very new and hasn&apos;t made any money yet.
+          The Philippines seems like it will be next. Ubiquiti has set up a web address for a store there, but for now
+          it just sends you to the US store. I check for new stores every day, and I&apos;ll add that one once it opens.
         </p>
       </Card>
 

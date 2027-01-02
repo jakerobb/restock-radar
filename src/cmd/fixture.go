@@ -66,6 +66,7 @@ var fixtureTables = map[string]bool{
 	"spec_overrides":        true,
 	"specs_not_expected":    true,
 	"sqlite_sequence":       true,
+	"storefronts":           true,
 	"unknown_statuses":      true,
 	"variant_gaps":          true,
 	"variant_numbers":       true,
