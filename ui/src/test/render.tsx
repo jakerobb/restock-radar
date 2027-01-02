@@ -52,7 +52,7 @@ export function openMe(): Me {
     authenticated: false,
     open: true,
     roles: ['admin'],
-    permissions: ['categories:pin', 'overrides:write', 'products:refresh', 'watchlist:write'],
+    permissions: ['backups:write', 'categories:pin', 'overrides:write', 'products:refresh', 'watchlist:write'],
   };
 }
 

@@ -123,7 +123,7 @@ Other pages (client-side routes; the server falls back to `index.html` for them)
 | `/find` | The product finder: pick a type, add requirements ("a 10 GbE port with PoE+++ out", "a 6 GHz radio", "PoE budget ≥ 200 W", or a rack that holds some products, other equipment by its size, and room to spare), see matching products with current price and stock, sortable. Products whose specs don't say enough go under "Can't tell" instead of being dropped. The whole search is in the URL, so it can be bookmarked or shared. Columns include price per PoE watt, per port, per Gbps and per ft² of coverage, and up to ten products can be ticked for comparison |
 | `/compare` | Up to ten products side by side: price, sale and latest price change, stock, price per unit, performance and power, ports, each Wi-Fi band's TX power, antenna gain, data rate and streams, and size, with the best number marked, then everything else in the published specification (a camera's sensor, lens, field of view and so on), by the store's sections, and an option to show only the differences. The comparison is kept in the browser (and can be cleared in one go) and counted in the nav bar, and shared by link (`/compare/…`), which opens read-only until you keep it |
 | `/plan` | The build plan: the products you intend to use, each with a variant and quantity, live prices, a total and whether it is all in stock. It checks PoE power, ports, rack space, NVR storage and controllers from the derived specs, draws the result as a topology, and suggests products that fix what falls short. Plans are kept in the browser and shared by link; nothing is bought here. See [docs/build-plan.md](docs/build-plan.md) |
-| `/status` | Collection status in four tabs (Stats, Products without tech specs, Parser issues, Spec overrides). Stats has a row for each region: what it holds, how often it is read, and how fresh it is, and (not on the public site) how many watches subscribers have and how many are new in the last 24 hours, by region; the second tab lists the products with no usable tech specs (those marked as having none to expect in a list of their own below the rest), and the third lists the products whose specs the parsers couldn't read, or read two ways that disagree (the same issues `/v1/derived` carries); the last tab lists every spec override by product, the official value beside the override, and lets an editor add, change or remove one |
+| `/status` | Collection status in four tabs (Stats, Products without tech specs, Parser issues, Spec overrides), and a fifth, Tools, for admins, with a button that [backs up the database](#backups) now. Stats has a row for each region: what it holds, how often it is read, and how fresh it is, and (not on the public site) how many watches subscribers have and how many are new in the last 24 hours, by region; the second tab lists the products with no usable tech specs (those marked as having none to expect in a list of their own below the rest), and the third lists the products whose specs the parsers couldn't read, or read two ways that disagree (the same issues `/v1/derived` carries); the last tab lists every spec override by product, the official value beside the override, and lets an editor add, change or remove one |
 | `/events` | Everything of the last 30 days, newest first and by day: new products, launches, restocks, sales, price drops and pre-orders opening, every time each happened (several variants of a product, or a store collection's colours and sizes, doing the same at the same moment count once). What no longer holds (a restock that sold out again, a price that went back to what it was or higher) is left out unless a checkbox asks for it, and is then dimmed and says so. A price that went only partly back up stays, with what it is now. Buttons pick the kinds shown. Both choices are kept in the URL (`?show=sale,drop&over=true`) |
 | `/recommendations` | Recommended setups for people getting started: each one's products with their price and stock in the chosen region, and a button that adds the whole set to the plan. A selector switches between the Network, Protect and Both sets (`?list=protect`, `?list=both`). The sets are in `ui/src/data/recommendations.json` |
 | `/about` | About the project, linked from the header, in three tabs with their own addresses: the FAQ (`/about`), the privacy policy (`/about/privacy`, also at `/privacy`) and contact details (`/about/contact`). Static text in `ui/src/components/about/` |
@@ -186,6 +186,7 @@ PUT /v1/specs/not-expected  {"slug": "cable", "reason": "optional"}   no specs e
 DELETE /v1/specs/not-expected/{slug}
 PUT /v1/categories/us/physical-security-sensors-alarms/pin    read this category's page every minute between cycles
 DELETE /v1/categories/us/physical-security-sensors-alarms/pin
+POST /v1/backups            back up the database now
 GET /v1/me                  who you are to the service, and what you may do
 PUT /v1/overrides        {"slug": "ucg-fiber", "action": "set", "section": "Overview",
                           "label": "IDS/IPS Throughput", "value": "8+ Gbps",
@@ -201,6 +202,7 @@ Reading is open to everybody. Changing things needs a permission:
 
 | Permission | Allows |
 |---|---|
+| `backups:write` | backing up the database on demand |
 | `overrides:write` | creating, changing and removing spec corrections, and seeing who made them and the history |
 | `categories:pin` | pinning category pages hot, so they are read every minute |
 | `products:refresh` | reading a product from the store on demand |
@@ -214,7 +216,7 @@ There is no login: who somebody is comes from the config's `auth` block.
   (`Remote-User`, `Remote-Name`, `Remote-Email`, `Remote-Groups`: Authelia's names; each can be changed),
   but only on requests whose connection comes from one of `trusted_proxies`. A request from anywhere else
   is anonymous however it is dressed, and `X-Forwarded-For` is never consulted. `roles` maps proxy groups
-  to the roles `editor` (`overrides:write`, `products:refresh`) and `admin` (those plus `watchlist:write` and `categories:pin`).
+  to the roles `editor` (`overrides:write`, `products:refresh`) and `admin` (those plus `watchlist:write`, `categories:pin` and `backups:write`).
   Trusting every address is refused.
 
 A configuration that can't be made sense of leaves nobody able to change anything, rather than everybody.
@@ -228,6 +230,12 @@ there every `backup_interval` (`restock-radar-YYYYMMDD-HHMMSS.db`, UTC),
 keeping the newest `backup_keep`. It uses SQLite's `VACUUM INTO`, which reads a
 snapshot, so it's safe while the poller is writing. The schedule is anchored on
 the newest existing copy, so restarting the service doesn't take extra backups.
+
+An admin can also take one at any time, with the button on the status page's
+Tools tab or `POST /v1/backups`. It counts toward `backup_keep` like any other,
+so it can push the oldest out, and the next scheduled one comes a full
+`backup_interval` after it.
+
 Point `backup_dir` at a different volume (or machine) from `db_path`, or a lost
 volume loses the backups too.
 

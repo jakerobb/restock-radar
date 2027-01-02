@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } f
 import { useEffect } from 'react';
 import {
   addItem,
+  backUp,
   deleteOverride,
   getDerived,
   getHistory,
@@ -195,6 +196,11 @@ export function usePinCategory() {
       v.pinned ? pinCategory(v.region, v.id) : unpinCategory(v.region, v.id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['status'] }),
   });
+}
+
+/** Backs up the database on demand. */
+export function useBackUp() {
+  return useMutation({ mutationFn: backUp });
 }
 
 /** Ubiquiti's device list, for the UniFi import; read only once it is wanted, and kept, since it changes with new models. */

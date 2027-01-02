@@ -329,7 +329,7 @@ src/internal/poller     poll loop, change recording, delivery, failure alerts
 src/internal/notify     Notifier interface, message rendering, ntfy sender
 src/internal/push       alerts for public subscribers: sync with the subscriber service, matching, web push
 src/internal/metrics    Prometheus counters and rendering
-src/internal/dbcopy     periodic database backups (VACUUM INTO)
+src/internal/dbcopy     database backups, scheduled and on demand (VACUUM INTO)
 src/internal/publish    public snapshot: the read API as static files, uploaded to a bucket
 src/internal/specs      derives ports, radios, PoE budgets and numbers from a specification; applies overrides
 src/internal/api        JSON API (state, history, add product, specs, overrides)
@@ -497,6 +497,7 @@ A product page lists what could be bought in its place (`ui/src/lib/alternatives
 | `DELETE /v1/specs/not-expected/{slug}` | take a product off that list. Needs `overrides:write` |
 | `PUT /v1/categories/{region}/{id}/pin` | pin a category page hot (see Hot pages): `204`, `404` for a category never read in that region, `409` when 10 are pinned already. Needs `categories:pin` (admins), and takes the same cross-site checks and rate limit as overrides. `/v1/status` marks each category `pinned` |
 | `DELETE /v1/categories/{region}/{id}/pin` | unpin one: `204`, or `404` if it wasn't pinned. Needs `categories:pin` |
+| `POST /v1/backups` | back up the database now (see Backups): `201` with `{file, bytes, at}`, `409` while another backup is being written, `503` when backups are off. Needs `backups:write` (admins). No body, so like a refresh its only cross-site guard is the `Origin`/`Sec-Fetch-Site` check; limited to 3 an hour, since each one can push the oldest backup out |
 
 `POST /v1/products/{region}/{slug}/refresh` has no body, so its only cross-site guard is the `Origin`/`Sec-Fetch-Site` check; it is limited to 10 a minute, since each one is a request to the live store. A refresh doesn't count toward the consecutive-failure alert: the caller sees the error.
 
@@ -525,7 +526,7 @@ at `--limit` rows (default 1000).
 
 Who is asking, and what they may do, is separate from what each route does.
 `auth.Authenticator` turns a request into a `Principal` (user, roles); roles
-hold `Permission`s (`overrides:write`, `watchlist:write`, `products:refresh`, `categories:pin`);
+hold `Permission`s (`overrides:write`, `watchlist:write`, `products:refresh`, `categories:pin`, `backups:write`);
 `Server.require(perm, handler)` wraps every route that changes something (and
 the override history, which names people), answering 401 to somebody not
 signed in and 403 to somebody who is but may not. The handler reads the
@@ -583,6 +584,11 @@ every `backup_interval`, keeping the newest `backup_keep` copies. It exists
 because products added in the UI have no other home: config items are in git,
 but UI-added ones live only in the database. Backups are anchored on the
 newest file's age, not process start, so crash-looping doesn't churn them.
+
+`POST /v1/backups` takes one on demand, through the same `dbcopy.Copier` as the
+schedule, which writes one at a time. It's an ordinary backup: it counts toward
+`backup_keep`, and since the schedule is anchored on the newest file, it puts
+the next one off by a full interval.
 
 ### Public site
 

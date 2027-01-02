@@ -6,7 +6,13 @@ test('the server gives the admin every permission', { tag: '@local' }, async ({ 
   const me = await (await request.get('/v1/me')).json();
   expect(me).toMatchObject({ mode: 'proxy', authenticated: true, roles: ['admin'] });
   expect(me.permissions).toEqual(
-    expect.arrayContaining(['overrides:write', 'categories:pin', 'products:refresh', 'watchlist:write']),
+    expect.arrayContaining([
+      'backups:write',
+      'overrides:write',
+      'categories:pin',
+      'products:refresh',
+      'watchlist:write',
+    ]),
   );
 });
 

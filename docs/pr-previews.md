@@ -30,7 +30,7 @@ to the PR.
    `manifests/restock-radar-preview/app/`, with that image. A new head commit
    means a new image tag, so a push redeploys it. When the PR closes, or the
    label comes off, its Application is deleted, and the preview with it.
-3. The pod copies production's newest nightly backup, makes the public
+3. The pod copies production's newest backup, makes the public
    snapshot from it with `restock-radar snapshot`, then serves the web UI and
    API from the server and the snapshot from a static file server.
 4. `preview.yml`'s `preview-ready` job waits until the preview's `/health`
@@ -50,8 +50,11 @@ The homelab side is described in its `docs/restock-radar-previews.md`.
   so it doesn't poll the store, and refreshing or adding a product is
   refused. Publishing, push alerts and ntfy are off. Its namespace allows no
   outbound connections at all, so this holds whatever the PR's code does.
-- **Its data is production's as of the last nightly backup**, and doesn't
-  change: nothing polls. The PR's migrations run on the copy.
+- **Its data is production's as of the last backup**, and doesn't change:
+  nothing polls. The PR's migrations run on the copy. When a preview needs
+  newer data (a store region just added, say), use "Back up now" on the Tools
+  tab of production's status page, then push to the PR: a preview reads the
+  backup only when its pod starts.
 - **Edits work, and are thrown away.** Its database is in the pod, so a new
   push (a new pod) starts again from the backup.
 - **Subscribing doesn't work on the public site preview.** Its `/api/` has no

@@ -1,15 +1,18 @@
-// Package dbcopy periodically copies the database to a directory (a volume on
-// a different machine from the live one), keeping the newest few copies.
+// Package dbcopy copies the database to a directory (a volume on a different
+// machine from the live one), on a schedule and on demand, keeping the newest
+// few copies.
 package dbcopy
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jakerobb/restock-radar/internal/metrics"
@@ -21,6 +24,9 @@ const (
 	// retryAfter is how long to wait after a failed attempt, however long
 	// the interval is.
 	retryAfter = 15 * time.Minute
+	// busyAgain is how long the schedule waits when a backup is already being
+	// written, before looking at whether one is still due.
+	busyAgain = time.Minute
 )
 
 // Source is something that can write a consistent copy of itself to a path.
@@ -98,45 +104,96 @@ func newest(dir string) (time.Time, bool) {
 	return info.ModTime(), true
 }
 
+// ErrBusy is returned by Now while another backup is being written.
+var ErrBusy = errors.New("a backup is already being written")
+
+// Copy is a finished backup.
+type Copy struct {
+	Path  string
+	Bytes int64
+	At    time.Time
+}
+
+// Copier takes the backups, both on a schedule (Run) and on demand (Now), one
+// at a time.
+type Copier struct {
+	src      Source
+	dir      string
+	interval time.Duration
+	keep     int
+	metrics  *metrics.Metrics
+	writing  sync.Mutex
+}
+
+// New returns a Copier that copies src into dir, and turns on m's backup metrics.
+func New(src Source, dir string, interval time.Duration, keep int, m *metrics.Metrics) *Copier {
+	m.EnableBackup(time.Now())
+	return &Copier{src: src, dir: dir, interval: interval, keep: keep, metrics: m}
+}
+
+// Now takes a backup at once. It counts as any other does: toward how many are
+// kept, and as the newest one, which the schedule is anchored on.
+func (c *Copier) Now(ctx context.Context) (Copy, error) {
+	if !c.writing.TryLock() {
+		return Copy{}, ErrBusy
+	}
+	defer c.writing.Unlock()
+
+	at := time.Now()
+	path, err := Once(ctx, c.src, c.dir, c.keep, at)
+	if err != nil {
+		// Shutting down isn't a failure; running out of time is.
+		if !errors.Is(ctx.Err(), context.Canceled) {
+			c.metrics.Backup(metrics.BackupError, time.Now())
+		}
+		return Copy{}, err
+	}
+	c.metrics.Backup(metrics.BackupOK, time.Now())
+	made := Copy{Path: path, At: at.UTC()}
+	if info, err := os.Stat(path); err == nil {
+		made.Bytes = info.Size()
+	}
+	slog.Info("database backed up", "file", path, "bytes", made.Bytes)
+	return made, nil
+}
+
+// untilDue is how long until the newest backup is an interval old.
+func (c *Copier) untilDue() time.Duration {
+	last, ok := newest(c.dir)
+	if !ok {
+		return 0
+	}
+	return max(0, time.Until(last.Add(c.interval)))
+}
+
 // Run takes a backup every interval until ctx is cancelled. The schedule is
 // anchored on the newest existing backup, so restarting the service doesn't
-// trigger a fresh one each time (which would also push the older ones out).
-func Run(ctx context.Context, src Source, dir string, interval time.Duration, keep int, m *metrics.Metrics) {
-	m.EnableBackup(time.Now())
-	slog.Info("database backups enabled", "dir", dir, "interval", interval, "keep", keep)
-
+// trigger a fresh one each time (which would also push the older ones out),
+// and one taken with Now puts the next off.
+func (c *Copier) Run(ctx context.Context) {
+	slog.Info("database backups enabled", "dir", c.dir, "interval", c.interval, "keep", c.keep)
 	for {
-		wait := time.Duration(0)
-		if last, ok := newest(dir); ok {
-			wait = max(0, time.Until(last.Add(interval)))
+		wait := c.untilDue()
+		if wait == 0 {
+			_, err := c.Now(ctx)
+			switch {
+			case ctx.Err() != nil:
+				return
+			case err == nil:
+				// Wait the full interval even if the file's mtime is in the past.
+				wait = c.interval
+			case errors.Is(err, ErrBusy):
+				wait = min(busyAgain, c.interval)
+			default:
+				slog.Error("database backup failed", "dir", c.dir, "err", err)
+				wait = min(retryAfter, c.interval)
+			}
 		}
+		// Then look again at whether one is due: Now may have taken one meanwhile.
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
-		}
-
-		path, err := Once(ctx, src, dir, keep, time.Now())
-		if err != nil {
-			if ctx.Err() != nil {
-				return
-			}
-			m.Backup(metrics.BackupError, time.Now())
-			slog.Error("database backup failed", "dir", dir, "err", err)
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(min(retryAfter, interval)):
-			}
-			continue
-		}
-		m.Backup(metrics.BackupOK, time.Now())
-		slog.Info("database backed up", "file", path)
-		// Wait the full interval even if the file's mtime is in the past.
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(interval):
 		}
 	}
 }

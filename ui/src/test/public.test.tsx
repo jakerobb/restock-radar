@@ -128,10 +128,11 @@ describe('the public site', () => {
     expectOnlySnapshotReads();
   });
 
-  it('leaves the spec overrides out of the status page', async () => {
+  it('leaves the spec overrides and the tools out of the status page', async () => {
     renderRoute('/status');
     expect(await screen.findByRole('tab', { name: 'Stats' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Spec overrides' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Tools' })).not.toBeInTheDocument();
     expectOnlySnapshotReads();
   });
 });

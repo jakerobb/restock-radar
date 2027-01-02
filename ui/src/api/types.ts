@@ -452,6 +452,13 @@ export interface ProductSpecsResponse {
   derived: Derived | null;
 }
 
+/** The backup POST /v1/backups made. */
+export interface BackupResult {
+  file: string;
+  bytes: number;
+  at: string;
+}
+
 /** What POST /v1/products/{region}/{slug}/refresh found. */
 export interface RefreshResult {
   region: string;
@@ -497,7 +504,8 @@ export interface SpecsGapsResponse {
   not_expected: SpecsNotExpected[];
 }
 
-export type Permission = 'overrides:write' | 'watchlist:write' | 'products:refresh' | 'categories:pin';
+export type Permission =
+  'overrides:write' | 'watchlist:write' | 'products:refresh' | 'categories:pin' | 'backups:write';
 
 export interface Me {
   /** How identity is decided: "open" (nobody is asked), "proxy", or "closed" (misconfigured: nothing may change). */

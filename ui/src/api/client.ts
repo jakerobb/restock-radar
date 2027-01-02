@@ -2,6 +2,7 @@ import { ApiError } from './errors';
 import { PUBLIC } from './site';
 import { readSnapshot } from './snapshot';
 import type {
+  BackupResult,
   AddItemRequest,
   AddItemResult,
   Derived,
@@ -114,5 +115,8 @@ const pinPath = (region: string, id: string) =>
 export const pinCategory = (region: string, id: string) => request<null>(pinPath(region, id), { method: 'PUT' });
 
 export const unpinCategory = (region: string, id: string) => request<null>(pinPath(region, id), { method: 'DELETE' });
+
+/** Has the server back up its database now. */
+export const backUp = () => request<BackupResult>('/v1/backups', { method: 'POST' });
 
 export const getUnifiDevices = () => request<UnifiDevicesResponse>('/v1/unifi-devices');

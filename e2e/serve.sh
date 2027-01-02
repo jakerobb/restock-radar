@@ -10,5 +10,7 @@ if [ ! -x "$bin" ]; then
   exit 1
 fi
 rm -f .server/restock-radar.db .server/restock-radar.db-shm .server/restock-radar.db-wal
+rm -rf .server/backups
+mkdir .server/backups
 "$bin" fixture load fixture.sql .server/restock-radar.db
 CONFIG_PATH=config.yaml exec "$bin"

@@ -65,7 +65,7 @@ hosting, including how `/api/` reaches the subscriber service.
 Out (stays private, LAN only): `POST /v1/items`, `PUT`/`DELETE
 /v1/overrides`, `GET /v1/overrides` (its notes and sources are private),
 `GET /v1/overrides/history`, `PUT`/`DELETE /v1/specs/not-expected`,
-`POST .../refresh`, `PUT`/`DELETE /v1/categories/{region}/{id}/pin`,
+`POST .../refresh`, `PUT`/`DELETE /v1/categories/{region}/{id}/pin`, `POST /v1/backups`,
 `GET /v1/debug/poller`, `/metrics`, `/health`, `/v1/me`.
 
 Designed elsewhere: the subscriber service ([accounts](accounts.md)),

@@ -4,6 +4,7 @@
 offline: true
 http_port: 18080
 db_path: .server/restock-radar.db
+backup_dir: .server/backups
 
 # The regions fixture.sql keeps (`restock-radar fixture make`'s default).
 regions:
