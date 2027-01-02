@@ -87,26 +87,35 @@ the design assumes failure is normal and loud (see Failure handling).
   collection), as are their products. Announcements wait in `categories.notice`
   until sent.
 - **Hidden products.** Some products a region sells are on none of its category
-  pages: the store leaves them off with a tag (`exclude-from-store-grid:za`), or
-  the region has no page for their category at all (the UAE sells the UNAS Pro
-  without a network storage page). Only the product's own page says it exists,
-  so each cycle asks for up to five pages worth trying (`searchHidden`): those
-  a region's home page links to (read along with its categories), and those of
-  products any other region has. One for sale, or linked from the home page, is
-  tracked (`source = hidden`) and, as no category page covers it, requested
-  individually at its region's rate. One that is sold out is left alone: most
-  of what the store hides is discontinued (in January 2027, 16 of the 24 such
-  products found in Canada were sold out). Whatever had nothing to track is
-  asked for again after a week (`hidden_checks`). A page that fails is left for
-  a day (`fetch_skips`), and a block ends the cycle. At 13 regions the first
-  look takes about three days. It is silent, region by region: once everything
-  worth trying in one has been tried (`hidden_baselines`), finds are announced
-  as new, except a product an earlier look found sold out. A region isn't
-  searched before its categories and collections have a baseline. If a category
-  page comes to list a hidden product, it becomes `discovered`. At 100 hidden
-  products the search stops, with an alert, since each costs requests of its
-  own. A product that is hidden everywhere and that no home page links to isn't
-  found.
+  pages, because the region has no page for their category at all (the UAE sells
+  the UNAS Pro without a network storage page). Only the product's own page says
+  it exists, so each cycle asks for up to five pages worth trying
+  (`searchHidden`): those a region's home page links to (read along with its
+  categories), and those of products any other region has. One the region sells,
+  in stock or not, is tracked (`source = hidden`) and, as no category page covers
+  it, requested individually at its region's rate.
+
+  The store also takes products off a region's pages on purpose, with a tag
+  (`exclude-from-store-grid:za`), and those are left alone, in stock or not. In
+  January 2027 40 of the 596 products we knew had such a tag, 25 of them for the
+  US, Canada, the EU and the UK alike: nearly all old models, some with stock left
+  over. Being in stock doesn't tell them apart (8 of 24 looked at in Canada were),
+  and nor does a link from the home page (South Africa's linked to the first Dream
+  Machine). The cost is a few current products kept off one or two regions' pages.
+  Tags are the same in every region, so a product tagged for a region isn't even
+  asked for there, unless the home page links to it. A hidden product tagged after
+  we began tracking it stays tracked.
+
+  Whatever had nothing to track is asked for again after a week
+  (`hidden_checks`). A page that fails is left for a day (`fetch_skips`), and a
+  block ends the cycle. At 13 regions the first look takes about three days. It is
+  silent, region by region: once everything worth trying in one has been tried
+  (`hidden_baselines`), finds are announced as new, except a product an earlier
+  look found and left alone. A region isn't searched before its categories and
+  collections have a baseline. If a category page comes to list a hidden product,
+  it becomes `discovered`. At 30 hidden products the search stops, with an alert,
+  since each costs requests of its own. A product that is hidden everywhere and
+  that no home page links to isn't found.
 - **Regions.** Category ids are the same in every region, but each sells a
   different range (Japan has a handful of products in a category the US has 37 in).
   Each cycle, every region gets a group for every category any region's products

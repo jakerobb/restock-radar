@@ -474,6 +474,8 @@ var migrations = []string{
 	storefrontsMigration,
 	// The search for products no category page lists (hidden.go).
 	hiddenMigration,
+	// Hidden products the store keeps off a region's pages on purpose, forgotten (hidden.go).
+	unlistedMigration,
 }
 
 type Store struct {

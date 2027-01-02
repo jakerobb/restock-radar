@@ -5,19 +5,21 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"github.com/jakerobb/restock-radar/internal/unistore"
 )
 
-// Products a region sells that none of its category pages list. The store
-// leaves a product off them with a tag ("exclude-from-store-grid:za"), and some
-// regions sell a product whose category has no page there at all. Nothing but
-// the product's own page says it exists, so the poller asks for the pages worth
-// trying, a few at a time (see its searchHidden).
+// Products a region sells that none of its category pages list, because their
+// category has no page there at all. Nothing but the product's own page says it
+// exists, so the poller asks for the pages worth trying, a few at a time (see
+// its searchHidden). The store also takes products off those pages on purpose,
+// with a tag (unistore.UnlistedTag); nearly all are discontinued, and we leave
+// them alone.
 
 // hiddenMigration keeps what the search has tried. In hidden_checks, linked is
 // whether the region's home page links to the product, checked_at when its page
 // was last asked for (empty for never), and seen_at when the page was first
-// found to have a product we left alone because it was sold out. A region has a
-// baseline once every page worth trying has been asked for. The index is for
+// found to have a product we left alone. A region has a baseline once every page worth trying has been asked for. The index is for
 // HiddenDue, which looks up thousands of slugs.
 const hiddenMigration = `CREATE TABLE hidden_checks (
 	region     TEXT NOT NULL,
@@ -32,6 +34,24 @@ CREATE TABLE hidden_baselines (
 	at     TEXT NOT NULL
 );
 CREATE INDEX products_slug ON products (region, slug);`
+
+// unlistedMigration forgets the hidden products tracked while the search still
+// took those the store keeps off a region's category pages on purpose: their
+// state and events, but not their variants' numbers, which are never reused. One
+// somebody has an alert for in that region stays. Products the search left alone
+// are due another look, since being sold out is no longer a reason to.
+// unistore.UnlistedTag is spelled out because a migration mustn't change.
+const unlistedMigration = `CREATE TEMP TABLE unlisted AS
+	SELECT p.region, p.id FROM products p JOIN items i ON i.region = p.region AND i.product_id = p.id
+	WHERE i.source = 'hidden' AND instr(p.tags, '"exclude-from-store-grid:' || p.region || '"') > 0
+		AND NOT EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.product = p.id AND s.region = p.region)
+		AND NOT EXISTS (SELECT 1 FROM push_plan_lines l WHERE l.product = p.id AND l.region = p.region);
+DELETE FROM events WHERE (region, product_id) IN (SELECT region, id FROM unlisted);
+DELETE FROM variants WHERE (region, product_id) IN (SELECT region, id FROM unlisted);
+DELETE FROM items WHERE (region, product_id) IN (SELECT region, id FROM unlisted);
+DELETE FROM products WHERE (region, id) IN (SELECT region, id FROM unlisted);
+DROP TABLE unlisted;
+UPDATE hidden_checks SET checked_at = '' WHERE seen_at <> '';`
 
 // HiddenCandidate is a product a region may sell without listing it.
 type HiddenCandidate struct {
@@ -61,13 +81,16 @@ func (s *Store) SetHomeLinks(ctx context.Context, region string, slugs []string)
 
 // HiddenDue lists the products to look for in regions: those a home page links
 // to and those the store has in any other region, less those we have a record of
-// in the region already, that haven't been checked since olderThan. Those never
-// checked come first, linked ones before the rest, then the stalest.
+// in the region already and those tagged as unlisted there, that haven't been
+// checked since olderThan. A product carries the same tags in every region, so
+// those needn't be asked for; one only a home page tells us of must be, to see
+// its tags. Those never checked come first, linked ones before the rest, then the stalest.
 func (s *Store) HiddenDue(ctx context.Context, regions []string, olderThan time.Time) ([]HiddenCandidate, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		WITH regions AS (SELECT value AS region FROM json_each(?)),
 		wanted AS (
-			SELECT r.region, p.slug FROM regions r CROSS JOIN (SELECT DISTINCT slug FROM products WHERE dropped_at = '') p
+			SELECT r.region, p.slug FROM regions r CROSS JOIN (SELECT DISTINCT slug, tags FROM products WHERE dropped_at = '') p
+			WHERE instr(p.tags, '"' || ? || r.region || '"') = 0
 			UNION
 			SELECT region, slug FROM hidden_checks WHERE linked = 1 AND region IN (SELECT region FROM regions)
 		)
@@ -77,7 +100,7 @@ func (s *Store) HiddenDue(ctx context.Context, regions []string, olderThan time.
 		WHERE NOT EXISTS (SELECT 1 FROM products p WHERE p.region = w.region AND p.slug = w.slug)
 			AND COALESCE(h.checked_at, '') < ?
 		ORDER BY COALESCE(h.checked_at, '') <> '', COALESCE(h.linked, 0) DESC, h.checked_at, w.slug, w.region`,
-		jsonArray(regions), ts(olderThan))
+		jsonArray(regions), unistore.UnlistedTag, ts(olderThan))
 	if err != nil {
 		return nil, fmt.Errorf("listing products to look for: %w", err)
 	}

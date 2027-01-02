@@ -183,6 +183,18 @@ type Product struct {
 	Variants     []Variant
 }
 
+// UnlistedTag, followed by a region's id, is the tag with which the store keeps
+// a product off that region's category pages, though its own page still works.
+// In January 2027 it was on 40 of the 596 products we knew, 25 of them for the
+// US, Canada, the EU and the UK alike: nearly all old models.
+const UnlistedTag = "exclude-from-store-grid:"
+
+// Unlisted reports whether the store keeps the product off region's category
+// pages on purpose.
+func (p *Product) Unlisted(region string) bool {
+	return slices.Contains(p.Tags, UnlistedTag+region)
+}
+
 // Kinds of Spec.
 const (
 	SpecText  = "text"  // a free-text value ("400W", "2 x 2 (DL/UL MU-MIMO)")
