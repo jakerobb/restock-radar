@@ -66,6 +66,12 @@ func (p *Poller) discoverCategories(ctx context.Context, items []store.Item, cov
 		}
 		p.checkCategorySources(ctx, region.ID, ids)
 
+		if len(ids.Products) == 0 {
+			slog.Warn("the home page links to no products", "region", region.ID)
+		} else if err := p.store.SetHomeLinks(ctx, region.ID, ids.Products); err != nil {
+			slog.Error("failed to record the home page's products", "region", region.ID, "err", err)
+		}
+
 		seen, err := p.store.SeenCategories(ctx, region.ID)
 		if err != nil {
 			slog.Error("failed to load seen categories", "err", err)

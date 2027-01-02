@@ -472,6 +472,8 @@ var migrations = []string{
 	watchesMigration,
 	// The regional stores the store lists, and which are open (storefronts.go).
 	storefrontsMigration,
+	// The search for products no category page lists (hidden.go).
+	hiddenMigration,
 }
 
 type Store struct {
@@ -729,6 +731,15 @@ func (s *Store) Apply(ctx context.Context, region string, p *unistore.Product, n
 // so a product is never tracked without its announcement. It returns the event,
 // or nil when announce is false.
 func (s *Store) Discover(ctx context.Context, region string, p *unistore.Product, announce bool, now time.Time) (*Event, error) {
+	return s.discover(ctx, region, p, SourceDiscovered, announce, now)
+}
+
+// DiscoverHidden is Discover for a product no category page lists.
+func (s *Store) DiscoverHidden(ctx context.Context, region string, p *unistore.Product, announce bool, now time.Time) (*Event, error) {
+	return s.discover(ctx, region, p, SourceHidden, announce, now)
+}
+
+func (s *Store) discover(ctx context.Context, region string, p *unistore.Product, source string, announce bool, now time.Time) (*Event, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -738,7 +749,7 @@ func (s *Store) Discover(ctx context.Context, region string, p *unistore.Product
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO items (region, slug, source, product_id, added_at) VALUES (?, ?, ?, ?, ?)
 		 ON CONFLICT (region, slug) DO UPDATE SET product_id = excluded.product_id WHERE product_id IS NULL`,
-		region, p.Slug, SourceDiscovered, p.ID, ts(now)); err != nil {
+		region, p.Slug, source, p.ID, ts(now)); err != nil {
 		return nil, fmt.Errorf("adding discovered item: %w", err)
 	}
 	if _, err := applyTx(ctx, tx, region, p, now); err != nil {
@@ -1322,6 +1333,8 @@ const (
 	SourceUI     = "ui"
 	// SourceDiscovered marks products found on a category page rather than listed by the user.
 	SourceDiscovered = "discovered"
+	// SourceHidden marks products the store sells without listing them on any category page (hidden.go).
+	SourceHidden = "hidden"
 )
 
 // Item is one entry in the watch list.
@@ -1334,6 +1347,8 @@ type Item struct {
 	ProductID string
 	// Category is the product's store category id; empty until a poll has seen it.
 	Category string
+	// Dropped is true when the store no longer has the product (dropped.go). Only Items sets it.
+	Dropped bool
 }
 
 // ItemKey identifies a watch list entry.
@@ -1414,7 +1429,7 @@ func (s *Store) LinkItem(ctx context.Context, region, slug, productID string) er
 // Items lists the watch list.
 func (s *Store) Items(ctx context.Context) ([]Item, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT i.region, i.slug, i.source, COALESCE(i.product_id, ''), COALESCE(p.category, ''), i.added_at
+		SELECT i.region, i.slug, i.source, COALESCE(i.product_id, ''), COALESCE(p.category, ''), i.added_at, COALESCE(p.dropped_at, '') <> ''
 		FROM items i
 		LEFT JOIN products p ON p.region = i.region AND p.id = i.product_id
 		ORDER BY i.region, i.slug`)
@@ -1426,7 +1441,7 @@ func (s *Store) Items(ctx context.Context) ([]Item, error) {
 	for rows.Next() {
 		var it Item
 		var added string
-		if err := rows.Scan(&it.Region, &it.Slug, &it.Source, &it.ProductID, &it.Category, &added); err != nil {
+		if err := rows.Scan(&it.Region, &it.Slug, &it.Source, &it.ProductID, &it.Category, &added, &it.Dropped); err != nil {
 			return nil, err
 		}
 		it.AddedAt, _ = time.Parse(time.RFC3339, added)

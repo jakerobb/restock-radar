@@ -84,6 +84,7 @@ func TestCollectionsAreAdoptedThenAnnounced(t *testing.T) {
 	p.cfg.Regions = append(p.cfg.Regions, config.Region{ID: "tw", BaseURL: "https://tw.store.example", Path: "tw/en"})
 	f := &regionFetcher{fakeFetcher: *base, pages: map[string]*unistore.Category{}}
 	f.details = map[string]unistore.Product{}
+	f.unsold = map[string]bool{"us/ua-baseballcap-blk": true, "tw/ui-hoodie": true, "tw/ui-shirt": true, "tw/mug": true}
 	p.fetcher = f
 	page := func(key string, products ...unistore.Product) {
 		_, id, _ := strings.Cut(key, "/")

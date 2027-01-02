@@ -66,10 +66,12 @@ func (s *Store) ClearItemFailure(ctx context.Context, region, slug string) error
 	return err
 }
 
-// Fetch skip kinds: a product's detail fetch (backfill), and its tech specs check.
+// Fetch skip kinds: a product's detail fetch (backfill), its tech specs check,
+// and the search for hidden products.
 const (
 	SkipDetails   = "details"
 	SkipTechSpecs = "techspecs"
+	SkipHidden    = "hidden"
 )
 
 // FetchSkips returns when each product of kind last failed ("region/slug"),

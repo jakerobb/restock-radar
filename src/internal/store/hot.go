@@ -18,7 +18,8 @@ type HotCategory struct {
 // the most hot products, then the most recent sell-out. A product is hot when a
 // variant of it isn't in stock and either sold out at or after soldSince, or
 // has a published restock or pre-order launch date between etaSince and now
-// (both dates inclusive). Only watched, listed products count.
+// (both dates inclusive). Only watched, listed products count: reading the page
+// says nothing about a hidden one.
 func (s *Store) HotCategories(ctx context.Context, soldSince, etaSince, now time.Time, limit int) ([]HotCategory, error) {
 	etaFrom, etaTo := etaSince.UTC().Format(time.DateOnly), now.UTC().Format(time.DateOnly)
 	rows, err := s.db.QueryContext(ctx, `
@@ -37,11 +38,11 @@ func (s *Store) HotCategories(ctx context.Context, soldSince, etaSince, now time
 		FROM hot h
 		JOIN products p ON p.region = h.region AND p.id = h.product_id
 		WHERE p.category <> ''
-			AND EXISTS (SELECT 1 FROM items i WHERE i.region = p.region AND i.product_id = p.id)
+			AND EXISTS (SELECT 1 FROM items i WHERE i.region = p.region AND i.product_id = p.id AND i.source <> ?)
 		GROUP BY p.region, p.category
 		ORDER BY COUNT(DISTINCT p.id) DESC, latest DESC, p.region, p.category
 		LIMIT ?`,
-		KindStatus, ts(soldSince), etaFrom, etaTo, etaFrom, etaTo, limit)
+		KindStatus, ts(soldSince), etaFrom, etaTo, etaFrom, etaTo, SourceHidden, limit)
 	if err != nil {
 		return nil, err
 	}

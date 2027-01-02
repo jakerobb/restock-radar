@@ -50,6 +50,8 @@ var fixtureTables = map[string]bool{
 	"events":                true,
 	"fetch_skips":           true,
 	"item_failures":         true,
+	"hidden_baselines":      true,
+	"hidden_checks":         true,
 	"items":                 true,
 	"linked_products":       true,
 	"pinned_categories":     true,

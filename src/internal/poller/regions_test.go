@@ -18,6 +18,16 @@ type regionFetcher struct {
 	fakeFetcher
 	pages map[string]*unistore.Category
 	calls []string
+	// unsold are the products ("region/slug") a region has no page for, though
+	// details, which knows no regions, has them.
+	unsold map[string]bool
+}
+
+func (f *regionFetcher) FetchProduct(ctx context.Context, r config.Region, slug string) (*unistore.Product, error) {
+	if f.unsold[r.ID+"/"+slug] {
+		return nil, unistore.ErrNotFound
+	}
+	return f.fakeFetcher.FetchProduct(ctx, r, slug)
 }
 
 func (f *regionFetcher) FetchCategory(_ context.Context, r config.Region, id string) (*unistore.Category, error) {
