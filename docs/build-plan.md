@@ -281,7 +281,8 @@ a device that a switch would power but slower than it could run.
 - A rack-mount accessory in the plan counts its own rack space and takes what it
   holds off the desktop list: six AI Ports, three AI Keys, or one each of a
   Cloud Key+, a Pro Max 16 and a Cloud Gateway Industrial. The store doesn't say
-  what an accessory fits, so that is stated in the code.
+  what an accessory fits, so that is in the
+  [product facts](#what-the-store-doesnt-say).
 - Each device that runs on the mains rather than PoE takes an AC outlet; a
   switch counts by the input chosen for it.
 
@@ -309,8 +310,8 @@ checked for:
 - **Rails.** A device that fits but whose rails need a greater post depth than
   the rack gives, or four posts, is noted. This doesn't count against the plan.
 
-The store doesn't give the open frames' number of posts, so it is stated in the
-code.
+The store doesn't give the open frames' number of posts, so it is in the
+[product facts](#what-the-store-doesnt-say).
 
 ### NVRs and storage
 
@@ -415,7 +416,19 @@ cameras and devices don't work with them.
   share link and can be removed.
 - **Official UniFi Hosting**, the cloud-hosted Network controller (a monthly
   subscription, up to 1,000 devices), is a product like any other. The store
-  gives it no specifications, so what it runs is stated in the code.
+  gives it no specifications, so what it runs is in the
+  [product facts](#what-the-store-doesnt-say).
+
+### What the store doesn't say
+
+Some of what the checks need isn't in the store's specs, or only in words that
+aren't read: what a rack-mount accessory holds, an open frame's posts, the height
+of a few pieces of rack equipment, a PDU's or UPS's sockets, which product is the
+210 W adapter, what an RJ45 module suits, what the hosted controller runs and the
+drive that comes in the UNVR Instant kit. It is kept by product in
+`ui/src/data/product-facts.json`, so a new accessory or module is an entry there
+and no code. `ProductFacts` in `ui/src/lib/productFacts.ts` says what each fact
+means, and a test checks the file for mistakes.
 
 ## Topology
 

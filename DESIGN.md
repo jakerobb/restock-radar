@@ -905,7 +905,7 @@ A plan can also give the speed of its internet connection (`ispMbps`, 1 Mbps to 
 
 ### RJ45 modules
 
-`lib/modules.ts` states the store's RJ45 modules by slug (the port each is made for, and its slowest and fastest link), since their specs say it only in words the derivation doesn't read; a plan holding one isn't called unsure for that. The `net-modules` check takes its links from the switch-port check (`moduleLinks` in the `Trace`: each uplink or device on a copper port at one end and a cage at the other) and from `wanPort` for the internet connection, so it can't disagree with the arrangement shown. The plan's modules go to the links with the least choice first. What is left without is on the check as `modulesShort`, which is all the finder (`lib/moduleFinder.ts`) works from. The access point and camera finders don't count a missing module against a device.
+The store's RJ45 modules are in `data/product-facts.json` by slug (the port each is made for, and its slowest and fastest link), since their specs say it only in words the derivation doesn't read; a plan holding one isn't called unsure for that. The `net-modules` check takes its links from the switch-port check (`moduleLinks` in the `Trace`: each uplink or device on a copper port at one end and a cage at the other) and from `wanPort` for the internet connection, so it can't disagree with the arrangement shown. The plan's modules go to the links with the least choice first. What is left without is on the check as `modulesShort`, which is all the finder (`lib/moduleFinder.ts`) works from. The access point and camera finders don't count a missing module against a device.
 
 ### Shadow mode pairs
 

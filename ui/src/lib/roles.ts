@@ -2,6 +2,7 @@ import type { Derived, Product } from '../api/types';
 import type { DerivedLine, PlanCheck, UnitRef } from './planChecks';
 import { isDescribed } from './devices';
 import { bestFit, fastestPort, fitText, ISP_PORT_NAME, ispPortFit, labelOf, type IspPort } from './ispPort';
+import { factBySlug } from './productFacts';
 
 /**
  * The roles a plan needs filled by something that runs them, besides the NVR check's Protect: a gateway
@@ -34,17 +35,8 @@ export const APP_NAME: Record<HostedRole, string> = {
 /** What the store says of a product, as far as roles go. */
 export type ProductInfo = Pick<Product, 'type' | 'slug'>;
 
-/**
- * Products that are a hosted controller. The store gives them no specifications, so what they run and manage
- * is stated here: Official UniFi Hosting (a monthly subscription) runs UniFi Network for up to 1,000 devices.
- */
-const HOSTED_PRODUCTS: Record<string, { roles: readonly HostedRole[]; managedDevices: number; note: string }> = {
-  'unifi-hosting': {
-    roles: ['network'],
-    managedDevices: 1000,
-    note: 'A monthly subscription: the price is per month.',
-  },
-};
+/** Products that are a hosted controller, by slug: Official UniFi Hosting, which the store gives no specifications. */
+const HOSTED_PRODUCTS = factBySlug('hostedController');
 /** A note about a product that is a hosted controller, or undefined. */
 export const hostedNote = (p: ProductInfo | undefined): string | undefined =>
   p ? HOSTED_PRODUCTS[p.slug]?.note : undefined;
