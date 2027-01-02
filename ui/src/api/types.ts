@@ -33,7 +33,9 @@ export interface Variant {
   /** Its restocks of the last 90 days, oldest first, from which the row says how they've gone as of now (lib/stockSummary); absent when none. */
   restocks?: Restock[];
   /** Its price drops of the last 30 days, oldest first; absent when none. */
-  price_drops?: PriceDrop[];
+  price_drops?: PriceChange[];
+  /** Its price increases of the last 30 days, a sale ending included, oldest first; absent when none. */
+  price_increases?: PriceChange[];
   /** When the store started taking pre-orders for it in the last 30 days, oldest first; absent when it didn't. */
   preorders_opened?: string[];
   /** Client-side only: the tags of the member product this variant came from, set when products are grouped by collection. */
@@ -75,8 +77,8 @@ export interface Restock {
   launch?: boolean;
 }
 
-/** A price event that lowered what a variant costs out the door. */
-export interface PriceDrop {
+/** A price event that lowered or raised what a variant costs out the door. */
+export interface PriceChange {
   at: string;
   /** The out-the-door price before and after (price plus surcharges, or the price alone for an old event). */
   from_cents: number;

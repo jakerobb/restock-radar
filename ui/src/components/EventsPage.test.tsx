@@ -81,7 +81,7 @@ describe('EventsPage', () => {
     expect(chip(/^In stock 1/)).toHaveAttribute('aria-pressed', 'true');
     await user.click(chip(/^New products/));
     await user.click(chip(/^In stock/));
-    expect(router.state.location.search).toEqual({ show: 'sale,drop,preorder', over: true });
+    expect(router.state.location.search).toEqual({ show: 'sale,drop,increase,preorder', over: true });
     expect(chip(/^New products/)).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByRole('region', { name: 'Today' })).toBeNull();
     expect(rows('Yesterday')).toHaveLength(1);
@@ -125,6 +125,46 @@ describe('EventsPage', () => {
     expect(today).not.toHaveTextContent('undone');
     await userEvent.setup().click(screen.getByRole('checkbox'));
     expect(today).toHaveTextContent('Price back up to $350');
+  });
+
+  it('lists price increases, picked by their own button, saying when one was undone', async () => {
+    const raised = (slug: string, price_cents: number) =>
+      product({
+        id: slug,
+        slug,
+        title: slug,
+        variants: [
+          variant({
+            id: slug,
+            price_cents,
+            price_increases: [{ at: hoursAgo(1), from_cents: 10000, to_cents: 12000, context: 'Highest price yet.' }],
+          }),
+        ],
+      });
+    stubFetch({
+      'GET /v1/products': {
+        body: productsResponse({
+          products: [...products(), raised('holds', 12000), raised('partly', 11000), raised('undone', 9900)],
+        }),
+      },
+    });
+    const { router } = renderRoute('/events');
+    const user = userEvent.setup();
+    await screen.findByRole('region', { name: 'Today' });
+    for (const name of [/^New products/, /^In stock/, /^Sales/, /^Price drops/, /^Pre-orders/]) {
+      await user.click(screen.getByRole('button', { name }));
+    }
+    expect(router.state.location.search).toEqual({ show: 'increase' });
+    expect(screen.getByRole('button', { name: /^Price increases 2/ })).toHaveAttribute('aria-pressed', 'true');
+    const today = screen.getByRole('region', { name: 'Today' });
+    const [holds, partly] = rows('Today');
+    expect(rows('Today')).toHaveLength(2);
+    expect(holds).toHaveTextContent('Price increase');
+    expect(holds).toHaveTextContent('Highest price yet.');
+    expect(holds).toHaveTextContent('$120$100+20%');
+    expect(partly).toHaveTextContent('Now $110, still above $100');
+    await user.click(screen.getByRole('checkbox'));
+    expect(today).toHaveTextContent('Price back down to $99');
   });
 
   it('says so when nothing that matches still holds', async () => {

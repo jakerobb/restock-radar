@@ -45,24 +45,26 @@ function showing(kinds: NewsKind[]): EventsSearch {
 
 /**
  * What has become of an item that no longer holds, or not fully: "Sold out after about 2 hours", "Price back up to $99",
- * "Now $89, still below $99".
+ * "Now $89, still below $99", and for a price increase "Price back down to $89", "Now $95, still above $89".
  */
 function since(item: NewsItem): string | null {
   if (item.current) {
     return null;
   }
-  const { variant, drop } = item;
+  const { variant, change } = item;
   switch (item.kind) {
     case 'back':
       return item.endedAt
         ? `${statusInfo(item.endedStatus ?? variant.status).label} after ${about(Date.parse(item.endedAt) - Date.parse(item.at))}`
         : 'No longer in stock';
     case 'sale':
-    case 'drop': {
+    case 'drop':
+    case 'increase': {
       const price = formatPrice(totalCents(variant), variant.currency);
-      return item.over || !drop
-        ? `Price back up to ${price}`
-        : `Now ${price}, still below ${formatPrice(drop.from_cents, variant.currency)}`;
+      const [back, still] = item.kind === 'increase' ? ['down', 'above'] : ['up', 'below'];
+      return item.over || !change
+        ? `Price back ${back} to ${price}`
+        : `Now ${price}, still ${still} ${formatPrice(change.from_cents, variant.currency)}`;
     }
     case 'preorder':
       return variant.status === 'PreOrderRegister'
@@ -186,7 +188,7 @@ export default function EventsPage() {
 }
 
 function EventRow({ item }: { item: NewsItem }) {
-  const { product, variant, kind, at, drop, productIsNew } = item;
+  const { product, variant, kind, at, change, productIsNew } = item;
   const note = since(item);
   return (
     <li className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2.5 text-sm', item.over && 'opacity-60')}>
@@ -210,7 +212,7 @@ function EventRow({ item }: { item: NewsItem }) {
             typeOf(product),
             product.variants.length > 1 && variant.title,
             kind === 'new' && variant.status !== 'Available' && statusInfo(variant.status).label,
-            drop?.context,
+            change?.context,
           ]
             .filter(Boolean)
             .join(' · ')}

@@ -724,10 +724,11 @@ func TestPublished(t *testing.T) {
 // so it doesn't notice one that is left out when empty.
 func TestVariantDetailsArePublic(t *testing.T) {
 	for key, v := range map[string]any{
-		"restocks":       store.Restock{},
-		"price_drops":    store.PriceDrop{},
-		"preorder":       unistore.PreOrder{},
-		"available_from": unistore.Availability{},
+		"restocks":        store.Restock{},
+		"price_drops":     store.PriceChange{},
+		"price_increases": store.PriceChange{},
+		"preorder":        unistore.PreOrder{},
+		"available_from":  unistore.Availability{},
 	} {
 		shape := variantShape[key]
 		if l, ok := shape.(List); ok {

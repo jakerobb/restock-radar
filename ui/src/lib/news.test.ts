@@ -126,6 +126,15 @@ describe('whatsNew', () => {
     });
     expect(whatsNew([p], now)).toEqual([]);
   });
+
+  it('leaves out price increases', () => {
+    const p = product({
+      variants: [
+        variant({ price_cents: 9000, price_increases: [{ at: hoursAgo(1), from_cents: 8000, to_cents: 9000 }] }),
+      ],
+    });
+    expect(whatsNew([p], now)).toEqual([]);
+  });
 });
 
 describe('news', () => {
@@ -187,6 +196,22 @@ describe('news', () => {
     expect(at(32900)).toEqual([false, true]);
     expect(at(35000)).toEqual([false, true]);
     expect(at(null)).toEqual([false, true]);
+  });
+
+  it('tells a price increase wholly undone from one partly undone', () => {
+    const at = (price_cents: number | null) =>
+      events(
+        product({
+          variants: [
+            variant({ price_cents, price_increases: [{ at: hoursAgo(1), from_cents: 29900, to_cents: 32900 }] }),
+          ],
+        }),
+      ).map((i) => [i.kind, i.current, i.over])[0];
+    expect(at(35000)).toEqual(['increase', true, false]);
+    expect(at(32900)).toEqual(['increase', true, false]);
+    expect(at(30900)).toEqual(['increase', false, false]);
+    expect(at(29900)).toEqual(['increase', false, true]);
+    expect(at(null)).toEqual(['increase', false, true]);
   });
 
   it('goes by a variant it still holds for when several did the same at the same moment', () => {

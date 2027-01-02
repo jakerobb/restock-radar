@@ -96,8 +96,9 @@ func describeShape(s Shape) string {
 
 // GET /v1/products
 var (
-	restockShape = Object{"at": Time, "ended_at": Time, "ended_status": String, "inferred": Bool, "launch": Bool}
-	variantShape = Object{
+	restockShape     = Object{"at": Time, "ended_at": Time, "ended_status": String, "inferred": Bool, "launch": Bool}
+	priceChangeShape = Object{"at": Time, "from_cents": Number, "to_cents": Number, "sale": Bool, "context": String}
+	variantShape     = Object{
 		"id": String, "num": Number, "sku": String, "title": String, "status": String,
 		"price_cents": Number, "regular_price_cents": Number, "price_with_surcharges_cents": Number,
 		"surcharge_types": listOf(String), "currency": String, "restock_eta": String,
@@ -105,7 +106,8 @@ var (
 		"available_from": Object{"date": String, "precision": String},
 		"last_checked":   Time, "last_changed": Time, "last_change": String, "last_change_context": String, "first_seen": Time,
 		"restocks":         listOf(restockShape),
-		"price_drops":      listOf(Object{"at": Time, "from_cents": Number, "to_cents": Number, "sale": Bool, "context": String}),
+		"price_drops":      listOf(priceChangeShape),
+		"price_increases":  listOf(priceChangeShape),
 		"preorders_opened": listOf(Time),
 	}
 	productShape = Object{

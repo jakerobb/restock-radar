@@ -8,7 +8,7 @@ import (
 	"github.com/jakerobb/restock-radar/internal/unistore"
 )
 
-// The last 30 days' price drops (not rises) and pre-order openings, each with what the UI shows of it.
+// The last 30 days' price drops, price increases and pre-order openings, each with what the UI shows of it.
 func TestRecentNews(t *testing.T) {
 	ctx := context.Background()
 	s := openTest(t)
@@ -26,18 +26,21 @@ func TestRecentNews(t *testing.T) {
 	seen(now.Add(-33*24*time.Hour), "SoldOut", 12000, 0)
 	seen(now.Add(-31*24*time.Hour), "SoldOut", 11000, 0)    // a drop, but too long ago
 	seen(now.Add(-29*24*time.Hour), "SoldOut", 9000, 11000) // on sale
-	seen(now.Add(-2*time.Hour), "SoldOut", 9500, 11000)     // a rise
+	seen(now.Add(-2*time.Hour), "SoldOut", 9500, 11000)     // an increase, though still on sale
 	seen(now.Add(-1*time.Hour), "PreOrderRegister", 9500, 11000)
 
-	drops, preorders, err := s.RecentNews(ctx, now)
+	recent, err := s.RecentNews(ctx, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := [2]string{"us", "v1"}
-	if d := drops[key]; len(d) != 1 || !d[0].At.Equal(now.Add(-29*24*time.Hour)) || d[0].FromCents != 11000 || d[0].ToCents != 9000 || !d[0].Sale {
+	got := recent[[2]string{"us", "v1"}]
+	if d := got.PriceDrops; len(d) != 1 || !d[0].At.Equal(now.Add(-29*24*time.Hour)) || d[0].FromCents != 11000 || d[0].ToCents != 9000 || !d[0].Sale {
 		t.Errorf("drops = %+v, want the one sale in the last 30 days, from $110 to $90", d)
 	}
-	if p := preorders[key]; len(p) != 1 || !p[0].Equal(now.Add(-time.Hour)) {
+	if i := got.PriceIncreases; len(i) != 1 || !i[0].At.Equal(now.Add(-2*time.Hour)) || i[0].FromCents != 9000 || i[0].ToCents != 9500 {
+		t.Errorf("increases = %+v, want the one from $90 to $95", i)
+	}
+	if p := got.PreordersOpened; len(p) != 1 || !p[0].Equal(now.Add(-time.Hour)) {
 		t.Errorf("pre-orders opened = %v, want an hour ago", p)
 	}
 }
