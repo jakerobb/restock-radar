@@ -5,12 +5,13 @@ import { PUBLIC } from '../api/site';
 import type { Presence, StatusCategory, StatusRegion, StatusResponse, StatusWatches } from '../api/types';
 import { baseSlug } from '../lib/convertPlan';
 import { cn } from '../lib/cn';
-import { formatExact } from '../lib/format';
+import { formatBytes, formatExact } from '../lib/format';
 import { regionName } from '../lib/region';
 import { statusInfo } from '../lib/status';
 import { AddProductDialog } from './AddProductDialog';
 import { RelativeTime } from './RelativeTime';
 import { SpecOverridesTab } from './SpecOverridesTab';
+import { ToolsTab } from './ToolsTab';
 import { Card } from './ui/Card';
 import { Tabs } from './ui/Tabs';
 import { Page } from './ui/Page';
@@ -20,20 +21,6 @@ const nf = new Intl.NumberFormat();
 
 /** "physical-security-nvr" -> "physical security nvr". */
 const categoryName = (id: string) => id.replaceAll('-', ' ');
-
-function formatBytes(n: number): string {
-  if (n < 1024) {
-    return `${n} B`;
-  }
-  const units = ['KB', 'MB', 'GB'];
-  let value = n;
-  let i = -1;
-  do {
-    value /= 1024;
-    i++;
-  } while (value >= 1024 && i < units.length - 1);
-  return `${value.toFixed(1)} ${units[i]}`;
-}
 
 function Stat({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
@@ -447,6 +434,7 @@ const ALL_TABS = [
   { id: 'no-specs', label: 'Products without tech specs' },
   { id: 'issues', label: 'Parser issues' },
   { id: 'overrides', label: 'Spec overrides' },
+  { id: 'tools', label: 'Tools' },
 ] as const;
 type TabId = (typeof ALL_TABS)[number]['id'];
 
@@ -455,12 +443,16 @@ const TABS = PUBLIC ? ALL_TABS.filter((t) => t.id !== 'overrides') : ALL_TABS;
 
 function StatusContent({ s }: { s: StatusResponse }) {
   const [tab, setTab] = useState<TabId>('stats');
+  // Everything on the Tools tab needs a permission, so it's there only for those who have it.
+  const canBackUp = useCan('backups:write');
+  const tabs = canBackUp ? TABS : TABS.filter((t) => t.id !== 'tools');
   return (
-    <Tabs label="Status sections" tabs={TABS} selected={tab} onSelect={setTab} className="mt-4" panelClassName="mt-4">
+    <Tabs label="Status sections" tabs={tabs} selected={tab} onSelect={setTab} className="mt-4" panelClassName="mt-4">
       {tab === 'stats' && <StatsTab s={s} />}
       {tab === 'no-specs' && <NoSpecsCard />}
       {tab === 'issues' && <IssuesCard />}
       {tab === 'overrides' && <SpecOverridesTab />}
+      {tab === 'tools' && canBackUp && <ToolsTab />}
     </Tabs>
   );
 }

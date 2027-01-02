@@ -32,6 +32,8 @@ const (
 	ProductsRefresh Permission = "products:refresh"
 	// CategoriesPin pins category pages hot, so they are read every minute.
 	CategoriesPin Permission = "categories:pin"
+	// BackupsWrite backs up the database on demand.
+	BackupsWrite Permission = "backups:write"
 )
 
 // Role is a named set of permissions.
@@ -45,7 +47,7 @@ const (
 // rolePermissions is what each role may do. Anyone, signed in or not, may read.
 var rolePermissions = map[Role][]Permission{
 	RoleEditor: {OverridesWrite, ProductsRefresh},
-	RoleAdmin:  {OverridesWrite, WatchlistWrite, ProductsRefresh, CategoriesPin},
+	RoleAdmin:  {OverridesWrite, WatchlistWrite, ProductsRefresh, CategoriesPin, BackupsWrite},
 }
 
 // Principal is whoever made a request.

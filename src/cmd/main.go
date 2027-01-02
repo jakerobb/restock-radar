@@ -169,7 +169,9 @@ func main() {
 	go p.Run(ctx)
 
 	if cfg.BackupDir != "" {
-		go dbcopy.Run(ctx, st, cfg.BackupDir, cfg.BackupInterval, cfg.BackupKeep, p.Metrics())
+		copier := dbcopy.New(st, cfg.BackupDir, cfg.BackupInterval, cfg.BackupKeep, p.Metrics())
+		srv.SetBackups(copier)
+		go copier.Run(ctx)
 	}
 	slog.Info("HTTP server starting", "port", cfg.HTTPPort)
 	if err := srv.Serve(ctx); err != nil {

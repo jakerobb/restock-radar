@@ -518,7 +518,7 @@ describe('products with no tech specs', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('splits the page into three tabs, showing only the stats at first', async () => {
+  it('splits the page into tabs, showing only the stats at first', async () => {
     stubFetch({
       'GET /v1/status': { body: status() },
       'GET /v1/derived': { body: [] },
@@ -530,6 +530,7 @@ describe('products with no tech specs', () => {
       'Products without tech specs',
       'Parser issues',
       'Spec overrides',
+      'Tools',
     ]);
     expect(screen.getByRole('tab', { name: 'Stats' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByRole('region', { name: 'Overview' })).toBeInTheDocument();
@@ -538,6 +539,16 @@ describe('products with no tech specs', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Parser issues' }));
     expect(screen.queryByRole('region', { name: 'Overview' })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Parser issues' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('has the Tools tab only for those who may use what is on it', async () => {
+    stubFetch({
+      'GET /v1/me': { body: signedInMe('kim', ['overrides:write', 'products:refresh']) },
+      'GET /v1/status': { body: status() },
+    });
+    renderRoute('/status');
+    expect(await screen.findByRole('region', { name: 'Overview' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Tools' })).not.toBeInTheDocument();
   });
 });
 

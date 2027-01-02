@@ -150,3 +150,18 @@ export function formatExact(time: string | number): string {
   const date = new Date(time);
   return Number.isNaN(date.getTime()) ? '' : exactFormat.format(date);
 }
+
+/** A size in bytes, e.g. 54046720 -> "51.5 MB". */
+export function formatBytes(n: number): string {
+  if (n < 1024) {
+    return `${n} B`;
+  }
+  const units = ['KB', 'MB', 'GB'];
+  let value = n;
+  let i = -1;
+  do {
+    value /= 1024;
+    i++;
+  } while (value >= 1024 && i < units.length - 1);
+  return `${value.toFixed(1)} ${units[i]}`;
+}

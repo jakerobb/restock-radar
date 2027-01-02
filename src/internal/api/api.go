@@ -47,6 +47,10 @@ type Server struct {
 	overrides *windowLimiter
 	// refreshes limits on-demand fetches of a product, each of which is a request to the live store.
 	refreshes *windowLimiter
+	// backups takes database backups on demand; nil when backups are off.
+	backups Backups
+	// backupLimit limits those, since each one pushes the oldest backup out.
+	backupLimit *windowLimiter
 	// auth says who each request is from, and so what it may change.
 	auth auth.Authenticator
 	// devices is Ubiquiti's public list of devices, for matching the codes a console reports to products.
@@ -69,7 +73,7 @@ const (
 )
 
 func New(s *store.Store, p Poller, cfg *config.Config) *Server {
-	return &Server{store: s, poller: p, cfg: cfg, adds: newWindowLimiter(addsPerWindow, addsWindow), overrides: newWindowLimiter(overridesPerWindow, overridesWindow), refreshes: newWindowLimiter(refreshesPerWindow, refreshesWindow), auth: auth.New(cfg.Auth), devices: unifidevices.New(cfg.UserAgent)}
+	return &Server{store: s, poller: p, cfg: cfg, adds: newWindowLimiter(addsPerWindow, addsWindow), overrides: newWindowLimiter(overridesPerWindow, overridesWindow), refreshes: newWindowLimiter(refreshesPerWindow, refreshesWindow), backupLimit: newWindowLimiter(backupsPerWindow, backupsWindow), auth: auth.New(cfg.Auth), devices: unifidevices.New(cfg.UserAgent)}
 }
 
 // Anonymous returns a copy of the server that treats every request as from
@@ -97,6 +101,10 @@ func (srv *Server) changed(reason string) {
 // SetDevices replaces where Ubiquiti's device list comes from.
 func (srv *Server) SetDevices(d DeviceSource) { srv.devices = d }
 
+// SetBackups lets the server back the database up on demand. Without it, that
+// is refused.
+func (srv *Server) SetBackups(b Backups) { srv.backups = b }
+
 func (srv *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/products", revalidate(srv.handleProducts))
@@ -113,6 +121,7 @@ func (srv *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /v1/specs/not-expected/{slug}", srv.require(auth.OverridesWrite, srv.handleUnmarkSpecsNotExpected))
 	mux.HandleFunc("PUT /v1/categories/{region}/{id}/pin", srv.require(auth.CategoriesPin, srv.handlePinCategory))
 	mux.HandleFunc("DELETE /v1/categories/{region}/{id}/pin", srv.require(auth.CategoriesPin, srv.handleUnpinCategory))
+	mux.HandleFunc("POST /v1/backups", srv.require(auth.BackupsWrite, srv.handleBackUp))
 	mux.HandleFunc("GET /v1/unifi-devices", revalidate(srv.handleUnifiDevices))
 	mux.HandleFunc("GET /v1/me", srv.handleMe)
 	mux.HandleFunc("GET /health", srv.handleHealth)

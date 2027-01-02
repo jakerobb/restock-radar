@@ -17,6 +17,10 @@ test('a viewer is offered nothing that changes data', { tag: '@local' }, async (
   await expect(page.getByRole('button', { name: 'Make corrections' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Refresh from store' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Remove the correction/ })).toHaveCount(0);
+
+  await page.goto('/status');
+  await expect(page.getByRole('region', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Tools' })).toHaveCount(0);
 });
 
 test('without identity headers, nobody is signed in', { tag: '@local' }, async ({ baseURL }) => {
